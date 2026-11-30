@@ -305,6 +305,17 @@
       "gap": ""
     },
     {
+      "id": "diff-view",
+      "classification": "augmented",
+      "risk": "medium",
+      "status": "covered",
+      "evidence": [
+        "src/components/textfields/DiffView.h",
+        "tests/components/textfields/TestDiffView.cpp"
+      ],
+      "gap": ""
+    },
+    {
       "id": "divider",
       "classification": "not-applicable",
       "risk": "low",

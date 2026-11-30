@@ -331,6 +331,12 @@ so the surrounding CodeBlock surface remains visible behind highlighted text.
 Native screen-reader navigation
 through highlighted source still requires platform review.
 
+`DiffView` exposes named previous/next hunk, view-mode toggle, and copy-patch
+buttons alongside `F7` / `Shift+F7` / `Alt+Up` / `Alt+Down` keyboard hunk navigation,
+and updates `accessibleDescription` (notified via `fluentNotifyAccessibleDescriptionChanged`)
+with added, removed, and hunk counts. When a large region uses approximate matching, the visible summary and accessible description identify it. `TestDiffView.cpp` covers computation, folding,
+navigation, patch copy, and Light/Dark/HighContrast themes.
+
 ## Field and form coordination
 
 `PropertyPanel` generates the existing accessible Fluent editors and labels them

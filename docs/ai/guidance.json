@@ -901,6 +901,11 @@
           "avoid_when": "Users need to edit code or inspect a full file/project workspace."
         },
         {
+          "component_id": "diff-view",
+          "choose_when": "Users compare baseline and modified text with side-by-side or unified views, word-level highlights, hunk jumping, and unified patch export.",
+          "avoid_when": "Only a single read-only snippet or editable buffer is needed."
+        },
+        {
           "component_id": "line-edit",
           "choose_when": "Users enter one line of general text.",
           "avoid_when": "Suggestions, numeric validation, passwords, or multiple lines are central."

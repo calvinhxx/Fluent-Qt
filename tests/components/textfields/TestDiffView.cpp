@@ -1,0 +1,209 @@
+#include <FluentQt/TextFields.h>
+#include <gtest/gtest.h>
+
+#include <QApplication>
+#include <QClipboard>
+#include <QImage>
+#include <QKeyEvent>
+#include <QScrollBar>
+#include <QSignalSpy>
+
+#include "components/basicinput/Button.h"
+#include "components/foundation/FluentElement.h"
+#include "components/scrolling/ScrollView.h"
+
+using fluent::textfields::DiffView;
+
+TEST(DiffViewTest, Contract_DefaultsInheritanceAndNoOpSignals)
+{
+    static_assert(std::is_base_of<QWidget, DiffView>::value, "DiffView must inherit QWidget");
+    static_assert(std::is_base_of<fluent::FluentElement, DiffView>::value, "DiffView must inherit FluentElement");
+    static_assert(std::is_base_of<fluent::QMLPlus, DiffView>::value, "DiffView must inherit QMLPlus");
+
+    DiffView view;
+    EXPECT_EQ(view.viewMode(), DiffView::ViewMode::SideBySide);
+    EXPECT_FALSE(view.isUnified());
+    EXPECT_TRUE(view.isLineNumbersVisible());
+    EXPECT_TRUE(view.isWordDiffEnabled());
+    EXPECT_EQ(view.contextLines(), -1);
+    EXPECT_EQ(view.language(), QStringLiteral("plain"));
+    EXPECT_EQ(view.hunkCount(), 0);
+    EXPECT_EQ(view.currentHunkIndex(), -1);
+
+    QSignalSpy origSpy(&view, &DiffView::originalTextChanged);
+    QSignalSpy modSpy(&view, &DiffView::modifiedTextChanged);
+    QSignalSpy langSpy(&view, &DiffView::languageChanged);
+    QSignalSpy modeSpy(&view, &DiffView::viewModeChanged);
+    QSignalSpy lineSpy(&view, &DiffView::lineNumbersVisibleChanged);
+    QSignalSpy wordSpy(&view, &DiffView::wordDiffEnabledChanged);
+    QSignalSpy ctxSpy(&view, &DiffView::contextLinesChanged);
+
+    view.setOriginalText(QStringLiteral("alpha\nbeta"));
+    view.setOriginalText(QStringLiteral("alpha\nbeta"));
+    EXPECT_EQ(origSpy.count(), 1);
+
+    view.setModifiedText(QStringLiteral("alpha\ngamma"));
+    view.setModifiedText(QStringLiteral("alpha\ngamma"));
+    EXPECT_EQ(modSpy.count(), 1);
+
+    view.setLanguage(QStringLiteral(" C++ "));
+    view.setLanguage(QStringLiteral("cpp"));
+    EXPECT_EQ(langSpy.count(), 1);
+    EXPECT_EQ(view.language(), QStringLiteral("cpp"));
+
+    view.setViewMode(DiffView::ViewMode::Unified);
+    view.setViewMode(DiffView::ViewMode::Unified);
+    EXPECT_EQ(modeSpy.count(), 1);
+    EXPECT_TRUE(view.isUnified());
+
+    view.setLineNumbersVisible(false);
+    view.setLineNumbersVisible(false);
+    EXPECT_EQ(lineSpy.count(), 1);
+
+    view.setWordDiffEnabled(false);
+    view.setWordDiffEnabled(false);
+    EXPECT_EQ(wordSpy.count(), 1);
+
+    view.setContextLines(-5);
+    view.setContextLines(-1);
+    EXPECT_EQ(ctxSpy.count(), 0);
+    view.setContextLines(2);
+    view.setContextLines(2);
+    EXPECT_EQ(ctxSpy.count(), 1);
+}
+
+TEST(DiffViewTest, Contract_DiffComputationContextFoldingHunkJumpAndUnifiedPatch)
+{
+    DiffView view;
+    view.resize(680, 220);
+
+    QStringList before;
+    QStringList after;
+    for (int i = 1; i <= 20; ++i) {
+        before << QStringLiteral("line %1").arg(i);
+        after << QStringLiteral("line %1").arg(i);
+    }
+    before[1] = QStringLiteral("int count = 1;");
+    after[1] = QStringLiteral("int count = 42;");
+    after.insert(17, QStringLiteral("// added note"));
+
+    view.setOriginalTitle(QStringLiteral("v1.cpp"));
+    view.setModifiedTitle(QStringLiteral("v2.cpp"));
+    view.setLanguage(QStringLiteral("cpp"));
+    view.setOriginalText(before.join(QLatin1Char('\n')));
+    view.setModifiedText(after.join(QLatin1Char('\n')));
+
+    EXPECT_EQ(view.removedLineCount(), 1);
+    EXPECT_EQ(view.addedLineCount(), 2);
+    EXPECT_EQ(view.hunkCount(), 2);
+    EXPECT_EQ(view.currentHunkIndex(), 0);
+
+    // Full view has all lines; folded view reduces unchanged middle rows.
+    const int fullRows = view.visibleRowCount();
+    view.setContextLines(1);
+    const int foldedRows = view.visibleRowCount();
+    EXPECT_LT(foldedRows, fullRows);
+
+    QSignalSpy hunkSpy(&view, &DiffView::currentHunkChanged);
+    EXPECT_TRUE(view.jumpToNextHunk());
+    EXPECT_EQ(view.currentHunkIndex(), 1);
+    EXPECT_TRUE(view.jumpToNextHunk()); // wraps to 0
+    EXPECT_EQ(view.currentHunkIndex(), 0);
+    EXPECT_TRUE(view.jumpToPreviousHunk()); // wraps to 1
+    EXPECT_EQ(view.currentHunkIndex(), 1);
+    EXPECT_EQ(hunkSpy.count(), 3);
+
+    const QString patch = view.unifiedPatch();
+    EXPECT_TRUE(patch.contains(QStringLiteral("--- v1.cpp")));
+    EXPECT_TRUE(patch.contains(QStringLiteral("+++ v2.cpp")));
+    EXPECT_TRUE(patch.contains(QStringLiteral("-int count = 1;")));
+    EXPECT_TRUE(patch.contains(QStringLiteral("+int count = 42;")));
+    EXPECT_TRUE(patch.contains(QStringLiteral("+// added note")));
+
+    QSignalSpy copySpy(&view, &DiffView::copyFinished);
+    view.copyUnifiedPatch();
+    EXPECT_EQ(copySpy.count(), 1);
+    EXPECT_TRUE(copySpy.last().at(0).toBool());
+    EXPECT_EQ(QApplication::clipboard()->text(), patch);
+}
+
+TEST(DiffViewTest, Contract_ThemeSwitchAndRendersAcrossModes)
+{
+    const auto previousTheme = fluent::FluentElement::currentTheme();
+    DiffView view;
+    view.resize(700, 320);
+    view.setLanguage(QStringLiteral("python"));
+    view.setOriginalText(QStringLiteral("def greet(name):\n    return f'hi {name}'\n"));
+    view.setModifiedText(QStringLiteral("def greet(name, role='user'):\n    return f'hello {name} ({role})'\n"));
+    view.show();
+    QApplication::processEvents();
+
+    auto* viewport = view.findChild<QWidget*>(QStringLiteral("fluentDiffViewViewport"));
+    ASSERT_NE(viewport, nullptr);
+    for (auto theme :
+        {fluent::FluentElement::Light, fluent::FluentElement::Dark, fluent::FluentElement::HighContrast}) {
+        fluent::FluentElement::setTheme(theme);
+        QApplication::processEvents();
+        view.setViewMode(DiffView::ViewMode::SideBySide);
+        const QImage sideShot = viewport->grab().toImage();
+        EXPECT_FALSE(sideShot.isNull());
+        const QRgb marginPx = sideShot.pixel(8, 2);
+        if (theme == fluent::FluentElement::Light) {
+            EXPECT_GT(qGray(marginPx), 200);
+        } else if (theme == fluent::FluentElement::Dark) {
+            EXPECT_LT(qGray(marginPx), 80);
+            EXPECT_GT(qGray(marginPx), 10);
+        }
+        view.setViewMode(DiffView::ViewMode::Unified);
+        EXPECT_FALSE(view.grab().isNull());
+    }
+
+    // Verify F7 keyboard navigation advances active hunk.
+    QKeyEvent f7(QEvent::KeyPress, Qt::Key_F7, Qt::NoModifier);
+    QApplication::sendEvent(&view, &f7);
+    EXPECT_EQ(view.currentHunkIndex(), 0);
+
+    fluent::FluentElement::setTheme(previousTheme);
+}
+
+TEST(DiffViewTest, Contract_DistantEditsKeepSharedLinesAndRefreshWidthWhenFolded)
+{
+    QStringList lines;
+    for (int i = 0; i < 600; ++i)
+        lines.append(QStringLiteral("line %1").arg(i));
+    lines[300] = QString(200, QLatin1Char('W'));
+    DiffView view;
+    view.resize(500, 240);
+    view.setOriginalText(lines.join(QLatin1Char('\n')));
+    lines.first() = QStringLiteral("first");
+    lines.last() = QStringLiteral("last");
+    view.setModifiedText(lines.join(QLatin1Char('\n')));
+    EXPECT_EQ(view.addedLineCount(), 2);
+    EXPECT_EQ(view.removedLineCount(), 2);
+    ASSERT_EQ(view.hunkCount(), 2);
+    view.show();
+    QApplication::processEvents();
+    EXPECT_TRUE(view.jumpToHunk(1));
+    auto* scroll = view.findChild<fluent::scrolling::ScrollView*>();
+    ASSERT_NE(scroll, nullptr);
+    QSignalSpy recomputed(&view, &DiffView::diffComputed);
+    for (auto mode : {DiffView::ViewMode::Unified, DiffView::ViewMode::SideBySide}) {
+        view.setViewMode(mode);
+        view.jumpToHunk(1);
+        const int offset = scroll->verticalScrollBar()->value();
+        ASSERT_GT(offset, 0);
+        view.setLanguage(mode == DiffView::ViewMode::Unified ? QStringLiteral("cpp") : QStringLiteral("python"));
+        EXPECT_EQ(view.currentHunkIndex(), 1);
+        EXPECT_EQ(scroll->verticalScrollBar()->value(), offset);
+    }
+    EXPECT_TRUE(recomputed.isEmpty());
+    auto* canvas = view.findChild<QWidget*>(QStringLiteral("fluentDiffViewViewport"));
+    ASSERT_NE(canvas, nullptr);
+    const int wide = canvas->width();
+    view.setContextLines(1);
+    EXPECT_LT(canvas->width(), wide);
+    view.setContextLines(-1);
+    EXPECT_EQ(canvas->width(), wide);
+    view.setViewMode(DiffView::ViewMode::Unified);
+    EXPECT_LT(canvas->width(), wide);
+}

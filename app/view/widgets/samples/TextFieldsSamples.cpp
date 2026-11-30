@@ -21,6 +21,7 @@
 #include "components/menus_toolbars/MenuBar.h"
 #include "components/textfields/AutoSuggestBox.h"
 #include "components/textfields/CodeBlock.h"
+#include "components/textfields/DiffView.h"
 #include "components/textfields/EditingCommandRouter.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
@@ -1149,10 +1150,61 @@ QVector<GallerySample> codeBlockSamples()
             true)};
 }
 
+QVector<GallerySample> diffViewSamples()
+{
+    auto basic = makeSample(
+        QStringLiteral("diff-view-basic"), QStringLiteral("Side-by-side and unified diff"),
+        QStringLiteral("Inspect syntax-highlighted line changes, word diffs, and jump cleanly between hunks."),
+        QStringLiteral(
+            "auto* diff = new DiffView(this);\n"
+            "diff->setOriginalTitle(\"v1/Server.cpp\");\n"
+            "diff->setModifiedTitle(\"v2/Server.cpp\");\n"
+            "diff->setLanguage(\"cpp\");\n"
+            "diff->setOriginalText(\n"
+            "    \"struct ServerConfig {\\n\"\n"
+            "    \"    int timeoutSeconds = 30;\\n\"\n"
+            "    \"    bool autoReconnect = false;\\n\"\n"
+            "    \"};\\n\"\n"
+            "    \"void startServer() { listen(8080); }\");\n"
+            "diff->setModifiedText(\n"
+            "    \"struct ServerConfig {\\n\"\n"
+            "    \"    int timeoutSeconds = 120;\\n\"\n"
+            "    \"    bool autoReconnect = true;\\n\"\n"
+            "    \"    int maxConnections = 64;\\n\"\n"
+            "    \"};\\n\"\n"
+            "    \"void startServer() { listen(8443); }\");"),
+        [](QWidget* parent) -> QWidget* {
+            auto* diff = new textfields::DiffView(parent);
+            diff->setObjectName(QStringLiteral("sampleDiffView"));
+            diff->setFixedSize(760, 210);
+            diff->setOriginalTitle(QStringLiteral("v1/Server.cpp"));
+            diff->setModifiedTitle(QStringLiteral("v2/Server.cpp"));
+            diff->setLanguage(QStringLiteral("cpp"));
+            diff->setOriginalText(QStringLiteral(
+                "struct ServerConfig {\n"
+                "    int timeoutSeconds = 30;\n"
+                "    bool autoReconnect = false;\n"
+                "};\n"
+                "void startServer() { listen(8080); }"));
+            diff->setModifiedText(QStringLiteral(
+                "struct ServerConfig {\n"
+                "    int timeoutSeconds = 120;\n"
+                "    bool autoReconnect = true;\n"
+                "    int maxConnections = 64;\n"
+                "};\n"
+                "void startServer() { listen(8443); }"));
+            return diff;
+        },
+        true);
+    return {basic};
+}
+
 } // namespace
 
 QVector<GallerySample> textFieldsSamples(const QString& routeId)
 {
+    if (routeId == QStringLiteral("diff-view"))
+        return diffViewSamples();
     if (routeId == QStringLiteral("tag-input"))
         return tagInputSamples();
     if (routeId == QStringLiteral("code-block"))

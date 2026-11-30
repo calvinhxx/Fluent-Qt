@@ -924,8 +924,13 @@
 "cc35270e":"Zoomfaktor",
 "f9ee1ead":"Zoomanzeige",
 "6e4edd4e":"Zoommodus",
+"0d2ec861":"Vergleicht Original- und geänderten Text mit Syntaxhervorhebung, Wort-Diffs und Hunk-Navigation.",
+"18997f24":"Ansichtsmodus",
+"54eb35dc":"Wort-Diff",
 "70bfd7fb":"Umbruch",
+"72f6d5c4":"Zeilennummern",
 "8e5d10a3":"Bricht Elemente in neue Flex-Zeilen um, wenn ihre Gesamtgröße die Containerbreite überschreitet.",
+"952bc4dd":"Integrierte Syntaxhervorhebung unterstützt C++, Python und QML; andere Kennungen werden als Klartext dargestellt.",
 "9c8a9579":"Richtung",
 "de13669a":"Von CSS Flexbox inspiriertes QLayout zur Verwaltung von Umbruch, Abständen, Elementreihenfolge und flexGrow-Verteilung.",
 "ee02c355":"Hauptachsenausrichtung"
