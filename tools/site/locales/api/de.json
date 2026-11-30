@@ -426,7 +426,6 @@
 "ac18a597":"QMenu im Fluent-Stil mit Token-gesteuerter Typografie und benutzerdefiniertem Schattenzeichnen.",
 "500ca91e":"Menüleiste im Fluent-Stil mit Überlaufmenü und konfigurierbarer Schriftrolle. Aktionen, die die verfügbare Leistenbreite überschreiten, bleiben über die Überlaufschaltfläche zugänglich.",
 "c9b65ef9":"Strichbreite der Fokushervorhebung.",
-"bf776c70":"Fokussiert den ersten ungültigen Feldeditor in Registrierungsreihenfolge.",
 "11c75b4e":"Schriftrolle für große Breadcrumb-Elemente.",
 "b9acffa8":"Schriftrolle für Pivot-Elemente.",
 "f3c51bca":"Schriftrolle für Auswahlelemente.",
@@ -1497,5 +1496,8 @@
 "bdcc5de1":"Setzt einen Editor, der bei der Freigabe zu seinem bisherigen übergeordneten QWidget zurückkehrt.",
 "60bd9444":"Überträgt den Inhalt an die Ansicht. Die Freigabe des zugehörigen Eintrags zerstört den Inhalt.",
 "68430e58":"Gibt den Inhalt bei der Freigabe an sein ursprüngliches übergeordnetes QWidget zurück.",
-"9aaf0226":"Gibt das aktuelle Aktionswidget frei und überträgt es beim Zurückgeben in die Verantwortung von Python."
+"9aaf0226":"Gibt das aktuelle Aktionswidget frei und überträgt es beim Zurückgeben in die Verantwortung von Python.",
+"765c2dcd":"Fokussiert in Registrierungsreihenfolge den ersten sichtbaren und aktivierten Editor mit einem Validierungsfehler und scrollt ihn bei Bedarf ins Bild.",
+"8635b837":"Benachrichtigt Hilfstechnologien, dass sich der barrierefreie Name eines Objekts geändert hat.",
+"fc65d15d":"Benachrichtigt Hilfstechnologien, dass sich die barrierefreie Beschreibung eines Objekts geändert hat."
 }

@@ -83,7 +83,8 @@ public:
      * zh_CN: 完成当前提交流程；成功时清除修改标记，失败时保留编辑状态。
      */
     bool completeSubmit(quint64 token, bool success, const QString& message = QString());
-    /** @brief Focuses the first invalid field editor in registration order. zh_CN: 将焦点移至按注册顺序首个校验失败的编辑器。 */
+    /** @brief Focuses the first shown, enabled invalid editor in registration order, scrolling it into view if needed.
+     * zh_CN: 按注册顺序聚焦首个已显示、已启用且校验失败的编辑器，必要时滚动至该字段。 */
     bool focusFirstError();
 
 signals:
