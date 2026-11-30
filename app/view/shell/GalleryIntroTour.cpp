@@ -282,7 +282,7 @@ void GalleryIntroTour::syncScrimSurfaceRadius()
 void GalleryIntroTour::start()
 {
     m_steps.erase(std::remove_if(m_steps.begin(), m_steps.end(),
-                      [](const Step& step) { return !step.centered && step.target.isNull(); }),
+                      [](const Step& step) { return !step.centered && step.target.isNull() && !step.targetResolver; }),
         m_steps.end());
     if (m_steps.isEmpty()) {
         emit finished();
@@ -348,9 +348,77 @@ void GalleryIntroTour::settleFocusForHostState()
         focused->clearFocus();
 }
 
+void GalleryIntroTour::cancelPendingStepResolve()
+{
+    if (m_resolveTimer)
+        m_resolveTimer->stop();
+    m_resolvingStepIndex = -1;
+    m_resolvingAnimateSpotlight = false;
+    m_resolveElapsed.invalidate();
+}
+
+void GalleryIntroTour::pollStepTarget()
+{
+    if (m_finished || m_resolvingStepIndex < 0 || m_resolvingStepIndex != m_index || m_index >= m_steps.size()) {
+        cancelPendingStepResolve();
+        return;
+    }
+
+    QWidget* win = m_host ? m_host->window() : nullptr;
+    Step& step = m_steps[m_index];
+    QPointer<GalleryIntroTour> guard(this);
+    QWidget* candidate = step.targetResolver ? step.targetResolver() : nullptr;
+    if (!guard || m_finished || m_resolvingStepIndex != m_index)
+        return;
+
+    if (candidate && win && !candidate->rect().isEmpty() && candidate->isVisibleTo(win)) {
+        step.target = candidate;
+        const bool animate = m_resolvingAnimateSpotlight;
+        cancelPendingStepResolve();
+        syncCardAnchor(/*retarget*/ true);
+        applyStepSpotlight(m_index, animate);
+        if (m_card)
+            m_card->raise();
+        return;
+    }
+
+    if (step.targetTimeoutMs > 0 && m_resolveElapsed.elapsed() >= step.targetTimeoutMs) {
+        const bool shouldSkip = step.skipOnTimeout;
+        cancelPendingStepResolve();
+        if (shouldSkip) {
+            if (m_index + 1 < m_steps.size())
+                goToStep(m_index + 1);
+            else
+                finishTour();
+        }
+    }
+}
+
 void GalleryIntroTour::applyStep(int index, bool animateSpotlight)
 {
-    const Step& step = m_steps.at(index);
+    cancelPendingStepResolve();
+    Step& step = m_steps[index];
+    if (!step.centered && step.target.isNull() && step.targetResolver) {
+        QWidget* win = m_host ? m_host->window() : nullptr;
+        QPointer<GalleryIntroTour> guard(this);
+        QWidget* candidate = step.targetResolver();
+        if (!guard || m_finished)
+            return;
+        if (candidate && win && !candidate->rect().isEmpty() && candidate->isVisibleTo(win)) {
+            step.target = candidate;
+        } else {
+            m_resolvingStepIndex = index;
+            m_resolvingAnimateSpotlight = animateSpotlight;
+            m_resolveElapsed.start();
+            if (!m_resolveTimer) {
+                m_resolveTimer = new QTimer(this);
+                m_resolveTimer->setInterval(25);
+                connect(m_resolveTimer, &QTimer::timeout, this, &GalleryIntroTour::pollStepTarget);
+            }
+            m_resolveTimer->start();
+        }
+    }
+
     m_glyph->setText(step.glyph);
     m_glyph->setVisible(!step.glyph.isEmpty());
     m_title->setText(step.title);
@@ -375,6 +443,7 @@ void GalleryIntroTour::goToStep(int index)
 {
     if (index < 0 || index >= m_steps.size())
         return;
+    cancelPendingStepResolve();
     m_index = index;
     applyStep(index, /*animateSpotlight*/ true);
     m_card->raise();
@@ -384,6 +453,7 @@ void GalleryIntroTour::finishTour()
 {
     if (m_finished)
         return;
+    cancelPendingStepResolve();
     m_finished = true;
     if (m_host && m_host->window()) {
         m_host->window()->removeEventFilter(this);
