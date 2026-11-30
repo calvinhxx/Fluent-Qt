@@ -50,7 +50,7 @@ SIZES = {
     "ScrollBar": (16, 100), "AnnotatedScrollBar": (36, 100), "PipsPager": (140, 32),
     "InfoBadge": (24, 24), "Avatar": (48, 48), "InfoBar": (260, 54),
     "ProgressRing": (40, 40), "Shimmer": (160, 40), "TextEdit": (220, 110),
-    "CodeBlock": (240, 96), "TitleBar": (260, 40),
+    "CodeBlock": (240, 96), "DiffView": (320, 180), "TitleBar": (260, 40),
 }
 
 

@@ -286,6 +286,9 @@ const QHash<QString, QString>& routeDescriptions()
                 "Choose several values as compact tags with asynchronous suggestions and native text input.")},
         {QStringLiteral("code-block"),
             QStringLiteral("Read-only code with syntax colors, exact copying, folding and bounded scrolling.")},
+        {QStringLiteral("diff-view"),
+            QStringLiteral("Side-by-side and unified text diff viewer with addition/removal highlights, line numbers, "
+                           "and hunk navigation.")},
         {QStringLiteral("auto-suggest-box"),
             QStringLiteral("A search input with local or asynchronous suggestions, loading, pagination and retry.")},
         {QStringLiteral("label"), QStringLiteral("Static text rendered with Fluent typography roles and elision.")},

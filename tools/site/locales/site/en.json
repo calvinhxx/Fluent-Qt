@@ -38,7 +38,7 @@
   "support.imageError": "Oops, the QR code got lost in transit. Try refreshing or switching tiers.",
   "support.footer": "Fuel the project",
   "meta.title": "FluentQt (Fluent-Qt) — Native Fluent UI for Qt Widgets (C++17 & PySide6)",
-  "meta.description": "FluentQt (Fluent-Qt) brings MIT-licensed native Fluent UI to Qt Widgets across C++17, PySide6, and WebAssembly — 100 Gallery entries, Page Studio, and Qt Designer.",
+  "meta.description": "FluentQt (Fluent-Qt) brings MIT-licensed native Fluent UI to Qt Widgets across C++17, PySide6, and WebAssembly — 101 Gallery entries, Page Studio, and Qt Designer.",
   "a11y.skip": "Skip to main content",
   "a11y.primaryNav": "Primary navigation",
   "a11y.home": "Fluent-Qt home",
@@ -62,7 +62,7 @@
   "nav.aiBuild": "GUI Skill",
   "nav.downloads": "Download",
   "hero.tagline": "Native Fluent UI for Qt Widgets — C++17 & PySide6",
-  "hero.detail": "MIT-licensed native C++17 widgets shared across C++, PySide6, and WebAssembly — Gallery covers 100 entries (DataGrid, charts, 3D views) with Page Studio and Qt Designer.",
+  "hero.detail": "MIT-licensed native C++17 widgets shared across C++, PySide6, and WebAssembly — Gallery covers 101 entries (DataGrid, charts, 3D views) with Page Studio and Qt Designer.",
   "hero.tryGallery": "Open the online Gallery",
   "hero.playground": "Property preview",
   "hero.download": "Download Gallery",
@@ -207,6 +207,6 @@
   "nav.studio": "Studio",
   "hero.studio": "Page Studio",
   "path.studioTitle": "Page Studio",
-  "path.studioCopy": "Drag and drop 100 real C++ Fluent-Qt widgets, inspect properties, and export C++, PySide6, or .ui code.",
+  "path.studioCopy": "Drag and drop 101 real C++ Fluent-Qt widgets, inspect properties, and export C++, PySide6, or .ui code.",
   "path.studioAction": "Open Studio"
 }

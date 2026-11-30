@@ -110,6 +110,7 @@
         <file alias="assets/control_images/text-fields/NumberBox.svg">../tools/gallery/artwork/text-fields/NumberBox.svg</file>
         <file alias="assets/control_images/text-fields/PasswordBox.svg">../tools/gallery/artwork/text-fields/PasswordBox.svg</file>
         <file alias="assets/control_images/text-fields/CodeBlock.svg">../tools/gallery/artwork/text-fields/CodeBlock.svg</file>
+        <file alias="assets/control_images/text-fields/DiffView.svg">../tools/gallery/artwork/text-fields/DiffView.svg</file>
         <file alias="assets/control_images/text-fields/TextEdit.svg">../tools/gallery/artwork/text-fields/TextEdit.svg</file>
         <file alias="assets/control_images/windowing/TitleBar.svg">../tools/gallery/artwork/windowing/TitleBar.svg</file>
         <file alias="assets/control_images/windowing/Window.svg">../tools/gallery/artwork/windowing/Window.svg</file>

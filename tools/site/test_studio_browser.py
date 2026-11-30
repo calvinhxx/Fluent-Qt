@@ -41,8 +41,8 @@ def verify_homepage_entry_points(page, base_url: str, output_dir: Path) -> None:
         if not loc.is_visible():
             raise RuntimeError(f"Expected Studio homepage entry point visible: {sel}")
     path_copy = page.locator('[data-i18n="path.studioCopy"]').inner_text()
-    if "100" not in path_copy or "99" in path_copy:
-        raise RuntimeError(f"Expected homepage Studio card to mention 100 widgets, got: {path_copy}")
+    if "101" not in path_copy or "99" in path_copy:
+        raise RuntimeError(f"Expected homepage Studio card to mention 101 widgets, got: {path_copy}")
     output_dir.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(output_dir / "homepage-studio-entry.png"))
     page.locator('.hero-studio-action').click()

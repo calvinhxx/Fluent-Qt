@@ -4320,6 +4320,101 @@
     }
   },
   {
+    "component": "diff-view",
+    "title": "DiffView",
+    "className": "fluent::textfields::DiffView",
+    "sizeMode": "fixed",
+    "previewSize": [
+      480,
+      240
+    ],
+    "recipe": {
+      "cpp": {
+        "imports": "#include <FluentQt/TextFields.h>",
+        "setup": "auto* control = new fluent::textfields::DiffView(%PARENT%);\ncontrol->setOriginalTitle(QStringLiteral(\"v1/Config.cpp\"));\ncontrol->setModifiedTitle(QStringLiteral(\"v2/Config.cpp\"));\ncontrol->setOriginalText(QStringLiteral(\"int timeout = 30;\\nbool retry = false;\"));\ncontrol->setModifiedText(QStringLiteral(\"int timeout = 120;\\nbool retry = true;\\nlogReady();\"));\ncontrol->setLanguage(QStringLiteral(\"cpp\"));\n"
+      },
+      "python": {
+        "imports": "import fluentqt",
+        "setup": "control = fluentqt.DiffView(%PARENT%)\ncontrol.setOriginalTitle(\"v1/Config.cpp\")\ncontrol.setModifiedTitle(\"v2/Config.cpp\")\ncontrol.setOriginalText(\"int timeout = 30;\\nbool retry = false;\")\ncontrol.setModifiedText(\"int timeout = 120;\\nbool retry = true;\\nlogReady();\")\ncontrol.setLanguage(\"cpp\")\n"
+      }
+    },
+    "properties": [
+      {
+        "id": "viewMode",
+        "property": "viewMode",
+        "setter": "setViewMode",
+        "type": "enum",
+        "label": {
+          "en": "View mode",
+          "zh": "对比视图"
+        },
+        "category": "basic"
+      },
+      {
+        "id": "language",
+        "property": "language",
+        "setter": "setLanguage",
+        "type": "text",
+        "label": {
+          "en": "Language",
+          "zh": "高亮语言"
+        },
+        "category": "basic",
+        "default": "cpp",
+        "control": "select",
+        "options": [
+          "cpp",
+          "python",
+          "qml",
+          "plain"
+        ],
+        "effect": "context",
+        "effectHint": {
+          "en": "Built-in syntax highlighting supports C++, Python, and QML; other identifiers render as plain text.",
+          "zh": "内置支持 C++、Python 与 QML 语法高亮；其余标识符按纯文本显示。"
+        },
+        "maximumLength": 24
+      },
+      {
+        "id": "lineNumbersVisible",
+        "property": "lineNumbersVisible",
+        "setter": "setLineNumbersVisible",
+        "type": "boolean",
+        "label": {
+          "en": "Line numbers",
+          "zh": "显示行号"
+        },
+        "category": "basic"
+      },
+      {
+        "id": "wordDiffEnabled",
+        "property": "wordDiffEnabled",
+        "setter": "setWordDiffEnabled",
+        "type": "boolean",
+        "label": {
+          "en": "Word diff",
+          "zh": "词级行内高亮"
+        },
+        "category": "basic"
+      },
+      {
+        "id": "enabled",
+        "property": "enabled",
+        "setter": "setEnabled",
+        "type": "boolean",
+        "label": {
+          "en": "Enabled",
+          "zh": "启用"
+        },
+        "category": "appearance"
+      }
+    ],
+    "description": {
+      "en": "Compare original and modified text with syntax highlighting, word diffs, and hunk navigation.",
+      "zh": "支持并排与统一视图、词级行内高亮及变更块跳转的文本差异对比控件。"
+    }
+  },
+  {
     "component": "label",
     "title": "Label",
     "className": "fluent::textfields::Label",

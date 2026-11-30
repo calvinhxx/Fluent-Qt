@@ -1,5 +1,6 @@
 add_qt_test_module(test_label TestLabel.cpp)
 add_qt_test_module(test_code_block TestCodeBlock.cpp)
+add_qt_test_module(test_diff_view TestDiffView.cpp)
 if(WIN32)
     target_link_libraries(test_code_block_objects PRIVATE user32)
 endif()

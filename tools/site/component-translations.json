@@ -652,6 +652,15 @@
     "usage": "用 setLanguage() 指定 C++、Python 或 QML 高亮（其他语言按纯文本显示），setCode() 传入代码；标题栏自带复制和折叠按钮。",
     "usage_en": "Set C++, Python, or QML syntax highlighting via setLanguage() and provide text via setCode(). The header includes copy-all and collapse buttons."
   },
+  "diff-view": {
+    "name": "差异对比视图",
+    "description": "支持并排/统一对比、词级行内高亮、语法着色、上下文折叠与变更块跳转的文本对比控件。",
+    "description_en": "Syntax-highlighted Side-by-Side and Unified text diff viewer with inline word diffs, context folding, and hunk navigation.",
+    "example": "并排与统一差异视图",
+    "example_en": "Side-by-side and unified diff",
+    "usage": "用 setOriginalText() 和 setModifiedText() 设置两份文本。统一补丁保留文件末尾换行。大段文本超出精确比较预算时，摘要会标注近似结果。",
+    "usage_en": "Set both texts with setOriginalText() and setModifiedText(). Copied patches preserve final newlines. The summary marks approximate results when a large region exceeds the exact comparison budget."
+  },
   "label": {
     "name": "文本标签",
     "description": "支持 Fluent 预设字号的文本标签。",

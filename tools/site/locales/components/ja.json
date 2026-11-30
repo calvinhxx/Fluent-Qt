@@ -98,5 +98,6 @@
 "title-bar":{"name":"タイトルバー","description":"ドラッグ領域とテーマ対応のウィンドウ外枠を備えたカスタムタイトルバーです。","example":"システム領域への配慮","usage":"setSystemReservedLeadingWidth() や setSystemReservedTrailingWidth() で macOS 先頭または Windows 末尾のシステムボタン領域を確保しつつ、setContentWidget() で TitleBar 内にカスタムコンテンツを配置できます。"},
 "window":{"name":"ウィンドウ","description":"カスタムウィンドウ装飾とテーマ対応を備えた Fluent トップレベルウィンドウです。","example":"ウィンドウコンテンツの設定","usage":"setContentWidget() でウィンドウ内容を設定し、setBackdropEffect() で Mica や Acrylic などの背景効果を要求し、backdropState() でプラットフォーム上で有効な背景状態を取得できます。"},
 "font-icon":{"name":"フォントアイコン","description":"同梱の Fluent アイコンまたはアプリケーションが提供するフォントファミリのグリフを表示するテーマ対応ウィジェットです。","example":"オプティカルサイズ","usage":"FontIcon は指定されたアイコンサイズに最適な同梱グリフバリアントを自動選択します。setFontFamily() でカスタムアイコンフォントに切り替えられ、空文字列を渡すと既定に戻ります。"},
-"flex-layout":{"name":"フレックスレイアウト","description":"CSS Flexbox に着想を得た QLayout マネージャーで、主軸・交差軸の配置、折り返し、flexGrow 配分を行います。","example":"折り返しと伸縮配分","usage":"親ウィジェットに設定し、wrap・justifyContent・gap や項目ごとの ItemOptions を構成します。"}
+"flex-layout":{"name":"フレックスレイアウト","description":"CSS Flexbox に着想を得た QLayout マネージャーで、主軸・交差軸の配置、折り返し、flexGrow 配分を行います。","example":"折り返しと伸縮配分","usage":"親ウィジェットに設定し、wrap・justifyContent・gap や項目ごとの ItemOptions を構成します。"},
+"diff-view":{"name":"差分ビュー","description":"並列表示と統合表示、単語単位のインライン強調、構文ハイライト、コンテキスト折りたたみ、ハンク移動を備えた差分ビューアーです。","example":"並列表示と統合表示の差分","usage":"setOriginalText() と setModifiedText() でテキストを設定し、変更ハンクの移動や統一パッチのコピーを行えます。コピーしたパッチは末尾の改行の有無を保持します。大きな範囲を近似比較した場合は概要に表示されます。"}
 }

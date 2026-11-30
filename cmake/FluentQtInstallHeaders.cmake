@@ -178,6 +178,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/textfields/AutoSuggestBox.h
     src/components/textfields/TagInput.h
     src/components/textfields/CodeBlock.h
+    src/components/textfields/DiffView.h
     src/components/textfields/EditingCommandRouter.h
     src/components/textfields/Label.h
     src/components/textfields/LineEdit.h

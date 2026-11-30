@@ -11720,7 +11720,7 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertEqual(edit.property("cursorRect"), edit.cursorRect())
         delete_qobject(edit)
 
-    def test_flex_layout_contract(self):
+    def test_flex_layout_and_diff_view_contracts(self):
         host = QWidget()
         host.resize(300, 120)
         flex = fluentqt.FlexLayout(host)
@@ -11736,7 +11736,51 @@ class FluentQtBindingTest(unittest.TestCase):
         flex.setGeometry(host.rect())
         self.assertGreater(b1.width(), b2.width())
 
+        diff = fluentqt.DiffView()
+        diff.setOriginalTitle("a.cpp")
+        diff.setModifiedTitle("b.cpp")
+        diff.setLanguage("cpp")
+        diff.setOriginalText("int x = 1;\nint keep = 2;\n")
+        diff.setModifiedText("int x = 9;\nint keep = 2;\nint y = 3;\n")
+        self.assertEqual(diff.removedLineCount(), 1)
+        self.assertEqual(diff.addedLineCount(), 2)
+        self.assertEqual(diff.hunkCount(), 2)
+        self.assertTrue(diff.jumpToNextHunk())
+        self.assertEqual(diff.currentHunkIndex(), 1)
+        self.assertIn("+++ b.cpp", diff.unifiedPatch())
+        diff.setViewMode(fluentqt.DiffView.ViewMode.Unified)
+        self.assertTrue(diff.isUnified())
+        delete_qobject(diff)
         delete_qobject(host)
+
+    def test_diff_view_patch_applies_to_original_bytes(self):
+        import subprocess
+        import tempfile
+
+        diff = fluentqt.DiffView()
+        diff.setOriginalTitle("a/document.txt")
+        diff.setModifiedTitle("b/document.txt")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "document.txt"
+            for before, after in [
+                ("a\nb\n", "a\nc\n"), ("a\nb", "a\nc"), ("a", "a\n"), ("a\n", "a"),
+                ("", "first\n"), ("first", ""), ("a\nb\n", "a\nnew\nb\n"), ("a\nnew\nb\n", "a\nb\n"),
+                ("a\nb", "a\nc\nb"), ("a\r\nb\r\n", "a\r\nc\r\n"), ("a\rb\r", "a\rc\r"),
+            ]:
+                diff.setOriginalText(before)
+                diff.setModifiedText(after)
+                for context in (0, 3):
+                    with self.subTest(before=before, after=after, context=context):
+                        diff.setContextLines(context)
+                        path.write_bytes(before.encode())
+                        args = ["git", "apply", "--no-index", "--whitespace=nowarn"]
+                        if not context:
+                            args.append("--unidiff-zero")
+                        result = subprocess.run(args + ["-"], cwd=directory, input=diff.unifiedPatch().encode(),
+                                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(path.read_bytes(), after.encode())
+        delete_qobject(diff)
 
     def test_batch1_image_viewer_drawer_and_grid_extensions(self):
         from PySide6.QtGui import QImage, QStandardItemModel, QStandardItem
