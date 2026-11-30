@@ -69,7 +69,7 @@ STUDIO_UI_KEYS: dict[str, str | tuple[str, ...]] = {
     "undoTitle": "Undo ({undo})",
     "redoTitle": "Redo ({redo})",
     "duplicateTitle": "Duplicate selected node ({duplicate})",
-    "searchPlaceholder": "Search 103 widgets & layouts…",
+    "searchPlaceholder": "Search 105 widgets & layouts…",
     "anchorSectionTitle": "Anchor Placement (AnchorLayout)",
     "containerTag": "Container",
     "qtTag": "Qt",
@@ -103,7 +103,7 @@ STUDIO_UI_KEYS: dict[str, str | tuple[str, ...]] = {
     "intro.guideTitle": "Studio Guide",
     "intro.title": "Welcome to Fluent-Qt Studio",
     "intro.subtitle": "Real C++ Qt Widgets visual workbench · drag & drop, AI build, and 3-target code export",
-    "intro.step1": "Drag 103 real Qt widgets onto the stage, or press {ai} to build with AI",
+    "intro.step1": "Drag 105 real Qt widgets onto the stage, or press {ai} to build with AI",
     "intro.step2": "Switch isolated artboard themes & accents, or toggle Play for live interaction",
     "intro.step3": "Export production C++17, PySide6, or shared Qt Designer .ui files",
     "intro.startTour": "Start 30s Tour",
@@ -113,7 +113,7 @@ STUDIO_UI_KEYS: dict[str, str | tuple[str, ...]] = {
     "tour.prev": "Back",
     "tour.next": "Next",
     "tour.done": "Start Building",
-    "tour.step1Title": "103 Real C++ Fluent-Qt Widgets",
+    "tour.step1Title": "105 Real C++ Fluent-Qt Widgets",
     "tour.step1Desc": "Search categories or drag any layout, chart, or widget onto the canvas — powered by real Qt Widgets in WebAssembly.",
     "tour.step2Title": "Generate Pages or Refine Selection ({ai})",
     "tour.step2Desc": "Describe any desktop UI to generate full layouts, iterate on the current page, or select a widget and click ✦ to refine just that part.",
@@ -211,6 +211,7 @@ STUDIO_EXTRA_OPTION_KEYS: tuple[str, ...] = (
 STUDIO_EXTRA_PROP_KEYS: tuple[str, ...] = (
     "Active Index",
     "Align",
+    "Align Items",
     "Alpha Channel",
     "Anchor Margin",
     "Anchor Position",
@@ -222,10 +223,12 @@ STUDIO_EXTRA_PROP_KEYS: tuple[str, ...] = (
     "Camera Distance",
     "Chart Type",
     "Color Role",
+    "Column Gap",
     "Columns",
     "Context Text",
     "Default Margin",
     "Delay (ms)",
+    "Direction",
     "Display Mode",
     "Expansion Mode",
     "Files",
@@ -245,6 +248,7 @@ STUDIO_EXTRA_PROP_KEYS: tuple[str, ...] = (
     "Interval (ms)",
     "Is On",
     "Items (one per line)",
+    "Justify Content",
     "Label Position",
     "Layout Mode",
     "List Pane Width",
@@ -257,11 +261,15 @@ STUDIO_EXTRA_PROP_KEYS: tuple[str, ...] = (
     "Min",
     "Min Height",
     "Min Lines",
+    "Modified Text",
+    "Modified Title",
     "Nav Buttons",
     "Nav Items",
     "Nodes",
     "Off Text",
     "On Text",
+    "Original Text",
+    "Original Title",
     "Padding",
     "Page Count",
     "Pane Open",
@@ -276,6 +284,7 @@ STUDIO_EXTRA_PROP_KEYS: tuple[str, ...] = (
     "Rating",
     "Read Only",
     "Render Mode",
+    "Row Gap",
     "Rows (one per line)",
     "Scale (%)",
     "Search Text",
@@ -299,8 +308,11 @@ STUDIO_EXTRA_PROP_KEYS: tuple[str, ...] = (
     "Validation Msg",
     "Validation State",
     "Values (comma-separated)",
+    "View Mode",
     "Window Title",
+    "Word Diff",
     "Word Wrap",
+    "Wrap",
     "Zoom (%)",
 )
 
@@ -430,7 +442,7 @@ def validate_studio_locales() -> None:
             raise ValueError(f"Missing guide category translations for Studio in {language}: {missing_cats}")
 
         comp_map = component_locale(language)
-        if len(comp_map) < 99:
+        if len(comp_map) < 101:
             raise ValueError(f"Incomplete component locale dictionary for Studio in {language}")
 
 

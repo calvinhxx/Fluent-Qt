@@ -2841,6 +2841,9 @@ body.is-studio-dragging .edit-overlay {
   color: var(--muted);
 }
 .sch-codeblock pre { margin: 0; padding: 12px; font-size: 12px; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.sch-diff-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+.sch-diff-body.is-unified { grid-template-columns: minmax(0, 1fr); }
+.sch-diff-body pre { margin: 0; background: var(--code-bg); }
 .sch-tabbar {
   display: flex;
   flex-wrap: wrap;

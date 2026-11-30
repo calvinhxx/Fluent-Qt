@@ -47,11 +47,11 @@ import {
   sanitizeAiDocument,
 } from '../../site/studio/studio-ai.mjs';
 
-test('catalog covers all 103 types across 13 official categories', () => {
+test('catalog covers all 105 types across 13 official categories', () => {
   const categoryIds = new Set(STUDIO_CATEGORIES.map((c) => c.id));
   const types = Object.keys(STUDIO_CATALOG);
   assert.equal(categoryIds.size, 13);
-  assert.equal(types.length, 103);
+  assert.equal(types.length, 105);
   for (const type of types) {
     const meta = STUDIO_CATALOG[type];
     assert.ok(categoryIds.has(meta.category), `Unknown category for ${type}`);
@@ -516,6 +516,53 @@ test('shared documents validate typed properties and budget before import or exp
   assert.equal(decodeShareState('v1.' + 'A'.repeat(180000)).ok, false);
   node.props.text = title.repeat(16000);
   assert.throws(() => encodeShareState(doc), /too large/);
+});
+
+test('FlexLayout and DiffView codegen produce valid C++, PySide6, and Designer .ui output', () => {
+  const doc = cloneDoc(STUDIO_TEMPLATES.blank.document);
+  const flex = createNode('FlexLayout', doc);
+  Object.assign(flex.props, {
+    direction: 'RowReverse',
+    wrap: 'Wrap',
+    justifyContent: 'SpaceBetween',
+    alignItems: 'Center',
+    rowGap: 12,
+    columnGap: 16,
+  });
+  flex.id = 'flex_1';
+  const diff = createNode('DiffView', doc);
+  Object.assign(diff.props, {
+    originalTitle: 'Before',
+    modifiedTitle: 'After',
+    viewMode: 'Unified',
+    wordDiffEnabled: true,
+    originalText: 'old line',
+    modifiedText: 'new line',
+  });
+  diff.id = 'diff_1';
+  flex.children.push(diff);
+  doc.root.children.push(flex);
+
+  assert.equal(canAcceptChild(flex, 1), true);
+  assert.equal(canAcceptChild(diff, 1), false);
+
+  const cpp = generateCpp(doc);
+  assert.match(cpp, /new FlexLayout/);
+  assert.match(cpp, /new DiffView/);
+  assert.match(cpp, /setJustifyContent\(FlexLayout::JustifyContent::SpaceBetween\)/);
+  assert.match(cpp, /setViewMode\(DiffView::ViewMode::Unified\)/);
+
+  const py = generatePython(doc);
+  assert.match(py, /FlexLayout\(flex_1\)/);
+  assert.match(py, /DiffView\(flex_1\)/);
+  assert.match(py, /JustifyContent\.SpaceBetween/);
+  assert.match(py, /DiffView\.ViewMode\.Unified/);
+
+  const ui = generateDesignerUi(doc);
+  assert.match(ui, /<widget class="FluentDiffView"/);
+  assert.match(ui, /<widget class="FluentFlexLayout" name="flex_1">/);
+  assert.match(ui, /<addpagemethod>addFormWidget<\/addpagemethod>/);
+  assert.match(ui, /<string notr="true">RowReverse<\/string>/);
 });
 
 test('studio-ai catalog summary, JSON extraction, and sanitizer repair imperfect LLM output', () => {

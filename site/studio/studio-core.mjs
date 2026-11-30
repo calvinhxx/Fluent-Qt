@@ -153,6 +153,19 @@ export const STUDIO_CATALOG = {
       { key: 'minHeight', kind: 'number', min: 150, max: 420, label: { zh: '最小高度', en: 'Min Height' } },
     ],
     { container: true }),
+  FlexLayout: def('FlexLayout', 'layout', '弹性布局', 'FlexLayout', '<FluentQt/Layout.h>', 'fluent::layout::FlexLayout', 'fluentqt.layout', 'FlexLayout',
+    { direction: 'Row', wrap: 'Wrap', justifyContent: 'FlexStart', alignItems: 'Stretch', rowGap: 8, columnGap: 8, padding: 12, minHeight: 140 },
+    [
+      { key: 'direction', kind: 'select', options: ['Row', 'RowReverse', 'Column', 'ColumnReverse'], label: { zh: '主轴方向', en: 'Direction' } },
+      { key: 'wrap', kind: 'select', options: ['NoWrap', 'Wrap', 'WrapReverse'], label: { zh: '自动换行', en: 'Wrap' } },
+      { key: 'justifyContent', kind: 'select', options: ['FlexStart', 'FlexEnd', 'Center', 'SpaceBetween', 'SpaceAround', 'SpaceEvenly'], label: { zh: '主轴对齐', en: 'Justify Content' } },
+      { key: 'alignItems', kind: 'select', options: ['Stretch', 'FlexStart', 'FlexEnd', 'Center'], label: { zh: '交叉轴对齐', en: 'Align Items' } },
+      { key: 'rowGap', kind: 'number', min: 0, max: 48, label: { zh: '行间距', en: 'Row Gap' } },
+      { key: 'columnGap', kind: 'number', min: 0, max: 48, label: { zh: '列间距', en: 'Column Gap' } },
+      { key: 'padding', kind: 'number', min: 0, max: 48, label: { zh: '内边距', en: 'Padding' } },
+      { key: 'minHeight', kind: 'number', min: 80, max: 640, label: { zh: '最小高度', en: 'Min Height' } },
+    ],
+    { container: true }),
 
   // === Basic input (19) ===
   Button: def('Button', 'basic-input', '按钮', 'Button', '<FluentQt/BasicInput.h>', 'fluent::basicinput::Button', 'fluentqt.basicinput', 'Button',
@@ -360,6 +373,18 @@ export const STUDIO_CATALOG = {
       { key: 'language', kind: 'select', options: ['cpp', 'python', 'qml'], label: { zh: '语言', en: 'Language' } },
       { key: 'code', kind: 'textarea', label: { zh: '代码内容', en: 'Code' } },
       { key: 'expanded', kind: 'boolean', label: { zh: '默认展开', en: 'Expanded' } },
+    ]),
+  DiffView: def('DiffView', 'text-fields', '差异对比视图', 'DiffView', '<FluentQt/TextFields.h>', 'fluent::textfields::DiffView', 'fluentqt.textfields', 'DiffView',
+    { originalTitle: 'Original', modifiedTitle: 'Modified', language: 'cpp', viewMode: 'SideBySide', wordDiffEnabled: true, originalText: 'int timeout = 30;\nbool retry = false;', modifiedText: 'int timeout = 120;\nbool retry = true;\nlogReady();', minHeight: 200 },
+    [
+      { key: 'originalTitle', kind: 'text', label: { zh: '左侧标题', en: 'Original Title' } },
+      { key: 'modifiedTitle', kind: 'text', label: { zh: '右侧标题', en: 'Modified Title' } },
+      { key: 'language', kind: 'select', options: ['cpp', 'python', 'qml', 'plain'], label: { zh: '语言', en: 'Language' } },
+      { key: 'viewMode', kind: 'select', options: ['SideBySide', 'Unified'], label: { zh: '对比视图', en: 'View Mode' } },
+      { key: 'wordDiffEnabled', kind: 'boolean', label: { zh: '词级高亮', en: 'Word Diff' } },
+      { key: 'originalText', kind: 'textarea', label: { zh: '原始文本', en: 'Original Text' } },
+      { key: 'modifiedText', kind: 'textarea', label: { zh: '修改文本', en: 'Modified Text' } },
+      { key: 'minHeight', kind: 'number', min: 140, max: 640, label: { zh: '最小高度', en: 'Min Height' } },
     ]),
 
   // === Date & time (5) ===
@@ -1653,6 +1678,8 @@ function documentForExport(doc) {
   requireValidDocument(doc);
   const ids = collectIds(doc.root);
   function visit(node) {
+    if (node.type === 'DiffView')
+      return { ...node, props: { ...STUDIO_CATALOG.DiffView.defaultProps, ...node.props } };
     if (!node.children?.length) return node;
     const children = node.children.map(child => {
       const content = visit(child);
@@ -1928,6 +1955,27 @@ export function generateCpp(doc, extraSchemas = {}) {
         }
         lines.push(`${layVar}->addAnchoredWidget(${cv}, ${aVar});`);
       });
+      return v;
+    }
+
+    if (node.type === 'FlexLayout') {
+      const layVar = `${v}Layout`;
+      const pad = p.padding ?? 12;
+      lines.push(`auto* ${v} = new QWidget(${parentArg});`);
+      if (p.minHeight !== undefined) lines.push(`${v}->setMinimumHeight(${p.minHeight});`);
+      lines.push(`auto* ${layVar} = new FlexLayout(${v});`);
+      lines.push(`${layVar}->setContentsMargins(${pad}, ${pad}, ${pad}, ${pad});`);
+      lines.push(`${layVar}->setDirection(FlexLayout::Direction::${p.direction || 'Row'});`);
+      lines.push(`${layVar}->setWrap(FlexLayout::Wrap::${p.wrap || 'Wrap'});`);
+      lines.push(`${layVar}->setJustifyContent(FlexLayout::JustifyContent::${p.justifyContent || 'FlexStart'});`);
+      lines.push(`${layVar}->setAlignItems(FlexLayout::AlignItems::${p.alignItems || 'Stretch'});`);
+      lines.push(`${layVar}->setRowGap(${p.rowGap ?? 8});`);
+      lines.push(`${layVar}->setColumnGap(${p.columnGap ?? 8});`);
+      for (const child of node.children || []) {
+        const cv = safeIdent(child.id, usedVars);
+        scanAndEmit(child, cv, { parentArg: v });
+        lines.push(`${layVar}->addWidget(${cv});`);
+      }
       return v;
     }
 
@@ -2344,6 +2392,25 @@ export function generateCpp(doc, extraSchemas = {}) {
         emitted.add('headerText');
         emitted.add('language');
         break;
+      case 'DiffView':
+        lines.push(`auto* ${v} = new DiffView(${parentArg});`);
+        lines.push(`${v}->setOriginalTitle(${cppStr(p.originalTitle ?? 'Original')});`);
+        lines.push(`${v}->setModifiedTitle(${cppStr(p.modifiedTitle ?? 'Modified')});`);
+        if (p.language) lines.push(`${v}->setLanguage(${cppStr(p.language)});`);
+        if (p.viewMode) lines.push(`${v}->setViewMode(DiffView::ViewMode::${p.viewMode});`);
+        if (typeof p.wordDiffEnabled === 'boolean') lines.push(`${v}->setWordDiffEnabled(${p.wordDiffEnabled});`);
+        lines.push(`${v}->setOriginalText(${cppStr(p.originalText ?? '')});`);
+        lines.push(`${v}->setModifiedText(${cppStr(p.modifiedText ?? '')});`);
+        if (p.minHeight !== undefined) lines.push(`${v}->setMinimumHeight(${p.minHeight});`);
+        emitted.add('originalTitle');
+        emitted.add('modifiedTitle');
+        emitted.add('language');
+        emitted.add('viewMode');
+        emitted.add('wordDiffEnabled');
+        emitted.add('originalText');
+        emitted.add('modifiedText');
+        emitted.add('minHeight');
+        break;
       case 'InfoBar':
         lines.push(`auto* ${v} = new InfoBar(${parentArg});`);
         lines.push(`${v}->setTitle(${cppStr(p.title ?? 'Status')});`);
@@ -2574,7 +2641,7 @@ export function generatePython(doc, extraSchemas = {}) {
     } else if (prefix.startsWith('fluentqt.')) {
       const parts = prefix.split('.');
       if (parts.length >= 3) {
-        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'SelectionMode'].includes(parts[1])) {
+        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'FlexLayout', 'SelectionMode'].includes(parts[1])) {
           needFluent('fluentqt', parts[1]);
         } else {
           needFluent(`${parts[0]}.${parts[1]}`, parts[2]);
@@ -2735,6 +2802,27 @@ export function generatePython(doc, extraSchemas = {}) {
         else if (pos === 'RightDock') specExpr = `right=(${v}, ${-m + ox}), top=(${v}, ${m}), bottom=(${v}, ${-m})`;
         lines.push(`${layVar}.addWidget(${cv}, anchors(${specExpr}))`);
       });
+      return v;
+    }
+
+    if (node.type === 'FlexLayout') {
+      const layVar = `${v}_layout`;
+      const pad = p.padding ?? 12;
+      lines.push(`${v} = QWidget(${parentArg})`);
+      if (p.minHeight !== undefined) lines.push(`${v}.setMinimumHeight(${p.minHeight})`);
+      lines.push(`${layVar} = FlexLayout(${v})`);
+      lines.push(`${layVar}.setContentsMargins(${pad}, ${pad}, ${pad}, ${pad})`);
+      lines.push(`${layVar}.setDirection(FlexLayout.Direction.${p.direction || 'Row'})`);
+      lines.push(`${layVar}.setWrap(FlexLayout.Wrap.${p.wrap || 'Wrap'})`);
+      lines.push(`${layVar}.setJustifyContent(FlexLayout.JustifyContent.${p.justifyContent || 'FlexStart'})`);
+      lines.push(`${layVar}.setAlignItems(FlexLayout.AlignItems.${p.alignItems || 'Stretch'})`);
+      lines.push(`${layVar}.setRowGap(${p.rowGap ?? 8})`);
+      lines.push(`${layVar}.setColumnGap(${p.columnGap ?? 8})`);
+      for (const child of node.children || []) {
+        const cv = safeIdent(child.id, usedVars);
+        emitNode(child, cv, v);
+        lines.push(`${layVar}.addWidget(${cv})`);
+      }
       return v;
     }
 
@@ -3079,6 +3167,19 @@ export function generatePython(doc, extraSchemas = {}) {
         }
         break;
       }
+      case 'DiffView': {
+        lines.push(`${v} = DiffView(${parentArg})`);
+        lines.push(`${v}.setOriginalTitle(${pyStr(p.originalTitle ?? 'Original')})`);
+        lines.push(`${v}.setModifiedTitle(${pyStr(p.modifiedTitle ?? 'Modified')})`);
+        if (p.language) lines.push(`${v}.setLanguage(${pyStr(p.language)})`);
+        if (p.viewMode) lines.push(`${v}.setViewMode(DiffView.ViewMode.${p.viewMode})`);
+        if (typeof p.wordDiffEnabled === 'boolean') lines.push(`${v}.setWordDiffEnabled(${p.wordDiffEnabled ? 'True' : 'False'})`);
+        lines.push(`${v}.setOriginalText(${pyStr(p.originalText ?? '')})`);
+        lines.push(`${v}.setModifiedText(${pyStr(p.modifiedText ?? '')})`);
+        if (p.minHeight !== undefined) lines.push(`${v}.setMinimumHeight(${p.minHeight})`);
+        ['originalTitle', 'modifiedTitle', 'language', 'viewMode', 'wordDiffEnabled', 'originalText', 'modifiedText', 'minHeight'].forEach((k) => pyEmitted.add(k));
+        break;
+      }
       case 'InfoBadge':
       case 'CodeBlock':
       case 'TextEdit': {
@@ -3240,7 +3341,7 @@ export function generateDesignerUi(doc) {
 
   const layoutTypes = ['VBox', 'HBox', 'Grid', 'AnchorBox'];
   const hostForms = ['Window', 'Dialog', 'ContentDialog', 'SpatialItem'];
-  const pageMethods = {Accordion: 'addFormSection', Field: 'setFormPage', Expander: 'setFormPage', ScrollView: 'setFormPage'};
+  const pageMethods = {FlexLayout: 'addFormWidget', Accordion: 'addFormSection', Field: 'setFormPage', Expander: 'setFormPage', ScrollView: 'setFormPage'};
   const aliases = {minHeight: 'minimumHeight', typography: 'fluentTypography', colorRole: 'textColorRole'};
 
   function property(name, value, indent) {
@@ -3346,7 +3447,15 @@ export function generateDesignerUi(doc) {
     if (['ListView','Stepper','Breadcrumb','Pivot','SelectorBar'].includes(node.type) && p.items) {
       property('formItems', p.items, indent);
     }
+    if (node.type === 'FlexLayout') {
+      const options = { ...STUDIO_CATALOG.FlexLayout.defaultProps, ...p };
+      for (const key of ['direction', 'wrap', 'justifyContent', 'alignItems']) {
+        lines.push(`${indent}<property name="${key}" stdset="0"><string notr="true">${xmlEscape(options[key])}</string></property>`);
+      }
+      for (const key of ['rowGap', 'columnGap', 'padding']) property(key, options[key], indent);
+    }
     for (const [key, value] of Object.entries(p)) {
+      if (node.type === 'FlexLayout' && key !== 'minHeight') continue;
       if (['seriesName', 'values', 'items', 'headers', 'modelData'].includes(key)) continue;
       if (key.startsWith('anchor') || ['padding','align','spacing','columns'].includes(key)) continue;
       if (isLayout && key !== 'minHeight') continue;
@@ -3386,7 +3495,7 @@ export function generateDesignerUi(doc) {
     if (isLayout || node.type === 'Card' || isHost) {
       emitLayout(node, indent + ' ', margins);
     } else if (pageMethod && node.children?.length) {
-      if (node.type === 'Accordion') node.children.forEach(child => emitWidget(child, indent + ' '));
+      if (node.type === 'Accordion' || node.type === 'FlexLayout') node.children.forEach(child => emitWidget(child, indent + ' '));
       else if (node.type === 'Field' || node[implicitSection]) emitWidget(node.children[0], indent + ' ');
       else if (node.type === 'Expander') emitWidget({ id: node.id + '_body', type: 'VBox', props: { spacing: 10 }, children: node.children }, indent + ' ', [16, 12, 16, 14]);
       else emitWidget({id: node.id + '_body', type: 'VBox', props: {padding: 0}, children: node.children}, indent + ' ');
