@@ -23,8 +23,8 @@
     "docs/ai/generated/fluentqt-ai-catalog.json"
   ],
   "summary": {
-    "components": 99,
-    "public_headers": 180,
+    "components": 100,
+    "public_headers": 181,
     "categories": 16
   },
   "categories": [
@@ -56,7 +56,7 @@
     {
       "id": "layout",
       "title": "Layout",
-      "component_count": 8
+      "component_count": 9
     },
     {
       "id": "particles",
@@ -3705,6 +3705,67 @@
           },
           "dark": {
             "url": "../assets/component-previews/list-detail-view/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "flex-layout",
+      "title": "FlexLayout",
+      "category_id": "layout",
+      "description": "CSS Flexbox-style QLayout that arranges child widgets along a horizontal or vertical main axis with line wrapping, spacing gaps, justification modes, and per-item flexGrow weights.",
+      "capabilities": [
+        "layout-surfaces"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/Layout.h>",
+        "installed_declaration_header": "<FluentQt/components/layout/FlexLayout.h>",
+        "qualified_type": "fluent::layout::FlexLayout",
+        "target": "FluentQt::FluentQt",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/layout/FlexLayout.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.layout",
+        "type": "FlexLayout",
+        "import_statement": "from fluentqt.layout import FlexLayout"
+      },
+      "gallery": {
+        "route_id": "flex-layout",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=flex-layout",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/LayoutSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_flex_layout",
+          "ctest_label": "test_flex_layout",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/layout/TestFlexLayout.cpp"
+        }
+      ],
+      "sample_count": 1,
+      "documentation": {
+        "name": {
+          "en": "FlexLayout",
+          "zh": "弹性布局"
+        },
+        "description": {
+          "en": "CSS Flexbox-inspired QLayout managing wrapping, gaps, item order, and flexGrow/flexShrink distribution.",
+          "zh": "受 CSS Flexbox 启发的 QLayout 布局管理器，支持主轴/交叉轴对齐、自动换行及按项弹性伸缩。"
+        },
+        "urls": {
+          "en": "flex-layout/",
+          "zh": "../zh-CN/api/flex-layout/"
+        },
+        "preview": {
+          "alt": {
+            "en": "FlexLayout: Responsive wrapping, justification, and flexGrow",
+            "zh": "弹性布局的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/flex-layout/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/flex-layout/basic-dark.png"
           }
         }
       }
@@ -7398,6 +7459,22 @@
         "ValidationState"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/layout/Field.h"
+    },
+    {
+      "include": "<FluentQt/components/layout/FlexLayout.h>",
+      "source": "src/components/layout/FlexLayout.h",
+      "summary": "Per-item flex sizing, ordering, and cross-axis override options for FlexLayout.",
+      "declarations": [
+        "FlexItemOptions",
+        "FlexLayout",
+        "Entry",
+        "Direction",
+        "Wrap",
+        "JustifyContent",
+        "AlignItems",
+        "AlignContent"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/layout/FlexLayout.h"
     },
     {
       "include": "<FluentQt/components/layout/PropertyPanel.h>",

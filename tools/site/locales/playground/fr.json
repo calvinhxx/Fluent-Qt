@@ -923,6 +923,11 @@
 "509c517e":"Zoom",
 "cc35270e":"Facteur de zoom",
 "f9ee1ead":"Indicateur de zoom",
-"6e4edd4e":"Mode de zoom"
+"6e4edd4e":"Mode de zoom",
+"70bfd7fb":"Retour à la ligne",
+"8e5d10a3":"Passe les éléments sur de nouvelles rangées flex lorsque leur taille combinée dépasse la largeur du conteneur.",
+"9c8a9579":"Direction",
+"de13669a":"QLayout inspiré de CSS Flexbox gérant le passage à la ligne, les espacements, l'ordre des éléments et la répartition flexGrow.",
+"ee02c355":"Alignement principal"
 }
 }

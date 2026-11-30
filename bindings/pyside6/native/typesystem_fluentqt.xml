@@ -1045,6 +1045,103 @@ if (!paletteGuard) {
                 <!-- Theme refresh is driven by FluentQt's registry. -->
                 <modify-function signature="onThemeUpdated()" remove="all"/>
             </object-type>
+            <value-type name="FlexItemOptions"/>
+            <object-type name="FlexLayout">
+                <enum-type name="Direction"/>
+                <enum-type name="Wrap"/>
+                <enum-type name="JustifyContent"/>
+                <enum-type name="AlignItems"/>
+                <enum-type name="AlignContent"/>
+                <inject-code class="native" position="beginning"><![CDATA[
+// PySide's QLayout typesystem injects addLayoutOwnership() calls into overrides
+// and inherited helpers of addItem(), addWidget(), and itemAt(), without
+// exporting qlayout-help-functions into subclass modules. Provide an equivalent
+// local bridge matching PySide's ownership transfer semantics.
+static inline QByteArray retrieveFlexLayoutObjectName(PyObject *obj)
+{
+    Shiboken::AutoDecRef objName(PyObject_Str(obj));
+    return Shiboken::String::toCString(objName);
+}
+
+static inline void addLayoutOwnership(QLayout *layout, QLayoutItem *item);
+
+static inline void addLayoutOwnership(QLayout *layout, QWidget *widget)
+{
+    if (layout == nullptr || widget == nullptr) {
+        PyErr_SetString(PyExc_RuntimeError, "Invalid parameter None passed to addLayoutOwnership().");
+        return;
+    }
+    QWidget *lw = layout->parentWidget();
+    QWidget *pw = widget->parentWidget();
+    Shiboken::AutoDecRef pyChild(%CONVERTTOPYTHON[QWidget *](widget));
+    if (pw && lw && pw != lw)
+        Shiboken::Object::setParent(nullptr, pyChild);
+    if (!lw && !pw) {
+        Shiboken::AutoDecRef pyParent(%CONVERTTOPYTHON[QLayout *](layout));
+        Shiboken::Object::keepReference(
+            reinterpret_cast<SbkObject *>(pyParent.object()),
+            retrieveFlexLayoutObjectName(pyParent).constData(),
+            pyChild,
+            true);
+    } else {
+        if (!lw)
+            lw = pw;
+        Shiboken::AutoDecRef pyParent(%CONVERTTOPYTHON[QWidget *](lw));
+        Shiboken::Object::setParent(pyParent, pyChild);
+    }
+}
+
+static inline void addLayoutOwnership(QLayout *layout, QLayout *other)
+{
+    if (layout == nullptr || other == nullptr) {
+        PyErr_SetString(PyExc_RuntimeError, "Invalid parameter None passed to addLayoutOwnership().");
+        return;
+    }
+    QWidget *parent = layout->parentWidget();
+    if (!parent) {
+        Shiboken::AutoDecRef pyParent(%CONVERTTOPYTHON[QLayout *](layout));
+        Shiboken::AutoDecRef pyChild(%CONVERTTOPYTHON[QLayout *](other));
+        Shiboken::Object::keepReference(
+            reinterpret_cast<SbkObject *>(pyParent.object()),
+            retrieveFlexLayoutObjectName(pyParent).constData(),
+            pyChild,
+            true);
+        return;
+    }
+    for (int i = 0, i_max = other->count(); i < i_max; ++i) {
+        QLayoutItem *item = other->itemAt(i);
+        if (PyErr_Occurred() || !item)
+            return;
+        addLayoutOwnership(layout, item);
+    }
+    Shiboken::AutoDecRef pyParent(%CONVERTTOPYTHON[QLayout *](layout));
+    Shiboken::AutoDecRef pyChild(%CONVERTTOPYTHON[QLayout *](other));
+    Shiboken::Object::setParent(pyParent, pyChild);
+}
+
+static inline void addLayoutOwnership(QLayout *layout, QLayoutItem *item)
+{
+    if (layout == nullptr || item == nullptr) {
+        PyErr_SetString(PyExc_RuntimeError, "Invalid parameter None passed to addLayoutOwnership().");
+        return;
+    }
+    if (QWidget *w = item->widget()) {
+        addLayoutOwnership(layout, w);
+    } else if (QLayout *l = item->layout()) {
+        addLayoutOwnership(layout, l);
+    }
+    Shiboken::AutoDecRef pyParent(%CONVERTTOPYTHON[QLayout *](layout));
+    Shiboken::AutoDecRef pyChild(%CONVERTTOPYTHON[QLayoutItem *](item));
+    Shiboken::Object::setParent(pyParent, pyChild);
+}
+                ]]></inject-code>
+                <modify-function signature="addWidget(QWidget*,const fluent::layout::FlexItemOptions&amp;)">
+                    <modify-argument index="1">
+                        <parent index="this" action="add"/>
+                        <no-null-pointer/>
+                    </modify-argument>
+                </modify-function>
+            </object-type>
         </namespace-type>
 
         <namespace-type name="menus_toolbars" visible="no">

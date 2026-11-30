@@ -97,5 +97,6 @@
 "text-edit":{"name":"複数行テキスト入力","description":"長文入力に対応した複数行テキスト入力コントロールです。","example":"表示行数に応じた自動高さ調整","usage":"既定で高さの自動調整が有効になっており、setMinVisibleLines() と setMaxVisibleLines() で推奨行数の範囲を指定し、超過分はスクロール表示されます。"},
 "title-bar":{"name":"タイトルバー","description":"ドラッグ領域とテーマ対応のウィンドウ外枠を備えたカスタムタイトルバーです。","example":"システム領域への配慮","usage":"setSystemReservedLeadingWidth() や setSystemReservedTrailingWidth() で macOS 先頭または Windows 末尾のシステムボタン領域を確保しつつ、setContentWidget() で TitleBar 内にカスタムコンテンツを配置できます。"},
 "window":{"name":"ウィンドウ","description":"カスタムウィンドウ装飾とテーマ対応を備えた Fluent トップレベルウィンドウです。","example":"ウィンドウコンテンツの設定","usage":"setContentWidget() でウィンドウ内容を設定し、setBackdropEffect() で Mica や Acrylic などの背景効果を要求し、backdropState() でプラットフォーム上で有効な背景状態を取得できます。"},
-"font-icon":{"name":"フォントアイコン","description":"同梱の Fluent アイコンまたはアプリケーションが提供するフォントファミリのグリフを表示するテーマ対応ウィジェットです。","example":"オプティカルサイズ","usage":"FontIcon は指定されたアイコンサイズに最適な同梱グリフバリアントを自動選択します。setFontFamily() でカスタムアイコンフォントに切り替えられ、空文字列を渡すと既定に戻ります。"}
+"font-icon":{"name":"フォントアイコン","description":"同梱の Fluent アイコンまたはアプリケーションが提供するフォントファミリのグリフを表示するテーマ対応ウィジェットです。","example":"オプティカルサイズ","usage":"FontIcon は指定されたアイコンサイズに最適な同梱グリフバリアントを自動選択します。setFontFamily() でカスタムアイコンフォントに切り替えられ、空文字列を渡すと既定に戻ります。"},
+"flex-layout":{"name":"フレックスレイアウト","description":"CSS Flexbox に着想を得た QLayout マネージャーで、主軸・交差軸の配置、折り返し、flexGrow 配分を行います。","example":"折り返しと伸縮配分","usage":"親ウィジェットに設定し、wrap・justifyContent・gap や項目ごとの ItemOptions を構成します。"}
 }

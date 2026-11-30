@@ -11720,6 +11720,24 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertEqual(edit.property("cursorRect"), edit.cursorRect())
         delete_qobject(edit)
 
+    def test_flex_layout_contract(self):
+        host = QWidget()
+        host.resize(300, 120)
+        flex = fluentqt.FlexLayout(host)
+        flex.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+        flex.setJustifyContent(fluentqt.FlexLayout.JustifyContent.SpaceBetween)
+        flex.setGap(8)
+        opts = fluentqt.FlexItemOptions()
+        opts.flexGrow = 1.0
+        b1 = fluentqt.Button("Primary", host)
+        b2 = fluentqt.Button("Secondary", host)
+        flex.addWidget(b1, opts)
+        flex.addWidget(b2)
+        flex.setGeometry(host.rect())
+        self.assertGreater(b1.width(), b2.width())
+
+        delete_qobject(host)
+
     def test_batch1_image_viewer_drawer_and_grid_extensions(self):
         from PySide6.QtGui import QImage, QStandardItemModel, QStandardItem
 

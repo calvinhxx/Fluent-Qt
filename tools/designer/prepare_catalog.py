@@ -13,6 +13,7 @@ CATALOG = ROOT / "docs/ai/generated/fluentqt-ai-catalog.json"
 
 # A form body can be laid out freely before the application gives it to its owner.
 FORM_TEMPLATES = {"Window", "Dialog", "ContentDialog", "SpatialItem"}
+# Non-widget layout managers cannot be instantiated as QDesignerCustomWidgetInterface widgets.
 OVERLAYS = {
     "Popup": "Open popup", "Flyout": "Open flyout", "TeachingTip": "Show teaching tip",
     "CoachMark": "Show coach mark", "DrawerView": "Open drawer", "SplashScreen": "Show splash screen",
@@ -76,7 +77,7 @@ def palette(gallery):
             record["property"], record["value"] = DEFAULT_STRINGS[name]
         if name in {"HyperlinkButton", "SplitButton", "ToggleSplitButton"}:
             record["textConstructor"] = True
-        if name in {"Card", "Field", "Expander", "ScrollView", "Accordion"}:
+        if name in {"Card", "Field", "Expander", "ScrollView", "Accordion", "FlexLayout"}:
             record["container"] = True
         records.append((record, ROOT / item["gallery"]["control_image"]))
     return records

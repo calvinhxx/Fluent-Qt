@@ -10,7 +10,7 @@
 
 [FluentQt](https://github.com/calvinhxx/Fluent-Qt) is an MIT-licensed Qt Widgets
 library for PySide6. Shiboken6 exposes its C++17 implementation to Python.
-The Gallery presents 99 entries covering inputs, navigation, charts, dialogs
+The Gallery includes examples covering inputs, navigation, charts, dialogs
 and components from the optional Particles, Spatial and QmlBridge modules.
 
 ## Install

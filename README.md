@@ -47,8 +47,8 @@
 Fluent-Qt (FluentQt) brings Fluent UI to Qt Widgets across C++17, PySide6, and WebAssembly from one native codebase:
 
 - **MIT-licensed for commercial and open-source apps** — the C++17 library, PySide6 bindings, Qt Designer plugin, and application starters all use the MIT license.
-- **One native C++17 implementation** — 99 Gallery entries including `DataGrid`, [charts](docs/architecture/charts.md), navigation, overlays, dialogs, and windows run the same C++17 widgets in C++ (`Qt 5.15+` / `6.2+`), `PySide6`, and `WebAssembly`, rather than stylesheet-only skins.
-- **Visual design and shared `.ui` forms** — arrange controls in browser **Page Studio** (exporting C++, PySide6, or `.ui`) or design directly in **Qt Creator** and `pyside6-designer` (95 Widget Box entries and 4 form templates).
+- **One native C++17 implementation** — Gallery entries including `DataGrid`, [charts](docs/architecture/charts.md), navigation, overlays, dialogs, and windows run the same C++17 widgets in C++ (`Qt 5.15+` / `6.2+`), `PySide6`, and `WebAssembly`, rather than stylesheet-only skins.
+- **Visual design and shared `.ui` forms** — arrange controls in browser **Page Studio** (exporting C++, PySide6, or `.ui`) or design directly in **Qt Creator** and `pyside6-designer`.
 - **Application starters and AI GUI skill** — scaffold layered `monitor`, `workbench`, and `existing-qt` apps via `python3 tools/onboarding/fluentqt`, or build interfaces with [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md).
 - **Opt-in extension modules** — core apps depend only on `Qt Widgets`; enable CPU particle backgrounds ([Particles](docs/architecture/particles.md)), 3D perspective views ([Spatial](docs/architecture/spatial-view.md)), or embedded QML pages ([QmlBridge](docs/architecture/qml-bridge.md)) only when needed.
 
@@ -76,7 +76,7 @@ Use Gallery to browse controls, try interactions, and read C++ and Python exampl
 
 ### Component docs & Property preview
 
-The [online documentation](https://calvinhxx.github.io/Fluent-Qt/api/) includes setup guides, 99 component APIs, and [release notes](https://calvinhxx.github.io/Fluent-Qt/api/releases/). Open **Property preview** on any component page to adjust live Qt properties and copy the generated C++ or PySide6 code:
+The [online documentation](https://calvinhxx.github.io/Fluent-Qt/api/) includes setup guides, component API references, and [release notes](https://calvinhxx.github.io/Fluent-Qt/api/releases/). Open **Property preview** on any component page to adjust live Qt properties and copy the generated C++ or PySide6 code:
 
 <p>
   <a href="https://calvinhxx.github.io/Fluent-Qt/api/checkbox/?playground=1">
@@ -101,7 +101,7 @@ python -m fluentqt_gallery
 
 ### Qt Designer
 
-With all modules installed, Qt Creator and `pyside6-designer` share 95 Widget Box entries and four New Form templates. The core build includes 92 entries and three templates. [Designer setup](tools/designer/README.md).
+Qt Creator and `pyside6-designer` share the same Widget Box entries and form templates. Available controls depend on the installed modules. [Designer setup](tools/designer/README.md).
 
 <p>
   <a href="tools/designer/README.md">

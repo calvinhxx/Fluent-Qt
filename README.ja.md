@@ -47,8 +47,8 @@
 Fluent-Qt（FluentQt）は、単一のネイティブ C++17 コードベースから C++、PySide6、WebAssembly に Fluent UI を提供するライブラリです：
 
 - **商用・OSS ともに安心の MIT ライセンス** — C++17 ライブラリ、PySide6 バインディング、Qt Designer プラグイン、スターターテンプレートすべてに MIT ライセンスを適用しています。
-- **C++ / Python / WASM で共通のネイティブ C++17 実装** — QSS のみのテーマではなく、Gallery に収録された `DataGrid`、[チャート](docs/architecture/charts.md)、ナビゲーション、オーバーレイ、ダイアログ、ウィンドウなど 99 項目が `Qt 5.15+`/`6.2+`、`PySide6`、`WebAssembly` で同一の C++17 ウィジェットとして動作します。
-- **Page Studio と Qt Designer のビジュアル設計** — ブラウザ上の **Page Studio** から C++・PySide6・`.ui` へ書き出せるほか、**Qt Creator** や `pyside6-designer` で 95 個のウィジェットと 4 種類のフォームテンプレートを利用できます。
+- **C++ / Python / WASM で共通のネイティブ C++17 実装** — QSS のみのテーマではなく、Gallery に収録された `DataGrid`、[チャート](docs/architecture/charts.md)、ナビゲーション、オーバーレイ、ダイアログ、ウィンドウなどが `Qt 5.15+`/`6.2+`、`PySide6`、`WebAssembly` で同一の C++17 ウィジェットとして動作します。
+- **Page Studio と Qt Designer のビジュアル設計** — ブラウザ上の **Page Studio** から C++・PySide6・`.ui` へ書き出せるほか、**Qt Creator** や `pyside6-designer` で ウィジェットとフォームテンプレートを利用できます。
 - **アプリスターター CLI と AI GUI スキル** — `python3 tools/onboarding/fluentqt` でレイヤー設計済みの `monitor`・`workbench`・`existing-qt` プロジェクトを生成でき、[`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) スキルによる AI UI 構築にも対応しています。
 - **必要な拡張機能だけを有効化** — 通常の 2D アプリは `Qt Widgets` のみに依存し、CPU パーティクル背景（[Particles](docs/architecture/particles.md)）、3D パース表示（[Spatial](docs/architecture/spatial-view.md)）、QML 埋め込み（[QmlBridge](docs/architecture/qml-bridge.md)）は必要なときだけリンクできます。
 
@@ -101,7 +101,7 @@ python -m fluentqt_gallery
 
 ### Qt Designer
 
-全モジュールを導入すると、Qt Creator と `pyside6-designer` のウィジェットボックスに 95 項目が表示されます。フォームの新規作成時には 4 種類のテンプレートを選べます。コアのみの場合は 92 項目と 3 種類です。[Designer の設定](tools/designer/README.md)。
+Qt Creator と `pyside6-designer` は同じウィジェットとフォームテンプレートを使用します。利用できる項目はインストール済みのモジュールによって異なります。[Designer の設定](tools/designer/README.md)。
 
 <p>
   <a href="tools/designer/README.md">

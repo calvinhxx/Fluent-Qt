@@ -86,7 +86,8 @@ const QVector<GalleryComponentCategory>& galleryComponentCatalog()
                 {QStringLiteral("field"), QStringLiteral("Field"), Typography::Icons::Edit},
                 {QStringLiteral("data-grid-tool-bar"), QStringLiteral("DataGridToolBar"), Typography::Icons::Grid},
                 {QStringLiteral("property-panel"), QStringLiteral("PropertyPanel"), Typography::Icons::Settings},
-                {QStringLiteral("list-detail-view"), QStringLiteral("ListDetailView"), Typography::Icons::AllApps}}},
+                {QStringLiteral("list-detail-view"), QStringLiteral("ListDetailView"), Typography::Icons::AllApps},
+                {QStringLiteral("flex-layout"), QStringLiteral("FlexLayout"), Typography::Icons::Grid}}},
 #ifdef FLUENT_QT_HAS_PARTICLES
         {QStringLiteral("particles"), QStringLiteral("Particles"), QStringLiteral("particles"),
             Typography::Icons::Refresh,

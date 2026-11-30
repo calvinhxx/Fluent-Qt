@@ -923,6 +923,11 @@
 "509c517e":"Zoom",
 "cc35270e":"Factor de zoom",
 "f9ee1ead":"Indicador de zoom",
-"6e4edd4e":"Modo de zoom"
+"6e4edd4e":"Modo de zoom",
+"70bfd7fb":"Ajuste de línea",
+"8e5d10a3":"Ajusta los elementos en nuevas líneas flex cuando su tamaño combinado supera el ancho del contenedor.",
+"9c8a9579":"Dirección",
+"de13669a":"QLayout inspirado en CSS Flexbox que gestiona ajuste de línea, separaciones, orden de elementos y distribución flexGrow.",
+"ee02c355":"Justificar contenido"
 }
 }

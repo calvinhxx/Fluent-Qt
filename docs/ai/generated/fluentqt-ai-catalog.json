@@ -773,6 +773,11 @@
           "component_id": "property-panel",
           "choose_when": "A bounded set of explicit typed properties needs generated Fluent editors, groups, search, reset and form validation. Applications own values and persistence.",
           "avoid_when": "An unbounded object tree, multi-object editing or a virtualized data table is required."
+        },
+        {
+          "component_id": "flex-layout",
+          "choose_when": "Child widgets need CSS Flexbox-like wrapping, order, flexGrow/flexShrink distribution, or main/cross-axis alignment without fixed grid columns.",
+          "avoid_when": "Simple uniform lists/grids or parent-relative edge anchoring is clearer."
         }
       ]
     },
@@ -1180,7 +1185,8 @@
         "field",
         "data-grid-tool-bar",
         "property-panel",
-        "list-detail-view"
+        "list-detail-view",
+        "flex-layout"
       ],
       "cpp_header": "<FluentQt/Layout.h>",
       "python_module": "fluentqt.layout"
@@ -7041,6 +7047,91 @@
       ]
     },
     {
+      "id": "flex-layout",
+      "title": "FlexLayout",
+      "category_id": "layout",
+      "description": "CSS Flexbox-style QLayout that arranges child widgets along a horizontal or vertical main axis with line wrapping, spacing gaps, justification modes, and per-item flexGrow weights.",
+      "capabilities": [
+        "layout-surfaces"
+      ],
+      "search_terms": [
+        "across",
+        "along",
+        "arranges",
+        "axis",
+        "child",
+        "container",
+        "css",
+        "distributes",
+        "drag",
+        "flex-layout",
+        "flex-layout-basic",
+        "flexbox-style",
+        "flexgrow",
+        "flexlayout",
+        "gaps",
+        "horizontal",
+        "how",
+        "justification",
+        "layout",
+        "layout-surfaces",
+        "leftover",
+        "line",
+        "main",
+        "main-axis",
+        "modes",
+        "per-item",
+        "qlayout",
+        "reflows",
+        "responsive",
+        "rows",
+        "see",
+        "slider",
+        "space.",
+        "spacing",
+        "toggle",
+        "vertical",
+        "weights",
+        "weights.",
+        "widgets",
+        "width",
+        "wrapping"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/Layout.h>",
+        "declaration": "src/components/layout/FlexLayout.h",
+        "qualified_type": "fluent::layout::FlexLayout",
+        "cmake_target": "FluentQt::FluentQt"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.layout",
+        "type": "FlexLayout",
+        "import_statement": "from fluentqt.layout import FlexLayout"
+      },
+      "tests": [
+        {
+          "target": "test_flex_layout",
+          "source": "tests/components/layout/TestFlexLayout.cpp",
+          "ctest_label": "test_flex_layout"
+        }
+      ],
+      "gallery": {
+        "route_id": "flex-layout",
+        "sample_source": "app/view/widgets/samples/LayoutSamples.cpp",
+        "control_image": "tools/gallery/artwork/layout/FlexLayout.svg"
+      },
+      "samples": [
+        {
+          "id": "flex-layout-basic",
+          "title": "Responsive wrapping, justification, and flexGrow",
+          "description": "Drag the container width slider or toggle wrapping and flexGrow weights to see how FlexLayout reflows child widgets across rows and distributes leftover main-axis space.",
+          "cpp_snippet": "#pragma once\n\n#include <FluentQt/FluentQt.h>\n#include <QBoxLayout>\n#include <algorithm>\n\nnamespace fluent::gallery {\n\nclass FlexLayoutSample final : public QWidget {\npublic:\n    explicit FlexLayoutSample(QWidget* parent = nullptr) : QWidget(parent)\n    {\n        auto* vbox = new QVBoxLayout(this);\n        vbox->setContentsMargins(0, 0, 0, 0);\n        vbox->setSpacing(10);\n\n        auto* controls = new QWidget(this);\n        auto* ctrlRow = new QHBoxLayout(controls);\n        ctrlRow->setContentsMargins(0, 0, 0, 0);\n        ctrlRow->setSpacing(10);\n        auto* justify = new basicinput::ComboBox(controls);\n        justify->setAccessibleName(QStringLiteral(\"Justify content\"));\n        justify->addItems({QStringLiteral(\"FlexStart\"), QStringLiteral(\"Center\"), QStringLiteral(\"FlexEnd\"),\n            QStringLiteral(\"SpaceBetween\"), QStringLiteral(\"SpaceAround\")});\n        auto* wrapCheck = new basicinput::CheckBox(QStringLiteral(\"Wrap lines\"), controls);\n        wrapCheck->setChecked(true);\n        auto* growCheck = new basicinput::CheckBox(QStringLiteral(\"Grow primary (flexGrow)\"), controls);\n        growCheck->setChecked(false);\n        ctrlRow->addWidget(justify);\n        ctrlRow->addWidget(wrapCheck);\n        ctrlRow->addWidget(growCheck);\n        ctrlRow->addStretch();\n        vbox->addWidget(controls);\n\n        auto* widthBar = new QWidget(this);\n        auto* widthRow = new QHBoxLayout(widthBar);\n        widthRow->setContentsMargins(0, 0, 0, 0);\n        widthRow->setSpacing(10);\n        auto* widthLabel = new textfields::Label(QStringLiteral(\"Container width: 340 px\"), widthBar);\n        auto* widthSlider = new basicinput::Slider(Qt::Horizontal, widthBar);\n        widthSlider->setAccessibleName(QStringLiteral(\"Container width\"));\n        widthSlider->setRange(220, 560);\n        widthSlider->setValue(340);\n        widthSlider->setFixedWidth(220);\n        widthRow->addWidget(widthLabel);\n        widthRow->addWidget(widthSlider);\n        widthRow->addStretch();\n        vbox->addWidget(widthBar);\n\n        auto* surface = new layout::Card(this);\n        auto* flex = new layout::FlexLayout(surface);\n        flex->setContentsMargins(12, 12, 12, 12);\n        flex->setGap(8);\n        flex->setWrap(layout::FlexLayout::Wrap::Wrap);\n        auto* primary = new basicinput::Button(QStringLiteral(\"Primary\"), surface);\n        primary->setFluentStyle(basicinput::Button::Accent);\n        flex->addWidget(primary);\n        flex->addWidget(new basicinput::Button(QStringLiteral(\"Filters\"), surface));\n        flex->addWidget(new basicinput::Button(QStringLiteral(\"Metrics\"), surface));\n        flex->addWidget(new basicinput::Button(QStringLiteral(\"Alerts\"), surface));\n        flex->addWidget(new basicinput::Button(QStringLiteral(\"Export\"), surface));\n        flex->addWidget(new basicinput::Button(QStringLiteral(\"Settings\"), surface));\n        vbox->addWidget(surface);\n\n        const auto applyWidth = [surface, flex](int w) {\n            surface->setFixedWidth(w);\n            surface->setFixedHeight(std::max(56, flex->heightForWidth(w)));\n        };\n        applyWidth(340);\n\n        QObject::connect(justify, qOverload<int>(&basicinput::ComboBox::currentIndexChanged), flex, [flex](int idx) {\n            const layout::FlexLayout::JustifyContent modes[] = {layout::FlexLayout::JustifyContent::FlexStart,\n                layout::FlexLayout::JustifyContent::Center, layout::FlexLayout::JustifyContent::FlexEnd,\n                layout::FlexLayout::JustifyContent::SpaceBetween, layout::FlexLayout::JustifyContent::SpaceAround};\n            if (idx >= 0 && idx < 5)\n                flex->setJustifyContent(modes[idx]);\n        });\n        QObject::connect(wrapCheck, &basicinput::CheckBox::toggled, flex, [flex, widthSlider, applyWidth](bool on) {\n            flex->setWrap(on ? layout::FlexLayout::Wrap::Wrap : layout::FlexLayout::Wrap::NoWrap);\n            applyWidth(widthSlider->value());\n        });\n        QObject::connect(growCheck, &basicinput::CheckBox::toggled, flex,\n            [flex, primary, widthSlider, applyWidth](bool on) {\n                layout::FlexItemOptions opts;\n                opts.flexGrow = on ? 1.0 : 0.0;\n                flex->setItemOptions(primary, opts);\n                applyWidth(widthSlider->value());\n            });\n        QObject::connect(widthSlider, &basicinput::Slider::valueChanged, widthLabel, [widthLabel, applyWidth](int w) {\n            widthLabel->setText(QStringLiteral(\"Container width: %1 px\").arg(w));\n            applyWidth(w);\n        });\n    }\n};\n\n} // namespace fluent::gallery\n",
+          "fill_available_width": true
+        }
+      ]
+    },
+    {
       "id": "particle-backdrop",
       "title": "ParticleBackdrop",
       "category_id": "particles",
@@ -12422,6 +12513,15 @@
       "description": "Shows a list and detail side by side, or one pane at a time in a narrow space. The same content widgets stay alive across layout changes."
     },
     {
+      "id": "flex-layout",
+      "title": "FlexLayout",
+      "kind": "component",
+      "parent_id": "layout",
+      "group": "Layout",
+      "depth": 1,
+      "description": "CSS Flexbox-style QLayout that arranges child widgets along a horizontal or vertical main axis with line wrapping, spacing gaps, justification modes, and per-item flexGrow weights."
+    },
+    {
       "id": "menus-toolbars",
       "title": "Menus & toolbars",
       "kind": "category",
@@ -12811,6 +12911,7 @@
     "CornerRadius",
     "DiagnosticSession",
     "EditingCommandRouter",
+    "FlexItemOptions",
     "FluentMenuItem",
     "FluentWidget",
     "FormController",
@@ -12831,12 +12932,12 @@
     "Typography"
   ],
   "summary": {
-    "route_count": 125,
-    "component_count": 99,
-    "sample_count": 293,
+    "route_count": 126,
+    "component_count": 100,
+    "sample_count": 294,
     "integration_pattern_count": 6,
     "application_pattern_count": 17,
     "selection_guide_count": 15,
-    "guided_component_count": 99
+    "guided_component_count": 100
   }
 }

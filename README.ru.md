@@ -47,8 +47,8 @@
 Fluent-Qt (FluentQt) добавляет Fluent UI в Qt Widgets из единой нативной кодовой базы на C++17 для C++, PySide6 и WebAssembly:
 
 - **Лицензия MIT для коммерческих и открытых проектов** — библиотека на C++17, привязки PySide6, плагин Qt Designer и стартовые шаблоны распространяются по лицензии MIT.
-- **Единая нативная реализация на C++17** — Gallery включает 99 позиций (в том числе `DataGrid`, [графики](docs/architecture/charts.md), навигацию, всплывающие слои, диалоги и окна) с общими виджетами C++17 в C++ (`Qt 5.15+` / `6.2+`), `PySide6` и `WebAssembly`, а не просто таблицы стилей QSS.
-- **Визуальное проектирование и общие `.ui`-формы** — собирайте экраны в браузерном **Page Studio** (экспорт в C++, PySide6 или `.ui`) или в **Qt Creator** и `pyside6-designer` (95 элементов палитры и 4 шаблона форм).
+- **Единая нативная реализация на C++17** — Gallery включает компоненты (в том числе `DataGrid`, [графики](docs/architecture/charts.md), навигацию, всплывающие слои, диалоги и окна) с общими виджетами C++17 в C++ (`Qt 5.15+` / `6.2+`), `PySide6` и `WebAssembly`, а не просто таблицы стилей QSS.
+- **Визуальное проектирование и общие `.ui`-формы** — собирайте экраны в браузерном **Page Studio** (экспорт в C++, PySide6 или `.ui`) или в **Qt Creator** и `pyside6-designer`.
 - **Стартовые шаблоны приложений и ИИ-навык** — создавайте многослойные проекты `monitor`, `workbench` и `existing-qt` через `python3 tools/onboarding/fluentqt` или проектируйте интерфейсы с [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md).
 - **Подключаемые модули расширения** — базовым 2D-приложениям нужен только `Qt Widgets`; фоны с частицами на CPU ([Particles](docs/architecture/particles.md)), виды с 3D-перспективой ([Spatial](docs/architecture/spatial-view.md)) и встроенный QML ([QmlBridge](docs/architecture/qml-bridge.md)) подключаются по требованию.
 
@@ -101,7 +101,7 @@ python -m fluentqt_gallery
 
 ### Qt Designer
 
-При установке всех модулей в палитре Qt Creator и `pyside6-designer` доступны 95 элементов, а при создании формы — четыре шаблона. Базовый модуль содержит 92 элемента и три шаблона. [Настройка Designer](tools/designer/README.md).
+Qt Creator и `pyside6-designer` используют общую палитру компонентов и шаблоны форм. Набор зависит от установленных модулей. [Настройка Designer](tools/designer/README.md).
 
 <p>
   <a href="tools/designer/README.md">

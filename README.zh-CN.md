@@ -47,8 +47,8 @@
 Fluent-Qt（FluentQt）用同一套原生 C++17 实现为 C++、PySide6 与 WebAssembly 提供 Fluent UI 桌面与浏览器控件：
 
 - **MIT 协议免费商用** — C++17 基础库、PySide6 绑定、Qt Designer 插件与项目模板均采用 MIT 许可证，个人与商业闭源项目可放心集成。
-- **C++ / Python / WASM 同源原生内核** — Gallery 收录 99 项（含 `DataGrid`、[图表](docs/architecture/charts.md)、导航、浮层、对话框与窗口），并非单纯 QSS 换肤，同一份 C++17 控件代码支持 `Qt 5.15+`/`6.2+`、`PySide6` 与 `WebAssembly`。
-- **Page Studio + Qt Designer 可视化设计** — 可在浏览器 **Page Studio** 中实时预览并导出 C++、PySide6 或 `.ui` 文件，也支持在 **Qt Creator** 与 `pyside6-designer` 中拖拽 95 项控件与 4 套表单模板。
+- **C++ / Python / WASM 同源原生内核** — Gallery 收录的控件包括 `DataGrid`、[图表](docs/architecture/charts.md)、导航、浮层、对话框与窗口，并非单纯 QSS 换肤，同一份 C++17 控件代码支持 `Qt 5.15+`/`6.2+`、`PySide6` 与 `WebAssembly`。
+- **Page Studio + Qt Designer 可视化设计** — 可在浏览器 **Page Studio** 中实时预览并导出 C++、PySide6 或 `.ui` 文件，也支持在 **Qt Creator** 与 `pyside6-designer` 中拖放控件、使用表单模板。
 - **开箱即用的应用脚手架与 AI Skill** — 通过 `python3 tools/onboarding/fluentqt` 一键生成分层清晰的 `monitor`、`workbench` 或 `existing-qt` 工程，并配套 [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) Skill 辅助界面开发。
 - **按需启用扩展能力** — 普通 2D 应用仅依赖 `Qt Widgets`；可按需链接 CPU 粒子背景（[Particles](docs/architecture/particles.md)）、3D 透视视图（[Spatial](docs/architecture/spatial-view.md)）或 QML 混排宿主（[QmlBridge](docs/architecture/qml-bridge.md)）。
 
@@ -76,7 +76,7 @@ C++ 直接链接上述目标，Python 使用对应的 PySide6 模块，WebAssemb
 
 ### 组件文档与属性动态预览
 
-[官网文档](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/)包含基础指南、99 个组件 API 与[版本记录](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/releases/)。打开任意组件页的**属性动态预览**，即可在线调整控件属性并复制生成的 C++ / PySide6 代码：
+[官网文档](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/)包含基础指南、组件 API 与[版本记录](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/releases/)。打开任意组件页的**属性动态预览**，即可在线调整控件属性并复制生成的 C++ / PySide6 代码：
 
 <p>
   <a href="https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/checkbox/?playground=1">
@@ -101,7 +101,7 @@ python -m fluentqt_gallery
 
 ### Qt Designer
 
-安装全部模块后，Qt Creator 和 `pyside6-designer` 的工具箱里有 95 项，另有 4 个模板从“新建表单”选择。仅安装核心模块时分别为 92 项和 3 个模板。见 [Designer 安装指南](tools/designer/README.md)。
+Qt Creator 和 `pyside6-designer` 共用控件与表单模板，可用项取决于安装的模块。见[Designer 安装指南](tools/designer/README.md)。
 
 <p>
   <a href="tools/designer/README.md">
