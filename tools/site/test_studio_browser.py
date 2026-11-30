@@ -101,10 +101,10 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
         raise RuntimeError(
             f"Expected root inspector hint to advertise AnchorLayout, got {page.locator('#selected-api-hint').inner_text()!r}"
         )
-    if page.locator("#catalog-count").inner_text().strip() != "103":
-        raise RuntimeError(f"Expected catalog count badge '103', got {page.locator('#catalog-count').inner_text()!r}")
-    if page.locator(".palette-item").count() != 103:
-        raise RuntimeError(f"Expected 103 palette items by default across categories, got {page.locator('.palette-item').count()}")
+    if page.locator("#catalog-count").inner_text().strip() != "105":
+        raise RuntimeError(f"Expected catalog count badge '105', got {page.locator('#catalog-count').inner_text()!r}")
+    if page.locator(".palette-item").count() != 105:
+        raise RuntimeError(f"Expected 105 palette items by default across categories, got {page.locator('.palette-item').count()}")
     if page.locator(".palette-cat").count() != 13:
         raise RuntimeError(f"Expected 13 category groups by default, got {page.locator('.palette-cat').count()}")
     if page.locator(".palette-cat[open]").count() != 1 or page.locator('.palette-cat[open][data-category-id="layout"]').count() != 1:
@@ -222,7 +222,7 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     )
     page.locator("#btn-clear-search").click()
     page.wait_for_function(
-        "() => document.querySelector('#catalog-count').textContent.trim() === '103' && document.querySelectorAll('.palette-cat[open]').length === 1",
+        "() => document.querySelector('#catalog-count').textContent.trim() === '105' && document.querySelectorAll('.palette-cat[open]').length === 1",
         timeout=5000,
     )
 
@@ -708,13 +708,24 @@ def run_schematic_checks(page, base_url: str, output_dir: Path) -> None:
     stage.get_by_text(text, exact=True).first.wait_for()
     if stage.locator("em").count() or stage.inner_text().count(text) != 3:
         raise RuntimeError("Shared Studio captions must remain literal text")
+    comparisons = [("same", "same"), ("", ""), ("old", "new")]
+    document["root"]["children"] = [
+        {"id": f"diff_{i}", "type": "DiffView", "props": {"originalText": before, "modifiedText": after,
+         "viewMode": "Unified" if i == 1 else "SideBySide"}} for i, (before, after) in enumerate(comparisons)]
+    token = base64.urlsafe_b64encode(json.dumps(document).encode()).decode().rstrip("=")
+    page.goto("about:blank")
+    page.goto(base_url + "studio/?renderer=schematic#state=v1." + token)
+    for i, (before, after) in enumerate(comparisons):
+        source = stage.locator(f'[data-sch-id="diff_{i}"] .sch-diff-body pre')
+        source.first.wait_for(state="attached")
+        assert source.all_text_contents() == ([before] if i == 1 else [before, after])
     page.goto(base_url + "studio/?lang=zh&renderer=schematic", wait_until="domcontentloaded")
     page.wait_for_selector('#runtime-badge[data-state="schematic"]', timeout=10000)
     page.wait_for_selector('#schematic-stage > .sch-anchor-box [data-sch-id="button_1"]', timeout=10000)
     if not page.locator("#wasm-loader").is_hidden():
         raise RuntimeError("#wasm-loader should stay hidden in schematic mode")
-    if page.locator(".palette-item").count() != 103:
-        raise RuntimeError(f"Expected 103 palette items in schematic mode, got {page.locator('.palette-item').count()}")
+    if page.locator(".palette-item").count() != 105:
+        raise RuntimeError(f"Expected 105 palette items in schematic mode, got {page.locator('.palette-item').count()}")
 
     shell_box = page.locator("#canvas-shell").bounding_box()
     sch_btn_box = page.locator('[data-sch-id="button_1"]').bounding_box()

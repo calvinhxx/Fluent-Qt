@@ -45,4 +45,14 @@ exportPage('zoned-range', {
     } },
   ] },
 });
+exportPage('flex-wrap', {
+  root: { id: 'root', type: 'FlexLayout',
+    props: { direction: 'RowReverse', wrap: 'Wrap', justifyContent: 'SpaceBetween', alignItems: 'Center',
+      rowGap: 13, columnGap: 17, padding: 12, minHeight: 140 },
+    children: [
+      { id: 'first', type: 'Button', props: { text: 'First document action' } },
+      { id: 'second', type: 'Button', props: { text: 'Second document action' } },
+    ],
+  },
+});
 writeFileSync(join(directory, 'templates.json'), JSON.stringify(roots));
