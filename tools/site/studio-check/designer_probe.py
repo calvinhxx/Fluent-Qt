@@ -30,9 +30,16 @@ def verify(form, root):
         elif node["id"] != root["id"]:
             assert serialized.get(node["id"]) == classes[kind], (node["id"], serialized.get(node["id"]))
             assert widget.inherits(classes[kind]), (node["id"], widget.metaObject().className())
+        if kind == "FlexLayout":
+            assert widget.metaObject().className() == "FluentFlexLayout"
+            assert widget.layout().count() == len(node["children"])
+            for key in ("direction", "wrap", "justifyContent", "alignItems", "rowGap", "columnGap", "padding"):
+                assert widget.property(key) == node["props"][key], (key, widget.property(key))
         for index, child in enumerate(node.get("children", [])):
             control = widget.findChild(QWidget, child["id"])
             assert control is not None, child["id"]
+            if kind == "FlexLayout":
+                assert widget.layout().itemAt(index).widget() == control
             if kind == "Accordion":
                 section = widget.itemAt(index)
                 if child["type"] == "Expander":
@@ -83,7 +90,7 @@ def verify(form, root):
             assert widget.isExpanded() == props["expanded"], node["id"]
         if kind in ("Slider", "RatingControl", "ProgressRing", "ProgressBar", "InfoBadge"):
             assert widget.value() == props["value"], node["id"]
-    inspect(root, page)
+    inspect(root, page.findChild(QWidget, root["id"]) if root["type"] == "FlexLayout" else page)
 
 
 def inspect_forms():
@@ -100,8 +107,8 @@ def inspect_forms():
             form.core().formWindowManager().setActiveFormWindow(form)
             QApplication.processEvents()
             verify(form, templates[name])
-            if name == "zoned-range":
-                Path(os.environ["STUDIO_SAVED_RANGE_UI"]).write_text(form.contents(), encoding="utf-8")
+            if name in ("zoned-range", "flex-wrap"):
+                (Path(os.environ["STUDIO_SAVED_FORMS"]) / (name + ".ui")).write_text(form.contents(), encoding="utf-8")
             captures = os.environ.get("STUDIO_DESIGNER_CAPTURES")
             if captures:
                 target = Path(captures)

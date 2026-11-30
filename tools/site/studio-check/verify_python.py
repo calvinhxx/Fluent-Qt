@@ -13,6 +13,7 @@ import tempfile
 from PySide6.QtCore import QDate, QTime, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QWidget
+import fluentqt
 from fluentqt import initialize_resources
 from fluentqt.collections import DataGrid
 from fluentqt.layout import Accordion
@@ -46,6 +47,25 @@ def verify_zoned_range(widget):
     assert picker.endDateTime().toString(Qt.DateFormat.ISODate) == "2031-03-15T10:20:00Z"
 
 
+def flex_geometry(widget, width):
+    widget.resize(width, 170)
+    layout = widget.layout()
+    layout.setGeometry(widget.rect())
+    return [layout.itemAt(i).geometry().getRect() for i in range(layout.count())]
+
+
+def verify_flex_export(form, page):
+    container = form.findChild(QWidget, "root")
+    assert container and container.metaObject().className() == "FluentFlexLayout"
+    for width in (550, 210):
+        first, second = flex_geometry(page, width)
+        assert flex_geometry(container, width) == [first, second], (width, first, second)
+        if width == 550:
+            assert first[0] > second[0] and first[1] == second[1]
+        else:
+            assert first[1] + first[3] + 13 <= second[1]
+
+
 host = QWidget()
 host.show()
 host_accent = QColor("#AA3366")
@@ -71,6 +91,8 @@ for name in names:
             empty_time, chosen_time = widget.findChildren(TimePicker)
             assert not empty_date.selectedDate().isValid() and chosen_date.selectedDate() == QDate(2031, 3, 14)
             assert not empty_time.selectedTime().isValid() and chosen_time.selectedTime() == QTime(16, 12)
+    if name == "flex-wrap":
+        verify_flex_export(form, page)
     if name == "zoned-range":
         for widget in (form, page):
             verify_zoned_range(widget)
@@ -80,10 +102,10 @@ for name in names:
 inspector = Path(__file__).resolve().parent
 tool = Path(sys.executable).with_name("pyside6-designer")
 with tempfile.TemporaryDirectory(prefix="studio-designer-") as settings:
-    saved_range = Path(settings) / "zoned-range.ui"
+    saved = Path(settings)
     env = dict(os.environ, STUDIO_EXPORT_DIR=str(directory), XDG_CONFIG_HOME=settings,
-               STUDIO_SAVED_RANGE_UI=str(saved_range),
-               PYTHONPATH=os.pathsep.join(map(str, [args.designer_tools.resolve(), inspector, *site.getsitepackages()])),
+               STUDIO_SAVED_FORMS=str(saved),
+               PYTHONPATH=os.pathsep.join(map(str, [args.designer_tools.resolve(), inspector, Path(fluentqt.__file__).resolve().parents[1], *site.getsitepackages()])),
                PYSIDE_DESIGNER_PLUGINS=os.pathsep.join(map(str, [args.designer_tools.resolve(), inspector])))
     receipt = directory / "designer-verified.json"
     receipt.unlink(missing_ok=True)
@@ -93,8 +115,12 @@ with tempfile.TemporaryDirectory(prefix="studio-designer-") as settings:
         if proc.wait(timeout=60) != 0 or json.loads(receipt.read_text(encoding="utf-8")) != names:
             raise RuntimeError("Qt Designer did not verify all generated forms")
         if "zoned-range" in names:
-            verify_zoned_range(load_form(saved_range))
+            verify_zoned_range(load_form(saved / "zoned-range.ui"))
             print("Designer round-trip verified zoned-range", flush=True)
+        if "flex-wrap" in names:
+            reference = runpy.run_path(str(directory / "flex-wrap.py"))["create_studio_page"]()
+            verify_flex_export(load_form(saved / "flex-wrap.ui"), reference)
+            print("Designer round-trip verified flex-wrap", flush=True)
     finally:
         if proc.poll() is None:
             if os.name == "nt":

@@ -73,6 +73,20 @@ int main(int argc, char** argv)
         }
     }
 
+    if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("flex-wrap")) {
+        auto* flex = qobject_cast<fluent::layout::FlexLayout*>(page->layout());
+        if (!flex || flex->count() != 2 || flex->columnGap() != 17 || flex->rowGap() != 13)
+            return 1;
+        for (int width : {550, 210}) {
+            page->resize(width, 170);
+            flex->setGeometry(page->rect());
+            const QRect first = flex->itemAt(0)->geometry();
+            const QRect second = flex->itemAt(1)->geometry();
+            if (width == 550 ? first.x() <= second.x() || first.y() != second.y()
+                             : first.bottom() + flex->rowGap() >= second.y())
+                return 1;
+        }
+    }
     int widgetCount = 0;
     for (int i = 0; i < layout->count(); ++i) {
         if (layout->itemAt(i)->widget())

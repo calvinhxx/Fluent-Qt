@@ -70,7 +70,7 @@ TEST_F(GalleryStudioCanvasTest, BuildsAllSupportedTypesAndReportsLayoutBounds)
     canvas.show();
 
     const QStringList allTypes = GalleryStudioCanvas::supportedTypes();
-    EXPECT_EQ(allTypes.size(), 103);
+    EXPECT_EQ(allTypes.size(), 105);
     QJsonArray rootChildren;
     QSet<QString> coveredTypes{QStringLiteral("VBox"), QStringLiteral("HBox"), QStringLiteral("Grid"),
         QStringLiteral("AnchorBox"), QStringLiteral("Card"), QStringLiteral("Expander"), QStringLiteral("Field"),

@@ -98,7 +98,7 @@ const UI_STRINGS = {
     undoTitle: '撤销 ({undo})',
     redoTitle: '重做 ({redo})',
     duplicateTitle: '复制选中节点 ({duplicate})',
-    searchPlaceholder: '搜索 103 个组件与布局…',
+    searchPlaceholder: '搜索 105 个组件与布局…',
     anchorSectionTitle: '锚点定位 (AnchorLayout)',
     containerTag: '容器',
     qtTag: 'Qt',
@@ -151,7 +151,7 @@ const UI_STRINGS = {
     'intro.guideTitle': '使用引导',
     'intro.title': '欢迎使用 Fluent-Qt Studio',
     'intro.subtitle': '真实 C++ Qt Widgets 可视化工作台 · 拖拽组装、AI 生成、三端代码导出',
-    'intro.step1': '拖入 103 个真实 Qt 控件，或按 {ai} 一句话生成整页',
+    'intro.step1': '拖入 105 个真实 Qt 控件，或按 {ai} 一句话生成整页',
     'intro.step2': '画板独立切换明暗与主题色，切「试玩」直测真实交互',
     'intro.step3': '一键导出 C++17、PySide6 或共享 Qt Designer .ui',
     'intro.startTour': '开始 30 秒交互导览',
@@ -161,7 +161,7 @@ const UI_STRINGS = {
     'tour.prev': '上一步',
     'tour.next': '下一步',
     'tour.done': '开始创作',
-    'tour.step1Title': '103 个真实 C++ Fluent-Qt 控件',
+    'tour.step1Title': '105 个真实 C++ Fluent-Qt 控件',
     'tour.step1Desc': '从左侧分类搜索或直接拖拽任意布局、图表与控件到画布，所有渲染均由真实 Qt Widgets WebAssembly 驱动。',
     'tour.step2Title': '一句话生成整页或局部精修 ({ai})',
     'tour.step2Desc': '输入自然语言即可生成完整桌面布局，支持「新建整页」「迭代当前页」和选中控件后点 ✦ 局部精修。',
@@ -206,6 +206,10 @@ const UI_STRINGS = {
       TopLeft: '左上角', TopCenter: '顶部居中', TopRight: '右上角', BottomLeft: '左下角', BottomCenter: '底部居中', BottomRight: '右下角',
       TopBar: '顶部通栏', BottomBar: '底部通栏', LeftDock: '左侧停靠', RightDock: '右侧停靠', Fill: '全幅填充',
       Top: '顶部', Bottom: '底部', Day: '日', Month: '月', Year: '年',
+      Row: '水平行', RowReverse: '反向行', Column: '垂直列', ColumnReverse: '反向列',
+      NoWrap: '不换行', Wrap: '自动换行', WrapReverse: '反向换行',
+      FlexStart: '起点对齐', FlexEnd: '终点对齐', SpaceBetween: '两端对齐', SpaceAround: '环绕间距', SpaceEvenly: '均匀间距',
+      SideBySide: '并排对比', Unified: '合并视图',
       Yes: '是', No: '否',
     },
   },
@@ -264,7 +268,7 @@ const UI_STRINGS = {
     undoTitle: 'Undo ({undo})',
     redoTitle: 'Redo ({redo})',
     duplicateTitle: 'Duplicate selected node ({duplicate})',
-    searchPlaceholder: 'Search 103 widgets & layouts…',
+    searchPlaceholder: 'Search 105 widgets & layouts…',
     anchorSectionTitle: 'Anchor Placement (AnchorLayout)',
     containerTag: 'Container',
     qtTag: 'Qt',
@@ -317,7 +321,7 @@ const UI_STRINGS = {
     'intro.guideTitle': 'Studio Guide',
     'intro.title': 'Welcome to Fluent-Qt Studio',
     'intro.subtitle': 'Real C++ Qt Widgets visual workbench · drag & drop, AI build, and 3-target code export',
-    'intro.step1': 'Drag 103 real Qt widgets onto the stage, or press {ai} to build with AI',
+    'intro.step1': 'Drag 105 real Qt widgets onto the stage, or press {ai} to build with AI',
     'intro.step2': 'Switch isolated artboard themes & accents, or toggle Play for live interaction',
     'intro.step3': 'Export production C++17, PySide6, or shared Qt Designer .ui files',
     'intro.startTour': 'Start 30s Tour',
@@ -327,7 +331,7 @@ const UI_STRINGS = {
     'tour.prev': 'Back',
     'tour.next': 'Next',
     'tour.done': 'Start Building',
-    'tour.step1Title': '103 Real C++ Fluent-Qt Widgets',
+    'tour.step1Title': '105 Real C++ Fluent-Qt Widgets',
     'tour.step1Desc': 'Search categories or drag any layout, chart, or widget onto the canvas — powered by real Qt Widgets in WebAssembly.',
     'tour.step2Title': 'Generate Pages or Refine Selection ({ai})',
     'tour.step2Desc': 'Describe any desktop UI to generate full layouts, iterate on the current page, or select a widget and click ✦ to refine just that part.',
@@ -352,6 +356,10 @@ const UI_STRINGS = {
       Stretch: 'Stretch', Start: 'Start', Center: 'Center', End: 'End',
       TopLeft: 'Top left', TopCenter: 'Top center', TopRight: 'Top right', BottomLeft: 'Bottom left', BottomCenter: 'Bottom center', BottomRight: 'Bottom right',
       TopBar: 'Top bar', BottomBar: 'Bottom bar', LeftDock: 'Left dock', RightDock: 'Right dock', Fill: 'Fill',
+      Row: 'Row', RowReverse: 'Row reverse', Column: 'Column', ColumnReverse: 'Column reverse',
+      NoWrap: 'No wrap', Wrap: 'Wrap', WrapReverse: 'Wrap reverse',
+      FlexStart: 'Flex start', FlexEnd: 'Flex end', SpaceBetween: 'Space between', SpaceAround: 'Space around', SpaceEvenly: 'Space evenly',
+      SideBySide: 'Side by side', Unified: 'Unified',
       Yes: 'Yes', No: 'No',
     },
   },
@@ -2520,7 +2528,7 @@ function renderSchematic(doc = currentDoc(), changedId = null, previous = null) 
   // Plain box/grid parents attach children directly. Other layouts also decorate or wrap them.
   if (changedId && renderedSchematic === previous) {
     const info = findParent(doc.root, changedId);
-    if (info?.parent && (info.parent.type === 'VBox' || info.parent.type === 'Grid')) {
+    if (info?.parent && (info.parent.type === 'VBox' || info.parent.type === 'Grid' || info.parent.type === 'FlexLayout')) {
       const element = els.schematicStage.querySelector(`[data-sch-id="${CSS.escape(changedId)}"]`);
       if (element?.parentElement?.dataset.schId === info.parent.id) {
         element.replaceWith(renderSchematicNode(info.node));
@@ -2843,6 +2851,39 @@ function renderSchematicNode(node, { interactive = true } = {}) {
       wrap.dataset.cols = String(cols);
       wrap.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
       wrap.style.gap = `${p.spacing ?? 12}px`;
+      wrap.style.padding = `${p.padding ?? 0}px`;
+      renderChildrenInto(wrap);
+      return wrap;
+    }
+    case 'FlexLayout': {
+      wrap.style.display = 'flex';
+      const dirMap = {
+        Row: 'row',
+        RowReverse: 'row-reverse',
+        Column: 'column',
+        ColumnReverse: 'column-reverse',
+      };
+      const wrapMap = { NoWrap: 'nowrap', Wrap: 'wrap', WrapReverse: 'wrap-reverse' };
+      const justifyMap = {
+        FlexStart: 'flex-start',
+        FlexEnd: 'flex-end',
+        Center: 'center',
+        SpaceBetween: 'space-between',
+        SpaceAround: 'space-around',
+        SpaceEvenly: 'space-evenly',
+      };
+      const alignMap = {
+        FlexStart: 'flex-start',
+        FlexEnd: 'flex-end',
+        Center: 'center',
+        Stretch: 'stretch',
+      };
+      wrap.style.flexDirection = dirMap[p.direction] || 'row';
+      wrap.style.flexWrap = wrapMap[p.wrap] || 'wrap';
+      wrap.style.justifyContent = justifyMap[p.justifyContent] || 'flex-start';
+      wrap.style.alignItems = alignMap[p.alignItems] || 'stretch';
+      wrap.style.rowGap = `${p.rowGap ?? 10}px`;
+      wrap.style.columnGap = `${p.columnGap ?? 10}px`;
       wrap.style.padding = `${p.padding ?? 0}px`;
       renderChildrenInto(wrap);
       return wrap;
@@ -3251,6 +3292,24 @@ function renderSchematicNode(node, { interactive = true } = {}) {
       pre.textContent = p.code || '';
       pre.hidden = p.expanded === false;
       wrap.append(hd, pre);
+      return wrap;
+    }
+    case 'DiffView': {
+      wrap.classList.add('sch-codeblock', 'sch-diffview');
+      const hd = document.createElement('div');
+      hd.className = 'sch-codeblock-hd';
+      const titleEl = textElement('span', `${p.originalTitle ?? 'Original'} -> ${p.modifiedTitle ?? 'Modified'}`);
+      const modePill = textElement('span', String(p.viewMode || 'SideBySide'));
+      modePill.className = 'sch-lang-pill';
+      hd.append(titleEl, modePill);
+      const body = document.createElement('div');
+      body.className = `sch-diff-body${p.viewMode === 'Unified' ? ' is-unified' : ''}`;
+      const before = p.originalText ?? STUDIO_CATALOG.DiffView.defaultProps.originalText;
+      const after = p.modifiedText ?? STUDIO_CATALOG.DiffView.defaultProps.modifiedText;
+      // Schematic mode previews source text. The native renderer computes exact line changes.
+      body.append(textElement('pre', before));
+      if (before !== after || p.viewMode !== 'Unified') body.append(textElement('pre', after));
+      wrap.append(hd, body);
       return wrap;
     }
     case 'InfoBar': {

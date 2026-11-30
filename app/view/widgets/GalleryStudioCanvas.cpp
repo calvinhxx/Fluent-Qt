@@ -96,6 +96,7 @@ const QSet<QString>& containerTypes()
         QStringLiteral("HBox"),
         QStringLiteral("Grid"),
         QStringLiteral("AnchorBox"),
+        QStringLiteral("FlexLayout"),
         QStringLiteral("Card"),
         QStringLiteral("Expander"),
         QStringLiteral("Accordion"),
@@ -1828,6 +1829,7 @@ QStringList GalleryStudioCanvas::supportedTypes()
         QStringLiteral("HBox"),
         QStringLiteral("Grid"),
         QStringLiteral("AnchorBox"),
+        QStringLiteral("FlexLayout"),
         QStringLiteral("Card"),
         QStringLiteral("Expander"),
         QStringLiteral("Accordion"),
@@ -1865,6 +1867,7 @@ QStringList GalleryStudioCanvas::supportedTypes()
         QStringLiteral("AutoSuggestBox"),
         QStringLiteral("TagInput"),
         QStringLiteral("CodeBlock"),
+        QStringLiteral("DiffView"),
         // Date & time (5)
         QStringLiteral("DatePicker"),
         QStringLiteral("TimePicker"),
@@ -2498,6 +2501,56 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
             }
         }
         return box;
+    }
+
+    if (type == QStringLiteral("FlexLayout")) {
+        auto* host = new QWidget(parentWidget);
+        host->setAutoFillBackground(false);
+        host->setMinimumWidth(0);
+        host->setMinimumHeight(qBound(80, props.value(QStringLiteral("minHeight")).toInt(140), 640));
+        auto* flex = new fluent::layout::FlexLayout(host);
+        const int pad = qBound(0, props.value(QStringLiteral("padding")).toInt(12), 48);
+        flex->setContentsMargins(pad, pad, pad, pad);
+        flex->setRowGap(qBound(0, props.value(QStringLiteral("rowGap")).toInt(8), 48));
+        flex->setColumnGap(qBound(0, props.value(QStringLiteral("columnGap")).toInt(8), 48));
+        flex->setDirection(lookupEnum<fluent::layout::FlexLayout::Direction>(
+            props.value(QStringLiteral("direction")).toString(),
+            {{"Row", fluent::layout::FlexLayout::Direction::Row},
+                {"RowReverse", fluent::layout::FlexLayout::Direction::RowReverse},
+                {"Column", fluent::layout::FlexLayout::Direction::Column},
+                {"ColumnReverse", fluent::layout::FlexLayout::Direction::ColumnReverse}},
+            fluent::layout::FlexLayout::Direction::Row));
+        flex->setWrap(lookupEnum<fluent::layout::FlexLayout::Wrap>(props.value(QStringLiteral("wrap")).toString(),
+            {{"NoWrap", fluent::layout::FlexLayout::Wrap::NoWrap}, {"Wrap", fluent::layout::FlexLayout::Wrap::Wrap},
+                {"WrapReverse", fluent::layout::FlexLayout::Wrap::WrapReverse}},
+            fluent::layout::FlexLayout::Wrap::Wrap));
+        flex->setJustifyContent(lookupEnum<fluent::layout::FlexLayout::JustifyContent>(
+            props.value(QStringLiteral("justifyContent")).toString(),
+            {{"FlexStart", fluent::layout::FlexLayout::JustifyContent::FlexStart},
+                {"FlexEnd", fluent::layout::FlexLayout::JustifyContent::FlexEnd},
+                {"Center", fluent::layout::FlexLayout::JustifyContent::Center},
+                {"SpaceBetween", fluent::layout::FlexLayout::JustifyContent::SpaceBetween},
+                {"SpaceAround", fluent::layout::FlexLayout::JustifyContent::SpaceAround},
+                {"SpaceEvenly", fluent::layout::FlexLayout::JustifyContent::SpaceEvenly}},
+            fluent::layout::FlexLayout::JustifyContent::FlexStart));
+        flex->setAlignItems(lookupEnum<fluent::layout::FlexLayout::AlignItems>(
+            props.value(QStringLiteral("alignItems")).toString(),
+            {{"Stretch", fluent::layout::FlexLayout::AlignItems::Stretch},
+                {"FlexStart", fluent::layout::FlexLayout::AlignItems::FlexStart},
+                {"FlexEnd", fluent::layout::FlexLayout::AlignItems::FlexEnd},
+                {"Center", fluent::layout::FlexLayout::AlignItems::Center}},
+            fluent::layout::FlexLayout::AlignItems::Stretch));
+        if (children.isEmpty()) {
+            auto* hint = new Label(QStringLiteral("FlexLayout container"), host);
+            hint->setTextColorRole(Label::TextColorRole::Secondary);
+            flex->addWidget(hint);
+        } else {
+            for (const QJsonValue& childVal : children) {
+                if (QWidget* child = buildNode(childVal.toObject(), host, built))
+                    flex->addWidget(child);
+            }
+        }
+        return host;
     }
 
     if (type == QStringLiteral("Card")) {
@@ -3600,6 +3653,30 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
             emit interactionEvent(id, QStringLiteral("expandedChanged"), on);
         });
         return finish(block);
+    }
+
+    if (type == QStringLiteral("DiffView")) {
+        auto* diff = new fluent::textfields::DiffView(parentWidget);
+        diff->setOriginalTitle(props.value(QStringLiteral("originalTitle")).toString(QStringLiteral("Original")));
+        diff->setModifiedTitle(props.value(QStringLiteral("modifiedTitle")).toString(QStringLiteral("Modified")));
+        diff->setLanguage(props.value(QStringLiteral("language")).toString(QStringLiteral("cpp")));
+        diff->setViewMode(props.value(QStringLiteral("viewMode")).toString() == QStringLiteral("Unified")
+                ? fluent::textfields::DiffView::ViewMode::Unified
+                : fluent::textfields::DiffView::ViewMode::SideBySide);
+        diff->setWordDiffEnabled(props.value(QStringLiteral("wordDiffEnabled")).toBool(true));
+        diff->setOriginalText(props.value(QStringLiteral("originalText"))
+                .toString(QStringLiteral("int timeout = 30;\nbool retry = false;")));
+        diff->setModifiedText(props.value(QStringLiteral("modifiedText"))
+                .toString(QStringLiteral("int timeout = 120;\nbool retry = true;\nlogReady();")));
+        diff->setMinimumHeight(qBound(140, props.value(QStringLiteral("minHeight")).toInt(200), 640));
+        connect(diff, &fluent::textfields::DiffView::viewModeChanged, this,
+            [this, id](fluent::textfields::DiffView::ViewMode m) {
+                emit interactionEvent(id, QStringLiteral("viewModeChanged"),
+                    m == fluent::textfields::DiffView::ViewMode::Unified
+                        ? QStringLiteral("Unified")
+                        : QStringLiteral("SideBySide"));
+            });
+        return finish(diff);
     }
 
     // --- Date & time ---
