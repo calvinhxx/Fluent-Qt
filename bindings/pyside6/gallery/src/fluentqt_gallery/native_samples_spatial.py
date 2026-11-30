@@ -641,6 +641,102 @@ _SCRIPTS["spatial-view-tree"] = _MODEL_IMPORTS + "\n" + str(_TREE_MODEL_HELPER) 
     tree.clicked.connect(lambda index: selected.setText(index.data()))
 """) + _POSE
 
+_SCRIPTS["spatial-view-annotations"] = _panel(380) + _source("""
+    board = fluentqt.Card()
+    board.setObjectName("spatialAnnotationBoard")
+    board.setFixedSize(250, 152)
+    board_layout = QVBoxLayout(board)
+    board_layout.setContentsMargins(20, 16, 20, 16)
+    board_layout.setSpacing(6)
+    board_title = fluentqt.Label("Compute Module X4", board)
+    board_title.setFluentTypography(fluentqt.FontRole.Subtitle)
+    board_hint = fluentqt.Label("Select any floating 3D hotspot pin to inspect telemetry.", board)
+    board_hint.setWordWrap(True)
+    board_hint.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+    board_layout.addWidget(board_title)
+    board_layout.addWidget(board_hint)
+    board_item = view.addOwnedWidget(board)
+    board_item.setPosition(QVector3D(-25, 0, -40))
+    board_item.setRotation(QVector3D(6, -10, 0))
+    board_item.setSurfaceIntensity(0.75)
+    board_item.setHoverLift(3.0)
+
+    pin_power = fluentqt.Button("1 · Power")
+    pin_power.setObjectName("spatialPinPower")
+    pin_power.setFixedSize(104, 34)
+    pin_thermal = fluentqt.Button("2 · Thermal")
+    pin_thermal.setObjectName("spatialPinThermal")
+    pin_thermal.setFixedSize(112, 34)
+    pin_io = fluentqt.Button("3 · I/O")
+    pin_io.setObjectName("spatialPinIo")
+    pin_io.setFixedSize(92, 34)
+    for pin, pos, rot in (
+        (pin_power, QVector3D(-135, -72, 70), QVector3D(-4, 8, 0)),
+        (pin_thermal, QVector3D(0, -14, 96), QVector3D(0, 0, 0)),
+        (pin_io, QVector3D(130, 68, 110), QVector3D(4, -10, 0)),
+    ):
+        item = view.addOwnedWidget(pin)
+        item.setPosition(pos)
+        item.setRotation(rot)
+        item.setSurfaceIntensity(0.8)
+        item.setHoverLift(6.0)
+
+    callout = fluentqt.Card(panel)
+    callout.setObjectName("spatialAnnotationCallout")
+    callout_layout = QVBoxLayout(callout)
+    callout_layout.setContentsMargins(16, 14, 16, 14)
+    callout_layout.setSpacing(6)
+    header = QHBoxLayout()
+    annotation_title = fluentqt.Label(callout)
+    annotation_title.setObjectName("spatialAnnotationTitle")
+    annotation_title.setFluentTypography(fluentqt.FontRole.BodyStrong)
+    annotation_badge = fluentqt.InfoBadge(callout)
+    annotation_badge.setObjectName("spatialAnnotationBadge")
+    annotation_badge.setValue(1)
+    header.addWidget(annotation_title)
+    header.addStretch()
+    header.addWidget(annotation_badge)
+    annotation_detail = fluentqt.Label(callout)
+    annotation_detail.setObjectName("spatialAnnotationDetail")
+    annotation_detail.setWordWrap(True)
+    annotation_detail.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+    callout_layout.addLayout(header)
+    callout_layout.addWidget(annotation_detail)
+    column.addWidget(callout)
+
+    hotspots = [
+        ("1 · Power Rail", "Dual 48V regulated rail at 98.4% efficiency with hardware brownout guard.", 1),
+        ("2 · Thermal Stack", "Vapor chamber core holding 54 C across sustained multi-core bursts.", 2),
+        ("3 · High-Speed I/O", "PCIe Gen5 x16 lane array running link-trained at 64 GT/s per pair.", 3),
+    ]
+    pins = [pin_power, pin_thermal, pin_io]
+
+    def select_pin(index):
+        name, detail_text, badge_val = hotspots[index]
+        annotation_title.setText(name)
+        annotation_detail.setText(detail_text)
+        annotation_badge.setValue(badge_val)
+        for i, btn in enumerate(pins):
+            btn.setFluentStyle(fluentqt.Button.Accent if i == index else fluentqt.Button.Standard)
+
+    pin_power.clicked.connect(lambda: select_pin(0))
+    pin_thermal.clicked.connect(lambda: select_pin(1))
+    pin_io.clicked.connect(lambda: select_pin(2))
+    select_pin(0)
+""")
+_USAGE_BY_ID["spatial-view-annotations"] = _source("""
+    from PySide6.QtGui import QVector3D
+
+    # view, board, pins and callout labels are built in Full example.
+    board_item = view.addOwnedWidget(board)
+    board_item.setPosition(QVector3D(-25, 0, -40))
+    board_item.setRotation(QVector3D(6, -10, 0))
+    power_item = view.addOwnedWidget(pin_power)
+    power_item.setPosition(QVector3D(-135, -72, 70))
+    power_item.setHoverLift(6.0)
+    # Clicking any projected hotspot pin updates the callout card below.
+""")
+
 
 def full_example_source(sample_id):
     """Standalone source for the Python page and the native teaching catalog."""
