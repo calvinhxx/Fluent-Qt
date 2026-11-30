@@ -15,7 +15,7 @@ def _script(body: str) -> str:
 
 register_source_samples(
     "chart-view",
-    ("ChartModel", "ChartView", "AreaChart", "Sparkline", "ComboBox", "Button"),
+    ("ChartModel", "ChartView", "AreaChart", "Sparkline", "ComboBox", "Button", "DataGrid", "Card", "Label"),
     {
         "chart-view-export": (
             "panel",
@@ -130,6 +130,174 @@ register_source_samples(
                 layout.addWidget(detail)
                 layout.addWidget(trend)
                 layout.addWidget(append, 0, Qt.AlignLeft)
+            """),
+        ),
+        "chart-view-linked-analysis": (
+            "panel",
+            _script("""
+                from PySide6.QtGui import QStandardItem, QStandardItemModel
+                from PySide6.QtWidgets import QAbstractItemView, QBoxLayout, QHeaderView
+
+                class _LinkedAnalyticsCard(fluentqt.Card):
+                    def __init__(self, parent=None):
+                        super().__init__(parent)
+                        self._charts_row = None
+
+                    def resizeEvent(self, event):
+                        super().resizeEvent(event)
+                        if self._charts_row is not None:
+                            self._charts_row.setDirection(
+                                QBoxLayout.Direction.TopToBottom
+                                if self.width() < 760
+                                else QBoxLayout.Direction.LeftToRight
+                            )
+
+                dataset = [
+                    ("Auth Gateway", "Americas", 24.0, 420.0),
+                    ("Billing API", "Americas", 38.0, 310.0),
+                    ("Search Edge", "Europe", 19.0, 560.0),
+                    ("Sync Worker", "Europe", 44.0, 240.0),
+                    ("Media CDN", "APAC", 29.0, 490.0),
+                    ("Realtime Bus", "APAC", 15.0, 630.0),
+                ]
+                panel = _LinkedAnalyticsCard()
+                panel.setObjectName("linkedAnalyticsWorkbench")
+                panel.setBorderVisible(False)
+                panel.setMaximumWidth(1080)
+                body = QVBoxLayout(panel)
+                body.setContentsMargins(16, 16, 16, 16)
+                body.setSpacing(14)
+
+                toolbar = QHBoxLayout()
+                toolbar.setSpacing(10)
+                region_filter = fluentqt.ComboBox(panel)
+                region_filter.setObjectName("linkedFilterCombo")
+                region_filter.setAccessibleName("Region filter")
+                region_filter.setFixedWidth(180)
+                region_filter.addItems(["All regions", "Americas", "Europe", "APAC"])
+                toolbar.addWidget(region_filter)
+
+                reset_btn = fluentqt.Button("Reset filter", panel)
+                reset_btn.setObjectName("linkedResetFilterButton")
+                reset_btn.setFluentStyle(fluentqt.Button.Subtle)
+                reset_btn.setEnabled(False)
+                toolbar.addWidget(reset_btn)
+
+                summary = fluentqt.Label(panel)
+                summary.setObjectName("linkedSummaryLabel")
+                summary.setFluentTypography(fluentqt.FontRole.Caption)
+                summary.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+                summary.setWordWrap(True)
+                toolbar.addWidget(summary, 1)
+                body.addLayout(toolbar)
+
+                charts_row = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+                charts_row.setSpacing(16)
+                panel._charts_row = charts_row
+                latency_model = fluentqt.ChartModel(panel)
+                latency_model.setName("P95 Latency")
+                latency_chart = fluentqt.ChartView(panel)
+                latency_chart.setObjectName("linkedLatencyChart")
+                latency_chart.setChartType(fluentqt.ChartView.ChartType.Line)
+                latency_chart.setTitle("P95 Latency")
+                latency_chart.setSubtitle("Milliseconds by service")
+                latency_chart.setValueSuffix(" ms")
+                latency_chart.setFixedHeight(260)
+                latency_chart.setModel(latency_model)
+                charts_row.addWidget(latency_chart, 1)
+
+                throughput_model = fluentqt.ChartModel(panel)
+                throughput_model.setName("Throughput")
+                throughput_chart = fluentqt.ChartView(panel)
+                throughput_chart.setObjectName("linkedThroughputChart")
+                throughput_chart.setChartType(fluentqt.ChartView.ChartType.Bar)
+                throughput_chart.setTitle("Throughput")
+                throughput_chart.setSubtitle("Requests per second")
+                throughput_chart.setValueSuffix(" req/s")
+                throughput_chart.setFixedHeight(260)
+                throughput_chart.setModel(throughput_model)
+                charts_row.addWidget(throughput_chart, 1)
+                body.addLayout(charts_row)
+
+                grid_model = QStandardItemModel(panel)
+                grid = fluentqt.DataGrid(panel)
+                grid.setObjectName("linkedMetricsGrid")
+                grid.setAccessibleName("Service telemetry metrics")
+                grid.setModel(grid_model)
+                grid.setBorderVisible(False)
+                grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+                grid.setSelectionMode(fluentqt.SelectionMode.Single)
+                grid.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+                grid.setMinimumHeight(200)
+                body.addWidget(grid, 1)
+
+                visible_rows = []
+                state = {"syncing": False}
+
+                def update_summary(row):
+                    reset_btn.setEnabled(region_filter.currentIndex() != 0 or row >= 0)
+                    if 0 <= row < len(visible_rows):
+                        service, region, lat, rps = visible_rows[row]
+                        summary.setText(f"{service} ({region}) · {round(lat)} ms · {round(rps)} req/s")
+                    else:
+                        summary.setText(f"Showing {len(visible_rows)} services · click a grid row or chart point")
+
+                def sync_row(row):
+                    if state["syncing"]:
+                        return
+                    state["syncing"] = True
+                    clamped = row if 0 <= row < len(visible_rows) else -1
+                    if clamped >= 0:
+                        grid.setCurrentIndex(grid_model.index(clamped, 0))
+                        grid.selectRow(clamped)
+                    else:
+                        grid.clearSelection()
+                    latency_chart.setCurrentPoint(0, clamped)
+                    throughput_chart.setCurrentPoint(0, clamped)
+                    state["syncing"] = False
+                    update_summary(clamped)
+
+                def apply_filter(index):
+                    state["syncing"] = True
+                    region = region_filter.itemText(index)
+                    visible_rows.clear()
+                    labels = []
+                    latency_points = []
+                    throughput_points = []
+                    grid_model.clear()
+                    grid_model.setHorizontalHeaderLabels(["Service", "Region", "P95 Latency", "Throughput"])
+                    for row in dataset:
+                        if index > 0 and row[1] != region:
+                            continue
+                        x = len(visible_rows)
+                        visible_rows.append(row)
+                        labels.append(row[0])
+                        latency_points.append(QPointF(x, row[2]))
+                        throughput_points.append(QPointF(x, row[3]))
+                        grid_model.appendRow([
+                            QStandardItem(row[0]),
+                            QStandardItem(row[1]),
+                            QStandardItem(f"{round(row[2])} ms"),
+                            QStandardItem(f"{round(row[3])} req/s"),
+                        ])
+                    latency_model.setPoints(latency_points, labels)
+                    throughput_model.setPoints(throughput_points, labels)
+                    grid.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+                    grid.clearSelection()
+                    latency_chart.setCurrentPoint(0, -1)
+                    throughput_chart.setCurrentPoint(0, -1)
+                    state["syncing"] = False
+                    update_summary(-1)
+
+                region_filter.currentIndexChanged.connect(apply_filter)
+                reset_btn.clicked.connect(lambda: region_filter.setCurrentIndex(0) if region_filter.currentIndex() != 0 else sync_row(-1))
+                grid.selectionModel().currentRowChanged.connect(lambda cur, _prev: sync_row(cur.row() if cur.isValid() else -1))
+                grid.clicked.connect(lambda idx: sync_row(idx.row() if idx.isValid() else -1))
+                latency_chart.currentPointChanged.connect(lambda _s, r: sync_row(r))
+                throughput_chart.currentPointChanged.connect(lambda _s, r: sync_row(r))
+                latency_chart.rangeActivated.connect(lambda _s, first, _last: sync_row(first))
+                throughput_chart.rangeActivated.connect(lambda _s, first, _last: sync_row(first))
+                apply_filter(0)
             """),
         ),
     },

@@ -5421,7 +5421,7 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
                                            else result.source)
                         if sample.id in {"text-edit-caret-completion", "transfer-project-members", "tree-select-project-teams", "tag-input-project-members", "auto-suggest-box-async", "field-connection-form", "list-detail-file-browser", "data-grid-tool-bar-basic", "command-palette-shared-actions", "popup-modal-dim",
                                          "dialog-backdrop-effects", "drawer-view-backdrop-effects",
-                                         "property-panel-chart-workbench"}:
+                                         "property-panel-chart-workbench", "chart-view-linked-analysis"}:
                             contract_source = result.preview_source
                         if entry.route_id == "qml-view":
                             from fluentqt.qmlbridge import QmlView

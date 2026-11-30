@@ -2376,6 +2376,24 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
             # The application chooses when and where to save these bytes.
             """
         )
+    if key == ("chart-view", "chart-view-linked-analysis"):
+        return focused(
+            """
+            # Filter rows and synchronize ChartModel series with DataGrid selection.
+            summary.setFluentTypography(fluentqt.FontRole.Caption)
+            region_filter.currentIndexChanged.connect(apply_filter)
+            reset_btn.clicked.connect(
+                lambda: region_filter.setCurrentIndex(0)
+                if region_filter.currentIndex() != 0
+                else sync_row(-1)
+            )
+            grid.selectionModel().currentRowChanged.connect(
+                lambda cur, _prev: sync_row(cur.row() if cur.isValid() else -1)
+            )
+            latency_chart.currentPointChanged.connect(lambda _s, row: sync_row(row))
+            throughput_chart.currentPointChanged.connect(lambda _s, row: sync_row(row))
+            """
+        )
     if key == ("drawer-view", "drawer-view-basic"):
         return focused(
             """

@@ -4,7 +4,7 @@
   "summary": {
     "component_count": 99,
     "foundation_topic_count": 1,
-    "sample_count": 303
+    "sample_count": 304
   },
   "samples": [
     {
@@ -334,6 +334,11 @@
       "route_id": "chart-view",
       "sample_id": "chart-view-shared-model",
       "source": "from PySide6.QtCore import QPointF, Qt\nfrom PySide6.QtWidgets import QVBoxLayout\n\nlayout = QVBoxLayout(panel)\nlayout.setContentsMargins(0, 0, 0, 0)\nmodel = fluentqt.ChartModel()\nmodel.setName('Sample signal')\nmodel.setPoints([QPointF(x, y) for x, y in enumerate([18, 32, 24, 48, 36, 54, 42])])\ndetail = fluentqt.ChartView()\ndetail.setChartType(fluentqt.ChartView.ChartType.Area)\ndetail.setModel(model)\ndetail.setMinimumHeight(420)\ntrend = fluentqt.Sparkline()\ntrend.setModel(model)\ntrend.setFixedSize(220, 52)\nappend = fluentqt.Button('Append sample batch')\ndef append_batch():\n    x = model.maximumX()\n    model.appendPoints([QPointF(x + 1, 30), QPointF(x + 2, 58), QPointF(x + 3, 40)])\nappend.clicked.connect(append_batch)\nlayout.addWidget(detail)\nlayout.addWidget(trend)\nlayout.addWidget(append, 0, Qt.AlignLeft)\n"
+    },
+    {
+      "route_id": "chart-view",
+      "sample_id": "chart-view-linked-analysis",
+      "source": "# Filter rows and synchronize ChartModel series with DataGrid selection.\nsummary.setFluentTypography(fluentqt.FontRole.Caption)\nregion_filter.currentIndexChanged.connect(apply_filter)\nreset_btn.clicked.connect(\n    lambda: region_filter.setCurrentIndex(0)\n    if region_filter.currentIndex() != 0\n    else sync_row(-1)\n)\ngrid.selectionModel().currentRowChanged.connect(\n    lambda cur, _prev: sync_row(cur.row() if cur.isValid() else -1)\n)\nlatency_chart.currentPointChanged.connect(lambda _s, row: sync_row(row))\nthroughput_chart.currentPointChanged.connect(lambda _s, row: sync_row(row))\n"
     },
     {
       "route_id": "line-chart",

@@ -5319,3 +5319,51 @@ TEST_F(GalleryContentPagesTest, GalleryToastUsesOverlayMarginAndSuccessBadge)
     EXPECT_GT(bottomShadowAlpha, topHaloAlpha);
     EXPECT_LT(bottomShadowAlpha, 48);
 }
+
+TEST_F(GalleryContentPagesTest, ChartLinkedAnalyticsWorkbenchSynchronizesGridAndCharts)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("chart-view"), QStringLiteral("chart-view-linked-analysis"), &sample));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    preview->resize(980, 680);
+    preview->show();
+    QApplication::processEvents();
+
+    auto* filter = preview->findChild<fluent::basicinput::ComboBox*>(QStringLiteral("linkedFilterCombo"));
+    auto* reset = preview->findChild<fluent::basicinput::Button*>(QStringLiteral("linkedResetFilterButton"));
+    auto* summary = preview->findChild<fluent::textfields::Label*>(QStringLiteral("linkedSummaryLabel"));
+    auto* latencyChart = preview->findChild<fluent::charts::ChartView*>(QStringLiteral("linkedLatencyChart"));
+    auto* throughputChart = preview->findChild<fluent::charts::ChartView*>(QStringLiteral("linkedThroughputChart"));
+    auto* grid = preview->findChild<fluent::collections::DataGrid*>(QStringLiteral("linkedMetricsGrid"));
+    ASSERT_TRUE(filter && reset && summary && latencyChart && throughputChart && grid);
+
+    ASSERT_NE(grid->model(), nullptr);
+    EXPECT_EQ(grid->model()->rowCount(), 6);
+    EXPECT_FALSE(reset->isEnabled());
+
+    grid->selectRow(2);
+    grid->setCurrentIndex(grid->model()->index(2, 0));
+    QApplication::processEvents();
+    EXPECT_EQ(latencyChart->currentRow(), 2);
+    EXPECT_EQ(throughputChart->currentRow(), 2);
+    EXPECT_TRUE(summary->text().contains(QStringLiteral("Search Edge")));
+    EXPECT_TRUE(reset->isEnabled());
+
+    throughputChart->setCurrentPoint(0, 4);
+    QApplication::processEvents();
+    EXPECT_EQ(grid->currentIndex().row(), 4);
+    EXPECT_EQ(latencyChart->currentRow(), 4);
+    EXPECT_TRUE(summary->text().contains(QStringLiteral("Media CDN")));
+
+    filter->setCurrentIndex(2); // Europe: Search Edge, Sync Worker
+    QApplication::processEvents();
+    EXPECT_EQ(grid->model()->rowCount(), 2);
+    EXPECT_EQ(latencyChart->currentRow(), -1);
+    EXPECT_EQ(throughputChart->currentRow(), -1);
+
+    reset->click();
+    QApplication::processEvents();
+    EXPECT_EQ(filter->currentIndex(), 0);
+    EXPECT_EQ(grid->model()->rowCount(), 6);
+    EXPECT_FALSE(reset->isEnabled());
+}
