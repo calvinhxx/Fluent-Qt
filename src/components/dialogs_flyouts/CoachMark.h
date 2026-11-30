@@ -1,9 +1,11 @@
 #ifndef COACHMARK_H
 #define COACHMARK_H
 
+#include <QElapsedTimer>
 #include <QPointer>
 #include <QSize>
 #include <QWidget>
+#include <functional>
 
 #include "../foundation/FluentElement.h"
 #include "../foundation/QMLPlus.h"
@@ -13,6 +15,7 @@ class QEvent;
 class QGraphicsOpacityEffect;
 class QPropertyAnimation;
 class QResizeEvent;
+class QTimer;
 
 namespace fluent::overlay {
 class OverlayCoordinator;
@@ -37,6 +40,7 @@ class CoachMark : public QWidget, public fluent::FluentElement, public fluent::Q
     Q_PROPERTY(QWidget* target READ target WRITE setTarget)
     Q_PROPERTY(Placement placement READ placement WRITE setPlacement)
     Q_PROPERTY(bool open READ isOpen WRITE setOpen NOTIFY openChanged)
+    Q_PROPERTY(int targetTimeout READ targetTimeout WRITE setTargetTimeout NOTIFY targetTimeoutChanged)
 
 public:
     /**
@@ -80,15 +84,43 @@ public:
 
     bool isOpen() const { return m_open; }
 
+    /**
+     * @brief Maximum wait duration in milliseconds for openWhenTargetReady() (0 disables timeout).
+     * zh_CN: openWhenTargetReady() 等待目标就绪的最大毫秒数（0 表示不超时）。
+     */
+    int targetTimeout() const { return m_targetTimeout; }
+    /**
+     * @brief Sets the default timeout in milliseconds for openWhenTargetReady().
+     * zh_CN: 设置 openWhenTargetReady() 的默认等待超时时间（毫秒）。
+     */
+    void setTargetTimeout(int timeoutMs);
+
+    /**
+     * @brief Polls @p resolver until it returns a visible target widget or times out, then opens.
+     * zh_CN: 轮询 @p resolver 直至返回可见的目标控件或超时；目标就绪后自动打开引导卡片。
+     */
+    void openWhenTargetReady(std::function<QWidget*()> resolver, int timeoutMs = -1);
+
     void onThemeUpdated() override;
 
 public slots:
     void open();
     void close();
     void setOpen(bool open);
+    /**
+     * @brief Cancels any pending asynchronous target lookup started by openWhenTargetReady().
+     * zh_CN: 取消由 openWhenTargetReady() 启动的异步等待目标任务。
+     */
+    void cancelPendingTarget();
 
 signals:
     void openChanged(bool open);
+    void targetTimeoutChanged(int targetTimeout);
+    /**
+     * @brief Emitted when openWhenTargetReady() exceeds its timeout without finding a visible target.
+     * zh_CN: 当 openWhenTargetReady() 超时仍未等到可见目标时发出。
+     */
+    void targetTimedOut();
     /**
      * @brief Emitted after the entrance fade completes.
      * zh_CN: 入场淡入完成后发出。
@@ -108,6 +140,7 @@ protected:
 private:
     void queueTargetSync();
     void syncToTarget();
+    void pollPendingTarget();
     bool syncThemeOverrideFromSource();
     void attachToOwnerTopLevel();
     double fadeOpacity() const;
@@ -126,6 +159,11 @@ private:
     bool m_tailVisible = false;
     int m_tailEdge = 0;
     int m_tailCenter = 0;
+    int m_targetTimeout = 0;
+    std::function<QWidget*()> m_pendingTargetResolver;
+    int m_pendingTimeoutMs = 0;
+    QElapsedTimer m_pendingElapsed;
+    QTimer* m_pendingTargetTimer = nullptr;
     QGraphicsOpacityEffect* m_opacityEffect = nullptr;
     QPropertyAnimation* m_fadeAnim = nullptr;
     QPropertyAnimation* m_moveAnim = nullptr;

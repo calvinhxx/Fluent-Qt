@@ -752,6 +752,85 @@ TEST_F(GalleryShellFrameworkTest, IntroTourSpotlightsAnchoredTarget)
     window.close();
 }
 
+TEST_F(GalleryShellFrameworkTest, IntroTourResolvesAsyncTargetAndHandlesTimeoutPolicies)
+{
+    QWidget window;
+    window.resize(900, 700);
+    window.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&window));
+
+    auto* delayedTarget = new fluent::basicinput::Button(QStringLiteral("Delayed"), &window);
+    delayedTarget->setGeometry(140, 120, 160, 40);
+    delayedTarget->hide();
+
+    GalleryIntroTour resolveTour(&window);
+    GalleryIntroTour::Step asyncStep;
+    asyncStep.title = QStringLiteral("Async target");
+    asyncStep.body = QStringLiteral("Waits for target to become visible.");
+    asyncStep.targetResolver = [delayedTarget]() { return delayedTarget; };
+    asyncStep.targetTimeoutMs = 1000;
+    asyncStep.skipOnTimeout = true;
+    resolveTour.setSteps({asyncStep});
+    resolveTour.start();
+
+    auto* scrim = window.findChild<OverlayScrim*>(QStringLiteral("GalleryIntroTour.Scrim"));
+    ASSERT_NE(scrim, nullptr);
+    EXPECT_FALSE(scrim->spotlightEnabled());
+
+    QTimer::singleShot(60, delayedTarget, [delayedTarget]() { delayedTarget->show(); });
+    ASSERT_TRUE(QTest::qWaitFor([&]() { return scrim->spotlightEnabled(); }, 1200));
+
+    window.close();
+    QApplication::processEvents();
+
+    QWidget skipWindow;
+    skipWindow.resize(900, 700);
+    skipWindow.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&skipWindow));
+
+    GalleryIntroTour skipTour(&skipWindow);
+    GalleryIntroTour::Step missingStep;
+    missingStep.title = QStringLiteral("Missing step");
+    missingStep.targetResolver = []() -> QWidget* { return nullptr; };
+    missingStep.targetTimeoutMs = 70;
+    missingStep.skipOnTimeout = true;
+    GalleryIntroTour::Step fallbackCentered;
+    fallbackCentered.title = QStringLiteral("Fallback step");
+    fallbackCentered.centered = true;
+    skipTour.setSteps({missingStep, fallbackCentered});
+    skipTour.start();
+
+    auto* card = skipWindow.findChild<fluent::dialogs_flyouts::CoachMark*>();
+    ASSERT_NE(card, nullptr);
+    ASSERT_TRUE(QTest::qWaitFor([&]() { return card->accessibleName() == QStringLiteral("Fallback step"); }, 1000));
+    skipWindow.close();
+    QApplication::processEvents();
+
+    QWidget holdWindow;
+    holdWindow.resize(900, 700);
+    holdWindow.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&holdWindow));
+
+    GalleryIntroTour holdTour(&holdWindow);
+    GalleryIntroTour::Step stayCentered;
+    stayCentered.title = QStringLiteral("Keep centered");
+    stayCentered.targetResolver = []() -> QWidget* { return nullptr; };
+    stayCentered.targetTimeoutMs = 70;
+    stayCentered.skipOnTimeout = false;
+    holdTour.setSteps({stayCentered});
+    holdTour.start();
+
+    QTest::qWait(140);
+    auto* holdCard = holdWindow.findChild<fluent::dialogs_flyouts::CoachMark*>();
+    auto* holdScrim = holdWindow.findChild<OverlayScrim*>(QStringLiteral("GalleryIntroTour.Scrim"));
+    ASSERT_NE(holdCard, nullptr);
+    ASSERT_NE(holdScrim, nullptr);
+    EXPECT_TRUE(holdCard->isOpen());
+    EXPECT_EQ(holdCard->accessibleName(), QStringLiteral("Keep centered"));
+    EXPECT_FALSE(holdScrim->spotlightEnabled());
+    holdWindow.close();
+}
+
 TEST_F(GalleryShellFrameworkTest, IntroTourScrimHonorsWindowSurfaceRadius)
 {
     QWidget window;
