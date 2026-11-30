@@ -1,17 +1,20 @@
 #ifndef GALLERYINTROTOUR_H
 #define GALLERYINTROTOUR_H
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 #include <QString>
 #include <QVector>
 #include <QWidget>
+#include <functional>
 
 #include "components/dialogs_flyouts/CoachMark.h"
 #include "components/foundation/overlay/OverlayScrim.h"
 
 class QEvent;
 class QPropertyAnimation;
+class QTimer;
 
 namespace fluent::basicinput {
 class Button;
@@ -39,6 +42,9 @@ public:
         QString body;
         fluent::dialogs_flyouts::CoachMark::Placement placement = fluent::dialogs_flyouts::CoachMark::Auto;
         bool centered = false;
+        std::function<QWidget*()> targetResolver;
+        int targetTimeoutMs = 0;
+        bool skipOnTimeout = true;
     };
 
     explicit GalleryIntroTour(QWidget* host, QObject* parent = nullptr);
@@ -66,6 +72,8 @@ private:
     QRect spotlightRectFor(QWidget* target) const;    // target geometry in scrim-local coords + padding
     void focusPrimaryActionIfActive();
     void settleFocusForHostState();
+    void cancelPendingStepResolve();
+    void pollStepTarget();
     void finishTour();
 
     QWidget* m_host = nullptr;
@@ -88,6 +96,10 @@ private:
     int m_index = -1;
     int m_animationDurationMs = 0;
     bool m_finished = false;
+    QTimer* m_resolveTimer = nullptr;
+    QElapsedTimer m_resolveElapsed;
+    int m_resolvingStepIndex = -1;
+    bool m_resolvingAnimateSpotlight = false;
 };
 
 } // namespace fluent::gallery

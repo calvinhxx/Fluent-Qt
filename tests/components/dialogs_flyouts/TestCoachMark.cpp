@@ -7,6 +7,7 @@
 #include <QScreen>
 #include <QSignalSpy>
 #include <QTest>
+#include <QTimer>
 #include <QVBoxLayout>
 #include <gtest/gtest.h>
 
@@ -541,6 +542,51 @@ TEST_F(CoachMarkTest, PlacementEnumIsRegistered)
     const QMetaEnum surfaceMeta = CoachMark::staticMetaObject.enumerator(surfaceIndex);
     EXPECT_EQ(surfaceMeta.keyToValue("TopLevelSurface"), static_cast<int>(CoachMark::TopLevelSurface));
     EXPECT_EQ(surfaceMeta.keyToValue("SameWindowSurface"), static_cast<int>(CoachMark::SameWindowSurface));
+}
+
+TEST_F(CoachMarkTest, OpenWhenTargetReadyResolvesImmediateAndDelayedTargets)
+{
+    auto* immediateTarget = makeTarget(QPoint(180, 110));
+    CoachMark immediateCoach(window);
+    immediateCoach.openWhenTargetReady([immediateTarget]() { return immediateTarget; }, 500);
+    EXPECT_TRUE(immediateCoach.isOpen());
+    EXPECT_EQ(immediateCoach.target(), immediateTarget);
+    immediateCoach.close();
+
+    auto* delayedTarget = makeTarget(QPoint(220, 180));
+    delayedTarget->hide();
+
+    CoachMark delayedCoach(window);
+    delayedCoach.setTargetTimeout(1000);
+    EXPECT_EQ(delayedCoach.targetTimeout(), 1000);
+    delayedCoach.openWhenTargetReady([delayedTarget]() { return delayedTarget; });
+    EXPECT_FALSE(delayedCoach.isOpen());
+
+    QTimer::singleShot(60, delayedTarget, [delayedTarget]() { delayedTarget->show(); });
+    ASSERT_TRUE(QTest::qWaitFor([&]() { return delayedCoach.isOpen(); }, 1000));
+    EXPECT_EQ(delayedCoach.target(), delayedTarget);
+    delayedCoach.close();
+}
+
+TEST_F(CoachMarkTest, OpenWhenTargetReadyEmitsTimeoutAndHonorsCancel)
+{
+    CoachMark coach(window);
+    QSignalSpy timedOutSpy(&coach, &CoachMark::targetTimedOut);
+    coach.openWhenTargetReady([]() -> QWidget* { return nullptr; }, 80);
+    EXPECT_FALSE(coach.isOpen());
+    ASSERT_TRUE(QTest::qWaitFor([&]() { return timedOutSpy.count() == 1; }, 800));
+    EXPECT_FALSE(coach.isOpen());
+
+    auto* target = makeTarget(QPoint(160, 140));
+    target->hide();
+    CoachMark cancelledCoach(window);
+    QSignalSpy cancelledTimeoutSpy(&cancelledCoach, &CoachMark::targetTimedOut);
+    cancelledCoach.openWhenTargetReady([target]() { return target; }, 120);
+    cancelledCoach.cancelPendingTarget();
+    target->show();
+    QTest::qWait(180);
+    EXPECT_FALSE(cancelledCoach.isOpen());
+    EXPECT_EQ(cancelledTimeoutSpy.count(), 0);
 }
 
 TEST_F(CoachMarkTest, VisualCheck)

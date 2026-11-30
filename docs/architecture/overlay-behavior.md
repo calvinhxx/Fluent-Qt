@@ -444,7 +444,11 @@ component-specific signal, with values 0 to 4 aligned with `Popup::CloseReason`.
 `openChanged` fires when the requested logical state changes; `opened` fires
 after fade-in, and `closed` fires after fade-out and hiding. Closing during
 opening or reopening during closing reverses the current transition. Do not
-emit a completion signal for the cancelled direction.
+emit a completion signal for the cancelled direction. For asynchronously
+constructed targets, `openWhenTargetReady()` polls a target resolver up to
+`targetTimeout` milliseconds (cancelled via `cancelPendingTarget()`, `open()`,
+`close()`, or destruction) and emits `targetTimedOut()` if no visible non-empty
+target appears before the deadline.
 
 ### Reentrancy
 

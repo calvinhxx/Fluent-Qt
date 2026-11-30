@@ -222,6 +222,7 @@
       "scopeWindow"
     ],
     "CoachMark": [
+      "cancelPendingTarget",
       "cardSize",
       "close",
       "contentHost",
@@ -232,8 +233,10 @@
       "setOpen",
       "setPlacement",
       "setTarget",
+      "setTargetTimeout",
       "surfaceMode",
-      "target"
+      "target",
+      "targetTimeout"
     ],
     "AutoSuggestBox": [
       "cancelSuggestions",
