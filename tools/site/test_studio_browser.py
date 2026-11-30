@@ -344,6 +344,74 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     page.locator("#btn-restore-sample").click()
     page.wait_for_selector('[data-canvas-node="button_1"]', timeout=10000)
 
+    # Verify 3D Layer Inspector overlay & depth card selection in WASM mode
+    page.locator("#btn-layer-3d").click()
+    page.wait_for_selector("#layer3d-stage:not([hidden])", timeout=5000)
+    page.wait_for_selector("#layer3d-controls:not([hidden])", timeout=5000)
+    page.wait_for_selector('#layer3d-stage[data-has-snapshot="1"]', timeout=8000)
+    if page.locator(".layer3d-card").count() < 2:
+        raise RuntimeError("Expected 3D Layer Inspector to render root and child cards")
+    leaf_bg = page.locator('.layer3d-card.is-leaf.has-snapshot[data-layer-node-id="button_1"]').evaluate(
+        "el => getComputedStyle(el).backgroundImage"
+    )
+    if "blob:" not in (leaf_bg or ""):
+        raise RuntimeError(f"Expected leaf 3D card to share the live WASM snapshot, got: {leaf_bg!r}")
+    page.locator('.layer3d-card[data-layer-node-id="button_1"]').click()
+    page.wait_for_selector('.layer3d-card[data-layer-node-id="button_1"].is-selected', timeout=5000)
+    page.locator("#btn-layer3d-focus").click()
+    if page.locator("#btn-layer3d-focus").get_attribute("aria-pressed") != "true":
+        raise RuntimeError("Expected #btn-layer3d-focus aria-pressed='true' after toggle")
+    page.screenshot(path=str(output_dir / "studio-wasm-layer3d.png"))
+    page.locator("#btn-layer3d-close").click()
+    page.wait_for_function("() => document.querySelector('#layer3d-stage')?.hidden", timeout=5000)
+
+    # Verify Play + 3D live perspective interactive canvas and seamless Edit <-> Play 3D switching
+    page.locator("#mode-play").click()
+    page.locator("#btn-layer-3d").click()
+    page.wait_for_selector("#canvas-shell.is-play-3d", timeout=5000)
+    if page.locator("#mode-play").get_attribute("aria-pressed") != "true":
+        raise RuntimeError("Entering 3D in Play mode unexpectedly switched back to Edit mode")
+    if page.locator("#layer3d-stage").is_visible():
+        raise RuntimeError("Expected exploded #layer3d-stage hidden in Play + 3D mode")
+    if page.locator("#layer3d-depth-field").is_visible() or page.locator("#btn-layer3d-focus").is_visible():
+        raise RuntimeError("Expected Edit-only depth/focus controls hidden in Play + 3D mode")
+    page.wait_for_function(
+        "() => getComputedStyle(document.querySelector('#wasm-stage')).transform.startsWith('matrix3d(')",
+        timeout=5000,
+    )
+    page.wait_for_timeout(140)
+    play_tf_before = page.evaluate("() => getComputedStyle(document.querySelector('#wasm-stage')).transform")
+    if not play_tf_before or not play_tf_before.startswith("matrix3d("):
+        raise RuntimeError(f"Expected 3D perspective transform on #wasm-stage in Play+3D, got {play_tf_before!r}")
+    page.evaluate("() => { document.querySelector('#event-pill').textContent = ''; }")
+    shell_box = page.locator("#canvas-shell").bounding_box()
+    if not shell_box or shell_box["width"] <= 0 or shell_box["height"] <= 0:
+        raise RuntimeError(f"Missing #canvas-shell bounds in Play+3D: {shell_box}")
+    # #wasm-stage rotates around transform-origin: 50% 50%, so the centered button stays at #canvas-shell center.
+    page.mouse.click(shell_box["x"] + shell_box["width"] / 2, shell_box["y"] + shell_box["height"] / 2)
+    page.wait_for_function(
+        "() => document.querySelector('#event-pill').textContent.includes('button_1')",
+        timeout=10000,
+    )
+    page.wait_for_timeout(120)
+    page.screenshot(path=str(output_dir / "studio-wasm-play-3d.png"))
+    page.mouse.move(shell_box["x"] + 12, shell_box["y"] + 12)
+    page.mouse.down()
+    page.mouse.move(shell_box["x"] + 82, shell_box["y"] + 42, steps=6)
+    page.mouse.up()
+    play_tf_after = page.evaluate("() => getComputedStyle(document.querySelector('#wasm-stage')).transform")
+    if play_tf_after == play_tf_before:
+        raise RuntimeError("Expected outer-backdrop orbit drag in Play+3D to rotate #wasm-stage")
+    page.locator("#mode-edit").click()
+    page.wait_for_selector('#layer3d-stage:not([hidden])[data-has-snapshot="1"]', timeout=8000)
+    page.locator("#mode-play").click()
+    page.wait_for_selector("#canvas-shell.is-play-3d", timeout=5000)
+    page.locator("#btn-layer3d-close").click()
+    page.wait_for_function("() => !document.querySelector('#canvas-shell')?.classList.contains('is-play-3d')", timeout=5000)
+    if page.locator("#mode-play").get_attribute("aria-pressed") != "true":
+        raise RuntimeError("Closing 3D in Play mode should remain in Play mode")
+    page.locator("#mode-edit").click()
+
     # Verify selection-bar tooltips and multi-select hiding + batch property editing in WASM mode
     page.locator('[data-canvas-node="button_1"]').click()
     for sel_id in ("#sel-ai-refine", "#sel-up", "#sel-down", "#sel-dup", "#sel-del"):
@@ -405,6 +473,25 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     page.wait_for_selector('[data-canvas-node="pie_chart_1"]', timeout=10000)
     page.locator("#btn-undo").click()
     page.wait_for_function("() => !document.querySelector('[data-canvas-node=\"pie_chart_1\"]')", timeout=8000)
+
+    # Capture dense 17-node serial-console template in WASM 3D Layer Inspector (plus Focus Chain mode)
+    page.locator("#btn-templates").click()
+    page.wait_for_selector("#templates-modal[open]", timeout=5000)
+    page.locator('#templates-grid .template-card[data-template-id="serial-console"]').click()
+    page.wait_for_selector('[data-canvas-node="sc_wave"]', timeout=10000)
+    page.locator("#btn-layer-3d").click()
+    page.wait_for_selector('#layer3d-stage:not([hidden])[data-has-snapshot="1"]', timeout=8000)
+    page.locator('.layer3d-card[data-layer-node-id="sc_wave"]').click()
+    page.wait_for_selector('.layer3d-card[data-layer-node-id="sc_wave"].is-selected', timeout=5000)
+    page.wait_for_timeout(120)
+    page.screenshot(path=str(output_dir / "studio-wasm-layer3d-serial.png"))
+    page.locator("#btn-layer3d-focus").click()
+    if page.locator(".layer3d-card.is-dimmed").count() == 0:
+        raise RuntimeError("Expected Focus chain to dim unrelated layers on serial-console template")
+    page.wait_for_timeout(120)
+    page.screenshot(path=str(output_dir / "studio-wasm-layer3d-serial-focus.png"))
+    page.locator("#btn-layer3d-close").click()
+    page.wait_for_function("() => document.querySelector('#layer3d-stage')?.hidden", timeout=5000)
 
     # Test Dark theme + Simplified Chinese inheritance on starter canvas
     page.goto(base_url + "zh-CN/", wait_until="domcontentloaded")
@@ -795,6 +882,50 @@ def verify_batch_numeric_editor(page, base_url):
     assert [c["props"]["value"] for c in saved["root"]["children"]] == [2, 2]
 
 
+def verify_layer_snapshot_and_keyboard(page, base_url, output_dir):
+    buttons = [{"id": name, "type": "Button", "props": {"text": text, "fluentStyle": style, "anchorPosition": "Center"}}
+               for name, text, style in (("back", "AAAA", "Accent"), ("front", "BBBB", "Standard"))]
+    doc = {"schemaVersion": 1, "root": {"id": "root", "type": "AnchorBox", "children": buttons}}
+    token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+    page.goto("about:blank")
+    page.goto(base_url + "studio/?lang=en#state=v1." + token)
+    wait_wasm_settled(page)
+    page.locator("#btn-layer-3d").click()
+    back = page.locator('.layer3d-card.is-obscured[data-layer-node-id="back"]')
+    front = page.locator('.layer3d-card.has-snapshot[data-layer-node-id="front"]')
+    back.wait_for()
+    front.wait_for()
+    assert "Outline only" in back.inner_text()
+    assert back.evaluate("el => getComputedStyle(el).backgroundImage") == "none"
+    assert front.evaluate(r"""async node => {
+      const url = getComputedStyle(node).backgroundImage.match(/^url\("(.*)"\)$/)[1];
+      const image = await (await fetch(url)).blob();
+      return image.type === 'image/png' && image.size > 0;
+    }""")
+    page.screenshot(path=str(output_dir / "studio-wasm-occluded-layer.png"))
+    page.locator('.layer3d-card[tabindex="0"]').focus()
+    page.keyboard.press("End")
+    assert front.evaluate("node => document.activeElement === node && node.getAttribute('aria-pressed') === 'true'")
+    assert front.evaluate("""node => {
+      const depth = document.querySelector('#layer3d-depth');
+      depth.value = '40'; depth.dispatchEvent(new Event('input', {bubbles:true}));
+      return node.isConnected && getComputedStyle(node).transform.includes('40');
+    }""")
+    page.locator("#mode-play").click()
+    frame = next(f for f in page.frames if "/gallery/" in f.url)
+    frame.evaluate("""() => {
+      window.captureRequests = 0;
+      window.addEventListener('message', e => { if(e.data?.type === 'studio-snapshot') window.captureRequests++; });
+    }""")
+    for width in (620, 400, 860):
+        page.locator(f'button[data-width="{width}"]').click()
+        # Allow the debounced snapshot timer to fire if Play accidentally schedules one.
+        page.wait_for_timeout(250)
+    assert frame.evaluate("window.captureRequests") == 0
+    page.locator("#mode-edit").click()
+    front.wait_for()
+
+
 def verify_cancelled_marquee(browser, base_url):
     page = browser.new_page(viewport={"width": 1440, "height": 900})
     page.add_init_script("localStorage.setItem('fluent-qt-studio-intro-v1', 'seen')")
@@ -1101,6 +1232,52 @@ def run_schematic_checks(page, base_url: str, output_dir: Path) -> None:
     page.wait_for_selector("#tour-layer:not([hidden])", timeout=5000)
     page.keyboard.press("Escape")
     page.wait_for_function("() => document.querySelector('#tour-layer')?.hidden", timeout=5000)
+
+    # Verify 3D Layer Inspector (depth slider + layer card selection + close)
+    page.locator("#btn-layer-3d").click()
+    page.wait_for_selector("#layer3d-stage:not([hidden])", timeout=5000)
+    page.wait_for_selector("#layer3d-controls:not([hidden])", timeout=5000)
+    if page.locator(".layer3d-card").count() < 2:
+        raise RuntimeError("Expected >= 2 cards in 3D Layer Inspector")
+    page.locator("#layer3d-depth").fill("42")
+    page.locator("#layer3d-depth").dispatch_event("input")
+    page.locator('.layer3d-card[data-layer-node-id="button_1"]').click()
+    page.wait_for_selector('.layer3d-card[data-layer-node-id="button_1"].is-selected', timeout=5000)
+    if "button_1" not in page.locator("#selected-id-pill").inner_text():
+        raise RuntimeError("Clicking 3D layer card did not select button_1")
+    page.locator("#btn-layer3d-focus").click()
+    if page.locator("#btn-layer3d-focus").get_attribute("aria-pressed") != "true":
+        raise RuntimeError("Expected #btn-layer3d-focus aria-pressed='true' in schematic 3D view")
+    page.screenshot(path=str(output_dir / "studio-schematic-layer3d.png"))
+    page.locator("#btn-layer3d-close").click()
+    page.wait_for_function("() => document.querySelector('#layer3d-stage')?.hidden", timeout=5000)
+
+    # Verify Play + 3D in schematic fallback mode
+    page.locator("#mode-play").click()
+    page.locator("#btn-layer-3d").click()
+    page.wait_for_selector("#canvas-shell.is-play-3d", timeout=5000)
+    if page.locator("#mode-play").get_attribute("aria-pressed") != "true":
+        raise RuntimeError("Expected #mode-play to stay active in schematic Play + 3D")
+    page.wait_for_function(
+        "() => getComputedStyle(document.querySelector('#schematic-stage')).transform.startsWith('matrix3d(')",
+        timeout=5000,
+    )
+    page.wait_for_timeout(140)
+    sch_tf = page.evaluate("() => getComputedStyle(document.querySelector('#schematic-stage')).transform")
+    if not sch_tf or not sch_tf.startswith("matrix3d("):
+        raise RuntimeError(f"Expected 3D perspective transform on #schematic-stage in Play+3D, got {sch_tf!r}")
+    page.evaluate("() => { document.querySelector('#event-pill').textContent = ''; }")
+    page.locator('[data-sch-id="button_1"]').click()
+    page.wait_for_function(
+        "() => document.querySelector('#event-pill').textContent.includes('button_1')",
+        timeout=5000,
+    )
+    page.wait_for_timeout(120)
+    page.screenshot(path=str(output_dir / "studio-schematic-play-3d.png"))
+    page.locator("#mode-edit").click()
+    page.wait_for_selector("#layer3d-stage:not([hidden])", timeout=5000)
+    page.locator("#btn-layer3d-close").click()
+    page.wait_for_function("() => document.querySelector('#layer3d-stage')?.hidden", timeout=5000)
 
     # Verify Marquee Multi-Select & Shift-Click + Batch Mixed Property Editing + Single Undo
     ensure_palette_category_open(page, "basic-input")
@@ -1444,6 +1621,7 @@ def main() -> int:
             verify_loading_state(browser, url, args.output)
             run_wasm_checks(page, url, args.output)
             verify_wasm_picker_values(page, url, args.output)
+            verify_layer_snapshot_and_keyboard(page, url, args.output)
             verify_batch_checkbox_exports(page, url, args.output, wasm=True)
         else:
             verify_locale_startup(browser, url)

@@ -340,6 +340,11 @@
         if (event.data.type === 'studio-refresh') {
           wasmInstance?._fluentQtGalleryStudioRefresh?.();
         }
+        if (event.data.type === 'studio-snapshot') {
+          window.fluentQtStudioSnapshotRequestId =
+            Number.isSafeInteger(event.data.requestId) ? event.data.requestId : 0;
+          wasmInstance?._fluentQtGalleryStudioSnapshot?.();
+        }
       }
       if (showcase && event.data.type === 'showcase-visibility'
           && typeof event.data.active === 'boolean') {
@@ -401,6 +406,9 @@
     };
     window.fluentQtStudioInspected = json => {
       if (studioPreview) notifyHost('studio-inspected', JSON.parse(json));
+    };
+    window.fluentQtStudioSnapshot = json => {
+      if (studioPreview) notifyHost('studio-snapshot', JSON.parse(json));
     };
     const syncPlaygroundFocus = () => {
       if (!window.fluentQtInteractivePlayground) return;

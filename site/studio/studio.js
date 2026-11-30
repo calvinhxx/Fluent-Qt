@@ -50,6 +50,15 @@ const shortcuts = /^(mac|ip(?:hone|ad|od)|ios)/i.test(navigator.userAgentData?.p
 const UI_STRINGS = {
   zh: {
     'toolbar.code': '导出代码',
+    'toolbar.layer3d': '3D 图层',
+    'layer3d.depth': '层间距',
+    'layer3d.outlineOnly': '仅轮廓',
+    'layer3d.focusChain': '仅突出选中链',
+    'layer3d.reset': '重置视角',
+    'layer3d.close': '退出 3D',
+    'layer3d.hint': '拖拽旋转视角 · 滚轮缩放 · 点击选中层',
+    'layer3d.playBadge': '3D 试玩',
+    'layer3d.playHint': '画布内直接试玩交互 · 拖拽外围背景旋转视角 · 滚轮缩放',
     'selBar.aiRefine': 'AI 局部精修此控件',
     'selBar.moveUp': '在同级布局中上移',
     'selBar.moveDown': '在同级布局中下移',
@@ -231,6 +240,15 @@ const UI_STRINGS = {
   },
   en: {
     'toolbar.code': 'Export Code',
+    'toolbar.layer3d': '3D Layers',
+    'layer3d.depth': 'Depth',
+    'layer3d.outlineOnly': 'Outline only',
+    'layer3d.focusChain': 'Focus chain',
+    'layer3d.reset': 'Reset View',
+    'layer3d.close': 'Exit 3D',
+    'layer3d.hint': 'Drag to orbit · Scroll to zoom · Click layer to select',
+    'layer3d.playBadge': '3D Play',
+    'layer3d.playHint': 'Interact inside canvas · Drag outer backdrop to orbit · Scroll backdrop to zoom',
     'selBar.aiRefine': 'AI refine this widget',
     'selBar.moveUp': 'Move earlier in parent',
     'selBar.moveDown': 'Move later in parent',
@@ -402,7 +420,17 @@ const els = {
   btnResetProps: qs('#btn-reset-props'),
   btnDuplicate: qs('#btn-duplicate'),
   btnDelete: qs('#btn-delete'),
+  btnLayer3d: qs('#btn-layer-3d'),
   btnCode: qs('#btn-code'),
+  layer3dControls: qs('#layer3d-controls'),
+  layer3dBadge: qs('#layer3d-badge'),
+  layer3dHint: qs('#layer3d-hint'),
+  layer3dDepthField: qs('#layer3d-depth-field'),
+  layer3dDepth: qs('#layer3d-depth'),
+  btnLayer3dFocus: qs('#btn-layer3d-focus'),
+  btnLayer3dReset: qs('#btn-layer3d-reset'),
+  btnLayer3dClose: qs('#btn-layer3d-close'),
+  layer3dStage: qs('#layer3d-stage'),
   paletteSearch: qs('#palette-search'),
   btnClearSearch: qs('#btn-clear-search'),
   paletteList: qs('#palette-list'),
@@ -556,6 +584,17 @@ const state = {
   hasUserSelection: false,
   collapsedIds: new Set(),
   marquee: null,
+  layer3d: {
+    active: false,
+    rotateX: -24,
+    rotateY: 26,
+    zoom: 0.78,
+    focusChain: false,
+    snapshot: null,
+    snapshotReqId: 0,
+    snapshotTimerId: null,
+    orbiting: null,
+  },
   codeFormat: 'cpp',
   drawerOpen: false,
   wasmSession: `studio-${Math.random().toString(36).slice(2, 10)}`,
@@ -982,6 +1021,7 @@ function applyLanguage() {
     btn.title = label;
     btn.setAttribute('aria-label', label);
   });
+  syncLayer3dControlsUi();
 }
 
 function syncSelectionToWasm() {
@@ -1041,6 +1081,7 @@ function commitDocument(nextDoc, nextSelectedOrIds = state.selectedIds, pushHist
   state.hasUserSelection = (nextIds.length > 1 || state.selectedId !== 'root')
     ? true
     : Boolean(userInitiated && state.hasUserSelection);
+  resetLayer3dSnapshot();
   renderAll();
   syncToWasm();
   syncSelectionToWasm();
@@ -1059,6 +1100,7 @@ function setSelection(idsOrSingle, { userInitiated = true } = {}) {
   renderOutline();
   renderInspector();
   syncOverlay();
+  if (state.layer3d.active) renderLayer3d();
   syncSelectionToWasm();
 }
 
@@ -1095,6 +1137,11 @@ function setMode(nextMode) {
   if (!isPlay) {
     postToWasm({ type: 'studio-refresh', session: state.wasmSession });
     requestAnimationFrame(syncOverlay);
+  }
+  if (state.layer3d.active) {
+    resetLayer3dSnapshot();
+    renderLayer3d();
+    if (!isPlay) requestWasmSnapshot();
   }
 }
 
@@ -2786,10 +2833,12 @@ function applyDocumentDesign(doc) {
   }
 
   if (themeChanged) {
+    resetLayer3dSnapshot();
     postToWasm({ type: 'theme', theme: nextCanvasTheme });
     if (state.wasmReady) {
       setTimeout(() => {
         postToWasm({ type: 'studio-refresh', session: state.wasmSession });
+        if (state.layer3d.active) scheduleLayer3dSnapshot(110);
       }, 90);
     }
   }
@@ -2804,6 +2853,7 @@ function renderAll() {
   renderInspector();
   renderSchematic();
   renderCodeDrawer();
+  if (state.layer3d.active) renderLayer3d();
   requestAnimationFrame(syncOverlay);
 }
 
@@ -4816,6 +4866,7 @@ function startDragAutoScroll(drag) {
 function activateDrag(drag, clientX, clientY) {
   if (state.introCardVisible) dismissIntroCard({ remember: true });
   if (state.tourOpen) closeIntroTour();
+  if (state.layer3d.active) toggleLayer3d(false);
   drag.pending = false;
   drag.active = true;
   state.suppressNextClick = true;
@@ -5179,6 +5230,7 @@ function postToWasm(payload) {
 
 function syncToWasm(doc = currentDoc(), { preview = false } = {}) {
   if (!state.wasmReady) return;
+  if (isLayer3dEditing()) resetLayer3dSnapshot();
   state.wasmRequestId++;
   postToWasm({
     type: 'studio-render',
@@ -5191,6 +5243,7 @@ function syncToWasm(doc = currentDoc(), { preview = false } = {}) {
 
 function syncPatchToWasm(nodeId, patch, doc = currentDoc(), { preview = false } = {}) {
   if (!state.wasmReady || !nodeId || !patch || !Object.keys(patch).length) return;
+  if (isLayer3dEditing()) resetLayer3dSnapshot();
   state.wasmRequestId++;
   postToWasm({
     type: 'studio-patch',
@@ -5256,11 +5309,15 @@ function revealWasmStage() {
   updateRuntimeBadge();
   requestAnimationFrame(syncOverlay);
   maybeShowFirstVisitIntro();
+  if (isLayer3dEditing() && !state.layer3d.snapshot) {
+    requestWasmSnapshot();
+  }
 }
 
 function activateFallback(showRetry = true) {
   clearTimeout(state.wasmTimeoutId);
   clearTimeout(state.wasmRevealTimerId);
+  resetLayer3dSnapshot();
   state.wasmRevealTimerId = null;
   state.wasmReady = false;
   state.wasmPainted = false;
@@ -5272,6 +5329,7 @@ function activateFallback(showRetry = true) {
   updateRuntimeBadge();
   requestAnimationFrame(syncOverlay);
   maybeShowFirstVisitIntro();
+  if (state.layer3d.active) renderLayer3d();
 }
 
 async function probeWasm() {
@@ -5339,6 +5397,8 @@ window.addEventListener('message', (event) => {
   if (data.state === 'studio-applied') {
     if (data.detail && data.detail.ok === false && data.detail.error) {
       showToast(data.detail.error);
+    } else if (isLayer3dEditing()) {
+      scheduleLayer3dSnapshot(110);
     }
     return;
   }
@@ -5363,6 +5423,20 @@ window.addEventListener('message', (event) => {
       return;
     }
     syncOverlay();
+    if (isLayer3dEditing()) {
+      renderLayer3d();
+      scheduleLayer3dSnapshot(90);
+    }
+    return;
+  }
+
+  if (data.state === 'studio-snapshot' && data.detail) {
+    const snap = data.detail;
+    if (isLayer3dEditing() && snap.requestId === state.layer3d.snapshotReqId && snap.layout
+        && snap.layout.revision === state.wasmLayout?.revision && snap.width > 0 && snap.height > 0
+        && typeof snap.dataUrl === 'string' && snap.dataUrl.startsWith('data:image/png;base64,')) {
+      setLayer3dImage(snap);
+    }
     return;
   }
 
@@ -6080,6 +6154,330 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
 }, true);
 
+function isLayer3dEditing() {
+  return state.layer3d.active && state.mode === 'edit';
+}
+
+function clearLayer3dImage() {
+  if (!state.layer3d.snapshot) return;
+  URL.revokeObjectURL(state.layer3d.snapshot.url);
+  state.layer3d.snapshot = null;
+  els.layer3dStage.style.removeProperty('--layer3d-image');
+}
+
+function setLayer3dImage({ dataUrl, width, height, layout }) {
+  const binary = atob(dataUrl.slice('data:image/png;base64,'.length));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+  clearLayer3dImage();
+  state.layer3d.snapshot = { url, width, height, layout };
+  els.layer3dStage.style.setProperty('--layer3d-image', `url("${url}")`);
+  els.layer3dStage.style.setProperty('--layer3d-image-size', `${width}px ${height}px`);
+  renderLayer3d();
+}
+
+function resetLayer3dSnapshot() {
+  clearTimeout(state.layer3d.snapshotTimerId);
+  state.layer3d.snapshotTimerId = null;
+  state.layer3d.snapshotReqId++;
+  clearLayer3dImage();
+}
+
+function requestWasmSnapshot() {
+  if (!isLayer3dEditing() || !state.wasmReady || !state.wasmPainted || state.wasmFallback) return;
+  postToWasm({
+    type: 'studio-snapshot',
+    session: state.wasmSession,
+    requestId: ++state.layer3d.snapshotReqId,
+  });
+}
+
+function scheduleLayer3dSnapshot(delayMs = 90) {
+  if (!isLayer3dEditing()) return;
+  clearTimeout(state.layer3d.snapshotTimerId);
+  ++state.layer3d.snapshotReqId;
+  state.layer3d.snapshotTimerId = setTimeout(() => {
+    state.layer3d.snapshotTimerId = null;
+    requestWasmSnapshot();
+  }, delayMs);
+}
+
+function computeLayer3dDefaultZoom(rootRect) {
+  const shellW = Math.max(360, els.canvasShell?.clientWidth || 860);
+  const shellH = Math.max(320, els.canvasShell?.clientHeight || 540);
+  const targetW = Math.max(320, Number(rootRect?.w) || shellW);
+  const targetH = Math.max(240, Number(rootRect?.h) || shellH);
+  const fit = Math.min((shellW * 0.72) / targetW, (shellH * 0.68) / targetH);
+  return Number(Math.max(0.46, Math.min(0.82, fit)).toFixed(2));
+}
+
+function collectSelectedChainIds(root, selectedIds) {
+  const selectedSet = new Set(selectedIds || []);
+  const chain = new Set();
+  const walk = (node, ancestors) => {
+    if (!node) return;
+    const path = [...ancestors, node.id];
+    if (selectedSet.has(node.id)) {
+      path.forEach((id) => chain.add(id));
+    }
+    for (const child of node.children || []) walk(child, path);
+  };
+  walk(root, []);
+  return chain;
+}
+
+function applyLayer3dTransform() {
+  const tf =
+    `scale(${state.layer3d.zoom}) rotateX(${state.layer3d.rotateX}deg) rotateY(${state.layer3d.rotateY}deg)`;
+  const isPlay3d = Boolean(state.layer3d.active && state.mode === 'play');
+  if (isPlay3d) {
+    if (els.wasmStage) els.wasmStage.style.transform = tf;
+    if (els.schematicStage) els.schematicStage.style.transform = tf;
+    return;
+  }
+  if (els.wasmStage) els.wasmStage.style.transform = '';
+  if (els.schematicStage) els.schematicStage.style.transform = '';
+  if (state.layer3d.active) {
+    const scene = els.layer3dStage?.querySelector('.layer3d-scene');
+    if (scene) scene.style.transform = tf;
+  }
+}
+
+function clearLayer3dOrbiting() {
+  state.layer3d.orbiting = null;
+  els.layer3dStage?.classList.remove('is-orbiting');
+  els.canvasShell?.classList.remove('is-orbiting');
+  document.body.classList.remove('is-play-3d-orbiting');
+}
+
+function syncLayer3dControlsUi() {
+  const isPlay3d = Boolean(state.layer3d.active && state.mode === 'play');
+  if (els.layer3dBadge) {
+    els.layer3dBadge.textContent = t(isPlay3d ? 'layer3d.playBadge' : 'toolbar.layer3d');
+  }
+  if (els.layer3dHint) {
+    els.layer3dHint.textContent = t(isPlay3d ? 'layer3d.playHint' : 'layer3d.hint');
+  }
+  if (els.layer3dDepthField) els.layer3dDepthField.hidden = isPlay3d;
+  if (els.btnLayer3dFocus) {
+    els.btnLayer3dFocus.hidden = isPlay3d;
+    const active = Boolean(state.layer3d.focusChain);
+    els.btnLayer3dFocus.setAttribute('aria-pressed', String(active));
+    els.btnLayer3dFocus.classList.toggle('is-active', active);
+  }
+}
+
+function collectLayerEntries(node, rects, depth = 0, out = []) {
+  if (!node) return out;
+  const r = rects?.[node.id];
+  if (r && r.visible) out.push({ node, depth, rect: r });
+  for (const child of node.children || []) collectLayerEntries(child, rects, depth + 1, out);
+  return out;
+}
+
+function renderLayer3d() {
+  if (!els.layer3dStage) return;
+  syncLayer3dControlsUi();
+  const isPlay3d = Boolean(state.layer3d.active && state.mode === 'play');
+  els.canvasShell?.classList.toggle('is-play-3d', isPlay3d);
+  if (!isLayer3dEditing()) {
+    els.layer3dStage.hidden = true;
+    els.layer3dStage.dataset.hasSnapshot = '0';
+    if (els.layer3dStage.firstChild) els.layer3dStage.replaceChildren();
+    applyLayer3dTransform();
+    return;
+  }
+  els.layer3dStage.hidden = false;
+  const doc = currentDoc();
+  const snap = state.layer3d.snapshot;
+  const rects = snap?.layout.nodes ?? getLayoutRects();
+  const entries = collectLayerEntries(doc.root, rects);
+  let scene = els.layer3dStage.firstElementChild;
+  if (!scene) {
+    scene = document.createElement('div');
+    scene.className = 'layer3d-scene';
+    els.layer3dStage.appendChild(scene);
+  }
+  const cards = new Map(Array.from(scene.children, card => [card.dataset.layerNodeId, card]));
+  const rootRect = rects[doc.root.id] || {
+    x: 0,
+    y: 0,
+    w: els.canvasShell?.clientWidth || 860,
+    h: els.canvasShell?.clientHeight || 540,
+  };
+  els.layer3dStage.dataset.hasSnapshot = snap ? '1' : '0';
+
+  const sceneW = Math.max(320, Math.round(snap ? Math.max(rootRect.w || 0, snap.width) : rootRect.w));
+  const sceneH = Math.max(240, Math.round(snap ? Math.max(rootRect.h || 0, snap.height) : rootRect.h));
+  scene.style.width = `${sceneW}px`;
+  scene.style.height = `${sceneH}px`;
+  scene.style.flex = 'none';
+  scene.style.transformOrigin = '50% 50%';
+  applyLayer3dTransform();
+
+  const focusIds = state.layer3d.focusChain ? collectSelectedChainIds(doc.root, state.selectedIds) : null;
+
+  const tabId = entries.some(({ node }) => node.id === state.selectedId) ? state.selectedId : entries[0]?.node.id;
+  let nextCard = scene.firstElementChild;
+  for (const { node, depth, rect } of entries) {
+    let card = cards.get(node.id);
+    if (!card) {
+      card = document.createElement('button');
+      card.type = 'button';
+      card.dataset.layerNodeId = node.id;
+      const head = document.createElement('span');
+      head.className = 'layer3d-card-head';
+      head.append(document.createElement('span'), document.createElement('span'));
+      head.lastElementChild.className = 'layer3d-card-depth';
+      card.appendChild(head);
+    }
+    cards.delete(node.id);
+    if (card !== nextCard) scene.insertBefore(card, nextCard);
+    nextCard = card.nextElementSibling;
+    const isRoot = depth === 0 || node.id === doc.root.id;
+    const isContainer = !isRoot && (Boolean(node.children?.length) || Boolean(STUDIO_CATALOG[node.type]?.container));
+    const isLeaf = !isRoot && !isContainer;
+    const isSelected = state.selectedIds.includes(node.id);
+    const isDimmed = Boolean(focusIds && !isRoot && !focusIds.has(node.id));
+    const hasCardSnap = Boolean(snap && (isRoot || (isLeaf && rect.canCrop)));
+
+    const classNames = ['layer3d-card'];
+    if (isRoot) classNames.push('is-root');
+    else if (isContainer) classNames.push('is-container');
+    else classNames.push('is-leaf');
+    if (isSelected) classNames.push('is-selected');
+    if (isDimmed) classNames.push('is-dimmed');
+    if (hasCardSnap) classNames.push('has-snapshot');
+    else if (snap && isLeaf) classNames.push('is-obscured');
+    card.className = classNames.join(' ');
+
+    const left = Math.max(0, rect.x);
+    const top = Math.max(0, rect.y);
+    card.tabIndex = node.id === tabId ? 0 : -1;
+    card.setAttribute('aria-pressed', String(isSelected));
+    card.dataset.depth = String(depth);
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+    card.style.width = `${Math.max(24, rect.w)}px`;
+    card.style.height = `${Math.max(20, rect.h)}px`;
+    card.style.transform = `translateZ(calc(${depth} * var(--layer3d-spacing)))`;
+    card.style.backgroundPosition = `${isRoot ? '0 0, ' : ''}${-left}px ${-top}px`;
+    const head = card.firstElementChild;
+    const label = `${nodeHumanLabel(node)} #${node.id}`;
+    head.firstElementChild.textContent = snap && isLeaf && !hasCardSnap ? `${label} · ${t('layer3d.outlineOnly')}` : label;
+    head.lastElementChild.textContent = `Z${depth} · ${Math.round(rect.w)}×${Math.round(rect.h)}`;
+  }
+  for (const stale of cards.values()) stale.remove();
+}
+
+els.layer3dStage?.addEventListener('click', (event) => {
+  const card = event.target.closest('.layer3d-card');
+  if (!card || state.suppressNextClick) return;
+  event.stopPropagation();
+  const id = card.dataset.layerNodeId;
+  if (event.shiftKey || event.metaKey || event.ctrlKey) toggleNodeSelection(id, true);
+  else selectNode(id, true);
+});
+els.layer3dStage?.addEventListener('keydown', (event) => {
+  const card = event.target.closest('.layer3d-card');
+  if (!card || !['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const next = event.key === 'Home' ? card.parentElement.firstElementChild
+    : event.key === 'End' ? card.parentElement.lastElementChild
+    : ['ArrowDown', 'ArrowRight'].includes(event.key) ? card.nextElementSibling : card.previousElementSibling;
+  if (next) {
+    selectNode(next.dataset.layerNodeId, true);
+    next.focus({ preventScroll: true });
+  }
+});
+
+function toggleLayer3d(force) {
+  const nextActive = typeof force === 'boolean' ? force : !state.layer3d.active;
+  state.layer3d.active = nextActive;
+  if (nextActive) {
+    const doc = currentDoc();
+    const rects = getLayoutRects();
+    const rootRect = rects[doc.root.id] || { w: els.canvasShell?.clientWidth || 860, h: els.canvasShell?.clientHeight || 540 };
+    state.layer3d.zoom = computeLayer3dDefaultZoom(rootRect);
+    if (state.mode === 'edit') requestWasmSnapshot();
+  } else {
+    state.layer3d.focusChain = false;
+    clearLayer3dOrbiting();
+    resetLayer3dSnapshot();
+  }
+  if (els.btnLayer3d) {
+    els.btnLayer3d.setAttribute('aria-pressed', String(nextActive));
+    els.btnLayer3d.classList.toggle('is-active', nextActive);
+  }
+  if (els.layer3dControls) els.layer3dControls.hidden = !nextActive;
+  if (els.layer3dStage) els.layer3dStage.hidden = !nextActive || state.mode === 'play';
+  renderLayer3d();
+}
+
+els.btnLayer3d?.addEventListener('click', () => toggleLayer3d());
+els.btnLayer3dClose?.addEventListener('click', () => toggleLayer3d(false));
+els.btnLayer3dFocus?.addEventListener('click', () => {
+  state.layer3d.focusChain = !state.layer3d.focusChain;
+  renderLayer3d();
+});
+els.btnLayer3dReset?.addEventListener('click', () => {
+  const doc = currentDoc();
+  const rects = getLayoutRects();
+  const rootRect = rects[doc.root.id] || { w: els.canvasShell?.clientWidth || 860, h: els.canvasShell?.clientHeight || 540 };
+  state.layer3d.rotateX = -24;
+  state.layer3d.rotateY = 26;
+  state.layer3d.zoom = computeLayer3dDefaultZoom(rootRect);
+  els.layer3dStage.style.removeProperty('--layer3d-spacing');
+  state.layer3d.focusChain = false;
+  if (els.layer3dDepth) els.layer3dDepth.value = '26';
+  renderLayer3d();
+});
+els.layer3dDepth?.addEventListener('input', () => {
+  els.layer3dStage.style.setProperty('--layer3d-spacing', `${els.layer3dDepth.valueAsNumber}px`);
+});
+els.layer3dStage?.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !state.layer3d.active || state.mode !== 'edit') return;
+  if (e.target.closest('.layer3d-card') && (e.shiftKey || e.metaKey || e.ctrlKey)) return;
+  state.layer3d.orbiting = {
+    pointerId: e.pointerId,
+    isPlay3d: false,
+    startX: e.clientX,
+    startY: e.clientY,
+    lastX: e.clientX,
+    lastY: e.clientY,
+    moved: false,
+  };
+});
+els.layer3dStage?.addEventListener('wheel', (e) => {
+  if (!state.layer3d.active || state.mode !== 'edit') return;
+  e.preventDefault();
+  const nextZoom = Math.max(0.45, Math.min(1.8, state.layer3d.zoom - e.deltaY * 0.0012));
+  state.layer3d.zoom = Number(nextZoom.toFixed(2));
+  applyLayer3dTransform();
+}, { passive: false });
+els.canvasShell?.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || !state.layer3d.active || state.mode !== 'play') return;
+  if (e.target !== els.canvasShell) return;
+  state.layer3d.orbiting = {
+    pointerId: e.pointerId,
+    isPlay3d: true,
+    startX: e.clientX,
+    startY: e.clientY,
+    lastX: e.clientX,
+    lastY: e.clientY,
+    moved: false,
+  };
+});
+els.canvasShell?.addEventListener('wheel', (e) => {
+  if (!state.layer3d.active || state.mode !== 'play' || e.target !== els.canvasShell) return;
+  e.preventDefault();
+  const nextZoom = Math.max(0.45, Math.min(1.6, state.layer3d.zoom - e.deltaY * 0.0012));
+  state.layer3d.zoom = Number(nextZoom.toFixed(2));
+  applyLayer3dTransform();
+}, { passive: false });
+
 function updateMarqueeAt(m, clientX, clientY) {
   const shellRect = els.canvasShell.getBoundingClientRect();
   const x1 = Math.max(0, Math.min(shellRect.width, m.startX - shellRect.left));
@@ -6141,7 +6539,7 @@ els.editOverlay?.addEventListener('click', (e) => {
 
 els.editOverlay?.addEventListener('pointerdown', () => { cancelledMarqueeClick = false; }, true);
 els.editOverlay?.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || state.mode !== 'edit' || state.dragSession) return;
+  if (e.button !== 0 || state.mode !== 'edit' || state.layer3d.active || state.dragSession) return;
   if (e.target.closest('.selection-bar')) return;
   const hitbox = e.target.closest('.canvas-hitbox');
   if (hitbox && hitbox.dataset.canvasNode !== 'root') return;
@@ -6156,6 +6554,29 @@ els.editOverlay?.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
+  const orbit = state.layer3d.orbiting;
+  if (orbit && e.pointerId === orbit.pointerId) {
+    const dx = e.clientX - orbit.lastX;
+    const dy = e.clientY - orbit.lastY;
+    if (!orbit.moved && Math.hypot(e.clientX - orbit.startX, e.clientY - orbit.startY) >= 4) {
+      orbit.moved = true;
+      if (orbit.isPlay3d) {
+        els.canvasShell?.classList.add('is-orbiting');
+        document.body.classList.add('is-play-3d-orbiting');
+      } else {
+        els.layer3dStage?.classList.add('is-orbiting');
+      }
+    }
+    if (orbit.moved) {
+      orbit.lastX = e.clientX;
+      orbit.lastY = e.clientY;
+      state.layer3d.rotateY += dx * 0.45;
+      state.layer3d.rotateX = Math.max(-70, Math.min(70, state.layer3d.rotateX - dy * 0.35));
+      applyLayer3dTransform();
+    }
+    return;
+  }
+
   const m = state.marquee;
   if (m && e.pointerId === m.pointerId) {
     if (!m.active) {
@@ -6179,6 +6600,15 @@ window.addEventListener('pointermove', (e) => {
 });
 
 window.addEventListener('pointerup', (e) => {
+  const orbit = state.layer3d.orbiting;
+  if (orbit && e.pointerId === orbit.pointerId) {
+    clearLayer3dOrbiting();
+    if (orbit.moved) {
+      state.suppressNextClick = true;
+      setTimeout(() => { state.suppressNextClick = false; }, 0);
+    }
+    return;
+  }
   const m = state.marquee;
   if (m && e.pointerId === m.pointerId) {
     finishMarquee(m, false);
@@ -6190,6 +6620,9 @@ window.addEventListener('pointerup', (e) => {
 });
 
 window.addEventListener('pointercancel', (e) => {
+  if (state.layer3d.orbiting && e.pointerId === state.layer3d.orbiting.pointerId) {
+    clearLayer3dOrbiting();
+  }
   if (state.marquee && e.pointerId === state.marquee.pointerId) {
     finishMarquee(state.marquee, true);
   }
@@ -6199,6 +6632,9 @@ window.addEventListener('pointercancel', (e) => {
 });
 
 window.addEventListener('blur', () => {
+  if (state.layer3d.orbiting) {
+    clearLayer3dOrbiting();
+  }
   if (state.marquee) finishMarquee(state.marquee, true);
   if (state.dragSession) cancelDrag();
 });
@@ -6402,6 +6838,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && state.aiOpen) {
     e.preventDefault();
     closeAiModal();
+    return;
+  }
+  if (e.key === 'Escape' && state.layer3d.active) {
+    e.preventDefault();
+    toggleLayer3d(false);
     return;
   }
   if (e.key === 'Escape' && state.marquee) {

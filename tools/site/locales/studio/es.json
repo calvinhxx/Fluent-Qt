@@ -1,6 +1,15 @@
 {
   "ui": {
     "toolbar.code": "Exportar código",
+    "toolbar.layer3d": "Capas 3D",
+    "layer3d.depth": "Profundidad",
+    "layer3d.outlineOnly": "Solo contorno",
+    "layer3d.focusChain": "Resaltar cadena seleccionada",
+    "layer3d.reset": "Restablecer vista",
+    "layer3d.close": "Salir de 3D",
+    "layer3d.hint": "Arrastra para rotar · Rueda para zoom · Haz clic para seleccionar",
+    "layer3d.playBadge": "Prueba 3D",
+    "layer3d.playHint": "Interactúa en el lienzo · Arrastra el fondo exterior para rotar · Rueda en el fondo para zoom",
     "selBar.aiRefine": "Ajustar este widget con IA",
     "selBar.moveUp": "Mover antes en el contenedor",
     "selBar.moveDown": "Mover después en el contenedor",
