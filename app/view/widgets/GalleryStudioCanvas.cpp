@@ -2233,7 +2233,28 @@ bool GalleryStudioCanvas::patchNodeProperties(const QString& nodeId, const QJson
     return true;
 }
 
-QJsonObject GalleryStudioCanvas::layoutSnapshot() const
+namespace {
+bool canCropWidgetFromCanvas(const QWidget* widget, const QWidget* canvas)
+{
+    QRect crop = widget->rect();
+    for (const QWidget* child = widget; child != canvas; child = child->parentWidget()) {
+        const QWidget* parent = child->parentWidget();
+        crop.translate(child->pos());
+        if (!parent || !parent->rect().contains(crop))
+            return false;
+        // Qt keeps raised siblings last in the parent's children list.
+        const auto& siblings = parent->children();
+        for (auto it = siblings.crbegin(); it != siblings.crend() && *it != child; ++it) {
+            const auto* above = qobject_cast<const QWidget*>(*it);
+            if (above && !above->isWindow() && !above->isHidden() && crop.intersects(above->geometry()))
+                return false;
+        }
+    }
+    return true;
+}
+} // namespace
+
+QJsonObject GalleryStudioCanvas::layoutSnapshot(bool forLayerImage) const
 {
     QJsonObject nodes;
     for (const NodeEntry& entry : m_nodes) {
@@ -2249,15 +2270,18 @@ QJsonObject GalleryStudioCanvas::layoutSnapshot() const
             bounds = QRect(topLeft, widget->size());
             visible = widget->isVisibleTo(const_cast<GalleryStudioCanvas*>(this));
         }
-        nodes.insert(entry.id,
-            QJsonObject{
-                {QStringLiteral("type"), entry.type},
-                {QStringLiteral("x"), bounds.x()},
-                {QStringLiteral("y"), bounds.y()},
-                {QStringLiteral("w"), bounds.width()},
-                {QStringLiteral("h"), bounds.height()},
-                {QStringLiteral("visible"), visible},
-            });
+        QJsonObject node{
+            {QStringLiteral("type"), entry.type},
+            {QStringLiteral("x"), bounds.x()},
+            {QStringLiteral("y"), bounds.y()},
+            {QStringLiteral("w"), bounds.width()},
+            {QStringLiteral("h"), bounds.height()},
+            {QStringLiteral("visible"), visible},
+        };
+        if (forLayerImage)
+            node.insert(QStringLiteral("canCrop"),
+                visible && !entry.resolveBounds && canCropWidgetFromCanvas(widget, this));
+        nodes.insert(entry.id, node);
     }
     const int contentH = !m_rootWidget
         ? 0

@@ -1,6 +1,15 @@
 {
   "ui": {
     "toolbar.code": "コードを出力",
+    "toolbar.layer3d": "3D レイヤー",
+    "layer3d.depth": "間隔",
+    "layer3d.outlineOnly": "輪郭のみ",
+    "layer3d.focusChain": "選択階層のみ強調",
+    "layer3d.reset": "視点リセット",
+    "layer3d.close": "3D を終了",
+    "layer3d.hint": "ドラッグで回転 · ホイールで拡大縮小 · クリックで選択",
+    "layer3d.playBadge": "3D プレイ",
+    "layer3d.playHint": "キャンバス内で直接操作可能 · 外側の背景をドラッグして回転 · 背景スクロールで拡大縮小",
     "selBar.aiRefine": "この要素を AI で部分調整",
     "selBar.moveUp": "同階層レイアウト内で前へ移動",
     "selBar.moveDown": "同階層レイアウト内で次へ移動",

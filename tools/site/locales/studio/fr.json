@@ -1,6 +1,15 @@
 {
   "ui": {
     "toolbar.code": "Exporter le code",
+    "toolbar.layer3d": "Calques 3D",
+    "layer3d.depth": "Profondeur",
+    "layer3d.outlineOnly": "Contour uniquement",
+    "layer3d.focusChain": "Isoler la chaîne sélectionnée",
+    "layer3d.reset": "Réinitialiser la vue",
+    "layer3d.close": "Quitter la 3D",
+    "layer3d.hint": "Glisser pour pivoter · Molette pour zoomer · Cliquer pour sélectionner",
+    "layer3d.playBadge": "Aperçu 3D",
+    "layer3d.playHint": "Interagissez dans le canevas · Glissez l’arrière-plan pour pivoter · Molette pour zoomer",
     "selBar.aiRefine": "Affiner ce composant avec l’IA",
     "selBar.moveUp": "Déplacer avant dans le parent",
     "selBar.moveDown": "Déplacer après dans le parent",
