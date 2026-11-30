@@ -186,7 +186,7 @@ class GallerySpatialTest(unittest.TestCase):
         from fluentqt.spatial import SpatialSession, SpatialView
         samples = [(entry.route_id, sample.id) for entry in ENTRIES
                    if entry.category_id == "spatial" for sample in entry.samples]
-        self.assertEqual(len(samples), 11)
+        self.assertEqual(len(samples), 12)
         custom = {"spatial-view-scene", "spatial-item-pose"}
         for failure, method in (("activation", "activate"), ("factory", "createView"),
                                 ("attachment", "attachView")):
@@ -1727,7 +1727,7 @@ print("2D-only Gallery: no OpenGL imports")
                     result = build_native_sample(entry.route_id, sample.id, host)
                     results.append(result)
                     self.assertFalse(result.widget._spatial_binding.view.isSpatialEnabled())
-            self.assertEqual(len(results), 11)
+            self.assertEqual(len(results), 12)
             level = host.findChild(fluentqt.Slider, "spatialLevelSlider")
             level.setValue(73)
             self.settings.set_spatial_mode_enabled(True)

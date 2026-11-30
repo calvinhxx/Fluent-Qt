@@ -1076,7 +1076,7 @@ TEST_F(GallerySpatialTest, AdditionalCombinationsAreDisclosedAndShareTheGlobalMo
     ASSERT_NE(more, nullptr);
     EXPECT_FALSE(more->isExpanded());
     EXPECT_EQ(more->findChildren<spatial::SpatialView*>().size(), 6);
-    EXPECT_EQ(page.findChildren<spatial::SpatialView*>().size(), 10);
+    EXPECT_EQ(page.findChildren<spatial::SpatialView*>().size(), 11);
     auto* chart = page.findChild<charts::DonutChart*>("spatialAllocationChart");
     ASSERT_NE(chart, nullptr);
     EXPECT_FALSE(more->isAncestorOf(chart));
@@ -6767,4 +6767,48 @@ TEST_F(GallerySpatialTest, NativeNavigationClicksKeepTextSamplingStable)
         ASSERT_TRUE(output.open(QIODevice::WriteOnly));
         output.write(QJsonDocument(frames).toJson());
     }
+}
+
+TEST_F(GallerySpatialTest, SpatialAnnotationsHotspotsUpdateCalloutAndSurviveFallback)
+{
+    const auto samples = gallerySamplesForRoute(QStringLiteral("spatial-view"));
+    const auto sample = std::find_if(samples.cbegin(), samples.cend(), [](const auto& value) {
+        return value.id == QStringLiteral("spatial-view-annotations");
+    });
+    ASSERT_NE(sample, samples.cend());
+    EXPECT_FALSE(sample->supplementary);
+
+    std::unique_ptr<QWidget> panel(sample->createPreview(nullptr));
+    panel->resize(720, 520);
+    panel->show();
+    QApplication::processEvents();
+
+    auto* view = panel->findChild<spatial::SpatialView*>(QStringLiteral("spatialPreviewView"));
+    auto* pinPower = panel->findChild<basicinput::Button*>(QStringLiteral("spatialPinPower"));
+    auto* pinThermal = panel->findChild<basicinput::Button*>(QStringLiteral("spatialPinThermal"));
+    auto* pinIo = panel->findChild<basicinput::Button*>(QStringLiteral("spatialPinIo"));
+    auto* title = panel->findChild<textfields::Label*>(QStringLiteral("spatialAnnotationTitle"));
+    auto* detail = panel->findChild<textfields::Label*>(QStringLiteral("spatialAnnotationDetail"));
+    auto* badge = panel->findChild<status_info::InfoBadge*>(QStringLiteral("spatialAnnotationBadge"));
+    ASSERT_TRUE(view && pinPower && pinThermal && pinIo && title && detail && badge);
+
+    EXPECT_EQ(badge->value(), 1);
+    EXPECT_TRUE(title->text().contains(QStringLiteral("Power")));
+    EXPECT_EQ(pinPower->fluentStyle(), basicinput::Button::Accent);
+
+    pinThermal->click();
+    QApplication::processEvents();
+    EXPECT_EQ(badge->value(), 2);
+    EXPECT_TRUE(title->text().contains(QStringLiteral("Thermal")));
+    EXPECT_TRUE(detail->text().contains(QStringLiteral("Vapor chamber")));
+    EXPECT_EQ(pinThermal->fluentStyle(), basicinput::Button::Accent);
+    EXPECT_EQ(pinPower->fluentStyle(), basicinput::Button::Standard);
+
+    view->setSpatialEnabled(false);
+    QApplication::processEvents();
+    pinIo->click();
+    QApplication::processEvents();
+    EXPECT_EQ(badge->value(), 3);
+    EXPECT_TRUE(title->text().contains(QStringLiteral("I/O")));
+    EXPECT_EQ(pinIo->fluentStyle(), basicinput::Button::Accent);
 }

@@ -19,9 +19,19 @@ def wait_spatial(frame, enabled):
 
 
 def click_named(page, frame, selection, name, fraction=0.5):
-    state = refresh_state(page, frame, selection)
-    control = next(c for c in state['focusTargets'] if c['name'] == name)
-    box = page.locator('.live-stage iframe').bounding_box()
+    previous = None
+    control = None
+    box = None
+    for _ in range(15):
+        settle_render(page)
+        settle_render(frame)
+        state = refresh_state(page, frame, selection)
+        control = next(c for c in state['focusTargets'] if c['name'] == name)
+        box = page.locator('.live-stage iframe').bounding_box()
+        sample = (control['x'], control['y'], round(box['height']))
+        if sample == previous:
+            break
+        previous = sample
     page.mouse.click(box['x'] + control['x'] + control['width'] * fraction,
                      box['y'] + control['y'] + control['height'] / 2)
 

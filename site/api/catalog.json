@@ -3805,7 +3805,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/spatial/TestSpatialView.cpp"
         }
       ],
-      "sample_count": 10,
+      "sample_count": 11,
       "properties": [
         {
           "name": "spatialEnabled",
