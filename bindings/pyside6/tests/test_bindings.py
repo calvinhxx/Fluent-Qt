@@ -11714,7 +11714,19 @@ class FluentQtBindingTest(unittest.TestCase):
         delete_qobject(edit)
 
     def test_batch1_image_viewer_drawer_and_grid_extensions(self):
-        from PySide6.QtGui import QStandardItemModel
+        from PySide6.QtGui import QImage, QStandardItemModel, QStandardItem
+
+        viewer = fluentqt.ImageViewer()
+        img = QImage(40, 40, QImage.Format.Format_ARGB32)
+        img.fill(Qt.GlobalColor.red)
+        viewer.setImage(img)
+        viewer.setZoomFactor(2.0)
+        viewer.updateImageFrame(img)
+        self.assertAlmostEqual(viewer.zoomFactor(), 2.0)
+        viewer.setMagnifierEnabled(True)
+        viewer.setMagnifierZoom(3.5)
+        self.assertTrue(viewer.isMagnifierEnabled())
+        self.assertAlmostEqual(viewer.magnifierZoom(), 3.5)
 
         grid = fluentqt.DataGrid()
         model = QStandardItemModel(2, 2)
@@ -11736,6 +11748,7 @@ class FluentQtBindingTest(unittest.TestCase):
         delete_qobject(drawer)
         delete_qobject(drawer_host)
         delete_qobject(grid)
+        delete_qobject(viewer)
 
 
 if __name__ == "__main__":

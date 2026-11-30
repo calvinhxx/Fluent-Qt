@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFocusEvent>
@@ -14,14 +15,17 @@
 #include <QImage>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QMovie>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPaintEvent>
 #include <QPinchGesture>
+#include <QPointer>
 #include <QResizeEvent>
 #include <QVariantAnimation>
 #include <QWheelEvent>
 
+#include "components/foundation/MotionPolicy.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "private/ImageViewerAccessibility_p.h"
 #include "private/ImageViewerChrome_p.h"
@@ -36,6 +40,11 @@ constexpr qreal kPanStep = 48.0;
 constexpr qreal kPanTolerance = 0.5;
 constexpr int kChromeMargin = 12;
 constexpr qint64 kNativeZoomPinchSuppressionMs = 350;
+constexpr qreal kMinMagnifierZoom = 1.25;
+constexpr qreal kMaxMagnifierZoom = 16.0;
+constexpr int kMinMagnifierRadius = 32;
+constexpr int kMaxMagnifierRadius = 240;
+constexpr int kMagnifierShadowPadding = 12;
 // Browser-style presets used by zoomIn()/zoomOut(), the toolbar, and keyboard shortcuts.
 constexpr std::array<qreal, 13> kZoomPresets = {0.1, 0.25, 1.0 / 3.0, 0.5, 2.0 / 3.0, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 8.0,
     10.0};
@@ -96,6 +105,7 @@ ImageViewer::ImageViewer(QWidget* parent)
         },
         this);
     m_zoomIndicator = new ImageViewerZoomIndicator(this);
+    connect(&MotionPolicy::instance(), &MotionPolicy::modeChanged, this, [this]() { syncMoviePlaybackState(); });
     updateChrome();
 }
 
@@ -103,50 +113,439 @@ ImageViewer::~ImageViewer()
 {
     if (m_viewAnimation)
         m_viewAnimation->stop();
+    if (m_movie)
+        m_movie->stop();
 }
 
 void ImageViewer::setPixmap(const QPixmap& pixmap)
 {
-    if (pixmap.cacheKey() == m_pixmap.cacheKey())
-        return;
-
-    stopViewAnimation();
-    const bool couldZoomIn = hasImage() && m_zoomFactor < effectiveMaxZoom();
-    const bool couldZoomOut = hasImage() && m_zoomFactor > effectiveMinZoom();
-    m_pixmap = pixmap;
-    m_imageSize = pixmap.isNull() ? QSizeF() : QSizeF(pixmap.size()) / pixmap.devicePixelRatio();
-    m_pixmapCache->clear();
-    m_dragging = false;
-
-    const qreal zoom = hasImage() ? fitTargetZoom(FitMode::ScaleDown) : 1.0;
-    const QPointF center = clampedCenter(zoom, imageCenter());
-    const bool zoomChanged = !sameZoom(zoom, m_zoomFactor);
-    const bool centerChanged = !samePoint(center, m_viewCenter);
-    const bool modeChanged = m_fitMode != FitMode::ScaleDown;
-    m_zoomFactor = zoom;
-    m_viewCenter = center;
-    m_fitMode = FitMode::ScaleDown;
-    if (m_zoomIndicator)
-        m_zoomIndicator->dismiss();
-
-    updateCursorShape();
-    updateChrome();
-    update();
-    emit pixmapChanged();
-    if (zoomChanged)
-        emit zoomFactorChanged(m_zoomFactor);
-    if (centerChanged)
-        emit viewCenterChanged(m_viewCenter);
-    if (modeChanged)
-        emit fitModeChanged(m_fitMode);
-    const bool canZoomIn = hasImage() && m_zoomFactor < effectiveMaxZoom();
-    const bool canZoomOut = hasImage() && m_zoomFactor > effectiveMinZoom();
-    detail::notifyImageViewerAccessibilityImageChanged(this, couldZoomIn != canZoomIn || couldZoomOut != canZoomOut);
+    setPixmapInternal(pixmap, /*resetView=*/true, /*keepAnimation=*/false);
 }
 
 void ImageViewer::setImage(const QImage& image)
 {
     setPixmap(image.isNull() ? QPixmap() : QPixmap::fromImage(image));
+}
+
+void ImageViewer::updatePixmapFrame(const QPixmap& pixmap)
+{
+    setPixmapInternal(pixmap, /*resetView=*/false, /*keepAnimation=*/true);
+}
+
+void ImageViewer::updateImageFrame(const QImage& image)
+{
+    updatePixmapFrame(image.isNull() ? QPixmap() : QPixmap::fromImage(image));
+}
+
+void ImageViewer::setPixmapInternal(const QPixmap& pixmap, bool resetView, bool keepAnimation)
+{
+    if (!keepAnimation && m_movie)
+        clearAnimation();
+    if (pixmap.cacheKey() == m_pixmap.cacheKey())
+        return;
+
+    if (!resetView && !hasImage() && !pixmap.isNull())
+        resetView = true;
+
+    if (resetView || pixmap.isNull()) {
+        stopViewAnimation();
+        const bool couldZoomIn = hasImage() && m_zoomFactor < effectiveMaxZoom();
+        const bool couldZoomOut = hasImage() && m_zoomFactor > effectiveMinZoom();
+        m_pixmap = pixmap;
+        m_imageSize = pixmap.isNull() ? QSizeF() : QSizeF(pixmap.size()) / pixmap.devicePixelRatio();
+        m_pixmapCache->clear();
+        m_dragging = false;
+        if (!hasImage())
+            deactivateMagnifier();
+
+        const qreal zoom = hasImage() ? fitTargetZoom(FitMode::ScaleDown) : 1.0;
+        const QPointF center = clampedCenter(zoom, imageCenter());
+        const bool zoomChanged = !sameZoom(zoom, m_zoomFactor);
+        const bool centerChanged = !samePoint(center, m_viewCenter);
+        const bool modeChanged = m_fitMode != FitMode::ScaleDown;
+        m_zoomFactor = zoom;
+        m_viewCenter = center;
+        m_fitMode = FitMode::ScaleDown;
+        if (m_zoomIndicator)
+            m_zoomIndicator->dismiss();
+
+        updateCursorShape();
+        updateChrome();
+        update();
+        emit pixmapChanged();
+        if (zoomChanged)
+            emit zoomFactorChanged(m_zoomFactor);
+        if (centerChanged)
+            emit viewCenterChanged(m_viewCenter);
+        if (modeChanged)
+            emit fitModeChanged(m_fitMode);
+        const bool canZoomIn = hasImage() && m_zoomFactor < effectiveMaxZoom();
+        const bool canZoomOut = hasImage() && m_zoomFactor > effectiveMinZoom();
+        detail::notifyImageViewerAccessibilityImageChanged(this,
+            couldZoomIn != canZoomIn || couldZoomOut != canZoomOut);
+        return;
+    }
+
+    const QSizeF previousSize = m_imageSize;
+    m_pixmap = pixmap;
+    m_imageSize = QSizeF(pixmap.size()) / pixmap.devicePixelRatio();
+    m_pixmapCache->clear();
+    if (previousSize.width() > 0.0 && previousSize.height() > 0.0
+        && (!qFuzzyCompare(previousSize.width(), m_imageSize.width())
+            || !qFuzzyCompare(previousSize.height(), m_imageSize.height()))) {
+        const QPointF scaledCenter(m_viewCenter.x() * m_imageSize.width() / previousSize.width(),
+            m_viewCenter.y() * m_imageSize.height() / previousSize.height());
+        m_viewCenter = scaledCenter;
+        reapplyConstraints();
+    }
+    update();
+    emit pixmapChanged();
+}
+
+bool ImageViewer::setAnimatedFile(const QString& filePath)
+{
+    if (filePath.isEmpty())
+        return false;
+    auto movie = std::make_unique<QMovie>(filePath, QByteArray(), this);
+    return installMovie(std::move(movie));
+}
+
+bool ImageViewer::setAnimatedData(const QByteArray& data, const QByteArray& format)
+{
+    if (data.isEmpty())
+        return false;
+    auto movie = std::make_unique<QMovie>(this);
+    auto* buffer = new QBuffer(movie.get());
+    buffer->setData(data);
+    if (!buffer->open(QIODevice::ReadOnly))
+        return false;
+    movie->setFormat(format);
+    movie->setDevice(buffer);
+    return installMovie(std::move(movie));
+}
+
+bool ImageViewer::installMovie(std::unique_ptr<QMovie> movie)
+{
+    if (!movie->isValid())
+        return false;
+
+    const bool wasPlaying = m_animationPlaying;
+    const int previousFrame = currentAnimationFrame();
+    // Decode before replacing the active source. QMovie owns its optional data buffer.
+    movie->setCacheMode(QMovie::CacheNone);
+    if (!movie->jumpToFrame(0)) {
+        movie->start();
+        movie->setPaused(true);
+    }
+    const auto initial = movie->currentPixmap();
+    if (initial.isNull())
+        return false;
+    discardMovie();
+    m_movie = movie.release();
+    m_animationPlaying = true;
+    const auto isCurrent = [viewer = QPointer<ImageViewer>(this), source = m_movie] {
+        return viewer && viewer->m_movie == source;
+    };
+
+    connect(m_movie, &QMovie::frameChanged, this, [this, isCurrent](int frameNumber) {
+        if (!isCurrent())
+            return;
+        const QPixmap frame = m_movie->currentPixmap();
+        if (!frame.isNull())
+            setPixmapInternal(frame, /*resetView=*/false, /*keepAnimation=*/true);
+        if (!isCurrent())
+            return;
+        emit currentAnimationFrameChanged(frameNumber);
+        if (isCurrent() && !m_animationLooping && m_movie->frameCount() > 0 && frameNumber >= m_movie->frameCount() - 1)
+            pauseAnimation();
+    });
+    connect(m_movie, &QMovie::finished, this, [this]() {
+        if (!m_movie)
+            return;
+        if (!m_animationLooping) {
+            pauseAnimation();
+        } else {
+            syncMoviePlaybackState();
+        }
+    });
+
+    setPixmapInternal(initial, /*resetView=*/true, /*keepAnimation=*/true);
+    if (isCurrent())
+        emit animationSourceChanged();
+    if (isCurrent() && !wasPlaying && m_animationPlaying)
+        emit animationPlayingChanged(true);
+    if (isCurrent() && previousFrame != currentAnimationFrame())
+        emit currentAnimationFrameChanged(currentAnimationFrame());
+    if (isCurrent())
+        syncMoviePlaybackState();
+    return true;
+}
+
+void ImageViewer::discardMovie()
+{
+    if (!m_movie)
+        return;
+    // A listener can replace the source from inside QMovie::frameChanged.
+    m_movie->disconnect(this);
+    m_movie->stop();
+    m_movie->deleteLater();
+    m_movie = nullptr;
+}
+
+void ImageViewer::clearAnimation()
+{
+    if (!m_movie)
+        return;
+    const bool wasPlaying = m_animationPlaying;
+    const int previousFrame = currentAnimationFrame();
+    discardMovie();
+    m_animationPlaying = false;
+    const QPointer<ImageViewer> viewer(this);
+    if (wasPlaying)
+        emit animationPlayingChanged(false);
+    if (viewer && !m_movie && previousFrame != -1)
+        emit currentAnimationFrameChanged(-1);
+    if (viewer && !m_movie)
+        emit animationSourceChanged();
+}
+
+bool ImageViewer::isAnimated() const
+{
+    return m_movie != nullptr && m_movie->isValid();
+}
+
+void ImageViewer::setAnimationPlaying(bool playing)
+{
+    if (!isAnimated()) {
+        if (m_animationPlaying) {
+            m_animationPlaying = false;
+            emit animationPlayingChanged(false);
+        }
+        return;
+    }
+    if (m_animationPlaying == playing)
+        return;
+    m_animationPlaying = playing;
+    syncMoviePlaybackState();
+    emit animationPlayingChanged(m_animationPlaying);
+}
+
+void ImageViewer::setAnimationLooping(bool looping)
+{
+    if (m_animationLooping == looping)
+        return;
+    m_animationLooping = looping;
+    emit animationLoopingChanged(m_animationLooping);
+}
+
+int ImageViewer::animationFrameCount() const
+{
+    return m_movie ? std::max(0, m_movie->frameCount()) : 0;
+}
+
+int ImageViewer::currentAnimationFrame() const
+{
+    return m_movie ? m_movie->currentFrameNumber() : -1;
+}
+
+void ImageViewer::playAnimation()
+{
+    setAnimationPlaying(true);
+}
+
+void ImageViewer::pauseAnimation()
+{
+    setAnimationPlaying(false);
+}
+
+bool ImageViewer::jumpToAnimationFrame(int frame)
+{
+    if (!m_movie || !m_movie->isValid() || frame < 0)
+        return false;
+    if (m_movie->frameCount() > 0 && frame >= m_movie->frameCount())
+        return false;
+    // frameChanged updates the pixmap and notifies listeners, including during a synchronous seek.
+    return frame == currentAnimationFrame() || m_movie->jumpToFrame(frame);
+}
+
+void ImageViewer::syncMoviePlaybackState()
+{
+    if (!m_movie)
+        return;
+    const bool allowContinuous = MotionPolicy::instance().shouldAnimate(true, MotionPolicy::Kind::Continuous);
+    const bool shouldRun = m_animationPlaying && isVisible() && isEnabled() && allowContinuous;
+    if (shouldRun) {
+        if (m_movie->state() == QMovie::Paused)
+            m_movie->setPaused(false);
+        else if (m_movie->state() == QMovie::NotRunning)
+            m_movie->start();
+    } else if (m_movie->state() == QMovie::Running) {
+        m_movie->setPaused(true);
+    }
+}
+
+void ImageViewer::setMagnifierEnabled(bool enabled)
+{
+    if (m_magnifierEnabled == enabled)
+        return;
+    m_magnifierEnabled = enabled;
+    setMouseTracking(enabled);
+    if (!enabled) {
+        deactivateMagnifier();
+    } else if (underMouse()) {
+        updateMagnifierAt(mapFromGlobal(QCursor::pos()));
+    }
+    updateCursorShape();
+    emit magnifierEnabledChanged(m_magnifierEnabled);
+}
+
+void ImageViewer::setMagnifierZoom(qreal zoom)
+{
+    if (!std::isfinite(zoom))
+        return;
+    const qreal clamped = std::clamp(zoom, kMinMagnifierZoom, kMaxMagnifierZoom);
+    if (sameZoom(clamped, m_magnifierZoom))
+        return;
+    m_magnifierZoom = clamped;
+    if (m_magnifierActive)
+        update(magnifierLensRect());
+    emit magnifierZoomChanged(m_magnifierZoom);
+}
+
+void ImageViewer::setMagnifierRadius(int radius)
+{
+    const int clamped = std::clamp(radius, kMinMagnifierRadius, kMaxMagnifierRadius);
+    if (clamped == m_magnifierRadius)
+        return;
+    const QRect previousRect = magnifierLensRect();
+    m_magnifierRadius = clamped;
+    if (m_magnifierActive)
+        update(previousRect.united(magnifierLensRect()));
+    emit magnifierRadiusChanged(m_magnifierRadius);
+}
+
+QRect ImageViewer::magnifierLensRect() const
+{
+    const int extent = m_magnifierRadius + kMagnifierShadowPadding;
+    return QRect(qRound(m_magnifierPos.x()) - extent, qRound(m_magnifierPos.y()) - extent, 2 * extent + 1,
+        2 * extent + 1);
+}
+
+void ImageViewer::updateMagnifierAt(const QPointF& viewportPos)
+{
+    if (!m_magnifierEnabled || !hasImage() || !isEnabled() || m_dragging) {
+        deactivateMagnifier();
+        return;
+    }
+    const QRectF imageRect(mapFromImage(QPointF(0.0, 0.0)), m_imageSize * m_zoomFactor);
+    const bool overZoomBar = m_zoomBar && m_zoomBar->isVisibleTo(this)
+        && m_zoomBar->geometry().contains(viewportPos.toPoint());
+    if (!imageRect.contains(viewportPos) || overZoomBar) {
+        deactivateMagnifier();
+        return;
+    }
+    const QRect oldRect = m_magnifierActive ? magnifierLensRect() : QRect();
+    const bool wasActive = m_magnifierActive;
+    m_magnifierPos = viewportPos;
+    m_magnifierActive = true;
+    updateCursorShape();
+    const QRect newRect = magnifierLensRect();
+    update(oldRect.isNull() ? newRect : oldRect.united(newRect));
+    if (!wasActive)
+        emit magnifierActiveChanged(true);
+}
+
+void ImageViewer::deactivateMagnifier()
+{
+    if (!m_magnifierActive)
+        return;
+    const QRect dirty = magnifierLensRect();
+    m_magnifierActive = false;
+    updateCursorShape();
+    update(dirty);
+    emit magnifierActiveChanged(false);
+}
+
+void ImageViewer::paintMagnifier(QPainter& painter)
+{
+    if (!m_magnifierActive || !hasImage())
+        return;
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    const auto& colors = themeColorsRef();
+    const qreal r = static_cast<qreal>(m_magnifierRadius);
+    const QRectF lensRect(m_magnifierPos.x() - r, m_magnifierPos.y() - r, 2.0 * r, 2.0 * r);
+
+    const bool dark = effectiveThemeUsesDarkAppearance();
+    if (effectiveTheme() != HighContrast) {
+        for (int layer = 6; layer >= 1; --layer) {
+            QColor shadow(0, 0, 0, (dark ? 22 : 10) * (7 - layer) / 6);
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(shadow);
+            painter.drawEllipse(lensRect.adjusted(-layer, -layer + 2.0, layer, layer + 2.0));
+        }
+    }
+
+    QPainterPath clipPath;
+    clipPath.addEllipse(lensRect);
+    painter.save();
+    painter.setClipPath(clipPath);
+    painter.fillRect(lensRect, colors.bgSolid);
+
+    const qreal magnifiedScale = std::max(0.01, m_zoomFactor * m_magnifierZoom);
+    const QPointF imageAnchor = mapToImage(m_magnifierPos);
+    const QRectF magImageRect(m_magnifierPos - imageAnchor * magnifiedScale, m_imageSize * magnifiedScale);
+    const QRectF visible = magImageRect.intersected(lensRect);
+    if (!visible.isEmpty()) {
+        const qreal sourceScale = magnifiedScale * devicePixelRatioF() / m_pixmap.devicePixelRatio();
+        const QPixmap& source = (m_transformationMode == Qt::SmoothTransformation && sourceScale < 1.0)
+            ? m_pixmapCache->sourceForScale(m_pixmap, sourceScale)
+            : m_pixmap;
+        const qreal sourceX = source.width() / magImageRect.width();
+        const qreal sourceY = source.height() / magImageRect.height();
+        const QRectF sourceRect((visible.left() - magImageRect.left()) * sourceX,
+            (visible.top() - magImageRect.top()) * sourceY, visible.width() * sourceX, visible.height() * sourceY);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, m_transformationMode == Qt::SmoothTransformation);
+        painter.drawPixmap(visible, source, sourceRect);
+    }
+
+    // Subtle center reticle leaving the exact target pixel unobstructed.
+    QColor reticleColor = colors.strokeStrong;
+    reticleColor.setAlpha(180);
+    painter.setPen(QPen(reticleColor, 1.0));
+    const qreal cx = m_magnifierPos.x();
+    const qreal cy = m_magnifierPos.y();
+    painter.drawLine(QPointF(cx - 8.0, cy), QPointF(cx - 3.0, cy));
+    painter.drawLine(QPointF(cx + 3.0, cy), QPointF(cx + 8.0, cy));
+    painter.drawLine(QPointF(cx, cy - 8.0), QPointF(cx, cy - 3.0));
+    painter.drawLine(QPointF(cx, cy + 3.0), QPointF(cx, cy + 8.0));
+
+    // Compact magnification chip at the bottom edge of the lens.
+    const QString zoomText = QStringLiteral("%1×").arg(m_magnifierZoom, 0, 'f',
+        std::abs(m_magnifierZoom - std::round(m_magnifierZoom)) < 0.05 ? 0 : 1);
+    QFont chipFont = themeFont(Typography::FontRole::Caption).toQFont();
+    chipFont.setWeight(QFont::DemiBold);
+    const QFontMetrics fm(chipFont);
+    const int chipWidth = fm.horizontalAdvance(zoomText) + 12;
+    const int chipHeight = fm.height() + 4;
+    const QRectF chipRect(cx - chipWidth * 0.5, lensRect.bottom() - chipHeight - 6.0, chipWidth, chipHeight);
+    QColor chipBg = colors.bgLayer;
+    chipBg.setAlpha(effectiveTheme() == HighContrast ? 255 : 228);
+    painter.setPen(QPen(colors.strokeDefault, 1.0));
+    painter.setBrush(chipBg);
+    painter.drawRoundedRect(chipRect, chipHeight * 0.5, chipHeight * 0.5);
+    painter.setFont(chipFont);
+    painter.setPen(colors.textPrimary);
+    painter.drawText(chipRect, Qt::AlignCenter, zoomText);
+    painter.restore();
+
+    painter.setBrush(Qt::NoBrush);
+    painter.setPen(QPen(colors.strokeDefault, 2.0));
+    painter.drawEllipse(lensRect.adjusted(0.5, 0.5, -0.5, -0.5));
+    painter.setPen(QPen(colors.accentDefault, 1.25));
+    painter.drawEllipse(lensRect.adjusted(1.5, 1.5, -1.5, -1.5));
+    painter.restore();
 }
 
 qreal ImageViewer::fitZoomFactor() const
@@ -643,6 +1042,8 @@ void ImageViewer::updateCursorShape()
 {
     if (m_dragging) {
         updateWidgetCursor(m_pointerCursor, this, Qt::ClosedHandCursor);
+    } else if (m_magnifierEnabled && m_magnifierActive) {
+        updateWidgetCursor(m_pointerCursor, this, Qt::CrossCursor);
     } else if (hasImage() && isEnabled() && (canPanHorizontally() || canPanVertically())) {
         updateWidgetCursor(m_pointerCursor, this, Qt::OpenHandCursor);
     } else {
@@ -680,6 +1081,8 @@ void ImageViewer::paintEvent(QPaintEvent* event)
             painter.setRenderHint(QPainter::SmoothPixmapTransform, m_transformationMode == Qt::SmoothTransformation);
             painter.drawPixmap(visible, source, sourceRect);
         }
+        if (m_magnifierActive)
+            paintMagnifier(painter);
     }
 
     painter.setClipping(false);
@@ -705,12 +1108,16 @@ bool ImageViewer::event(QEvent* event)
         updateCursorShape();
         updateChrome();
     }
-    if (event->type() == QEvent::Hide || event->type() == QEvent::WindowDeactivate)
+    if (event->type() == QEvent::Hide || event->type() == QEvent::WindowDeactivate) {
+        deactivateMagnifier();
         updateWidgetCursor(m_pointerCursor, this);
-    else if (event->type() == QEvent::Show || event->type() == QEvent::WindowActivate)
+    } else if (event->type() == QEvent::Show || event->type() == QEvent::WindowActivate) {
         updateCursorShape();
+    }
     if (event->type() == QEvent::Hide && m_pixmapCache)
         m_pixmapCache->clear();
+    if (event->type() == QEvent::Show || event->type() == QEvent::Hide)
+        syncMoviePlaybackState();
     if (event->type() == QEvent::NativeGesture && handleNativeGesture(event))
         return true;
     if (event->type() == QEvent::Gesture && handlePinchGesture(event))
@@ -724,6 +1131,8 @@ void ImageViewer::resizeEvent(QResizeEvent* event)
     finishViewAnimation();
     reapplyConstraints();
     layoutChrome();
+    if (m_magnifierActive)
+        updateMagnifierAt(m_magnifierPos);
 }
 
 void ImageViewer::changeEvent(QEvent* event)
@@ -732,8 +1141,10 @@ void ImageViewer::changeEvent(QEvent* event)
     if (event->type() == QEvent::EnabledChange) {
         if (!isEnabled()) {
             m_dragging = false;
+            deactivateMagnifier();
             stopViewAnimation();
         }
+        syncMoviePlaybackState();
         updateCursorShape();
         updateChrome();
         detail::notifyImageViewerAccessibilityActionsChanged(this);
@@ -744,6 +1155,8 @@ void ImageViewer::enterEvent(FluentEnterEvent* event)
 {
     QWidget::enterEvent(event);
     m_hovered = true;
+    if (m_magnifierEnabled && event)
+        updateMagnifierAt(QPointF(fluentEnterPos(event)));
     updateCursorShape();
     updateChrome();
 }
@@ -752,6 +1165,7 @@ void ImageViewer::leaveEvent(QEvent* event)
 {
     QWidget::leaveEvent(event);
     m_hovered = false;
+    deactivateMagnifier();
     if (!m_dragging)
         updateWidgetCursor(m_pointerCursor, this);
     updateChrome();
@@ -767,6 +1181,7 @@ void ImageViewer::mousePressEvent(QMouseEvent* event)
     }
     stopViewAnimation();
     m_dragging = true;
+    deactivateMagnifier();
     m_lastDragPos = ::compatibility::detail::mouseLocalPosition(event);
     m_keyboardFocusVisible = false;
     updateCursorShape();
@@ -777,6 +1192,8 @@ void ImageViewer::mousePressEvent(QMouseEvent* event)
 void ImageViewer::mouseMoveEvent(QMouseEvent* event)
 {
     if (!m_dragging) {
+        if (m_magnifierEnabled && event)
+            updateMagnifierAt(::compatibility::detail::mouseLocalPosition(event));
         QWidget::mouseMoveEvent(event);
         return;
     }
@@ -794,6 +1211,8 @@ void ImageViewer::mouseReleaseEvent(QMouseEvent* event)
         return;
     }
     m_dragging = false;
+    if (m_magnifierEnabled && event)
+        updateMagnifierAt(::compatibility::detail::mouseLocalPosition(event));
     updateCursorShape();
     updateChrome();
     event->accept();
