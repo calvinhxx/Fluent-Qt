@@ -1,4 +1,5 @@
 #include "PluginExtensionApplication.h"
+#include "ApplicationHost.h"
 #include "PluginExtensionWindow.h"
 #include "PluginContractProbe.h"
 
@@ -13,7 +14,7 @@
 
 namespace fluentqt::plugin_extension {
 namespace {
-std::unique_ptr<QApplication> application;
+fluent::webassembly::detail::ApplicationHost applicationHost;
 std::unique_ptr<PluginExtensionWindow> window;
 
 void publishState()
@@ -25,22 +26,17 @@ void publishState()
         if (!widget)
             return QVariantMap{};
         const QPoint origin = widget->mapTo(content, QPoint());
-        return QVariantMap{{QStringLiteral("x"), origin.x()},
-                           {QStringLiteral("y"), origin.y()},
-                           {QStringLiteral("width"), widget->width()},
-                           {QStringLiteral("height"), widget->height()},
-                           {QStringLiteral("text"), widget->property("text")},
-                           {QStringLiteral("enabled"), widget->isEnabled()}};
+        return QVariantMap{{QStringLiteral("x"), origin.x()}, {QStringLiteral("y"), origin.y()},
+            {QStringLiteral("width"), widget->width()}, {QStringLiteral("height"), widget->height()},
+            {QStringLiteral("text"), widget->property("text")}, {QStringLiteral("enabled"), widget->isEnabled()}};
     };
     if (content && content->layout()) {
         const QMargins margins = content->layout()->contentsMargins();
-        state.insert(
-            QStringLiteral("presentation"),
-            QVariantMap{
-                {QStringLiteral("window"), QVariantList{window->width(), window->height()}},
+        state.insert(QStringLiteral("presentation"),
+            QVariantMap{{QStringLiteral("window"), QVariantList{window->width(), window->height()}},
                 {QStringLiteral("content"), QVariantList{content->width(), content->height()}},
                 {QStringLiteral("margins"),
-                 QVariantList{margins.left(), margins.top(), margins.right(), margins.bottom()}},
+                    QVariantList{margins.left(), margins.top(), margins.right(), margins.bottom()}},
                 {QStringLiteral("spacing"), content->layout()->spacing()},
                 {QStringLiteral("activation"), widgetState(QStringLiteral("pluginActivation"))},
                 {QStringLiteral("creation"), widgetState(QStringLiteral("pluginCreateGreeting"))},
@@ -48,8 +44,7 @@ void publishState()
     }
     const auto json = QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact);
     // Publish native observations; JavaScript does not implement plugin state.
-    EM_ASM({ document.documentElement.dataset.fluentQtPluginState = UTF8ToString($0); },
-           json.constData());
+    EM_ASM({ document.documentElement.dataset.fluentQtPluginState = UTF8ToString($0); }, json.constData());
 }
 } // namespace
 
@@ -67,8 +62,7 @@ extern "C" EMSCRIPTEN_KEEPALIVE int fluentQtPluginRunContract()
 {
     const auto result = runPluginContractChecks();
     const auto json = QJsonDocument::fromVariant(result).toJson(QJsonDocument::Compact);
-    EM_ASM({ document.documentElement.dataset.fluentQtPluginContract = UTF8ToString($0); },
-           json.constData());
+    EM_ASM({ document.documentElement.dataset.fluentQtPluginContract = UTF8ToString($0); }, json.constData());
     return result.value(QStringLiteral("allPassed")).toBool();
 }
 
@@ -76,14 +70,15 @@ int runApplication(int argc, char** argv)
 {
     fluent::webassembly::configureRuntime();
     fluent::prepareHighDpiApplication();
-    application = std::make_unique<QApplication>(argc, argv);
+    auto* application = applicationHost.start(argc, argv);
     fluent::initializeResources();
     application->setFont(Typography::fontStyle(Typography::FontRole::Body).toQFont());
     window = std::make_unique<PluginExtensionWindow>();
     if (!window->isReady())
         return 1;
-    QObject::connect(window.get(), &PluginExtensionWindow::stateChanged, window.get(),
-                     [] { QTimer::singleShot(0, window.get(), publishState); });
+    QObject::connect(window.get(), &PluginExtensionWindow::stateChanged, window.get(), [] {
+        QTimer::singleShot(0, window.get(), publishState);
+    });
     const auto* screen = application->primaryScreen();
     const QRect available = screen ? screen->availableGeometry() : QRect(0, 0, 900, 700);
     const QSize size = window->size().boundedTo(available.size() - QSize(48, 48));

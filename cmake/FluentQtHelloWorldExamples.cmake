@@ -55,6 +55,7 @@ function(fluent_qt_add_hello_world_example target library window_source runtime_
 
     if(EMSCRIPTEN)
         target_link_libraries(${target} PRIVATE FluentQt::WebAssembly)
+        target_include_directories(${target} PRIVATE "${_source_dir}/../../platforms/webassembly")
         set_target_properties(${target} PROPERTIES
             QT_WASM_INITIAL_MEMORY "64MB"
             QT_WASM_MAXIMUM_MEMORY "256MB")

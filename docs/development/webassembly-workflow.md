@@ -580,9 +580,9 @@ neither browser target. Asyncify increases output size and runtime overhead.
 
 Use `qt_add_executable()` for a WebAssembly executable. Objects that must live
 for the browser session cannot be stack-owned by a `main()` that returns to the
-JavaScript event loop. The selected browser launch adapters keep `QApplication`
-and the top-level window alive on the heap without leaking platform branches
-into the shared examples or Gallery code.
+JavaScript event loop. The Gallery and example launch adapters keep the window
+and `QApplication` alive for the browser session. They also own the argument
+count, pointers and strings because Qt can read them when a QML page opens.
 
 The `wasm` preset also enables installation so CI can verify a consumer against
 the exported package rather than the source tree:

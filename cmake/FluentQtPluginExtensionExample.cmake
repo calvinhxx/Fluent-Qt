@@ -52,6 +52,7 @@ function(fluent_qt_add_plugin_extension_example runtime_output_dir)
 
     if(EMSCRIPTEN)
         target_link_libraries(fluentqt_plugin_extension PRIVATE FluentQt::WebAssembly)
+        target_include_directories(fluentqt_plugin_extension PRIVATE "${_source_dir}/../../platforms/webassembly")
         configure_file("${_source_dir}/platform/wasm/index.html.in"
             "${_output_dir}/index.html" @ONLY)
         if(FLUENT_QT_BUILD_GALLERY)

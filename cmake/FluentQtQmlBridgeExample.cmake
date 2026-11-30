@@ -52,6 +52,7 @@ function(fluent_qt_add_qml_bridge_example runtime_output_dir)
 
     if(EMSCRIPTEN)
         target_link_libraries(fluentqt_qml_bridge PRIVATE FluentQt::WebAssembly)
+        target_include_directories(fluentqt_qml_bridge PRIVATE "${_source_dir}/../../platforms/webassembly")
         # The example is declared in plugin/QmlBridge, but its QML files stay
         # beside the installed-consumer sources. Scan that directory explicitly.
         set_target_properties(fluentqt_qml_bridge PROPERTIES
