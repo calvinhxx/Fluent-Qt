@@ -1,41 +1,41 @@
 #include "LayoutSamples.h"
 
+#include <algorithm>
 #include <QBoxLayout>
 #include <QFile>
 #include <QHBoxLayout>
 #include <QSizePolicy>
 #include <QVBoxLayout>
 
+#include "components/basicinput/Button.h"
 #include "components/basicinput/ComboBox.h"
-#include "components/foundation/WidgetOwnership.h"
 #include "components/foundation/FontIcon.h"
+#include "components/foundation/WidgetOwnership.h"
 #include "components/layout/Accordion.h"
 #include "components/layout/Card.h"
 #include "components/layout/Divider.h"
 #include "components/layout/Expander.h"
 #include "components/layout/Field.h"
-#include "components/basicinput/Button.h"
-#include "components/basicinput/Slider.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
 #include "design/Typography.h"
-#include "SampleBuilders.h"
-#include "ConnectionForm.h"
-#include "FileBrowserSample.h"
-#include "DataGridWorkspaceSample.h"
 #include "ChartWorkbenchSample.h"
+#include "ConnectionForm.h"
+#include "DataGridWorkspaceSample.h"
+#include "FileBrowserSample.h"
+#include "FlexLayoutSample.h"
+#include "SampleBuilders.h"
 
 namespace fluent::gallery {
 namespace {
 
+using fluent::basicinput::Button;
+using fluent::basicinput::ComboBox;
 using fluent::layout::Accordion;
 using fluent::layout::Card;
 using fluent::layout::Divider;
 using fluent::layout::Expander;
 using fluent::layout::Field;
-using fluent::basicinput::Button;
-using fluent::basicinput::Slider;
-using fluent::basicinput::ComboBox;
 using fluent::textfields::Label;
 using fluent::textfields::LineEdit;
 using samples::horizontalGroup;
@@ -832,10 +832,25 @@ QVector<GallerySample> listDetailViewSamples()
     return {basic, sample};
 }
 
+QVector<GallerySample> flexLayoutSamples()
+{
+    QFile source(QStringLiteral(":/app/samples/FlexLayoutSample.h"));
+    source.open(QIODevice::ReadOnly);
+    auto basic = makeSample(
+        QStringLiteral("flex-layout-basic"), QStringLiteral("Responsive wrapping, justification, and flexGrow"),
+        QStringLiteral(
+            "Drag the container width slider or toggle wrapping and flexGrow weights to see how FlexLayout reflows "
+            "child widgets across rows and distributes leftover main-axis space."),
+        QString::fromUtf8(source.readAll()), [](QWidget* parent) { return new FlexLayoutSample(parent); }, true);
+    return {basic};
+}
+
 } // namespace
 
 QVector<GallerySample> layoutSamples(const QString& routeId)
 {
+    if (routeId == QStringLiteral("flex-layout"))
+        return flexLayoutSamples();
     if (routeId == QStringLiteral("property-panel"))
         return propertyPanelSamples();
     if (routeId == QStringLiteral("data-grid-tool-bar"))

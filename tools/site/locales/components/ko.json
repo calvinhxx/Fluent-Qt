@@ -97,5 +97,6 @@
 "text-edit":{"name":"여러 줄 입력 상자","description":"긴 텍스트 입력을 위한 여러 줄 텍스트 편집 영역입니다.","example":"표시 줄 수에 따른 자동 높이","usage":"자동 크기 조정이 기본으로 활성화되어 있으며, setMinVisibleLines()와 setMaxVisibleLines()로 기본 높이 범위를 제한하고 초과 줄은 스크롤합니다."},
 "title-bar":{"name":"제목 표시줄","description":"드래그 영역과 테마가 적용된 프레임 요소를 갖춘 사용자 지정 창 제목 표시줄입니다.","example":"시스템 영역을 고려한 콘텐츠","usage":"setSystemReservedLeadingWidth() 및 setSystemReservedTrailingWidth()로 macOS 좌측 컨트롤이나 Windows 우측 창 버튼을 보존하면서 setContentWidget()으로 TitleBar에 사용자 지정 콘텐츠를 배치합니다."},
 "window":{"name":"창","description":"사용자 지정 제목 표시줄과 테마가 적용된 Fluent 최상위 창입니다.","example":"최상위 콘텐츠 호스트","usage":"setContentWidget()으로 창 콘텐츠를 설정하고 setBackdropEffect()로 Mica 또는 Acrylic을 요청한 뒤 backdropState()로 활성 플랫폼 배경 상태를 확인합니다."},
-"font-icon":{"name":"글꼴 아이콘","description":"기본 제공 Fluent 아이콘 또는 애플리케이션 제공 글꼴 패밀리의 글리프를 표시하는 테마 인식 위젯입니다.","example":"광학 크기","usage":"FontIcon은 요청된 각 아이콘 크기에 가장 적합한 기본 제공 글리프 변형을 선택하며, setFontFamily()로 애플리케이션의 사용자 지정 아이콘 글꼴을 사용할 수 있습니다."}
+"font-icon":{"name":"글꼴 아이콘","description":"기본 제공 Fluent 아이콘 또는 애플리케이션 제공 글꼴 패밀리의 글리프를 표시하는 테마 인식 위젯입니다.","example":"광학 크기","usage":"FontIcon은 요청된 각 아이콘 크기에 가장 적합한 기본 제공 글리프 변형을 선택하며, setFontFamily()로 애플리케이션의 사용자 지정 아이콘 글꼴을 사용할 수 있습니다."},
+"flex-layout":{"name":"플렉스 레이아웃","description":"CSS Flexbox에서 영감을 받은 QLayout 관리자로 주축/교차축 정렬, 줄바꿈 및 항목별 유연한 비율 배분을 지원합니다.","example":"반응형 줄바꿈 및 유연 확장","usage":"부모 위젯에 설치하고 wrap, justifyContent, 간격 및 ItemOptions를 구성하세요."}
 }

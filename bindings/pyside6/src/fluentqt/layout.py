@@ -8,6 +8,8 @@ from . import _fluentqt as _native
 Card = _native.fluent.Card
 ListDetailView = _native.fluent.ListDetailView
 DataGridToolBar = _native.fluent.DataGridToolBar
+FlexItemOptions = _native.fluent.FlexItemOptions
+FlexLayout = _native.fluent.FlexLayout
 PropertyDefinition = _native.fluent.PropertyDefinition
 PropertyPanel = _native.fluent.PropertyPanel
 Divider = _native.fluent.Divider
@@ -377,4 +379,4 @@ class Field(_NativeField):
         self._fluentqt_original_parent = None
 
 
-__all__ = ["Accordion", "Card", "Divider", "Expander", "Field", "DataGridToolBar", "ListDetailView", "PropertyDefinition", "PropertyPanel"]
+__all__ = ["Accordion", "Card", "Divider", "Expander", "Field", "FlexItemOptions", "FlexLayout", "DataGridToolBar", "ListDetailView", "PropertyDefinition", "PropertyPanel"]

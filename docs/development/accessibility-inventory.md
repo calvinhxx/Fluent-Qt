@@ -229,8 +229,13 @@ height is assigned by the parent layout; selection and undo stay native.
 
 `TestListDetailView.cpp` covers threshold geometry, focus, child lifetime,
 selection, scrolling, text selection, and undo through repeated switches. The
-`list-detail-view` Gallery route exercises the same native component in C++,
+The `list-detail-view` Gallery route exercises the same native component in C++,
 PySide6, and WebAssembly. Native screen-reader acceptance remains a manual check.
+
+`FlexLayout` is a non-visual `QLayout` geometry manager (`flex-layout`); child
+widgets remain standard `QWidget` children with their own native accessible roles
+and keyboard focus order. `TestFlexLayout.cpp` covers ordering, wrapping,
+`heightForWidth()`, alignment, and hidden-item skipping.
 
 ## DataGrid filters and columns
 

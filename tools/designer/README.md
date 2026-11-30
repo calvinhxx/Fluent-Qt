@@ -6,12 +6,12 @@ Search the Widget Box for `Fluent`. Controls are grouped by their Gallery catego
   <img src="../../docs/assets/readme/qt-designer.webp" width="760" alt="Qt Designer showing the FluentQt Widget Box, live Workspace Preferences form, and FluentButton Property Editor">
 </p>
 
-With all modules installed, the two designers cover the Gallery's 99 entries: 95 Widget Box entries and four New Form templates. The core build includes 92 Widget Box entries and three templates. Particles adds `FluentParticleBackdrop`, Spatial adds `FluentSpatialView` and the SpatialItem template, and QmlBridge adds `FluentQmlView`.
+With all modules installed, the two designers cover the Gallery's 100 entries with 96 Widget Box entries and four New Form templates. The core build includes 93 Widget Box entries and three templates. Particles adds `FluentParticleBackdrop`, Spatial adds `FluentSpatialView` and the SpatialItem template, and QmlBridge adds `FluentQmlView`.
 
 ## Using the Widget Box
 
-The 84 embeddable controls use their normal form classes. Use `FluentCard` for child controls and layouts. Field accepts one editor, and Expander and ScrollView accept a content widget.
-Studio form exports use these slots and standard Qt grid and box layouts. Accordion stores each section as an Expander. When a Studio document places a Label or another control directly in an Accordion, all three exporters wrap it in a section and keep the original control inside.
+The embeddable controls use their normal form classes. Use `FluentCard` for child controls and layouts. Field accepts one editor, and Expander and ScrollView accept a content widget.
+Studio form exports use these slots and standard Qt grid and box layouts. A `FluentFlexLayout` form widget hosts the native `FlexLayout` and preserves child order, wrapping, alignment, padding and gaps when the form is reopened. Accordion stores each section as an Expander. When a Studio document places a Label or another control directly in an Accordion, all three exporters wrap it in a section and keep the original control inside.
 List, chart and DataGrid form properties store sample data with the form. A DataGrid
 uses its own sample model for the column headers and rows until the application
 supplies its model. Exported pages inherit the host theme and accent.

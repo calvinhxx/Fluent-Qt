@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from fluentqt_designer_catalog import DIRECTORY, PAGE_METHODS, WIDGETS, form_data_property, widget_xml
+from fluentqt_designer_catalog import DIRECTORY, FLEX_PROPERTIES, PAGE_METHODS, WIDGETS, form_data_property, widget_xml
 
 
 def write(path, content):
@@ -29,11 +29,21 @@ def main():
     for widget in widgets:
         name, base = widget["name"], widget["cpp"]
         params = "QString(), parent" if widget.get("textConstructor") else "parent"
+        if name == "FluentFlexLayout":
+            base = "fluentqt_designer::FlexForm"
         if "adapter" in widget:
             base = "fluentqt_designer::" + widget["adapter"] + "Button"
             params = "fluentqt_designer::Surface::" + widget["surface"] + ", parent"
         header.extend(["", f"class {name} : public {base} {{", "    Q_OBJECT", "public:",
                        f"    explicit {name}(QWidget* parent = nullptr) : {base}({params}) {{}}"])
+        if name == "FluentFlexLayout":
+            for key, kind in FLEX_PROPERTIES.items():
+                typ = "QString" if kind is str else "int"
+                conversion = "toString" if kind is str else "toInt"
+                setter = "set" + key[0].upper() + key[1:]
+                header.extend([f"    Q_PROPERTY({typ} {key} READ {key} WRITE {setter})",
+                               f'    {typ} {key}() const {{ return flexLayout()->property("{key}").{conversion}(); }}',
+                               f'    void {setter}({typ} value) {{ flexLayout()->setProperty("{key}", value); }}'])
         if name == "FluentAccordion":
             header.append("    Q_INVOKABLE void addFormSection(QWidget* page) { fluentqt_designer::insertFormSection(this, count(), page); }")
         if name == "FluentDateTimeRangePicker":

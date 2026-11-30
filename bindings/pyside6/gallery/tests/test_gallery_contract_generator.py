@@ -244,6 +244,7 @@ def main() -> int:
     for route_id, sample_id, filename in (
         ("tag-input", "tag-input-project-members", "MemberSelectionSample.h"),
         ("auto-suggest-box", "auto-suggest-box-async", "AsyncSearchSample.h"),
+        ("flex-layout", "flex-layout-basic", "FlexLayoutSample.h"),
     ):
         component = next(c for c in generated["components"] if c["id"] == route_id)
         sample = next(s for s in component["samples"] if s["id"] == sample_id)
@@ -270,9 +271,9 @@ def main() -> int:
         raise AssertionError("Spatial composition samples are missing")
     summary = generated["summary"]
     if summary != {
-        "route_count": 125,
-        "component_count": 99,
-        "sample_count": 293,
+        "route_count": 126,
+        "component_count": 100,
+        "sample_count": 294,
     }:
         raise AssertionError("unexpected Gallery contract summary: {0!r}".format(summary))
     routes = {route["id"]: route for route in generated["routes"]}

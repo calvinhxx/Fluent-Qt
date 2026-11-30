@@ -38,9 +38,9 @@
 "yearMonthTemplate":"{monthName} {year}",
 "shortMonthTemplate":"{shortMonth}",
 "yearLabelTemplate":"{year}",
-"monthNames":["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
-"shortMonths":["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"],
-"weekdays":["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
+"monthNames":["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"],
+"shortMonths":["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"],
+"weekdays":["So","Mo","Di","Mi","Do","Fr","Sa"],
 "firstDayOfWeek":1,
 "zoomOutCalendar":"Kalenderebene herauszoomen",
 "previous":"Zurück",
@@ -923,6 +923,11 @@
 "509c517e":"Zoom",
 "cc35270e":"Zoomfaktor",
 "f9ee1ead":"Zoomanzeige",
-"6e4edd4e":"Zoommodus"
+"6e4edd4e":"Zoommodus",
+"70bfd7fb":"Umbruch",
+"8e5d10a3":"Bricht Elemente in neue Flex-Zeilen um, wenn ihre Gesamtgröße die Containerbreite überschreitet.",
+"9c8a9579":"Richtung",
+"de13669a":"Von CSS Flexbox inspiriertes QLayout zur Verwaltung von Umbruch, Abständen, Elementreihenfolge und flexGrow-Verteilung.",
+"ee02c355":"Hauptachsenausrichtung"
 }
 }

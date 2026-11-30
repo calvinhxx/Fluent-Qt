@@ -7695,6 +7695,110 @@
     "sizeMode": "fixed"
   },
   {
+    "component": "flex-layout",
+    "title": "FlexLayout",
+    "className": "fluent::layout::FlexLayout",
+    "surface": "host",
+    "hostSize": [
+      420,
+      160
+    ],
+    "recipe": {
+      "cpp": {
+        "imports": "#include <FluentQt/BasicInput.h>\n#include <FluentQt/Layout.h>\n#include <QWidget>",
+        "setup": "auto* panel = new fluent::layout::Card(%PARENT%);\nauto* control = new fluent::layout::FlexLayout(panel);\ncontrol->setContentsMargins(12, 12, 12, 12);\ncontrol->addWidget(new fluent::basicinput::Button(QStringLiteral(\"Primary\"), panel));\ncontrol->addWidget(new fluent::basicinput::Button(QStringLiteral(\"Filter\"), panel));\ncontrol->addWidget(new fluent::basicinput::Button(QStringLiteral(\"Export\"), panel));\nauto* rootLay = new QVBoxLayout(%PARENT%);\nrootLay->setContentsMargins(0, 0, 0, 0);\nrootLay->addWidget(panel);\n"
+      },
+      "python": {
+        "imports": "import fluentqt\nfrom PySide6.QtWidgets import QVBoxLayout",
+        "setup": "panel = fluentqt.Card(%PARENT%)\ncontrol = fluentqt.FlexLayout(panel)\ncontrol.setContentsMargins(12, 12, 12, 12)\ncontrol.addWidget(fluentqt.Button(\"Primary\", panel))\ncontrol.addWidget(fluentqt.Button(\"Filter\", panel))\ncontrol.addWidget(fluentqt.Button(\"Export\", panel))\nroot_lay = QVBoxLayout(%PARENT%)\nroot_lay.setContentsMargins(0, 0, 0, 0)\nroot_lay.addWidget(panel)\n"
+      }
+    },
+    "properties": [
+      {
+        "id": "direction",
+        "property": "direction",
+        "setter": "setDirection",
+        "type": "enum",
+        "label": {
+          "en": "Direction",
+          "zh": "主轴方向"
+        },
+        "category": "basic"
+      },
+      {
+        "id": "wrap",
+        "property": "wrap",
+        "setter": "setWrap",
+        "type": "enum",
+        "label": {
+          "en": "Wrap",
+          "zh": "自动换行"
+        },
+        "category": "basic",
+        "effect": "layout",
+        "effectHint": {
+          "en": "Wraps items onto new flex lines when their combined size exceeds the container width.",
+          "zh": "当子项总宽度超过容器时自动换到下一行排布。"
+        }
+      },
+      {
+        "id": "justifyContent",
+        "property": "justifyContent",
+        "setter": "setJustifyContent",
+        "type": "enum",
+        "label": {
+          "en": "Justify content",
+          "zh": "主轴对齐"
+        },
+        "category": "basic"
+      },
+      {
+        "id": "rowGap",
+        "property": "rowGap",
+        "setter": "setRowGap",
+        "type": "number",
+        "label": {
+          "en": "Row gap",
+          "zh": "行间距"
+        },
+        "category": "basic",
+        "minimum": 0,
+        "maximum": 24,
+        "step": 2,
+        "integer": true,
+        "control": "range",
+        "effectFixture": {
+          "direction": "Column"
+        }
+      },
+      {
+        "id": "columnGap",
+        "property": "columnGap",
+        "setter": "setColumnGap",
+        "type": "number",
+        "label": {
+          "en": "Column gap",
+          "zh": "列间距"
+        },
+        "category": "basic",
+        "minimum": 0,
+        "maximum": 24,
+        "step": 2,
+        "integer": true,
+        "control": "range"
+      }
+    ],
+    "previewSize": [
+      380,
+      140
+    ],
+    "description": {
+      "en": "CSS Flexbox-inspired QLayout managing wrapping, gaps, item ordering, and flexGrow distribution.",
+      "zh": "支持主轴/交叉轴对齐、自动换行与弹性权重分配的 Flexbox 风格布局管理器。"
+    },
+    "sizeMode": "fixed"
+  },
+  {
     "component": "breadcrumb",
     "title": "Breadcrumb",
     "className": "fluent::navigation::Breadcrumb",

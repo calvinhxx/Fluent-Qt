@@ -6,6 +6,7 @@
 #ifdef FLUENT_QT_HAS_SPATIAL
 #include <FluentQt/Spatial.h>
 #endif
+#include <algorithm>
 #include <QDialogButtonBox>
 #include <QVariant>
 #include <QVBoxLayout>
@@ -21,6 +22,46 @@ public:
     using Expander::Expander;
 };
 } // namespace
+
+FlexForm::FlexForm(QWidget* parent) : QWidget(parent)
+{
+    new fluent::layout::FlexLayout(this);
+}
+
+fluent::layout::FlexLayout* FlexForm::flexLayout() const
+{
+    return static_cast<fluent::layout::FlexLayout*>(layout());
+}
+
+int FlexForm::padding() const
+{
+    return layout()->contentsMargins().left();
+}
+
+void FlexForm::setPadding(int value)
+{
+    layout()->setContentsMargins(value, value, value, value);
+}
+
+void FlexForm::addFormWidget(QWidget* widget)
+{
+    layout()->addWidget(widget);
+}
+
+void FlexForm::insertFormWidget(int index, QWidget* widget)
+{
+    // Designer can insert into the middle when undoing removal.
+    if (!widget)
+        return;
+    layout()->removeWidget(widget);
+    const auto tail = std::clamp(index, 0, layout()->count());
+    QVector<QWidget*> following;
+    for (int i = tail; i < layout()->count(); ++i)
+        following.append(layout()->itemAt(i)->widget());
+    addFormWidget(widget);
+    for (auto* child : following)
+        addFormWidget(child);
+}
 
 void insertFormSection(fluent::layout::Accordion* host, int index, QWidget* page)
 {

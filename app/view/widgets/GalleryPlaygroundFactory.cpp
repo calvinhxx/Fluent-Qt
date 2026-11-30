@@ -113,6 +113,7 @@ QStringList playgroundRoutes()
         QStringLiteral("data-grid-tool-bar"),
         QStringLiteral("property-panel"),
         QStringLiteral("list-detail-view"),
+        QStringLiteral("flex-layout"),
         QStringLiteral("breadcrumb"),
         QStringLiteral("navigation-view"),
         QStringLiteral("pivot"),
@@ -614,6 +615,23 @@ PlaygroundControl createPlaygroundControl(const QString& route, QWidget* parent)
         detailLayout->addStretch();
         detailLayout->addWidget(backBtn);
         return {control, control};
+    }
+    if (route == QStringLiteral("flex-layout")) {
+        auto* host = new QWidget(parent, Qt::Window | Qt::FramelessWindowHint);
+        host->setAttribute(Qt::WA_DontShowOnScreen, true);
+        host->setFixedSize(420, 160);
+        auto* stage = new QWidget(host);
+        stage->setFixedSize(420, 160);
+        auto* panel = new fluent::layout::Card(stage);
+        auto* control = new fluent::layout::FlexLayout(panel);
+        control->setContentsMargins(12, 12, 12, 12);
+        control->addWidget(new fluent::basicinput::Button(QStringLiteral("Primary"), panel));
+        control->addWidget(new fluent::basicinput::Button(QStringLiteral("Filter"), panel));
+        control->addWidget(new fluent::basicinput::Button(QStringLiteral("Export"), panel));
+        auto* rootLay = new QVBoxLayout(stage);
+        rootLay->setContentsMargins(0, 0, 0, 0);
+        rootLay->addWidget(panel);
+        return {host, control};
     }
     if (route == QStringLiteral("breadcrumb")) {
         auto* host = new QWidget(parent, Qt::Window | Qt::FramelessWindowHint);

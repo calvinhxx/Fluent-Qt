@@ -10,6 +10,9 @@ WIDGETS = json.loads((DIRECTORY / "widgets.json").read_text(encoding="utf-8"))
 PAGE_METHODS = {"FluentField": "setEditor", "FluentExpander": "setContentWidget",
                 "FluentScrollView": "setContentWidget"}
 
+FLEX_PROPERTIES = {"direction": str, "wrap": str, "justifyContent": str, "alignItems": str,
+                   "rowGap": int, "columnGap": int}
+
 PROPERTY_TOOLTIPS = {
     "FluentTextEdit": {
         "autoResizeEnabled": (
@@ -42,8 +45,9 @@ def widget_xml(entry):
         prop = ET.SubElement(widget, "property", name=entry["property"])
         ET.SubElement(prop, "string").text = entry["value"]
     tooltips = PROPERTY_TOOLTIPS.get(entry["name"], {})
-    add_page = "addFormSection" if entry["name"] == "FluentAccordion" else (
-        "setFormPage" if entry["name"] in PAGE_METHODS else None)
+    add_page = {"FluentAccordion": "addFormSection", "FluentFlexLayout": "addFormWidget"}.get(entry["name"])
+    if entry["name"] in PAGE_METHODS:
+        add_page = "setFormPage"
     if add_page or tooltips:
         custom = ET.SubElement(ET.SubElement(root, "customwidgets"), "customwidget")
         ET.SubElement(custom, "class").text = entry["name"]

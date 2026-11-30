@@ -47,8 +47,8 @@
 Fluent-Qt (FluentQt) lleva Fluent UI a Qt Widgets en C++, PySide6 y WebAssembly desde una única base nativa en C++17:
 
 - **Licencia MIT para proyectos comerciales y de código abierto** — la biblioteca C++17, los enlaces PySide6, el complemento de Qt Designer y las plantillas iniciales utilizan licencia MIT.
-- **Una sola implementación nativa en C++17** — 99 entradas de Gallery que incluyen `DataGrid`, [gráficos](docs/architecture/charts.md), navegación, capas superpuestas, diálogos y ventanas ejecutan los mismos widgets C++17 en C++ (`Qt 5.15+` / `6.2+`), `PySide6` y `WebAssembly`, en lugar de simples hojas de estilo.
-- **Diseño visual y formularios `.ui` compartidos** — diseña en el navegador con **Page Studio** (exportando a C++, PySide6 o `.ui`) o directamente en **Qt Creator** y `pyside6-designer` con 95 controles en la caja de widgets y 4 plantillas.
+- **Una sola implementación nativa en C++17** — Las entradas de Gallery que incluyen `DataGrid`, [gráficos](docs/architecture/charts.md), navegación, capas superpuestas, diálogos y ventanas ejecutan los mismos widgets C++17 en C++ (`Qt 5.15+` / `6.2+`), `PySide6` y `WebAssembly`, en lugar de simples hojas de estilo.
+- **Diseño visual y formularios `.ui` compartidos** — diseña en el navegador con **Page Studio** (exportando a C++, PySide6 o `.ui`) o directamente en **Qt Creator** y `pyside6-designer` con controles y plantillas de formulario.
 - **Plantillas iniciales de aplicación y Skill de IA** — genera proyectos por capas (`monitor`, `workbench`, `existing-qt`) mediante `python3 tools/onboarding/fluentqt` o construye interfaces con [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md).
 - **Módulos de extensión opcionales** — las aplicaciones 2D estándar solo dependen de `Qt Widgets`; habilita fondos de partículas en CPU ([Particles](docs/architecture/particles.md)), vistas con perspectiva 3D ([Spatial](docs/architecture/spatial-view.md)) o páginas QML integradas ([QmlBridge](docs/architecture/qml-bridge.md)) únicamente cuando los necesites.
 
@@ -101,7 +101,7 @@ python -m fluentqt_gallery
 
 ### Qt Designer
 
-Con todos los módulos, Qt Creator y `pyside6-designer` ofrecen 95 entradas en la caja de widgets y cuatro plantillas al crear un formulario. El módulo principal incluye 92 entradas y tres plantillas. [Configurar Designer](tools/designer/README.md).
+Qt Creator y `pyside6-designer` comparten controles y plantillas de formulario. La selección depende de los módulos instalados. [Configurar Designer](tools/designer/README.md).
 
 <p>
   <a href="tools/designer/README.md">

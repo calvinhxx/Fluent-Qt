@@ -1,7 +1,7 @@
 """Form classes shared by generated Python, QUiLoader and Qt Designer."""
 from importlib import import_module
 
-from fluentqt_designer_catalog import PAGE_METHODS, WIDGETS, form_data_property
+from fluentqt_designer_catalog import FLEX_PROPERTIES, PAGE_METHODS, WIDGETS, form_data_property
 
 _ENTRIES = {entry["name"]: entry for entry in WIDGETS}
 
@@ -11,7 +11,11 @@ def __getattr__(name):
     if entry is None:
         raise AttributeError(name)
     attributes = {"__module__": __name__}
-    if "adapter" in entry:
+    if name == "FluentFlexLayout":
+        from fluentqt_designer_forms import FlexForm, flex_property
+        base = FlexForm
+        attributes.update({key: flex_property(key, kind) for key, kind in FLEX_PROPERTIES.items()})
+    elif "adapter" in entry:
         from fluentqt_designer_surfaces import CommandsButton, MessageButton, TimedMessageButton
         base = {"Commands": CommandsButton, "Message": MessageButton, "TimedMessage": TimedMessageButton}[entry["adapter"]]
         attributes["_entry"] = entry
