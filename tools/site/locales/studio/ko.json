@@ -1,6 +1,17 @@
 {
   "ui": {
     "toolbar.code": "코드 내보내기",
+    "selBar.aiRefine": "이 위젯만 AI 부분 다듬기",
+    "selBar.moveUp": "상위 레이아웃에서 앞으로 이동",
+    "selBar.moveDown": "상위 레이아웃에서 뒤로 이동",
+    "selBar.duplicate": "선택 항목 복제",
+    "selBar.delete": "선택 항목 삭제",
+    "multiSelect.count": "{count}개 선택됨",
+    "multiSelect.mixed": "혼합 값",
+    "multiSelect.hint": "공통 속성 변경은 모든 선택 위젯에 하나의 실행 취소 단위로 적용됩니다.",
+    "multiSelect.noShared": "공통 속성이 없어도 일괄 복제 및 삭제를 사용할 수 있습니다.",
+    "multiSelect.duplicateAll": "모두 복제",
+    "multiSelect.deleteAll": "모두 삭제",
     "toolbar.ai": "AI 생성",
     "toolbar.templates": "템플릿",
     "templates.title": "스타터 및 업종별 프리셋",

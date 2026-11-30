@@ -12,7 +12,7 @@ import tempfile
 
 from PySide6.QtCore import QDate, QTime, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QCheckBox, QWidget
 import fluentqt
 from fluentqt import initialize_resources
 from fluentqt.collections import DataGrid
@@ -45,6 +45,14 @@ def verify_zoned_range(widget):
     picker = widget.findChild(DateTimeRangePicker)
     assert picker.startDateTime().toString(Qt.DateFormat.ISODate) == "2031-03-14T22:10:00+05:30"
     assert picker.endDateTime().toString(Qt.DateFormat.ISODate) == "2031-03-15T10:20:00Z"
+
+
+def verify_checkboxes(widget):
+    boxes = widget.findChildren(QCheckBox)
+    assert [box.checkState() for box in boxes] == [
+        Qt.CheckState.Checked, Qt.CheckState.Checked, Qt.CheckState.PartiallyChecked,
+    ]
+    assert boxes[-1].isTristate()
 
 
 def flex_geometry(widget, width):
@@ -91,6 +99,9 @@ for name in names:
             empty_time, chosen_time = widget.findChildren(TimePicker)
             assert not empty_date.selectedDate().isValid() and chosen_date.selectedDate() == QDate(2031, 3, 14)
             assert not empty_time.selectedTime().isValid() and chosen_time.selectedTime() == QTime(16, 12)
+    if name == "batch-checks":
+        for widget in (form, page):
+            verify_checkboxes(widget)
     if name == "flex-wrap":
         verify_flex_export(form, page)
     if name == "zoned-range":
@@ -114,6 +125,9 @@ with tempfile.TemporaryDirectory(prefix="studio-designer-") as settings:
     try:
         if proc.wait(timeout=60) != 0 or json.loads(receipt.read_text(encoding="utf-8")) != names:
             raise RuntimeError("Qt Designer did not verify all generated forms")
+        if "batch-checks" in names:
+            verify_checkboxes(load_form(saved / "batch-checks.ui"))
+            print("Designer round-trip verified batch-checks", flush=True)
         if "zoned-range" in names:
             verify_zoned_range(load_form(saved / "zoned-range.ui"))
             print("Designer round-trip verified zoned-range", flush=True)

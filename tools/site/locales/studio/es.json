@@ -1,6 +1,17 @@
 {
   "ui": {
     "toolbar.code": "Exportar código",
+    "selBar.aiRefine": "Ajustar este widget con IA",
+    "selBar.moveUp": "Mover antes en el contenedor",
+    "selBar.moveDown": "Mover después en el contenedor",
+    "selBar.duplicate": "Duplicar selección",
+    "selBar.delete": "Eliminar selección",
+    "multiSelect.count": "{count} seleccionados",
+    "multiSelect.mixed": "Mixto",
+    "multiSelect.hint": "Los cambios compartidos se aplican juntos como un solo paso de deshacer.",
+    "multiSelect.noShared": "No hay propiedades comunes; duplicar o eliminar en lote sigue disponible.",
+    "multiSelect.duplicateAll": "Duplicar todo",
+    "multiSelect.deleteAll": "Eliminar todo",
     "toolbar.ai": "Generar con IA",
     "toolbar.templates": "Plantillas",
     "templates.title": "Plantillas iniciales y sectoriales",

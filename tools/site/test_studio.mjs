@@ -14,10 +14,12 @@ import {
   buildDragPreviewDocument,
   canAcceptChild,
   cloneDoc,
+  collectSharedProperties,
   countNodes,
   createHistory,
   createNode,
   decodeShareState,
+  duplicateMultipleNodes,
   duplicateNode,
   encodeShareState,
   findNode,
@@ -28,10 +30,12 @@ import {
   insertNode,
   mapInteractionEventToProps,
   moveNode,
+  removeMultipleNodes,
   removeNode,
   resetNodeProps,
   resolveAnchorPlacement,
   resolveDropTarget,
+  updateMultipleNodesProps,
   updateNodeProps,
   validateDocument,
 } from '../../site/studio/studio-core.mjs';
@@ -1363,4 +1367,111 @@ test('generated Studio locale bundles cover all 7 extra languages cleanly', () =
       assert.ok(bundle.strings[label].trim().length > 0, `${lang} empty prop label ${label}`);
     }
   }
+});
+
+test('multi-select shared properties, batch update, single-undo, duplicate, and descendant-safe delete', () => {
+  const baseDoc = {
+    schemaVersion: 1,
+    root: {
+      id: 'root',
+      type: 'AnchorBox',
+      props: { minHeight: 540, padding: 16 },
+      children: [
+        { id: 'btn_a', type: 'Button', props: { text: 'Save', fluentStyle: 'Accent', enabled: true, anchorPosition: 'TopLeft', anchorMargin: 16, anchorOffsetX: 0, anchorOffsetY: 0 } },
+        { id: 'btn_b', type: 'Button', props: { text: 'Cancel', fluentStyle: 'Standard', enabled: true, anchorPosition: 'TopLeft', anchorMargin: 16, anchorOffsetX: 120, anchorOffsetY: 0 } },
+        {
+          id: 'card_1',
+          type: 'Card',
+          props: { anchorPosition: 'TopLeft', anchorMargin: 16, anchorOffsetX: 0, anchorOffsetY: 60 },
+          children: [
+            { id: 'nested_lbl', type: 'Label', props: { text: 'Inside card' } },
+          ],
+        },
+      ],
+    },
+  };
+
+  const sharedButtons = collectSharedProperties(baseDoc, ['btn_a', 'btn_b']);
+  assert.equal(sharedButtons.commonType, 'Button');
+  assert.equal(sharedButtons.values.enabled, true);
+  assert.ok(sharedButtons.mixedKeys.includes('text'));
+  assert.ok(sharedButtons.mixedKeys.includes('fluentStyle'));
+  assert.ok(!sharedButtons.mixedKeys.includes('enabled'));
+  assert.ok(sharedButtons.sharedKeys.includes('anchorOffsetX'));
+
+  const history = createHistory(baseDoc);
+  const patched = updateMultipleNodesProps(history.current(), ['btn_a', 'btn_b'], { text: 'Apply', fluentStyle: 'Accent' });
+  assert.equal(patched.ok, true);
+  history.push(patched.document);
+  assert.equal(findNode(history.current().root, 'btn_a').props.text, 'Apply');
+  assert.equal(findNode(history.current().root, 'btn_b').props.text, 'Apply');
+
+  const afterBatch = collectSharedProperties(history.current(), ['btn_a', 'btn_b']);
+  assert.ok(!afterBatch.mixedKeys.includes('text'));
+  assert.equal(afterBatch.values.text, 'Apply');
+
+  // Single undo reverts both buttons atomically
+  history.undo();
+  assert.equal(findNode(history.current().root, 'btn_a').props.text, 'Save');
+  assert.equal(findNode(history.current().root, 'btn_b').props.text, 'Cancel');
+
+  // Heterogeneous shared keys include anchor placement when sharing AnchorBox parent
+  const sharedMixed = collectSharedProperties(baseDoc, ['btn_a', 'card_1']);
+  assert.equal(sharedMixed.commonType, null);
+  assert.ok(sharedMixed.sharedKeys.includes('anchorPosition'));
+
+  // Batch duplicate offsets both AnchorBox children cleanly
+  const duped = duplicateMultipleNodes(baseDoc, ['btn_a', 'btn_b']);
+  assert.equal(duped.ok, true);
+  assert.equal(duped.duplicatedIds.length, 2);
+  assert.equal(findNode(duped.document.root, duped.duplicatedIds[0]).props.anchorOffsetX, 24);
+  assert.equal(findNode(duped.document.root, duped.duplicatedIds[1]).props.anchorOffsetX, 144);
+
+  // Batch delete prunes nested descendant of selected parent without erroring
+  const removed = removeMultipleNodes(baseDoc, ['card_1', 'nested_lbl', 'btn_a', 'root']);
+  assert.equal(removed.ok, true);
+  assert.equal(findNode(removed.document.root, 'card_1'), null);
+  assert.equal(findNode(removed.document.root, 'nested_lbl'), null);
+  assert.equal(findNode(removed.document.root, 'btn_a'), null);
+  assert.ok(findNode(removed.document.root, 'btn_b'));
+});
+
+test('batch edits keep checkbox states and numeric ranges consistent for each selected type', () => {
+  const doc = { root: { id: 'root', type: 'VBox', children: [
+    { id: 'box', type: 'CheckBox', props: { checked: false, checkState: 'Unchecked' } },
+    { id: 'radio', type: 'RadioButton', props: { checked: false } },
+    { id: 'slider', type: 'Slider', props: { minimum: 2, maximum: 80, value: 3 } },
+    { id: 'stars', type: 'RatingControl', props: { maxRating: 5, value: 3 } },
+  ] } };
+  for (const ids of [['radio', 'box'], ['box', 'radio']]) {
+    const checked = updateMultipleNodesProps(doc, ids, { checked: true });
+    assert.equal(checked.ok, true);
+    assert.deepEqual(findNode(checked.document.root, 'box').props, { checked: true, checkState: 'Checked' });
+    assert.deepEqual(findNode(checked.document.root, 'radio').props, { checked: true });
+    const partial = updateNodeProps(checked.document, 'box', { checkState: 'PartiallyChecked' });
+    assert.deepEqual(findNode(partial.document.root, 'box').props,
+      { checked: false, checkState: 'PartiallyChecked', tristate: true });
+  }
+  for (const ids of [['slider', 'stars'], ['stars', 'slider']]) {
+    const value = collectSharedProperties(doc, ids).fields.find(field => field.id === 'value');
+    assert.deepEqual([value.minimum, value.maximum, value.integer], [2, 5, true]);
+    assert.equal(updateMultipleNodesProps(doc, ids, { value: 4 }).ok, true);
+    assert.equal(updateMultipleNodesProps(doc, ids, { value: 6 }).ok, false);
+    assert.equal(updateMultipleNodesProps(doc, ids, { value: 3.5 }).ok, false);
+    assert.equal(findNode(doc.root, 'slider').props.value, 3);
+  }
+  const sliders = { root: { id: 'root', type: 'VBox', children: [
+    { id: 'a', type: 'Slider' }, { id: 'b', type: 'NumberBox' },
+  ] } };
+  const loaded = { Slider: { properties: [{ id: 'maximum', type: 'number', minimum: 0, maximum: 200, integer: true }] } };
+  for (const cache of [{}, loaded]) {
+    for (const ids of [['a', 'b'], ['b', 'a']]) {
+      const limit = collectSharedProperties(sliders, ids, cache).fields.find(field => field.id === 'maximum');
+      assert.deepEqual([limit.minimum, limit.maximum], [1, 200]);
+    }
+  }
+  for (const widget of sliders.root.children) widget.props = { minimum: 500, maximum: 800, value: 600 };
+  const configured = collectSharedProperties(sliders, ['a', 'b'], loaded).fields.find(field => field.id === 'value');
+  assert.deepEqual([configured.minimum, configured.maximum], [500, 800]);
+  assert.equal(updateMultipleNodesProps(sliders, ['a', 'b'], { value: 700 }, loaded).ok, true);
 });

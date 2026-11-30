@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { STUDIO_TEMPLATES, generateCpp, generatePython, generateDesignerUi } from '../../../site/studio/studio-core.mjs';
+import { STUDIO_TEMPLATES, generateCpp, generatePython, generateDesignerUi, updateMultipleNodesProps } from '../../../site/studio/studio-core.mjs';
 
 const directory = process.argv[2];
 mkdirSync(directory, { recursive: true });
@@ -55,4 +55,11 @@ exportPage('flex-wrap', {
     ],
   },
 });
+const checks = updateMultipleNodesProps({ root: { id: 'root', type: 'VBox', children: [
+  { id: 'alpha', type: 'CheckBox', props: { text: 'Alpha', checked: false, checkState: 'Unchecked' } },
+  { id: 'beta', type: 'CheckBox', props: { text: 'Beta', checked: false } },
+  { id: 'mixed', type: 'CheckBox', props: { text: 'Mixed', tristate: true, checkState: 'PartiallyChecked' } },
+] } }, ['alpha', 'beta'], { checked: true });
+if (!checks.ok) throw new Error(checks.error);
+exportPage('batch-checks', checks.document);
 writeFileSync(join(directory, 'templates.json'), JSON.stringify(roots));
