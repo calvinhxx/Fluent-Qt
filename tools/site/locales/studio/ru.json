@@ -1,6 +1,17 @@
 {
   "ui": {
     "toolbar.code": "Экспорт кода",
+    "selBar.aiRefine": "Доработать этот элемент с ИИ",
+    "selBar.moveUp": "Переместить раньше в родителе",
+    "selBar.moveDown": "Переместить позже в родителе",
+    "selBar.duplicate": "Дублировать выделение",
+    "selBar.delete": "Удалить выделение",
+    "multiSelect.count": "Выбрано: {count}",
+    "multiSelect.mixed": "Разные",
+    "multiSelect.hint": "Изменения общих свойств применяются ко всем выбранным виджетам одним шагом отмены.",
+    "multiSelect.noShared": "Нет общих редактируемых свойств; доступно пакетное дублирование и удаление.",
+    "multiSelect.duplicateAll": "Дублировать все",
+    "multiSelect.deleteAll": "Удалить все",
     "toolbar.ai": "ИИ-сборка",
     "toolbar.templates": "Шаблоны",
     "templates.title": "Стартовые и отраслевые шаблоны",

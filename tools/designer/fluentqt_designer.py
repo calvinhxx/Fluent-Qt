@@ -25,6 +25,14 @@ def __getattr__(name):
         def __init__(self, parent=None):
             base.__init__(self, "", parent)
         attributes["__init__"] = __init__
+    if name == "FluentCheckBox":
+        from PySide6.QtCore import Property, Qt
+
+        def set_form_check_state(self, state):
+            if 0 <= state <= 2:
+                self.setCheckState(Qt.CheckState(state))
+
+        attributes["formCheckState"] = Property(int, lambda self: self.checkState().value, set_form_check_state)
     if name == "FluentDateTimeRangePicker":
         from PySide6.QtCore import Property, QDateTime, Qt
 

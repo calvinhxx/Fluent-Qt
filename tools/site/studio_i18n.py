@@ -16,6 +16,17 @@ PLACEHOLDER_RE = re.compile(r"\{[a-zA-Z0-9_]+\}")
 
 STUDIO_UI_KEYS: dict[str, str | tuple[str, ...]] = {
     "toolbar.code": "Export Code",
+    "selBar.aiRefine": "AI refine this widget",
+    "selBar.moveUp": "Move earlier in parent",
+    "selBar.moveDown": "Move later in parent",
+    "selBar.duplicate": "Duplicate selection",
+    "selBar.delete": "Delete selection",
+    "multiSelect.count": "{count} selected",
+    "multiSelect.mixed": "Mixed",
+    "multiSelect.hint": "Shared property edits apply to all selected widgets as one undo step.",
+    "multiSelect.noShared": "No shared editable properties match the selected widgets; batch duplicate and delete remain available.",
+    "multiSelect.duplicateAll": "Duplicate All",
+    "multiSelect.deleteAll": "Delete All",
     "toolbar.ai": "AI Build",
     "toolbar.templates": "Templates",
     "templates.title": "Starter & Industry Presets",

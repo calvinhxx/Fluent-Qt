@@ -11,11 +11,14 @@ import {
   buildDragPreviewDocument,
   canAcceptChild,
   cloneDoc,
+  checkboxState,
+  collectSharedProperties,
   countNodes,
   createHistory,
   createNode,
   dateTimeOffsetSuffix,
   decodeShareState,
+  duplicateMultipleNodes,
   duplicateNode,
   findNode,
   findParent,
@@ -26,9 +29,11 @@ import {
   mapInteractionEventToProps,
   moveNode,
   nodeDepth,
+  removeMultipleNodes,
   removeNode,
   resetNodeProps,
   resolveDropTarget,
+  updateMultipleNodesProps,
   updateNodeProps,
 } from './studio-core.mjs';
 import {
@@ -45,6 +50,17 @@ const shortcuts = /^(mac|ip(?:hone|ad|od)|ios)/i.test(navigator.userAgentData?.p
 const UI_STRINGS = {
   zh: {
     'toolbar.code': '导出代码',
+    'selBar.aiRefine': 'AI 局部精修此控件',
+    'selBar.moveUp': '在同级布局中上移',
+    'selBar.moveDown': '在同级布局中下移',
+    'selBar.duplicate': '复制当前选中项',
+    'selBar.delete': '删除当前选中项',
+    'multiSelect.count': '已选 {count} 项',
+    'multiSelect.mixed': '混合值',
+    'multiSelect.hint': '修改共有属性将同步到全部选中控件，单次撤销即可还原。',
+    'multiSelect.noShared': '所选控件没有共有可编辑属性，但仍可执行批量复制或删除。',
+    'multiSelect.duplicateAll': '全部复制',
+    'multiSelect.deleteAll': '全部删除',
     'toolbar.ai': 'AI 生成',
     'toolbar.templates': '模板',
     'templates.title': '场景预设模板',
@@ -215,6 +231,17 @@ const UI_STRINGS = {
   },
   en: {
     'toolbar.code': 'Export Code',
+    'selBar.aiRefine': 'AI refine this widget',
+    'selBar.moveUp': 'Move earlier in parent',
+    'selBar.moveDown': 'Move later in parent',
+    'selBar.duplicate': 'Duplicate selection',
+    'selBar.delete': 'Delete selection',
+    'multiSelect.count': '{count} selected',
+    'multiSelect.mixed': 'Mixed',
+    'multiSelect.hint': 'Shared property edits apply to all selected widgets as one undo step.',
+    'multiSelect.noShared': 'No shared editable properties match the selected widgets; batch duplicate and delete remain available.',
+    'multiSelect.duplicateAll': 'Duplicate All',
+    'multiSelect.deleteAll': 'Delete All',
     'toolbar.ai': 'AI Build',
     'toolbar.templates': 'Templates',
     'templates.title': 'Starter & Industry Presets',
@@ -408,6 +435,8 @@ const els = {
   editOverlay: qs('#edit-overlay'),
   hitboxLayer: qs('#hitbox-layer'),
   hoverBox: qs('#hover-box'),
+  marqueeBox: qs('#marquee-box'),
+  multiSelectionLayer: qs('#multi-selection-layer'),
   dropContainerBox: qs('#drop-container-box'),
   dropContainerTag: qs('#drop-container-tag'),
   dropGuideX: qs('#drop-guide-x'),
@@ -523,8 +552,10 @@ const state = {
   history: createHistory(initialDoc),
   liveDraftDoc: null,
   selectedId: 'root',
+  selectedIds: ['root'],
   hasUserSelection: false,
   collapsedIds: new Set(),
+  marquee: null,
   codeFormat: 'cpp',
   drawerOpen: false,
   wasmSession: `studio-${Math.random().toString(36).slice(2, 10)}`,
@@ -939,6 +970,18 @@ function applyLanguage() {
     els.btnResetProps.title = t('resetProps');
     els.btnResetProps.setAttribute('aria-label', t('resetProps'));
   }
+  [
+    [els.selAiRefine, 'selBar.aiRefine'],
+    [els.selUp, 'selBar.moveUp'],
+    [els.selDown, 'selBar.moveDown'],
+    [els.selDup, 'selBar.duplicate'],
+    [els.selDel, 'selBar.delete'],
+  ].forEach(([btn, key]) => {
+    if (!btn) return;
+    const label = t(key);
+    btn.title = label;
+    btn.setAttribute('aria-label', label);
+  });
 }
 
 function syncSelectionToWasm() {
@@ -961,7 +1004,25 @@ function flushLiveDraft({ syncWasm = true } = {}) {
   }
 }
 
-function commitDocument(nextDoc, nextSelectedId = state.selectedId, pushHistory = true, userInitiated = true) {
+function normalizeSelectionIds(doc, idsOrSingle) {
+  const rawList = Array.isArray(idsOrSingle) ? idsOrSingle : [idsOrSingle];
+  const valid = [];
+  const seen = new Set();
+  for (const id of rawList) {
+    if (!id || seen.has(id) || !findNode(doc.root, id)) continue;
+    seen.add(id);
+    valid.push(id);
+  }
+  const nonRoot = valid.filter((id) => id !== doc.root.id);
+  if (nonRoot.length > 0) return nonRoot;
+  return [doc.root.id];
+}
+
+function getSelectedNonRootIds(doc = currentDoc()) {
+  return (state.selectedIds || []).filter((id) => id !== doc.root.id && findNode(doc.root, id));
+}
+
+function commitDocument(nextDoc, nextSelectedOrIds = state.selectedIds, pushHistory = true, userInitiated = true) {
   closeActiveComboMenu(false);
   if (state.propSyncTimerId) {
     clearTimeout(state.propSyncTimerId);
@@ -974,29 +1035,47 @@ function commitDocument(nextDoc, nextSelectedId = state.selectedId, pushHistory 
   } else {
     state.history.reset(nextDoc);
   }
-  if (!findNode(nextDoc.root, nextSelectedId)) {
-    state.selectedId = nextDoc.root.id;
-  } else {
-    state.selectedId = nextSelectedId;
-  }
-  state.hasUserSelection = state.selectedId !== 'root' ? true : Boolean(userInitiated && state.hasUserSelection);
+  const nextIds = normalizeSelectionIds(nextDoc, nextSelectedOrIds);
+  state.selectedIds = nextIds;
+  state.selectedId = nextIds[0];
+  state.hasUserSelection = (nextIds.length > 1 || state.selectedId !== 'root')
+    ? true
+    : Boolean(userInitiated && state.hasUserSelection);
   renderAll();
   syncToWasm();
   syncSelectionToWasm();
 }
 
-function selectNode(nodeId, userInitiated = true) {
+function setSelection(idsOrSingle, { userInitiated = true } = {}) {
   flushLiveDraft({ syncWasm: true });
   const doc = currentDoc();
-  if (!findNode(doc.root, nodeId)) return;
+  const nextIds = normalizeSelectionIds(doc, idsOrSingle);
   closeActiveComboMenu(false);
-  state.selectedId = nodeId;
+  state.selectedIds = nextIds;
+  state.selectedId = nextIds[0];
   if (userInitiated) state.hasUserSelection = true;
+  updateToolbarButtons();
   renderBreadcrumbs();
   renderOutline();
   renderInspector();
   syncOverlay();
   syncSelectionToWasm();
+}
+
+function selectNode(nodeId, userInitiated = true) {
+  setSelection([nodeId], { userInitiated });
+}
+
+function toggleNodeSelection(nodeId, userInitiated = true) {
+  const doc = currentDoc();
+  if (!nodeId || nodeId === doc.root.id || !findNode(doc.root, nodeId)) {
+    selectNode(doc.root.id, userInitiated);
+    return;
+  }
+  const currentNonRoot = getSelectedNonRootIds(doc);
+  const exists = currentNonRoot.includes(nodeId);
+  const next = exists ? currentNonRoot.filter((id) => id !== nodeId) : [...currentNonRoot, nodeId];
+  setSelection(next.length ? next : [doc.root.id], { userInitiated });
 }
 
 function setMode(nextMode) {
@@ -1301,12 +1380,14 @@ function renderOutline() {
     const hasChildren = (node.children || []).length > 0;
     const isCollapsed = state.collapsedIds.has(node.id);
 
+    const isMultiSelected = state.selectedIds.includes(node.id);
+    const isPrimarySelected = node.id === state.selectedId;
     const row = document.createElement('div');
-    row.className = `tree-row${node.id === state.selectedId ? ' is-selected' : ''}`;
+    row.className = `tree-row${isPrimarySelected ? ' is-selected' : ''}${isMultiSelected && state.selectedIds.length > 1 ? ' is-multi-selected' : ''}`;
     row.dataset.nodeId = node.id;
     row.title = `${node.type}#${node.id}`;
     row.setAttribute('role', 'treeitem');
-    row.setAttribute('aria-selected', String(node.id === state.selectedId));
+    row.setAttribute('aria-selected', String(isMultiSelected));
     row.dataset.draggable = node.id !== 'root' ? '1' : '0';
 
     const indent = document.createElement('span');
@@ -1349,7 +1430,13 @@ function renderOutline() {
       row.appendChild(slot);
     }
 
-    row.addEventListener('click', () => selectNode(node.id, true));
+    row.addEventListener('click', (e) => {
+      if (e.shiftKey || e.metaKey || e.ctrlKey) {
+        toggleNodeSelection(node.id, true);
+      } else {
+        selectNode(node.id, true);
+      }
+    });
     row.addEventListener('dblclick', () => {
       selectNode(node.id, true);
       setInspectorTab('props');
@@ -1579,8 +1666,8 @@ function convertStudioCatalogField(sf, defaultProps, category = 'basic', group =
       type: 'number',
       minimum: min,
       maximum: max,
-      step: 1,
-      integer: true,
+      step: sf.step ?? 1,
+      integer: sf.integer ?? Number.isInteger(sf.step ?? 1),
       control: (max - min <= 250) ? 'range' : 'number',
     };
   }
@@ -1720,8 +1807,215 @@ function updateInspectorSummaryHeader(node, meta, model) {
   }
 }
 
+function applyBatchPropEdit(nodeIds, key, value) {
+  const curDoc = currentDoc();
+  const res = updateMultipleNodesProps(curDoc, nodeIds, { [key]: value }, state.schemaCache);
+  if (!res.ok) return;
+  if (JSON.stringify(res.document) === JSON.stringify(curDoc)) return;
+  commitDocument(res.document, nodeIds, true, true);
+}
+
+function renderBatchInspector(doc) {
+  const batch = collectSharedProperties(doc, state.selectedIds, state.schemaCache);
+  if (batch.nodes.length <= 1) {
+    renderInspector();
+    return;
+  }
+  state.inspectorController = null;
+  els.selectedTypeBadge.textContent = t('multiSelect.count').replace('{count}', String(batch.nodes.length));
+  if (els.selectedIdPill) {
+    const joined = batch.nodeIds.map((id) => `#${id}`).join(', ');
+    els.selectedIdPill.textContent = joined.length > 42 ? `${joined.slice(0, 39)}…` : joined;
+  }
+  if (els.selectedApiHint) {
+    const distinctTypes = [...new Set(batch.nodes.map((n) => n.type))];
+    els.selectedApiHint.textContent = batch.commonType
+      ? `${STUDIO_CATALOG[batch.commonType]?.cppClass || batch.commonType} (×${batch.nodes.length})`
+      : distinctTypes.join(' · ');
+  }
+  if (els.selectedDescHint) {
+    els.selectedDescHint.textContent = t('multiSelect.hint');
+    els.selectedDescHint.hidden = false;
+  }
+  if (els.btnResetProps) els.btnResetProps.disabled = true;
+
+  els.inspectorBody.innerHTML = '';
+
+  const banner = document.createElement('div');
+  banner.className = 'multi-batch-banner';
+  const hint = document.createElement('p');
+  hint.className = 'multi-batch-hint';
+  hint.textContent = t('multiSelect.hint');
+  banner.appendChild(hint);
+
+  const actions = document.createElement('div');
+  actions.className = 'multi-batch-actions';
+  const dupBtn = document.createElement('button');
+  dupBtn.type = 'button';
+  dupBtn.className = 'insp-secondary-btn btn-batch-duplicate';
+  dupBtn.textContent = t('multiSelect.duplicateAll');
+  dupBtn.addEventListener('click', duplicateSelected);
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'insp-secondary-btn danger btn-batch-delete';
+  delBtn.textContent = t('multiSelect.deleteAll');
+  delBtn.addEventListener('click', deleteSelected);
+  actions.append(dupBtn, delBtn);
+  banner.appendChild(actions);
+  els.inspectorBody.appendChild(banner);
+
+  if (!batch.fields.length) {
+    const empty = document.createElement('p');
+    empty.className = 'prop-label';
+    empty.textContent = t('multiSelect.noShared');
+    els.inspectorBody.appendChild(empty);
+    return;
+  }
+
+  const groupBox = document.createElement('div');
+  groupBox.className = 'insp-property-group';
+  const mixedSet = new Set(batch.mixedKeys);
+  const commonMeta = batch.commonType ? STUDIO_CATALOG[batch.commonType] : null;
+
+  for (const rawField of batch.fields) {
+    const field = rawField.type
+      ? rawField
+      : convertStudioCatalogField({ key: rawField.id, ...rawField }, commonMeta?.defaultProps, 'basic', rawField.anchor ? 'anchor-placement' : '');
+    const isMixed = mixedSet.has(field.id);
+    const val = batch.values[field.id];
+    const rowEl = document.createElement('div');
+    rowEl.className = `insp-field${isMixed ? ' is-mixed' : ''}`;
+    rowEl.dataset.property = field.id;
+    const inputId = `batch-prop-${field.id}`;
+    const label = document.createElement('label');
+    label.htmlFor = inputId;
+    label.textContent = localizedText(field.label);
+    if (isMixed) {
+      const mixedPill = document.createElement('span');
+      mixedPill.className = 'insp-mixed-pill';
+      mixedPill.textContent = t('multiSelect.mixed');
+      label.appendChild(mixedPill);
+    }
+
+    const controlWrap = document.createElement('div');
+    controlWrap.className = 'insp-field-control';
+    const commitBatch = (nextVal) => applyBatchPropEdit(batch.nodeIds, field.id, nextVal);
+
+    if (field.type === 'boolean') {
+      const sw = document.createElement('label');
+      sw.className = 'fluent-switch';
+      const input = document.createElement('input');
+      input.id = inputId;
+      input.type = 'checkbox';
+      input.className = 'studio-switch';
+      input.dataset.propKey = field.id;
+      input.checked = Boolean(val);
+      input.indeterminate = isMixed;
+      input.addEventListener('change', () => commitBatch(input.checked));
+      const track = document.createElement('span');
+      track.className = 'fluent-switch-track';
+      track.setAttribute('aria-hidden', 'true');
+      sw.append(input, track);
+      controlWrap.appendChild(sw);
+    } else if (field.type === 'enum' || field.control === 'select' || field.control === 'model-select') {
+      const comboHost = document.createElement('div');
+      comboHost.className = 'fluent-combo';
+      const comboId = `batch-combo-${field.id}`;
+      comboHost.dataset.comboId = comboId;
+      const opts = field.control === 'model-select'
+        ? (field.choices || []).map((c) => ({ value: String(c.value), label: choiceDisplayLabel(field, c) }))
+        : (field.options || []).map((optVal) => ({ value: optVal, label: optionLabel(field, optVal) }));
+      createFluentComboBox({
+        host: comboHost,
+        id: comboId,
+        triggerId: inputId,
+        propKey: field.id,
+        ariaLabel: localizedText(field.label),
+        options: opts,
+        value: isMixed ? '' : String(val ?? ''),
+        onChange: (nextVal) => commitBatch(field.control === 'model-select' ? Number(nextVal) : nextVal),
+      });
+      controlWrap.appendChild(comboHost);
+    } else if (field.type === 'number') {
+      const min = rawField.minimum ?? field.minimum;
+      const max = rawField.maximum ?? field.maximum;
+      const step = rawField.step ?? field.step ?? (field.integer ? 1 : 0.05);
+      const input = document.createElement('input');
+      input.id = inputId;
+      input.type = 'number';
+      input.className = 'studio-input';
+      input.dataset.propKey = field.id;
+      if (Number.isFinite(min)) input.min = String(min);
+      if (Number.isFinite(max)) input.max = String(max);
+      input.step = String(step);
+      input.value = isMixed || val === undefined || val === null ? '' : String(val);
+      if (isMixed) input.placeholder = t('multiSelect.mixed');
+      input.addEventListener('change', () => {
+        if (input.value === '' || !input.reportValidity()) return;
+        commitBatch(input.valueAsNumber);
+      });
+      controlWrap.appendChild(input);
+    } else if (field.type === 'color') {
+      const swatchWrap = document.createElement('span');
+      swatchWrap.className = 'insp-color-swatch';
+      const shown = !isMixed && val ? String(val) : '#0062B0';
+      swatchWrap.style.setProperty('--swatch-color', toCssSwatchColor(shown));
+      const picker = document.createElement('input');
+      picker.type = 'color';
+      picker.ariaLabel = localizedText(field.label);
+      picker.value = toHexPickerColor(shown);
+      const hexInput = document.createElement('input');
+      hexInput.id = inputId;
+      hexInput.type = 'text';
+      hexInput.className = 'studio-input';
+      hexInput.dataset.propKey = field.id;
+      hexInput.value = isMixed ? '' : shown;
+      if (isMixed) hexInput.placeholder = t('multiSelect.mixed');
+      picker.addEventListener('change', () => commitBatch(picker.value));
+      hexInput.addEventListener('change', () => commitBatch(hexInput.value));
+      swatchWrap.appendChild(picker);
+      controlWrap.append(swatchWrap, hexInput);
+    } else if (field.type === 'string-list' || field.control === 'textarea') {
+      rowEl.classList.add('insp-field-stacked');
+      const area = document.createElement('textarea');
+      area.id = inputId;
+      area.className = 'studio-textarea';
+      area.rows = 3;
+      area.dataset.propKey = field.id;
+      area.value = isMixed ? '' : (field.type === 'string-list' ? (Array.isArray(val) ? val.join('\n') : '') : String(val ?? ''));
+      if (isMixed) area.placeholder = t('multiSelect.mixed');
+      area.addEventListener('change', () => {
+        const nextVal = field.type === 'string-list'
+          ? area.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
+          : area.value;
+        commitBatch(nextVal);
+      });
+      controlWrap.appendChild(area);
+    } else {
+      const input = document.createElement('input');
+      input.id = inputId;
+      input.type = 'text';
+      input.className = 'studio-input';
+      input.dataset.propKey = field.id;
+      if (field.maximumLength) input.maxLength = field.maximumLength;
+      input.value = isMixed ? '' : String(val ?? '');
+      if (isMixed) input.placeholder = t('multiSelect.mixed');
+      input.addEventListener('change', () => commitBatch(input.value));
+      controlWrap.appendChild(input);
+    }
+
+    rowEl.append(label, controlWrap);
+    groupBox.appendChild(rowEl);
+  }
+  els.inspectorBody.appendChild(groupBox);
+}
+
 function renderInspector() {
   const doc = currentDoc();
+  if (getSelectedNonRootIds(doc).length > 1) {
+    renderBatchInspector(doc);
+    return;
+  }
   const node = findNode(doc.root, state.selectedId) || doc.root;
   const meta = STUDIO_CATALOG[node.type];
   const model = buildInspectorModel(node, doc, meta);
@@ -2318,19 +2612,11 @@ function renderInspector() {
   }
 }
 
-function normalizePropPatch(doc, nodeId, patch) {
-  const node = findNode(doc.root, nodeId);
-  if (node?.type === 'CheckBox' && Object.prototype.hasOwnProperty.call(patch, 'checkState')) {
-    return { ...patch, checked: patch.checkState === 'Checked' };
-  }
-  return patch;
-}
-
 function applyPropPatch(nodeId, patch, commitHistoryEntry) {
   const curDoc = currentDoc();
-  const normalizedPatch = normalizePropPatch(curDoc, nodeId, patch);
-  const res = updateNodeProps(curDoc, nodeId, normalizedPatch);
+  const res = updateNodeProps(curDoc, nodeId, patch);
   if (!res.ok) return;
+  const normalizedPatch = res.patch;
 
   if (state.pendingPatch && state.pendingPatch.nodeId !== nodeId) {
     const stale = state.pendingPatch;
@@ -2413,9 +2699,9 @@ function resetSelectedProps() {
 function updateToolbarButtons() {
   els.btnUndo.disabled = !state.history.canUndo();
   els.btnRedo.disabled = !state.history.canRedo();
-  const isRoot = state.selectedId === 'root';
-  els.btnDelete.disabled = isRoot;
-  els.btnDuplicate.disabled = isRoot;
+  const hasNonRoot = getSelectedNonRootIds().length > 0;
+  els.btnDelete.disabled = !hasNonRoot;
+  els.btnDuplicate.disabled = !hasNonRoot;
 }
 
 function renderCodeDrawer() {
@@ -3041,7 +3327,8 @@ function renderSchematicNode(node, { interactive = true } = {}) {
       const input = document.createElement('input');
       input.type = node.type === 'RadioButton' ? 'radio' : 'checkbox';
       input.disabled = p.enabled === false;
-      input.checked = Boolean(p.checked || p.checkState === 'Checked');
+      input.checked = node.type === 'CheckBox' ? checkboxState(p) === 'Checked' : Boolean(p.checked);
+      input.indeterminate = node.type === 'CheckBox' && checkboxState(p) === 'PartiallyChecked';
       const span = document.createElement('span');
       span.textContent = p.text || node.type;
       if (interactive) {
@@ -4174,8 +4461,13 @@ function syncOverlay() {
         box.className = 'canvas-hitbox';
         box.dataset.canvasNode = node.id;
         box.addEventListener('click', (e) => {
+          if (state.suppressNextClick) return;
           e.stopPropagation();
-          selectNode(node.id);
+          if (e.shiftKey || e.metaKey || e.ctrlKey) {
+            toggleNodeSelection(node.id, true);
+          } else {
+            selectNode(node.id, true);
+          }
         });
         box.addEventListener('mouseenter', () => {
           if (state.dragSession?.active) return;
@@ -4206,8 +4498,73 @@ function syncOverlay() {
     }
   }
 
-  const selRect = rects[state.selectedId];
-  const isRoot = state.selectedId === 'root';
+  const preview = state.marquee?.previewIds;
+  const selectedId = preview ? (preview[0] ?? doc.root.id) : state.selectedId;
+  const nonRootSelected = preview ?? getSelectedNonRootIds(doc);
+  if (nonRootSelected.length > 1) {
+    const multiRects = [];
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const id of nonRootSelected) {
+      const r = rects[id];
+      if (!r || !r.visible) continue;
+      multiRects.push({ id, r });
+      minX = Math.min(minX, r.x);
+      minY = Math.min(minY, r.y);
+      maxX = Math.max(maxX, r.x + r.w);
+      maxY = Math.max(maxY, r.y + r.h);
+    }
+    if (els.multiSelectionLayer) {
+      els.multiSelectionLayer.hidden = multiRects.length === 0;
+      els.multiSelectionLayer.replaceChildren(
+        ...multiRects.map(({ id, r }) => {
+          const item = document.createElement('div');
+          item.className = 'multi-sel-item';
+          item.dataset.multiNode = id;
+          item.style.left = `${Math.max(1, r.x)}px`;
+          item.style.top = `${Math.max(1, r.y)}px`;
+          item.style.width = `${Math.max(18, r.w)}px`;
+          item.style.height = `${Math.max(18, r.h)}px`;
+          return item;
+        }),
+      );
+    }
+    if (multiRects.length > 0) {
+      els.selectionBox.hidden = false;
+      els.selectionBox.style.left = `${Math.max(1, minX)}px`;
+      els.selectionBox.style.top = `${Math.max(1, minY)}px`;
+      els.selectionBox.style.width = `${Math.max(24, maxX - minX)}px`;
+      els.selectionBox.style.height = `${Math.max(20, maxY - minY)}px`;
+      els.selectionBar.classList.toggle('is-inside', minY < 24);
+      els.selectionOps.hidden = false;
+      els.selectionTag.textContent = t('multiSelect.count').replace('{count}', String(multiRects.length));
+      if (els.selAiRefine) {
+        els.selAiRefine.hidden = true;
+        els.selAiRefine.disabled = true;
+      }
+      els.selUp.hidden = true;
+      els.selUp.disabled = true;
+      els.selDown.hidden = true;
+      els.selDown.disabled = true;
+      els.selDup.hidden = false;
+      els.selDup.disabled = false;
+      els.selDel.hidden = false;
+      els.selDel.disabled = false;
+    } else {
+      els.selectionBox.hidden = true;
+    }
+    return;
+  }
+
+  if (els.multiSelectionLayer) {
+    els.multiSelectionLayer.hidden = true;
+    els.multiSelectionLayer.innerHTML = '';
+  }
+
+  const selRect = rects[selectedId];
+  const isRoot = selectedId === doc.root.id;
   const showSelectionBox = Boolean(selRect && selRect.visible && (!isRoot || state.hasUserSelection));
   if (showSelectionBox) {
     els.selectionBox.hidden = false;
@@ -4217,10 +4574,21 @@ function syncOverlay() {
     els.selectionBox.style.height = `${Math.max(20, selRect.h - 2)}px`;
     els.selectionBar.classList.toggle('is-inside', isRoot || selRect.y < 24);
     els.selectionOps.hidden = isRoot;
-    const selNode = findNode(doc.root, state.selectedId);
-    els.selectionTag.textContent = selNode ? nodeHumanLabel(selNode) : state.selectedId;
-    els.selUp.disabled = isRoot;
-    els.selDown.disabled = isRoot;
+    const selNode = findNode(doc.root, selectedId);
+    const parentInfo = !isRoot && selNode ? findParent(doc.root, selectedId) : null;
+    const siblingCount = parentInfo?.parent?.children?.length || 0;
+    const siblingIndex = parentInfo ? parentInfo.index : -1;
+    els.selectionTag.textContent = selNode ? nodeHumanLabel(selNode) : selectedId;
+    if (els.selAiRefine) {
+      els.selAiRefine.hidden = isRoot;
+      els.selAiRefine.disabled = isRoot;
+    }
+    els.selUp.hidden = isRoot;
+    els.selDown.hidden = isRoot;
+    els.selDup.hidden = isRoot;
+    els.selDel.hidden = isRoot;
+    els.selUp.disabled = isRoot || siblingIndex <= 0;
+    els.selDown.disabled = isRoot || siblingIndex < 0 || siblingIndex >= siblingCount - 1;
     els.selDup.disabled = isRoot;
     els.selDel.disabled = isRoot;
   } else {
@@ -4229,7 +4597,7 @@ function syncOverlay() {
 }
 
 function updateHoverBox(rect) {
-  if (!rect || !rect.visible || state.hoveredNodeId === 'root' || state.hoveredNodeId === state.selectedId) {
+  if (!rect || !rect.visible || state.hoveredNodeId === 'root' || state.selectedIds.includes(state.hoveredNodeId)) {
     els.hoverBox.hidden = true;
     return;
   }
@@ -4716,6 +5084,7 @@ function finishDrag(drag, clientX, clientY) {
     } else {
       state.liveDraftDoc = null;
       state.history.push(previewDoc);
+      state.selectedIds = [previewNodeId];
       state.selectedId = previewNodeId;
       state.hasUserSelection = true;
       state.collapsedIds.delete(target.targetParentId);
@@ -4761,7 +5130,7 @@ function cancelDrag() {
 function attachPointerDrag(el, getPayload, { ignoreSelector = '' } = {}) {
   if (!el) return;
   el.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
     if (ignoreSelector && e.target.closest(ignoreSelector)) return;
     if (state.dragSession) return;
     const payload = typeof getPayload === 'function' ? getPayload() : getPayload;
@@ -5059,30 +5428,52 @@ function moveSelectedByOffset(delta) {
 
 function duplicateSelected() {
   flushLiveDraft({ syncWasm: false });
-  if (state.selectedId === 'root') {
+  const doc = currentDoc();
+  const nonRoot = getSelectedNonRootIds(doc);
+  if (!nonRoot.length) {
     showToast(t('rootProtected'));
     return;
   }
-  const res = duplicateNode(currentDoc(), state.selectedId);
+  if (nonRoot.length > 1) {
+    const res = duplicateMultipleNodes(doc, nonRoot);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    commitDocument(res.document, res.duplicatedIds, true);
+    return;
+  }
+  const res = duplicateNode(doc, nonRoot[0]);
   if (!res.ok) {
     showToast(res.error);
     return;
   }
-  commitDocument(res.document, res.nodeId, true);
+  commitDocument(res.document, [res.nodeId], true);
 }
 
 function deleteSelected() {
   flushLiveDraft({ syncWasm: false });
-  if (state.selectedId === 'root') {
+  const doc = currentDoc();
+  const nonRoot = getSelectedNonRootIds(doc);
+  if (!nonRoot.length) {
     showToast(t('rootProtected'));
     return;
   }
-  const res = removeNode(currentDoc(), state.selectedId);
+  if (nonRoot.length > 1) {
+    const res = removeMultipleNodes(doc, nonRoot);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    commitDocument(res.document, [res.nextSelectedId], true);
+    return;
+  }
+  const res = removeNode(doc, nonRoot[0]);
   if (!res.ok) {
     showToast(res.error);
     return;
   }
-  commitDocument(res.document, res.nextSelectedId, true);
+  commitDocument(res.document, [res.nextSelectedId], true);
 }
 
 /* Wire Events */
@@ -5128,6 +5519,8 @@ els.btnUndo.addEventListener('click', () => {
   if (!state.history.canUndo()) return;
   state.liveDraftDoc = null;
   state.history.undo();
+  state.selectedIds = normalizeSelectionIds(currentDoc(), state.selectedIds);
+  state.selectedId = state.selectedIds[0];
   renderAll();
   syncToWasm();
   syncSelectionToWasm();
@@ -5138,6 +5531,8 @@ els.btnRedo.addEventListener('click', () => {
   if (!state.history.canRedo()) return;
   state.liveDraftDoc = null;
   state.history.redo();
+  state.selectedIds = normalizeSelectionIds(currentDoc(), state.selectedIds);
+  state.selectedId = state.selectedIds[0];
   renderAll();
   syncToWasm();
   syncSelectionToWasm();
@@ -5685,7 +6080,92 @@ document.addEventListener('click', (e) => {
   e.stopPropagation();
 }, true);
 
+function updateMarqueeAt(m, clientX, clientY) {
+  const shellRect = els.canvasShell.getBoundingClientRect();
+  const x1 = Math.max(0, Math.min(shellRect.width, m.startX - shellRect.left));
+  const y1 = Math.max(0, Math.min(shellRect.height, m.startY - shellRect.top));
+  const x2 = Math.max(0, Math.min(shellRect.width, clientX - shellRect.left));
+  const y2 = Math.max(0, Math.min(shellRect.height, clientY - shellRect.top));
+  const left = Math.min(x1, x2);
+  const top = Math.min(y1, y2);
+  const width = Math.abs(x2 - x1);
+  const height = Math.abs(y2 - y1);
+  if (els.marqueeBox) {
+    els.marqueeBox.hidden = false;
+    els.marqueeBox.style.left = `${left}px`;
+    els.marqueeBox.style.top = `${top}px`;
+    els.marqueeBox.style.width = `${width}px`;
+    els.marqueeBox.style.height = `${height}px`;
+  }
+  const right = left + width;
+  const bottom = top + height;
+  const rects = getLayoutRects();
+  const doc = currentDoc();
+  const hit = [];
+  const walkHits = (node) => {
+    if (node.id !== doc.root.id) {
+      const r = rects[node.id];
+      if (r && r.visible && r.x < right && (r.x + r.w) > left && r.y < bottom && (r.y + r.h) > top) {
+        hit.push(node.id);
+      }
+    }
+    for (const child of node.children || []) walkHits(child);
+  };
+  walkHits(doc.root);
+  m.previewIds = m.additive ? [...new Set([...m.baseIds, ...hit])] : hit;
+  syncOverlay();
+}
+
+let cancelledMarqueeClick = false;
+function finishMarquee(m, cancelled = false) {
+  state.marquee = null;
+  if (els.marqueeBox) els.marqueeBox.hidden = true;
+  if (!m?.active) return;
+  if (cancelled) {
+    // Escape can precede pointerup by many frames. Ignore the click from this gesture.
+    cancelledMarqueeClick = true;
+    syncOverlay();
+    return;
+  }
+  state.suppressNextClick = true;
+  setTimeout(() => { state.suppressNextClick = false; }, 0);
+  setSelection(m.previewIds.length ? m.previewIds : [currentDoc().root.id], { userInitiated: true });
+}
+
+els.editOverlay?.addEventListener('click', (e) => {
+  if (!cancelledMarqueeClick || e.detail === 0) return;
+  cancelledMarqueeClick = false;
+  e.preventDefault();
+  e.stopPropagation();
+}, true);
+
+els.editOverlay?.addEventListener('pointerdown', () => { cancelledMarqueeClick = false; }, true);
+els.editOverlay?.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || state.mode !== 'edit' || state.dragSession) return;
+  if (e.target.closest('.selection-bar')) return;
+  const hitbox = e.target.closest('.canvas-hitbox');
+  if (hitbox && hitbox.dataset.canvasNode !== 'root') return;
+  state.marquee = {
+    pointerId: e.pointerId,
+    startX: e.clientX,
+    startY: e.clientY,
+    active: false,
+    additive: e.shiftKey,
+    baseIds: e.shiftKey ? getSelectedNonRootIds() : [],
+  };
+});
+
 window.addEventListener('pointermove', (e) => {
+  const m = state.marquee;
+  if (m && e.pointerId === m.pointerId) {
+    if (!m.active) {
+      if (Math.hypot(e.clientX - m.startX, e.clientY - m.startY) < 5) return;
+      m.active = true;
+    }
+    updateMarqueeAt(m, e.clientX, e.clientY);
+    return;
+  }
+
   const drag = state.dragSession;
   if (!drag || e.pointerId !== drag.pointerId) return;
   drag.lastX = e.clientX;
@@ -5699,18 +6179,27 @@ window.addEventListener('pointermove', (e) => {
 });
 
 window.addEventListener('pointerup', (e) => {
+  const m = state.marquee;
+  if (m && e.pointerId === m.pointerId) {
+    finishMarquee(m, false);
+    return;
+  }
   const drag = state.dragSession;
   if (!drag || e.pointerId !== drag.pointerId) return;
   finishDrag(drag, e.clientX, e.clientY);
 });
 
 window.addEventListener('pointercancel', (e) => {
+  if (state.marquee && e.pointerId === state.marquee.pointerId) {
+    finishMarquee(state.marquee, true);
+  }
   const drag = state.dragSession;
   if (!drag || e.pointerId !== drag.pointerId) return;
   cancelDrag();
 });
 
 window.addEventListener('blur', () => {
+  if (state.marquee) finishMarquee(state.marquee, true);
   if (state.dragSession) cancelDrag();
 });
 
@@ -5915,6 +6404,11 @@ document.addEventListener('keydown', (e) => {
     closeAiModal();
     return;
   }
+  if (e.key === 'Escape' && state.marquee) {
+    e.preventDefault();
+    finishMarquee(state.marquee, true);
+    return;
+  }
   if (e.key === 'Escape' && state.dragSession?.active) {
     e.preventDefault();
     cancelDrag();
@@ -5939,48 +6433,80 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     flushLiveDraft({ syncWasm: false });
     if (e.shiftKey) {
-      if (state.history.canRedo()) { state.liveDraftDoc = null; state.history.redo(); renderAll(); syncToWasm(); syncSelectionToWasm(); }
+      if (state.history.canRedo()) {
+        state.liveDraftDoc = null;
+        state.history.redo();
+        state.selectedIds = normalizeSelectionIds(currentDoc(), state.selectedIds);
+        state.selectedId = state.selectedIds[0];
+        renderAll();
+        syncToWasm();
+        syncSelectionToWasm();
+      }
     } else if (state.history.canUndo()) {
-      state.liveDraftDoc = null; state.history.undo(); renderAll(); syncToWasm(); syncSelectionToWasm();
+      state.liveDraftDoc = null;
+      state.history.undo();
+      state.selectedIds = normalizeSelectionIds(currentDoc(), state.selectedIds);
+      state.selectedId = state.selectedIds[0];
+      renderAll();
+      syncToWasm();
+      syncSelectionToWasm();
     }
   } else if (!isEditingField && mod && e.key.toLowerCase() === 'y') {
     e.preventDefault();
     flushLiveDraft({ syncWasm: false });
-    if (state.history.canRedo()) { state.liveDraftDoc = null; state.history.redo(); renderAll(); syncToWasm(); syncSelectionToWasm(); }
+    if (state.history.canRedo()) {
+      state.liveDraftDoc = null;
+      state.history.redo();
+      state.selectedIds = normalizeSelectionIds(currentDoc(), state.selectedIds);
+      state.selectedId = state.selectedIds[0];
+      renderAll();
+      syncToWasm();
+      syncSelectionToWasm();
+    }
   } else if (!isEditingField && mod && e.key.toLowerCase() === 'd') {
     e.preventDefault();
     duplicateSelected();
   } else if (!isEditingField && (e.key === 'Delete' || e.key === 'Backspace')) {
     e.preventDefault();
     deleteSelected();
-  } else if (!isEditingField && !activeComboMenu && !mod && state.mode === 'edit' && state.selectedId !== 'root'
+  } else if (!isEditingField && !activeComboMenu && !mod && state.mode === 'edit' && getSelectedNonRootIds().length > 0
       && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
     const doc = currentDoc();
-    const parentInfo = findParent(doc.root, state.selectedId);
-    if (parentInfo?.parent?.type === 'AnchorBox') {
+    const targets = getSelectedNonRootIds(doc);
+    const parentInfos = targets.map((id) => findParent(doc.root, id));
+    if (parentInfos.every((info) => info?.parent?.type === 'AnchorBox')) {
       e.preventDefault();
-      const node = parentInfo.node;
-      const np = node.props || {};
-      const pos = np.anchorPosition
-        || ((parentInfo.index === 0 && (node.type === 'ParticleBackdrop' || node.type === 'Card')) ? 'Fill' : 'TopLeft');
-      if (pos === 'Fill') return;
       const step = e.shiftKey ? 8 : 1;
       const dx = e.key === 'ArrowLeft' ? -step : (e.key === 'ArrowRight' ? step : 0);
       const dy = e.key === 'ArrowUp' ? -step : (e.key === 'ArrowDown' ? step : 0);
-      const nextPatch = {};
-      if (dx !== 0 && !['TopBar', 'BottomBar'].includes(pos)) {
-        nextPatch.anchorOffsetX = Math.max(-1200, Math.min(1200, (Number(np.anchorOffsetX) || 0) + dx));
+      let nextDoc = cloneDoc(doc);
+      let anyChanged = false;
+      for (const info of parentInfos) {
+        const node = info.node;
+        const np = node.props || {};
+        const pos = np.anchorPosition
+          || ((info.index === 0 && (node.type === 'ParticleBackdrop' || node.type === 'Card')) ? 'Fill' : 'TopLeft');
+        if (pos === 'Fill') continue;
+        const nextPatch = {};
+        if (dx !== 0 && !['TopBar', 'BottomBar'].includes(pos)) {
+          nextPatch.anchorOffsetX = Math.max(-1200, Math.min(1200, (Number(np.anchorOffsetX) || 0) + dx));
+        }
+        if (dy !== 0 && !['LeftDock', 'RightDock'].includes(pos)) {
+          const baseOy = np.anchorOffsetY ?? (!np.anchorPosition && pos === 'TopLeft' ? info.index * 44 : 0);
+          nextPatch.anchorOffsetY = Math.max(-1200, Math.min(1200, (Number(baseOy) || 0) + dy));
+        }
+        if (Object.keys(nextPatch).length > 0) {
+          const pad = info.parent.props?.padding ?? 12;
+          if (!np.anchorPosition) nextPatch.anchorPosition = pos;
+          if (np.anchorMargin === undefined) nextPatch.anchorMargin = pad;
+          const res = updateNodeProps(nextDoc, node.id, nextPatch);
+          if (res.ok) {
+            nextDoc = res.document;
+            anyChanged = true;
+          }
+        }
       }
-      if (dy !== 0 && !['LeftDock', 'RightDock'].includes(pos)) {
-        const baseOy = np.anchorOffsetY ?? (!np.anchorPosition && pos === 'TopLeft' ? parentInfo.index * 44 : 0);
-        nextPatch.anchorOffsetY = Math.max(-1200, Math.min(1200, (Number(baseOy) || 0) + dy));
-      }
-      if (Object.keys(nextPatch).length > 0) {
-        const pad = parentInfo.parent.props?.padding ?? 12;
-        if (!np.anchorPosition) nextPatch.anchorPosition = pos;
-        if (np.anchorMargin === undefined) nextPatch.anchorMargin = pad;
-        applyPropPatch(node.id, nextPatch, true);
-      }
+      if (anyChanged) commitDocument(nextDoc, targets, true, true);
     }
   }
 });

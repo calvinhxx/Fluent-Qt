@@ -163,6 +163,8 @@
               <div id="edit-overlay" class="edit-overlay" aria-label="Canvas drop and selection overlay">
                 <div id="hitbox-layer" class="hitbox-layer"></div>
                 <div id="hover-box" class="hover-box" hidden></div>
+                <div id="marquee-box" class="marquee-box" hidden></div>
+                <div id="multi-selection-layer" class="multi-selection-layer" hidden></div>
                 <div id="drop-container-box" class="drop-container-box" hidden>
                   <span id="drop-container-tag" class="drop-container-tag"></span>
                 </div>
@@ -180,11 +182,11 @@
                   <div class="selection-bar">
                     <span id="selection-tag" class="selection-tag"></span>
                     <div class="selection-ops">
-                      <button id="sel-ai-refine" type="button" class="sel-ai-btn" aria-label="AI refine selected" title="AI 局部精修">✦</button>
-                      <button id="sel-up" type="button" aria-label="Move node up" title="Move Up">↑</button>
-                      <button id="sel-down" type="button" aria-label="Move node down" title="Move Down">↓</button>
-                      <button id="sel-dup" type="button" aria-label="Duplicate node" title="Duplicate">⧉</button>
-                      <button id="sel-del" type="button" aria-label="Delete node" title="Delete">✕</button>
+                      <button id="sel-ai-refine" type="button" class="sel-ai-btn" aria-label="AI 局部精修此控件" title="AI 局部精修此控件">✦</button>
+                      <button id="sel-up" type="button" aria-label="在同级布局中上移" title="在同级布局中上移">↑</button>
+                      <button id="sel-down" type="button" aria-label="在同级布局中下移" title="在同级布局中下移">↓</button>
+                      <button id="sel-dup" type="button" aria-label="复制当前选中项" title="复制当前选中项">⧉</button>
+                      <button id="sel-del" type="button" aria-label="删除当前选中项" title="删除当前选中项">✕</button>
                     </div>
                   </div>
                 </div>

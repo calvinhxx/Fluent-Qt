@@ -46,6 +46,14 @@ def main():
                                f'    void {setter}({typ} value) {{ flexLayout()->setProperty("{key}", value); }}'])
         if name == "FluentAccordion":
             header.append("    Q_INVOKABLE void addFormSection(QWidget* page) { fluentqt_designer::insertFormSection(this, count(), page); }")
+        if name == "FluentCheckBox":
+            header.extend([
+                "    Q_PROPERTY(int formCheckState READ formCheckState WRITE setFormCheckState)",
+                "    int formCheckState() const { return int(checkState()); }",
+                "    void setFormCheckState(int state) {",
+                "        if (state >= Qt::Unchecked && state <= Qt::Checked) setCheckState(Qt::CheckState(state));",
+                "    }",
+            ])
         if name == "FluentDateTimeRangePicker":
             for endpoint in ("Start", "End"):
                 prop = f"{endpoint.lower()}DateTime"

@@ -1,6 +1,17 @@
 {
   "ui": {
     "toolbar.code": "コードを出力",
+    "selBar.aiRefine": "この要素を AI で部分調整",
+    "selBar.moveUp": "同階層レイアウト内で前へ移動",
+    "selBar.moveDown": "同階層レイアウト内で次へ移動",
+    "selBar.duplicate": "選択項目を複製",
+    "selBar.delete": "選択項目を削除",
+    "multiSelect.count": "{count} 件選択",
+    "multiSelect.mixed": "混在値",
+    "multiSelect.hint": "共通プロパティの変更は 1 回の元に戻す操作として一括適用されます。",
+    "multiSelect.noShared": "共通プロパティはありませんが、一括複製・削除を実行できます。",
+    "multiSelect.duplicateAll": "すべて複製",
+    "multiSelect.deleteAll": "すべて削除",
     "toolbar.ai": "AI 生成",
     "toolbar.templates": "テンプレート",
     "templates.title": "スターター & 業種別プリセット",

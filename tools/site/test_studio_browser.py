@@ -344,6 +344,42 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     page.locator("#btn-restore-sample").click()
     page.wait_for_selector('[data-canvas-node="button_1"]', timeout=10000)
 
+    # Verify selection-bar tooltips and multi-select hiding + batch property editing in WASM mode
+    page.locator('[data-canvas-node="button_1"]').click()
+    for sel_id in ("#sel-ai-refine", "#sel-up", "#sel-down", "#sel-dup", "#sel-del"):
+        btn = page.locator(sel_id)
+        if not (btn.get_attribute("title") or "").strip() or not (btn.get_attribute("aria-label") or "").strip():
+            raise RuntimeError(f"Expected tooltip & aria-label on selection bar action {sel_id}")
+    page.locator("#btn-duplicate").click()
+    page.wait_for_selector('[data-canvas-node="button_2"]', timeout=8000)
+    page.locator('[data-canvas-node="button_1"]').click(modifiers=["Shift"])
+    page.wait_for_selector("#multi-selection-layer:not([hidden])", timeout=5000)
+    for hidden_id in ("#sel-ai-refine", "#sel-up", "#sel-down"):
+        if page.locator(hidden_id).is_visible():
+            raise RuntimeError(f"Expected single-node action {hidden_id} hidden during multi-select")
+    for visible_id in ("#sel-dup", "#sel-del"):
+        if not page.locator(visible_id).is_visible() or page.locator(visible_id).is_disabled():
+            raise RuntimeError(f"Expected batch action {visible_id} visible and enabled during multi-select")
+    if page.locator("#multi-selection-layer .multi-sel-item").count() != 2:
+        raise RuntimeError("Expected 2 multi-selection overlay items after Shift-click in WASM mode")
+    page.locator('#inspector-body [data-prop-key="text"]').fill("Batch WASM")
+    page.locator('#inspector-body [data-prop-key="text"]').dispatch_event("change")
+    page.wait_for_timeout(150)
+    page.locator("#btn-code").click()
+    page.wait_for_selector("#code-drawer:not([hidden])")
+    batch_cpp = page.locator("#code-output code").inner_text()
+    if batch_cpp.count("Batch WASM") != 2:
+        raise RuntimeError(f"Expected both selected buttons updated to 'Batch WASM', got:\n{batch_cpp}")
+    page.locator("#btn-close-drawer").click()
+    page.locator("#btn-undo").click()
+    page.locator("#btn-code").click()
+    page.wait_for_selector("#code-drawer:not([hidden])")
+    if "Batch WASM" in page.locator("#code-output code").inner_text():
+        raise RuntimeError("Expected single Undo to revert batch edit across both widgets")
+    page.locator("#btn-close-drawer").click()
+    page.locator("#btn-undo").click()
+    page.wait_for_function("() => !document.querySelector('[data-canvas-node=\"button_2\"]')", timeout=8000)
+
     # Expand Extensions -> Window -> Charts quick-add smoke verification
     ensure_palette_category_open(page, "extensions")
     for ext_type, node_id in (("ParticleBackdrop", "particle_backdrop_1"), ("SpatialView", "spatial_view_1"), ("QmlView", "qml_view_1")):
@@ -695,6 +731,108 @@ def verify_platform_shortcuts(browser, base_url: str) -> None:
             page.close()
 
 
+def verify_batch_checkbox_exports(page, base_url, output_dir, *, wasm=False):
+    children = [
+        {"id": "alpha", "type": "CheckBox", "props": {"text": "Alpha", "checked": False, "checkState": "Unchecked"}},
+        {"id": "beta", "type": "CheckBox", "props": {"text": "Beta", "checked": False}},
+        {"id": "mixed", "type": "CheckBox", "props": {"text": "Mixed", "tristate": True, "checkState": "PartiallyChecked"}},
+    ]
+    doc = {"schemaVersion": 1, "root": {"id": "root", "type": "VBox", "children": children}}
+    token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+    page.goto("about:blank")
+    page.goto(base_url + ("studio/?lang=en" if wasm else "studio/?renderer=schematic&lang=en") + "#state=v1." + token)
+    if wasm:
+        wait_wasm_settled(page)
+    page.locator('[data-canvas-node="alpha"]').click()
+    page.locator('[data-canvas-node="beta"]').click(modifiers=["Shift"])
+    page.locator("#tab-props").click()
+    page.locator('#inspector-body [data-prop-key="checked"]').evaluate("input => input.click()")
+    if wasm:
+        page.evaluate("""() => {
+          window.checkedStates = {};
+          window.addEventListener('message', e => {
+            if (e.data?.state === 'studio-inspected') {
+              const detail = e.data.detail;
+              window.checkedStates[detail.nodeId] = detail.schema?.values?.checkState;
+            }
+          });
+        }""")
+        for item, expected in (("alpha", "Checked"), ("beta", "Checked"), ("mixed", "PartiallyChecked")):
+            page.locator(f'[data-canvas-node="{item}"]').click()
+            page.wait_for_function("([id, expected]) => window.checkedStates[id] === expected", arg=[item, expected])
+    else:
+        states = page.locator('#schematic-stage input[type=checkbox]').evaluate_all(
+            "inputs => inputs.map(i => [i.checked, i.indeterminate])")
+        assert states == [[True, False], [True, False], [False, True]], states
+    page.locator("#btn-code").click()
+    for fmt, ext in (("cpp", "cpp"), ("python", "py"), ("ui", "ui")):
+        page.locator(f'[data-format="{fmt}"]').click()
+        (output_dir / ("batch-checks." + ext)).write_text(page.locator("#code-output code").inner_text() + "\n")
+    page.locator('[data-format="json"]').click()
+    saved = json.loads(page.locator("#code-output code").inner_text())
+    assert [c["props"]["checkState"] for c in saved["root"]["children"]] == ["Checked", "Checked", "PartiallyChecked"]
+
+
+def verify_batch_numeric_editor(page, base_url):
+    doc = {"root": {"id": "root", "type": "VBox", "children": [
+        {"id": "slider", "type": "Slider", "props": {"minimum": 0, "maximum": 100, "value": 2}},
+        {"id": "stars", "type": "RatingControl", "props": {"maxRating": 5, "value": 2}},
+    ]}}
+    token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+    page.goto("about:blank")
+    page.goto(base_url + "studio/?renderer=schematic&lang=en#state=v1." + token)
+    for first, second in (("slider", "stars"), ("stars", "slider")):
+        page.locator(f'[data-canvas-node="{first}"]').click()
+        page.locator(f'[data-canvas-node="{second}"]').click(modifiers=["Shift"])
+        page.locator("#tab-props").click()
+        field = page.locator('#inspector-body input[data-prop-key="value"]')
+        assert (field.get_attribute("min"), field.get_attribute("max")) == ("0", "5")
+        field.fill("80")
+        field.press("Tab")
+    page.locator("#btn-code").click()
+    page.locator('[data-format="json"]').click()
+    saved = json.loads(page.locator("#code-output code").inner_text())
+    assert [c["props"]["value"] for c in saved["root"]["children"]] == [2, 2]
+
+
+def verify_cancelled_marquee(browser, base_url):
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.add_init_script("localStorage.setItem('fluent-qt-studio-intro-v1', 'seen')")
+    buttons = [{"id": name, "type": "Button", "props": {"text": name, "anchorPosition": "Center",
+                "anchorOffsetX": offset}} for name, offset in (("first", -80), ("second", 80))]
+    doc = {"schemaVersion": 1, "root": {"id": "root", "type": "AnchorBox", "children": buttons}}
+    token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+    try:
+        for cancel in ("Escape", "pointercancel", "blur"):
+            page.goto("about:blank")
+            page.goto(base_url + "studio/?renderer=schematic&lang=en#state=v1." + token)
+            page.locator('[data-canvas-node="first"]').click()
+            shell = page.locator("#canvas-shell").bounding_box()
+            page.mouse.move(shell["x"] + 8, shell["y"] + 8)
+            if cancel == "pointercancel":
+                page.keyboard.down("Shift")
+            page.evaluate("window.addEventListener('pointerdown', e => window.testPointerId = e.pointerId, {once:true})")
+            page.mouse.down()
+            page.mouse.move(shell["x"] + shell["width"] - 12, shell["y"] + shell["height"] - 12, steps=6)
+            page.locator('#multi-selection-layer:not([hidden]) [data-multi-node="second"]').wait_for()
+            if cancel == "Escape":
+                page.keyboard.press("Escape")
+            elif cancel == "pointercancel":
+                page.evaluate("window.dispatchEvent(new PointerEvent('pointercancel', {pointerId:window.testPointerId}))")
+                page.keyboard.up("Shift")
+            else:
+                page.evaluate("window.dispatchEvent(new Event('blur'))")
+            page.mouse.up()
+            assert page.locator("#marquee-box").is_hidden() and page.locator("#multi-selection-layer").is_hidden()
+            assert page.locator('.tree-row.is-selected').get_attribute("data-node-id") == "first"
+            assert page.locator('#inspector-body [data-prop-key="text"]').input_value() == "first"
+            page.keyboard.press("Delete")
+            page.locator('[data-sch-id="first"]').wait_for(state="detached")
+            assert page.locator('[data-sch-id="second"]').count() == 1
+    finally:
+        page.close()
+
+
 def run_schematic_checks(page, base_url: str, output_dir: Path) -> None:
     text = "Review <em>literal</em> & diagrams"
     document = {"schemaVersion": 1, "root": {"id": "root", "type": "VBox", "children": [
@@ -963,6 +1101,57 @@ def run_schematic_checks(page, base_url: str, output_dir: Path) -> None:
     page.wait_for_selector("#tour-layer:not([hidden])", timeout=5000)
     page.keyboard.press("Escape")
     page.wait_for_function("() => document.querySelector('#tour-layer')?.hidden", timeout=5000)
+
+    # Verify Marquee Multi-Select & Shift-Click + Batch Mixed Property Editing + Single Undo
+    ensure_palette_category_open(page, "basic-input")
+    page.locator('.palette-item[data-type="Button"] .palette-add-btn').click()
+    page.wait_for_selector('[data-sch-id="button_2"]', timeout=5000)
+    page.locator('[data-canvas-node="button_1"]').click(modifiers=["Shift"])
+    page.wait_for_selector("#multi-selection-layer:not([hidden])", timeout=5000)
+    for hidden_id in ("#sel-ai-refine", "#sel-up", "#sel-down"):
+        if page.locator(hidden_id).is_visible():
+            raise RuntimeError(f"Expected single-node action {hidden_id} hidden during schematic multi-select")
+    for visible_id in ("#sel-dup", "#sel-del"):
+        if not page.locator(visible_id).is_visible():
+            raise RuntimeError(f"Expected batch action {visible_id} visible during schematic multi-select")
+    if page.locator("#multi-selection-layer .multi-sel-item").count() != 2:
+        raise RuntimeError("Expected 2 selected items in #multi-selection-layer after Shift-click")
+    if "2" not in page.locator("#selected-type-badge").inner_text():
+        raise RuntimeError(f"Expected multi-select badge count '2', got {page.locator('#selected-type-badge').inner_text()!r}")
+    if page.locator('#inspector-body [data-property="text"] .insp-mixed-pill').count() != 1:
+        raise RuntimeError("Expected Mixed indicator on differing 'text' property")
+
+    # Also exercise Marquee box drag selection across both widgets from empty canvas corner
+    shell_box = page.locator("#canvas-shell").bounding_box()
+    if not shell_box:
+        raise RuntimeError("Missing canvas shell bounds for marquee test")
+    page.locator("#canvas-shell").click(position={"x": 8, "y": 8})
+    page.wait_for_function("() => document.querySelector('#multi-selection-layer')?.hidden", timeout=5000)
+    page.mouse.move(shell_box["x"] + 8, shell_box["y"] + 8)
+    page.mouse.down()
+    page.mouse.move(shell_box["x"] + shell_box["width"] - 12, shell_box["y"] + shell_box["height"] - 12, steps=8)
+    page.wait_for_selector("#marquee-box:not([hidden])", timeout=5000)
+    page.mouse.up()
+    page.wait_for_selector("#multi-selection-layer:not([hidden])", timeout=5000)
+    if page.locator("#multi-selection-layer .multi-sel-item").count() != 2:
+        raise RuntimeError("Expected marquee drag to select both widgets")
+
+    batch_text = page.locator('#inspector-body [data-prop-key="text"]')
+    batch_text.fill("Batch Sync")
+    batch_text.dispatch_event("change")
+    page.wait_for_function(
+        """() => document.querySelector('[data-sch-id="button_1"]')?.textContent?.includes('Batch Sync')
+            && document.querySelector('[data-sch-id="button_2"]')?.textContent?.includes('Batch Sync')""",
+        timeout=5000,
+    )
+    if page.locator('#inspector-body [data-property="text"] .insp-mixed-pill').count() != 0:
+        raise RuntimeError("Expected Mixed indicator to clear after batch edit")
+    page.locator("#btn-undo").click()
+    page.wait_for_function(
+        """() => !document.querySelector('[data-sch-id="button_1"]')?.textContent?.includes('Batch Sync')
+            && !document.querySelector('[data-sch-id="button_2"]')?.textContent?.includes('Batch Sync')""",
+        timeout=5000,
+    )
 
     # Dark theme + ?intro=1 directly enters Spotlight Tour Step 1 / 4
     page.evaluate("() => localStorage.setItem('fluent-qt-theme', 'dark')")
@@ -1255,11 +1444,15 @@ def main() -> int:
             verify_loading_state(browser, url, args.output)
             run_wasm_checks(page, url, args.output)
             verify_wasm_picker_values(page, url, args.output)
+            verify_batch_checkbox_exports(page, url, args.output, wasm=True)
         else:
             verify_locale_startup(browser, url)
             verify_platform_shortcuts(browser, url)
+            verify_cancelled_marquee(browser, url)
             verify_missing_wasm_fallback_banner(browser, url)
             run_schematic_checks(page, url, args.output)
+            verify_batch_checkbox_exports(page, url, args.output)
+            verify_batch_numeric_editor(page, url)
 
         browser.close()
 
