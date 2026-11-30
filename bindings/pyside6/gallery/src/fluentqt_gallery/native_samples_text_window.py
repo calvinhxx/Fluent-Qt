@@ -1591,6 +1591,41 @@ register_source_samples(
     },
 )
 
+register_source_samples(
+    "diff-view",
+    ("DiffView",),
+    {
+        "diff-view-basic": (
+            "diff",
+            _script(
+                '''
+                diff = fluentqt.DiffView(globals().get("gallery_parent"))
+                diff.setObjectName("sampleDiffView")
+                diff.setFixedSize(760, 210)
+                diff.setOriginalTitle("v1/Server.cpp")
+                diff.setModifiedTitle("v2/Server.cpp")
+                diff.setLanguage("cpp")
+                diff.setOriginalText(
+                    "struct ServerConfig {\\n"
+                    "    int timeoutSeconds = 30;\\n"
+                    "    bool autoReconnect = false;\\n"
+                    "};\\n"
+                    "void startServer() { listen(8080); }"
+                )
+                diff.setModifiedText(
+                    "struct ServerConfig {\\n"
+                    "    int timeoutSeconds = 120;\\n"
+                    "    bool autoReconnect = true;\\n"
+                    "    int maxConnections = 64;\\n"
+                    "};\\n"
+                    "void startServer() { listen(8443); }"
+                )
+                '''
+            ),
+        ),
+    },
+)
+
 register_source_samples("text-edit", ("TextEdit",), {
     "text-edit-caret-completion": ("root", _script(
         r'''

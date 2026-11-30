@@ -98,5 +98,6 @@
 "title-bar":{"name":"標題列","description":"支援自訂內容、拖曳區域與主題外觀的視窗標題列。","example":"避開系統按鈕區域","usage":"使用 setSystemReservedLeadingWidth() 與 setSystemReservedTrailingWidth() 為系統視窗按鈕保留空間，並以 setContentWidget() 放入自訂控制項。"},
 "window":{"name":"視窗","description":"具備自訂標題列、主題樣式與 Mica / Acrylic 背景效果的頂層視窗。","example":"設定視窗內容","usage":"使用 setContentWidget() 設定視窗內容，透過 setBackdropEffect() 請求 Mica 或 Acrylic 背景效果，並以 backdropState() 讀取目前平台生效的背景狀態。"},
 "font-icon":{"name":"字型圖示","description":"可隨主題切換的元件，用於顯示內建 Fluent 圖示或應用程式提供字型中的字形。","example":"視覺尺寸","usage":"FontIcon 會依請求的圖示尺寸自動選用最適合的內建 Fluent 字形變體；呼叫 setFontFamily() 可改用應用程式註冊的自訂圖示字型（傳入空字串即可恢復預設）。"},
-"flex-layout":{"name":"彈性版面配置","description":"受 CSS Flexbox 啟發的 QLayout 版面管理員，支援主軸與交叉軸對齊、自動換行及彈性分配。","example":"換行與彈性伸縮","usage":"安裝至容器控制項後，可透過 ItemOptions 設定 flexGrow、排序與對齊方式。"}
+"flex-layout":{"name":"彈性版面配置","description":"受 CSS Flexbox 啟發的 QLayout 版面管理員，支援主軸與交叉軸對齊、自動換行及彈性分配。","example":"換行與彈性伸縮","usage":"安裝至容器控制項後，可透過 ItemOptions 設定 flexGrow、排序與對齊方式。"},
+"diff-view":{"name":"差異對比檢視","description":"支援並排與統一檢視、詞級行內反白、語法上色、內容摺疊與變更區塊跳轉的文字差異檢視器。","example":"並排與統一差異對比","usage":"以 setOriginalText() 與 setModifiedText() 傳入前後文字，切換並排或統一模式並複製標準補丁。複製的補丁會保留檔案末尾的換行。大型區段超出精確比較的預算時，摘要會標示為近似結果。"}
 }

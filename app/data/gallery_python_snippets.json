@@ -2,9 +2,9 @@
   "schema_version": 1,
   "canonical_source": "bindings/pyside6/gallery/src/fluentqt_gallery/samples.py",
   "summary": {
-    "component_count": 100,
+    "component_count": 101,
     "foundation_topic_count": 1,
-    "sample_count": 306
+    "sample_count": 307
   },
   "samples": [
     {
@@ -1526,6 +1526,11 @@
       "route_id": "code-block",
       "sample_id": "code-block-scrolling",
       "source": "code = fluentqt.CodeBlock()\ncode.setLanguage('python')\nsource = '# Project destinations\\nprojects = [\\n'\nfor i in range(1, 17):\n    entry = f'    {{\"name\": \"Project {i}\", '\n    entry += f'\"path\": \"workspace/design/components/project-{i}\"}},\\n'\n    source += entry\ncode.setCode(source + ']')\ncode.setMaxVisibleLines(6)\nwrap = fluentqt.ToggleSwitch()\nwrap.setOnContent('Wrap long lines')\nwrap.setOffContent('Wrap long lines')\nwrap.setAccessibleName('Wrap long lines')\nwrap.setIsOn(True)\nwrap.toggled.connect(code.setWordWrap)\n"
+    },
+    {
+      "route_id": "diff-view",
+      "sample_id": "diff-view-basic",
+      "source": "diff = fluentqt.DiffView()\ndiff.setObjectName(\"sampleDiffView\")\ndiff.setFixedSize(760, 210)\ndiff.setOriginalTitle(\"v1/Server.cpp\")\ndiff.setModifiedTitle(\"v2/Server.cpp\")\ndiff.setLanguage(\"cpp\")\ndiff.setOriginalText(\n    \"struct ServerConfig {\\n\"\n    \"    int timeoutSeconds = 30;\\n\"\n    \"    bool autoReconnect = false;\\n\"\n    \"};\\n\"\n    \"void startServer() { listen(8080); }\"\n)\ndiff.setModifiedText(\n    \"struct ServerConfig {\\n\"\n    \"    int timeoutSeconds = 120;\\n\"\n    \"    bool autoReconnect = true;\\n\"\n    \"    int maxConnections = 64;\\n\"\n    \"};\\n\"\n    \"void startServer() { listen(8443); }\"\n)\n"
     },
     {
       "route_id": "label",

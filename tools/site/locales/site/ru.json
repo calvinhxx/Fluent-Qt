@@ -38,7 +38,7 @@
   "support.imageError": "Не удалось загрузить QR-код. Обновите страницу или выберите другой уровень.",
   "support.footer": "Поддержать проект",
   "meta.title": "FluentQt (Fluent-Qt) — нативная библиотека Fluent UI для Qt Widgets (C++17 и PySide6)",
-  "meta.description": "FluentQt (Fluent-Qt) переносит нативный Fluent UI под лицензией MIT на Qt Widgets в C++17, PySide6 и WebAssembly — 100 позиция в Gallery, Page Studio и Qt Designer.",
+  "meta.description": "FluentQt (Fluent-Qt) переносит нативный Fluent UI под лицензией MIT на Qt Widgets в C++17, PySide6 и WebAssembly — 101 позиция в Gallery, Page Studio и Qt Designer.",
   "a11y.skip": "Перейти к основному содержимому",
   "a11y.primaryNav": "Основная навигация",
   "a11y.home": "Главная страница Fluent-Qt",
@@ -62,7 +62,7 @@
   "nav.aiBuild": "GUI Skill",
   "nav.downloads": "Скачать",
   "hero.tagline": "Нативный Fluent UI для Qt Widgets — C++17 и PySide6",
-  "hero.detail": "Нативные виджеты C++17 под лицензией MIT для C++, PySide6 и WebAssembly — в Gallery собраны 100 позиция (DataGrid, графики, 3D-виды), визуальное проектирование в Page Studio и Qt Designer.",
+  "hero.detail": "Нативные виджеты C++17 под лицензией MIT для C++, PySide6 и WebAssembly — в Gallery собраны 101 позиция (DataGrid, графики, 3D-виды), визуальное проектирование в Page Studio и Qt Designer.",
   "hero.tryGallery": "Открыть онлайн-Gallery",
   "hero.playground": "Предпросмотр свойств",
   "hero.download": "Скачать Gallery",
@@ -207,6 +207,6 @@
   "nav.studio": "Studio",
   "hero.studio": "Конструктор",
   "path.studioTitle": "Page Studio",
-  "path.studioCopy": "Собирайте интерфейсы из 100 виджета C++ Fluent-Qt перетаскиванием и экспортируйте в C++, PySide6 и .ui.",
+  "path.studioCopy": "Собирайте интерфейсы из 101 виджета C++ Fluent-Qt перетаскиванием и экспортируйте в C++, PySide6 и .ui.",
   "path.studioAction": "Открыть Studio"
 }

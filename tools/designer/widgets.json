@@ -88,6 +88,7 @@
   {"name": "FluentAutoSuggestBox", "cpp": "fluent::textfields::AutoSuggestBox", "python": "fluentqt.textfields", "group": "Text fields", "header": "<FluentQt/TextFields.h>", "size": [140, 32], "property": "placeholderText", "value": "Search"},
   {"name": "FluentTagInput", "cpp": "fluent::textfields::TagInput", "python": "fluentqt.textfields", "group": "Text fields", "header": "<FluentQt/TextFields.h>", "size": [140, 32]},
   {"name": "FluentCodeBlock", "cpp": "fluent::textfields::CodeBlock", "python": "fluentqt.textfields", "group": "Text fields", "header": "<FluentQt/TextFields.h>", "size": [240, 96], "property": "code", "value": "print(42)"},
+  {"name": "FluentDiffView", "cpp": "fluent::textfields::DiffView", "python": "fluentqt.textfields", "group": "Text fields", "header": "<FluentQt/TextFields.h>", "size": [320, 180]},
   {"name": "FluentLabel", "cpp": "fluent::textfields::Label", "python": "fluentqt.textfields", "group": "Text fields", "header": "<FluentQt/TextFields.h>", "size": [140, 32], "property": "text", "value": "Label"},
   {"name": "FluentLineEdit", "cpp": "fluent::textfields::LineEdit", "python": "fluentqt.textfields", "group": "Text fields", "header": "<FluentQt/TextFields.h>", "size": [140, 32], "property": "placeholderText", "value": "Enter text"},
   {"name": "FluentNumberBox", "cpp": "fluent::textfields::NumberBox", "python": "fluentqt.textfields", "group": "Text fields", "header": "<FluentQt/TextFields.h>", "size": [140, 32]},

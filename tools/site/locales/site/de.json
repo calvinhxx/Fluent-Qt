@@ -38,7 +38,7 @@
   "support.imageError": "Der QR-Code konnte nicht geladen werden. Bitte neu laden oder eine andere Stufe wählen.",
   "support.footer": "Projekt unterstützen",
   "meta.title": "FluentQt (Fluent-Qt) — Native Fluent-UI-Bibliothek für Qt Widgets (C++17 & PySide6)",
-  "meta.description": "FluentQt (Fluent-Qt) bringt MIT-lizenziertes natives Fluent UI auf Qt Widgets für C++17, PySide6 und WebAssembly — mit 100 Gallery-Einträgen, Page Studio und Qt Designer.",
+  "meta.description": "FluentQt (Fluent-Qt) bringt MIT-lizenziertes natives Fluent UI auf Qt Widgets für C++17, PySide6 und WebAssembly — mit 101 Gallery-Einträgen, Page Studio und Qt Designer.",
   "a11y.skip": "Zum Hauptinhalt springen",
   "a11y.primaryNav": "Hauptnavigation",
   "a11y.home": "Fluent-Qt Startseite",
@@ -62,7 +62,7 @@
   "nav.aiBuild": "GUI Skill",
   "nav.downloads": "Download",
   "hero.tagline": "Native Fluent-UI für Qt Widgets — C++17 & PySide6",
-  "hero.detail": "MIT-lizenzierte native C++17-Widgets für C++, PySide6 und WebAssembly — die Gallery umfasst 100 Einträge (DataGrid, Diagramme, 3D-Ansichten) plus Page Studio und Qt Designer.",
+  "hero.detail": "MIT-lizenzierte native C++17-Widgets für C++, PySide6 und WebAssembly — die Gallery umfasst 101 Einträge (DataGrid, Diagramme, 3D-Ansichten) plus Page Studio und Qt Designer.",
   "hero.tryGallery": "Online-Gallery öffnen",
   "hero.playground": "Eigenschaftsvorschau",
   "hero.download": "Gallery herunterladen",
@@ -207,6 +207,6 @@
   "nav.studio": "Studio",
   "hero.studio": "Page Studio",
   "path.studioTitle": "Page Studio",
-  "path.studioCopy": "100 echte C++-Steuerelemente per Drag-and-Drop anordnen und als C++-, PySide6- oder Qt-Designer-Code exportieren.",
+  "path.studioCopy": "101 echte C++-Steuerelemente per Drag-and-Drop anordnen und als C++-, PySide6- oder Qt-Designer-Code exportieren.",
   "path.studioAction": "Studio öffnen"
 }

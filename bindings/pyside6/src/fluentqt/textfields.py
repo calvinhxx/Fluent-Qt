@@ -9,6 +9,7 @@ install_trailing_content_api(_native.fluent.LineEdit)
 AutoSuggestBox = _native.fluent.AutoSuggestBox
 TagInput = _native.fluent.TagInput
 CodeBlock = _native.fluent.CodeBlock
+DiffView = _native.fluent.DiffView
 EditingCommandRouter = _native.fluent.EditingCommandRouter
 Label = _native.fluent.Label
 LineEdit = _native.fluent.LineEdit
@@ -34,6 +35,7 @@ __all__ = [
     "AutoSuggestBox",
     "TagInput",
     "CodeBlock",
+    "DiffView",
     "EditingCommandRouter",
     "FontRole",
     "Label",

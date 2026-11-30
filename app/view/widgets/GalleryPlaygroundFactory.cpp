@@ -86,6 +86,7 @@ QStringList playgroundRoutes()
         QStringLiteral("auto-suggest-box"),
         QStringLiteral("tag-input"),
         QStringLiteral("code-block"),
+        QStringLiteral("diff-view"),
         QStringLiteral("label"),
         QStringLiteral("number-box"),
         QStringLiteral("password-box"),
@@ -299,6 +300,15 @@ PlaygroundControl createPlaygroundControl(const QString& route, QWidget* parent)
     }
     if (route == QStringLiteral("code-block")) {
         auto* control = new fluent::textfields::CodeBlock(parent);
+        return {control, control};
+    }
+    if (route == QStringLiteral("diff-view")) {
+        auto* control = new fluent::textfields::DiffView(parent);
+        control->setOriginalTitle(QStringLiteral("v1/Config.cpp"));
+        control->setModifiedTitle(QStringLiteral("v2/Config.cpp"));
+        control->setOriginalText(QStringLiteral("int timeout = 30;\nbool retry = false;"));
+        control->setModifiedText(QStringLiteral("int timeout = 120;\nbool retry = true;\nlogReady();"));
+        control->setLanguage(QStringLiteral("cpp"));
         return {control, control};
     }
     if (route == QStringLiteral("label")) {

@@ -23,8 +23,8 @@
     "docs/ai/generated/fluentqt-ai-catalog.json"
   ],
   "summary": {
-    "components": 100,
-    "public_headers": 181,
+    "components": 101,
+    "public_headers": 182,
     "categories": 16
   },
   "categories": [
@@ -96,7 +96,7 @@
     {
       "id": "text-fields",
       "title": "Text fields",
-      "component_count": 8
+      "component_count": 9
     },
     {
       "id": "windowing",
@@ -5911,6 +5911,67 @@
       }
     },
     {
+      "id": "diff-view",
+      "title": "DiffView",
+      "category_id": "text-fields",
+      "description": "Side-by-side and unified text diff viewer with addition/removal highlights, line numbers, and hunk navigation.",
+      "capabilities": [
+        "text-and-numeric-input"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/TextFields.h>",
+        "installed_declaration_header": "<FluentQt/components/textfields/DiffView.h>",
+        "qualified_type": "fluent::textfields::DiffView",
+        "target": "FluentQt::FluentQt",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/DiffView.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.textfields",
+        "type": "DiffView",
+        "import_statement": "from fluentqt.textfields import DiffView"
+      },
+      "gallery": {
+        "route_id": "diff-view",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=diff-view",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/TextFieldsSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_diff_view",
+          "ctest_label": "test_diff_view",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/textfields/TestDiffView.cpp"
+        }
+      ],
+      "sample_count": 1,
+      "documentation": {
+        "name": {
+          "en": "DiffView",
+          "zh": "差异对比视图"
+        },
+        "description": {
+          "en": "Syntax-highlighted Side-by-Side and Unified text diff viewer with inline word diffs, context folding, and hunk navigation.",
+          "zh": "支持并排/统一对比、词级行内高亮、语法着色、上下文折叠与变更块跳转的文本对比控件。"
+        },
+        "urls": {
+          "en": "diff-view/",
+          "zh": "../zh-CN/api/diff-view/"
+        },
+        "preview": {
+          "alt": {
+            "en": "DiffView: Side-by-side and unified diff",
+            "zh": "差异对比视图的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/diff-view/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/diff-view/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
       "id": "label",
       "title": "Label",
       "category_id": "text-fields",
@@ -7975,6 +8036,17 @@
         "CodeBlock"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/CodeBlock.h"
+    },
+    {
+      "include": "<FluentQt/components/textfields/DiffView.h>",
+      "source": "src/components/textfields/DiffView.h",
+      "summary": "Fluent syntax-highlighted text diff viewer supporting Side-by-Side and Unified views with inline word diffs and hunk navigation.",
+      "declarations": [
+        "DiffView",
+        "ViewMode",
+        "LineKind"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/DiffView.h"
     },
     {
       "include": "<FluentQt/components/textfields/EditingCommandRouter.h>",

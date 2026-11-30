@@ -150,6 +150,7 @@ const QVector<GalleryComponentCategory>& galleryComponentCatalog()
             {{QStringLiteral("auto-suggest-box"), QStringLiteral("AutoSuggestBox"), Typography::Icons::Search},
                 {QStringLiteral("tag-input"), QStringLiteral("TagInput"), Typography::Icons::Contact},
                 {QStringLiteral("code-block"), QStringLiteral("CodeBlock"), Typography::Icons::Edit},
+                {QStringLiteral("diff-view"), QStringLiteral("DiffView"), Typography::Icons::Edit},
                 {QStringLiteral("label"), QStringLiteral("Label"), Typography::Icons::Font},
                 {QStringLiteral("line-edit"), QStringLiteral("LineEdit"), Typography::Icons::Edit},
                 {QStringLiteral("number-box"), QStringLiteral("NumberBox"), Typography::Icons::Calculator},
