@@ -266,13 +266,13 @@ def main() -> int:
     cpp_spatial = [c for c in generated["components"] if c["category_id"] == "spatial"]
     if len(cpp_spatial) != 2 or any(c["category_id"] != "spatial" for c in cpp_spatial):
         raise AssertionError("native Spatial components must share their plugin module")
-    if sum(len(c["samples"]) for c in cpp_spatial) != 11:
+    if sum(len(c["samples"]) for c in cpp_spatial) != 12:
         raise AssertionError("Spatial composition samples are missing")
     summary = generated["summary"]
     if summary != {
         "route_count": 125,
         "component_count": 99,
-        "sample_count": 292,
+        "sample_count": 293,
     }:
         raise AssertionError("unexpected Gallery contract summary: {0!r}".format(summary))
     routes = {route["id"]: route for route in generated["routes"]}

@@ -130,6 +130,20 @@ QString spatialUsage(const QString& id)
             "item->setSurfaceIntensity(0.75);\n"
             "item->setHoverLift(4.5);\n"
             "// formats stays outside view; its signal updates the labels inside card.\n");
+    if (id == QStringLiteral("spatial-view-annotations"))
+        return QStringLiteral(
+            "using namespace fluent;\n"
+            "// Board, hotspot pins and callout card are built in Full example.\n"
+            "auto* session = new spatial::SpatialSession(panel, panel);\n"
+            "const auto preview = samples::createSpatialPreview(session, panel);\n"
+            "auto* view = preview.view;\n"
+            "auto* boardItem = view->addWidget(board, WidgetOwnership::Owned);\n"
+            "boardItem->setPosition(QVector3D(-25, 0, -40));\n"
+            "boardItem->setRotation(QVector3D(6, -10, 0));\n"
+            "auto* powerPin = view->addWidget(pinPower, WidgetOwnership::Owned);\n"
+            "powerPin->setPosition(QVector3D(-135, -72, 70));\n"
+            "powerPin->setHoverLift(6.0);\n"
+            "// Clicking any projected hotspot pin updates the callout card below.\n");
     if (id == QStringLiteral("spatial-view-navigation"))
         return QStringLiteral(
             "using namespace fluent;\n"
@@ -1592,13 +1606,182 @@ QVector<GallerySample> spatialViewSamples()
                 new SpatialPreviewBinding(panel, preview.attached);
                 return panel;
             },
+            true),
+        makeSample(
+            QStringLiteral("spatial-view-annotations"), QStringLiteral("3D interactive annotations"),
+            QStringLiteral("Click any elevated 3D hotspot pin on the tilted module to inspect its telemetry details."),
+            QStringLiteral(
+                "using namespace fluent;\n"
+                "auto* panel = new QWidget(this);\n"
+                "auto* column = new QVBoxLayout(panel);\n"
+                "column->setContentsMargins(0, 0, 0, 0);\n"
+                "column->setSpacing(12);\n"
+                "auto* session = new spatial::SpatialSession(panel, panel);\n"
+                "spatial::SpatialView* view = nullptr;\n"
+                "if (session->activate())\n"
+                "    view = session->createView(panel);\n"
+                "if (!view) {\n"
+                "    view = new spatial::SpatialView(panel);\n"
+                "    view->setSpatialEnabled(false);\n"
+                "    view->setRenderMode(spatial::SpatialView::RenderMode::Raster);\n"
+                "}\n"
+                "view->setFixedHeight(380);\n"
+                "view->setCameraDistance(1400);\n"
+                "view->setMaximumTilt(QPointF(4, 6));\n"
+                "column->addWidget(view);\n"
+                "auto* board = new layout::Card;\n"
+                "board->setFixedSize(250, 152);\n"
+                "auto* boardLayout = new QVBoxLayout(board);\n"
+                "boardLayout->setContentsMargins(20, 16, 20, 16);\n"
+                "auto* boardTitle = new textfields::Label(\"Compute Module X4\", board);\n"
+                "boardTitle->setFluentTypography(Typography::FontRole::Subtitle);\n"
+                "auto* boardHint = new textfields::Label(\"Select any floating 3D hotspot pin to inspect telemetry.\", board);\n"
+                "boardHint->setWordWrap(true);\n"
+                "boardHint->setTextColorRole(textfields::Label::TextColorRole::Secondary);\n"
+                "boardLayout->addWidget(boardTitle);\n"
+                "boardLayout->addWidget(boardHint);\n"
+                "auto* boardItem = view->addWidget(board, WidgetOwnership::Owned);\n"
+                "boardItem->setPosition(QVector3D(-25, 0, -40));\n"
+                "boardItem->setRotation(QVector3D(6, -10, 0));\n"
+                "boardItem->setSurfaceIntensity(0.75);\n"
+                "boardItem->setHoverLift(3.0);\n"
+                "auto* callout = new layout::Card(panel);\n"
+                "auto* calloutLayout = new QVBoxLayout(callout);\n"
+                "calloutLayout->setContentsMargins(16, 14, 16, 14);\n"
+                "auto* calloutHeader = new QHBoxLayout;\n"
+                "auto* annotationTitle = new textfields::Label(\"1 · Power Rail\", callout);\n"
+                "annotationTitle->setFluentTypography(Typography::FontRole::BodyStrong);\n"
+                "auto* annotationBadge = new status_info::InfoBadge(callout);\n"
+                "annotationBadge->setValue(1);\n"
+                "calloutHeader->addWidget(annotationTitle);\n"
+                "calloutHeader->addStretch();\n"
+                "calloutHeader->addWidget(annotationBadge);\n"
+                "auto* annotationDetail = new textfields::Label(\n"
+                "    \"Dual 48V regulated rail at 98.4% efficiency with hardware brownout guard.\", callout);\n"
+                "annotationDetail->setWordWrap(true);\n"
+                "annotationDetail->setTextColorRole(textfields::Label::TextColorRole::Secondary);\n"
+                "calloutLayout->addLayout(calloutHeader);\n"
+                "calloutLayout->addWidget(annotationDetail);\n"
+                "column->addWidget(callout);\n"
+                "// Add elevated pinPower / pinThermal / pinIo SpatialItems and update callout on click.\n"),
+            [](QWidget* parent) {
+                auto* panel = new SpatialPreviewPanel(parent);
+                auto* column = new QVBoxLayout(panel);
+                column->setContentsMargins(0, 0, 0, 0);
+                column->setSpacing(12);
+                auto* session = new spatial::SpatialSession(panel, panel);
+                const auto preview = samples::createSpatialPreview(session, panel);
+                auto* view = preview.view;
+                view->setObjectName(QStringLiteral("spatialPreviewView"));
+                view->setFixedHeight(380);
+                view->setCameraDistance(1400);
+                view->setMaximumTilt(QPointF(4, 6));
+                column->addWidget(view);
+
+                auto* board = new layout::Card;
+                board->setObjectName(QStringLiteral("spatialAnnotationBoard"));
+                board->setFixedSize(250, 152);
+                auto* boardLayout = new QVBoxLayout(board);
+                boardLayout->setContentsMargins(20, 16, 20, 16);
+                boardLayout->setSpacing(6);
+                auto* boardTitle = new textfields::Label(QStringLiteral("Compute Module X4"), board);
+                boardTitle->setFluentTypography(Typography::FontRole::Subtitle);
+                auto* boardHint = new textfields::Label(
+                    QStringLiteral("Select any floating 3D hotspot pin to inspect telemetry."), board);
+                boardHint->setWordWrap(true);
+                boardHint->setTextColorRole(textfields::Label::TextColorRole::Secondary);
+                boardLayout->addWidget(boardTitle);
+                boardLayout->addWidget(boardHint);
+                auto* boardItem = view->addWidget(board, WidgetOwnership::Owned);
+                boardItem->setPosition(QVector3D(-25, 0, -40));
+                boardItem->setRotation(QVector3D(6, -10, 0));
+                boardItem->setSurfaceIntensity(0.75);
+                boardItem->setHoverLift(3.0);
+
+                auto* pinPower = new basicinput::Button(QStringLiteral("1 · Power"));
+                pinPower->setObjectName(QStringLiteral("spatialPinPower"));
+                pinPower->setFixedSize(104, 34);
+                auto* pinThermal = new basicinput::Button(QStringLiteral("2 · Thermal"));
+                pinThermal->setObjectName(QStringLiteral("spatialPinThermal"));
+                pinThermal->setFixedSize(112, 34);
+                auto* pinIo = new basicinput::Button(QStringLiteral("3 · I/O"));
+                pinIo->setObjectName(QStringLiteral("spatialPinIo"));
+                pinIo->setFixedSize(92, 34);
+
+                auto addPin = [view](basicinput::Button* pin, const QVector3D& pos, const QVector3D& rot) {
+                    auto* item = view->addWidget(pin, WidgetOwnership::Owned);
+                    item->setPosition(pos);
+                    item->setRotation(rot);
+                    item->setSurfaceIntensity(0.8);
+                    item->setHoverLift(6.0);
+                };
+                addPin(pinPower, QVector3D(-135, -72, 70), QVector3D(-4, 8, 0));
+                addPin(pinThermal, QVector3D(0, -14, 96), QVector3D(0, 0, 0));
+                addPin(pinIo, QVector3D(130, 68, 110), QVector3D(4, -10, 0));
+
+                auto* callout = new layout::Card(panel);
+                callout->setObjectName(QStringLiteral("spatialAnnotationCallout"));
+                auto* calloutLayout = new QVBoxLayout(callout);
+                calloutLayout->setContentsMargins(16, 14, 16, 14);
+                calloutLayout->setSpacing(6);
+                auto* header = new QHBoxLayout;
+                auto* title = new textfields::Label(callout);
+                title->setObjectName(QStringLiteral("spatialAnnotationTitle"));
+                title->setFluentTypography(Typography::FontRole::BodyStrong);
+                auto* badge = new status_info::InfoBadge(callout);
+                badge->setObjectName(QStringLiteral("spatialAnnotationBadge"));
+                badge->setValue(1);
+                header->addWidget(title);
+                header->addStretch();
+                header->addWidget(badge);
+                auto* detail = new textfields::Label(callout);
+                detail->setObjectName(QStringLiteral("spatialAnnotationDetail"));
+                detail->setWordWrap(true);
+                detail->setTextColorRole(textfields::Label::TextColorRole::Secondary);
+                calloutLayout->addLayout(header);
+                calloutLayout->addWidget(detail);
+                column->addWidget(callout);
+
+                struct HotspotInfo {
+                    QString title;
+                    QString detail;
+                    int badgeValue;
+                };
+                const QVector<HotspotInfo> hotspots = {
+                    {QStringLiteral("1 · Power Rail"),
+                        QStringLiteral("Dual 48V regulated rail at 98.4% efficiency with hardware brownout guard."), 1},
+                    {QStringLiteral("2 · Thermal Stack"),
+                        QStringLiteral("Vapor chamber core holding 54 C across sustained multi-core bursts."), 2},
+                    {QStringLiteral("3 · High-Speed I/O"),
+                        QStringLiteral("PCIe Gen5 x16 lane array running link-trained at 64 GT/s per pair."), 3},
+                };
+                const QVector<basicinput::Button*> pins = {pinPower, pinThermal, pinIo};
+                auto selectPin = [title, detail, badge, hotspots, pins](int index) {
+                    const auto& info = hotspots.at(index);
+                    title->setText(info.title);
+                    detail->setText(info.detail);
+                    badge->setValue(info.badgeValue);
+                    for (int i = 0; i < pins.size(); ++i)
+                        pins.at(i)->setFluentStyle(
+                            i == index ? basicinput::Button::Accent : basicinput::Button::Standard);
+                };
+                for (int i = 0; i < pins.size(); ++i)
+                    QObject::connect(pins.at(i), &basicinput::Button::clicked, callout, [selectPin, i] {
+                        selectPin(i);
+                    });
+                selectPin(0);
+
+                new SpatialPreviewBinding(panel, preview.attached);
+                return panel;
+            },
             true)};
     for (auto& sample : samples) {
         sample.codeSnippet.prepend(spatialPanelLifetimeSource());
         sample.usageSnippet = spatialUsage(sample.id);
         sample.supplementary = sample.id != QStringLiteral("spatial-view-scene")
             && sample.id != QStringLiteral("spatial-view-cards") && sample.id != QStringLiteral("spatial-view-donut")
-            && sample.id != QStringLiteral("spatial-view-hybrid");
+            && sample.id != QStringLiteral("spatial-view-hybrid")
+            && sample.id != QStringLiteral("spatial-view-annotations");
     }
     return samples;
 }
