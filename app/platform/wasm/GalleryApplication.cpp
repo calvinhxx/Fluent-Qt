@@ -1,4 +1,5 @@
 #include "platform/GalleryPlatform.h"
+#include "ApplicationHost.h"
 
 #include <FluentQt/FluentQt.h>
 #include <FluentQt/WebAssembly.h>
@@ -31,7 +32,7 @@
 namespace fluent::gallery::platform {
 namespace {
 
-std::unique_ptr<QApplication> application;
+fluent::webassembly::detail::ApplicationHost applicationHost;
 std::unique_ptr<GalleryWindow> galleryWindow;
 std::unique_ptr<QWidget> showcaseWindow;
 
@@ -53,7 +54,7 @@ void showGalleryWindow(GalleryWindow* window)
     if (!window)
         return;
 
-    QScreen* screen = application ? application->primaryScreen() : nullptr;
+    QScreen* screen = QGuiApplication::primaryScreen();
     const QRect available = screen ? screen->availableGeometry() : QRect(0, 0, 1280, 720);
     constexpr int stageMargin = 24;
     constexpr int preferredMinimumWidth = 900;
@@ -82,7 +83,7 @@ int runApplication(int argc, char** argv)
     QCoreApplication::setOrganizationName(QStringLiteral(FLUENT_QT_GALLERY_ORGANIZATION_NAME));
     QCoreApplication::setApplicationVersion(QString::fromLatin1(FLUENT_QT_GALLERY_VERSION));
     fluent::prepareHighDpiApplication();
-    application = std::make_unique<QApplication>(argc, argv);
+    auto* application = applicationHost.start(argc, argv);
 #if defined(FLUENT_QT_HAS_QML_BRIDGE) && defined(FLUENT_QT_HAS_SPATIAL)
     using QmlSession = fluent::qmlbridge::QmlSession;
     if (qEnvironmentVariableIsEmpty("QSG_RHI_BACKEND") && qEnvironmentVariableIsEmpty("QT_QUICK_BACKEND")
