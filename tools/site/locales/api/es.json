@@ -1497,7 +1497,16 @@
 "60bd9444":"Transfiere el contenido a la vista. Al liberar su elemento, se destruye el contenido.",
 "68430e58":"Al liberar el contenido, lo devuelve a su QWidget padre original.",
 "9aaf0226":"Retira y devuelve el widget de acción actual, transfiriendo su propiedad a Python.",
+"4f849981":"Pega datos TSV o CSV desde @p anchor o la celda actual en el orden mostrado, omitiendo las filas y columnas ocultas. Devuelve el número de celdas actualizadas.",
+"2ecab253":"Establece atómicamente los límites de ancho mínimo y máximo para una columna lógica.",
 "765c2dcd":"Enfoca el primer editor visible y habilitado con un error de validación, según el orden de registro. Desplaza la vista si hace falta.",
+"5972e0b0":"Pega texto TSV/CSV del portapapeles del sistema a partir de la celda actual; devuelve el número de celdas actualizadas.",
+"6f4e213a":"Se emite al pegar cuando las filas pegadas superan rowCount(), permitiendo al llamador añadir filas antes de recortar.",
 "8635b837":"Notifica a la tecnología de asistencia que el nombre accesible de un objeto ha cambiado.",
-"fc65d15d":"Notifica a la tecnología de asistencia que la descripción accesible de un objeto ha cambiado."
+"91c64d99":"Borra los límites de ancho explícitos para @p column, o de todas las columnas cuando @p column < 0.",
+"b97b4f30":"Establece el ancho máximo (en px) de una columna lógica; pasa <= 0 para quitar el máximo explícito.",
+"c13dfdca":"Establece el ancho mínimo (en px) de una columna lógica; pasa <= 0 para quitar el mínimo explícito.",
+"c33ace4f":"Habilita el pegado rectangular de tablas TSV/CSV mediante Ctrl/Cmd+V en celdas editables a partir de la celda actual.",
+"fc65d15d":"Notifica a la tecnología de asistencia que la descripción accesible de un objeto ha cambiado.",
+"cb7a48e8":"Al finalizar pasteText() o pasteFromClipboard(), indica cuántas celdas se escribieron, se omitieron por no estar disponibles o ser de solo lectura, o se rechazaron."
 }

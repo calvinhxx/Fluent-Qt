@@ -1497,7 +1497,16 @@
 "60bd9444":"Überträgt den Inhalt an die Ansicht. Die Freigabe des zugehörigen Eintrags zerstört den Inhalt.",
 "68430e58":"Gibt den Inhalt bei der Freigabe an sein ursprüngliches übergeordnetes QWidget zurück.",
 "9aaf0226":"Gibt das aktuelle Aktionswidget frei und überträgt es beim Zurückgeben in die Verantwortung von Python.",
+"4f849981":"Fügt TSV- oder CSV-Daten ab @p anchor oder der aktuellen Zelle in der angezeigten Reihenfolge ein. Ausgeblendete Zeilen und Spalten werden übersprungen. Gibt die Anzahl der aktualisierten Zellen zurück.",
+"2ecab253":"Legt minimale und maximale Breitenbeschränkungen einer logischen Spalte atomar fest.",
 "765c2dcd":"Fokussiert in Registrierungsreihenfolge den ersten sichtbaren und aktivierten Editor mit einem Validierungsfehler und scrollt ihn bei Bedarf ins Bild.",
+"5972e0b0":"Fügt TSV/CSV-Text aus der Systemzwischenablage ab der aktuellen Zelle ein und gibt die Anzahl aktualisierter Zellen zurück.",
+"6f4e213a":"Wird beim Einfügen ausgegeben, wenn die eingefügten Zeilen rowCount() überschreiten, sodass der Aufrufer vor dem Abschneiden Zeilen anfügen kann.",
 "8635b837":"Benachrichtigt Hilfstechnologien, dass sich der barrierefreie Name eines Objekts geändert hat.",
-"fc65d15d":"Benachrichtigt Hilfstechnologien, dass sich die barrierefreie Beschreibung eines Objekts geändert hat."
+"91c64d99":"Löscht explizite Breitenbegrenzungen für @p column oder für alle Spalten, wenn @p column < 0.",
+"b97b4f30":"Legt die maximale Breite (in px) einer logischen Spalte fest; <= 0 entfernt die explizite Obergrenze.",
+"c13dfdca":"Legt die minimale Breite (in px) einer logischen Spalte fest; <= 0 entfernt die explizite Untergrenze.",
+"c33ace4f":"Aktiviert das rechteckige Einfügen von TSV/CSV-Tabellentext per Ctrl/Cmd+V ab der aktuellen Zelle in bearbeitbare Zellen.",
+"fc65d15d":"Benachrichtigt Hilfstechnologien, dass sich die barrierefreie Beschreibung eines Objekts geändert hat.",
+"cb7a48e8":"Meldet die Anzahl der geschriebenen, übersprungenen (nicht mehr verfügbaren oder schreibgeschützten) und abgelehnten Zellen nach pasteText() oder pasteFromClipboard()."
 }

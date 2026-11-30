@@ -11713,6 +11713,20 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertEqual(edit.property("cursorRect"), edit.cursorRect())
         delete_qobject(edit)
 
+    def test_batch1_image_viewer_drawer_and_grid_extensions(self):
+        from PySide6.QtGui import QStandardItemModel
+
+        grid = fluentqt.DataGrid()
+        model = QStandardItemModel(2, 2)
+        grid.setModel(model)
+        grid.setColumnWidthBounds(0, 60, 120)
+        self.assertEqual((grid.columnMinimumWidth(0), grid.columnMaximumWidth(0)), (60, 120))
+        self.assertTrue(grid.pasteText("A\tB"))
+        self.assertEqual(model.item(0, 0).text(), "A")
+        self.assertEqual(model.item(0, 1).text(), "B")
+
+        delete_qobject(grid)
+
 
 if __name__ == "__main__":
     unittest.main()

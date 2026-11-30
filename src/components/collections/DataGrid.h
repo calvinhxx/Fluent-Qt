@@ -63,6 +63,14 @@ class DataGrid : public QTableView, public FluentElement, public QMLPlus {
         WRITE setScrollChainingEnabled
         NOTIFY scrollChainingEnabledChanged)
     Q_PROPERTY(bool animationEnabled READ isAnimationEnabled WRITE setAnimationEnabled NOTIFY animationEnabledChanged)
+    /**
+     * @brief Enables Ctrl/Cmd+V rectangular spreadsheet/TSV/CSV paste into editable cells starting at the current cell.
+     * zh_CN: 是否允许通过 Ctrl/Cmd+V 从当前单元格起按矩形区域粘贴 TSV/CSV 表格文本。
+     */
+    Q_PROPERTY(bool clipboardPasteEnabled
+        READ isClipboardPasteEnabled
+        WRITE setClipboardPasteEnabled
+        NOTIFY clipboardPasteEnabledChanged)
 
 public:
     using SelectionMode = ::fluent::collections::SelectionMode;
@@ -129,6 +137,42 @@ public:
     bool isColumnVisible(int column) const;
 
     /**
+     * @brief Sets the minimum width (in px) for a logical column; pass <= 0 to clear the explicit minimum.
+     * zh_CN: 设置逻辑列的最小宽度（像素）；传入 <= 0 时清除最小宽度限制。
+     */
+    void setColumnMinimumWidth(int column, int width);
+    int columnMinimumWidth(int column) const;
+    /**
+     * @brief Sets the maximum width (in px) for a logical column; pass <= 0 to clear the explicit maximum.
+     * zh_CN: 设置逻辑列的最大宽度（像素）；传入 <= 0 时清除最大宽度限制。
+     */
+    void setColumnMaximumWidth(int column, int width);
+    int columnMaximumWidth(int column) const;
+    /**
+     * @brief Atomically sets both minimum and maximum width constraints for a logical column.
+     * zh_CN: 同时设置逻辑列的最小和最大宽度约束。
+     */
+    void setColumnWidthBounds(int column, int minimumWidth, int maximumWidth);
+    /**
+     * @brief Clears explicit width bounds for @p column, or all columns when @p column < 0.
+     * zh_CN: 清除指定列的宽度约束；当 @p column < 0 时清除全部列的宽度约束。
+     */
+    void clearColumnWidthBounds(int column = -1);
+
+    bool isClipboardPasteEnabled() const { return m_clipboardPasteEnabled; }
+    void setClipboardPasteEnabled(bool enabled);
+    /**
+     * @brief Pastes TSV/CSV text from the system clipboard starting at the current cell; returns count of updated cells.
+     * zh_CN: 从系统剪贴板读取 TSV/CSV 文本并从当前单元格开始填充，返回成功写入的单元格数量。
+     */
+    Q_INVOKABLE int pasteFromClipboard();
+    /**
+     * @brief Pastes TSV/CSV at @p anchor or the current cell in displayed row and column order, skipping hidden sections. Returns the number of updated cells.
+     * zh_CN: 从 @p anchor 或当前单元格按显示顺序粘贴 TSV/CSV，跳过隐藏的行和列，返回成功写入的单元格数。
+     */
+    Q_INVOKABLE int pasteText(const QString& text, const QModelIndex& anchor = QModelIndex());
+
+    /**
      * @brief Serializes column order, widths, visibility, pinned flags, and sort indicator.
      * zh_CN: 序列化列顺序、列宽、可见性、固定状态及排序指示器。
      */
@@ -168,6 +212,18 @@ signals:
     void scrollChainingEnabledChanged();
     void animationEnabledChanged();
     void columnLayoutChanged();
+    void columnWidthBoundsChanged(int column);
+    void clipboardPasteEnabledChanged(bool enabled);
+    /**
+     * @brief Emitted during paste when pasted rows exceed rowCount(), giving the caller a chance to append rows before clipping.
+     * zh_CN: 粘贴行数超出模型当前行数时发出，供调用方按需同步追加行，未追加部分将被裁剪。
+     */
+    void pasteRowsAppendRequested(int requiredRows, int currentRowCount);
+    /**
+     * @brief Emitted after pasteText() or pasteFromClipboard() finishes with applied, skipped (unavailable or read-only), and rejected counts.
+     * zh_CN: 批量粘贴完成后发出，报告成功写入、不可用或只读而跳过，以及写入被拒绝的单元格数量。
+     */
+    void pasteCompleted(int appliedCells, int skippedCells, int rejectedCells);
     void modelChanged(QAbstractItemModel* model);
 
 protected:
@@ -203,6 +259,8 @@ private:
     void updateAutomaticAccessibleDescription();
     void syncPinnedColumns();
     void ensurePinnedView();
+    int clampedColumnWidth(int column, int width) const;
+    void applyColumnWidthBounds(int column);
     qreal selectionOpacity(const QModelIndex& index, bool selected) const;
 
     SelectionMode m_selectionMode = SelectionMode::Single;
@@ -226,7 +284,13 @@ private:
     QSet<int> m_pinnedColumns;
     QHash<int, int> m_columnWidths;
     QHash<int, int> m_columnWidthsBeforeChange;
+    QHash<int, int> m_columnMinWidths;
+    QHash<int, int> m_columnMaxWidths;
+    QHash<int, int> m_columnMinWidthsBeforeChange;
+    QHash<int, int> m_columnMaxWidthsBeforeChange;
     bool m_changingColumns = false;
+    bool m_clampingColumnWidth = false;
+    bool m_clipboardPasteEnabled = false;
     QTableView* m_pinnedView = nullptr;
     QAbstractItemDelegate* m_pinnedDefaultDelegate = nullptr;
     bool m_syncingColumns = false;
