@@ -426,7 +426,6 @@
 "ac18a597":"QMenu de style Fluent avec typographie pilotée par tokens et rendu d'ombre personnalisé.",
 "500ca91e":"Barre de menus de style Fluent avec menu de débordement et rôle de police configurable. Les actions dépassant la largeur disponible de la barre restent accessibles depuis le bouton de débordement.",
 "c9b65ef9":"Épaisseur du trait de surbrillance du focus.",
-"bf776c70":"Donne le focus au premier éditeur de champ invalide selon l'ordre d'enregistrement.",
 "11c75b4e":"Rôle de police utilisé pour les grands éléments du fil d'Ariane.",
 "b9acffa8":"Rôle de police utilisé pour les éléments de pivot.",
 "f3c51bca":"Rôle de police utilisé pour les éléments du sélecteur.",
@@ -1497,5 +1496,8 @@
 "bdcc5de1":"Définit un éditeur qui retrouvera son QWidget parent d’origine à sa libération.",
 "60bd9444":"Transfère le contenu à la vue. La libération de l’élément associé détruit le contenu.",
 "68430e58":"À sa libération, rend le contenu à son QWidget parent d’origine.",
-"9aaf0226":"Détache et renvoie le widget d’action courant en transférant sa propriété à Python."
+"9aaf0226":"Détache et renvoie le widget d’action courant en transférant sa propriété à Python.",
+"765c2dcd":"Place le focus sur le premier éditeur visible et activé présentant une erreur de validation, dans l’ordre d’enregistrement. Fait défiler la vue au besoin.",
+"8635b837":"Notifie aux technologies d'assistance que le nom accessible d'un objet a changé.",
+"fc65d15d":"Notifie aux technologies d'assistance que la description accessible d'un objet a changé."
 }

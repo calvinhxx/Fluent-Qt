@@ -426,7 +426,6 @@
 "ac18a597":"QMenu con estilo Fluent, tipografía basada en tokens y pintado de sombra personalizado.",
 "500ca91e":"Barra de menú con estilo Fluent, menú de desbordamiento y rol de fuente configurable. Las acciones que superan el ancho disponible de la barra permanecen accesibles desde el botón de desbordamiento.",
 "c9b65ef9":"Ancho del trazo de resaltado de foco.",
-"bf776c70":"Enfoca el primer editor de campo no válido según el orden de registro.",
 "11c75b4e":"Rol de fuente usado por los elementos grandes de la ruta de navegación.",
 "b9acffa8":"Rol de fuente usado por los elementos de pivote.",
 "f3c51bca":"Rol de fuente usado por los elementos del selector.",
@@ -1497,5 +1496,8 @@
 "bdcc5de1":"Establece un editor que, al liberarse, vuelve a su QWidget padre anterior.",
 "60bd9444":"Transfiere el contenido a la vista. Al liberar su elemento, se destruye el contenido.",
 "68430e58":"Al liberar el contenido, lo devuelve a su QWidget padre original.",
-"9aaf0226":"Retira y devuelve el widget de acción actual, transfiriendo su propiedad a Python."
+"9aaf0226":"Retira y devuelve el widget de acción actual, transfiriendo su propiedad a Python.",
+"765c2dcd":"Enfoca el primer editor visible y habilitado con un error de validación, según el orden de registro. Desplaza la vista si hace falta.",
+"8635b837":"Notifica a la tecnología de asistencia que el nombre accesible de un objeto ha cambiado.",
+"fc65d15d":"Notifica a la tecnología de asistencia que la descripción accesible de un objeto ha cambiado."
 }

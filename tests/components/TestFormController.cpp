@@ -8,7 +8,9 @@
 
 #include "components/foundation/FormController.h"
 #include "components/layout/Field.h"
+#include "components/scrolling/ScrollView.h"
 #include "components/textfields/LineEdit.h"
+#include <QVBoxLayout>
 
 using fluent::FormController;
 using fluent::layout::Field;
@@ -198,4 +200,75 @@ TEST(FormControllerTest, Contract_ErrorFocusFollowsRegistrationOrder)
     a->setEnabled(false);
     EXPECT_TRUE(form.focusFirstError());
     EXPECT_EQ(host.focusWidget(), b);
+}
+
+TEST(FormControllerTest, Contract_FocusFirstErrorScrollsNestedScrollViewsToVisible)
+{
+    QWidget window;
+    window.resize(360, 220);
+    fluent::scrolling::ScrollView outerScroll(&window);
+    outerScroll.setGeometry(window.rect());
+
+    auto* outerPage = new QWidget;
+    auto* outerLayout = new QVBoxLayout(outerPage);
+    outerLayout->setContentsMargins(16, 16, 16, 16);
+    outerLayout->setSpacing(12);
+
+    auto* topSpacer = new QWidget(outerPage);
+    topSpacer->setFixedHeight(260);
+    outerLayout->addWidget(topSpacer);
+
+    auto* innerScroll = new fluent::scrolling::ScrollView(outerPage);
+    innerScroll->setFixedHeight(140);
+    auto* innerPage = new QWidget;
+    auto* innerLayout = new QVBoxLayout(innerPage);
+    innerLayout->setContentsMargins(8, 8, 8, 8);
+    innerLayout->setSpacing(12);
+
+    auto* innerSpacer = new QWidget(innerPage);
+    innerSpacer->setFixedHeight(220);
+    innerLayout->addWidget(innerSpacer);
+
+    auto* invalidField = new Field(innerPage);
+    invalidField->setLabelText(QStringLiteral("Endpoint"));
+    auto* invalidEditor = new LineEdit;
+    invalidField->setEditor(invalidEditor, fluent::WidgetOwnership::Owned);
+    innerLayout->addWidget(invalidField);
+    innerPage->resize(300, 340);
+    innerScroll->setContentWidget(innerPage, fluent::WidgetOwnership::Owned);
+    outerLayout->addWidget(innerScroll);
+
+    outerPage->resize(340, 440);
+    outerScroll.setContentWidget(outerPage, fluent::WidgetOwnership::Owned);
+    window.show();
+    QApplication::processEvents();
+
+    EXPECT_EQ(outerScroll.verticalOffset(), 0);
+    EXPECT_EQ(innerScroll->verticalOffset(), 0);
+
+    FormController form;
+    ASSERT_TRUE(form.addField(QStringLiteral("endpoint"), invalidField));
+    const quint64 token = form.validateField(QStringLiteral("endpoint"));
+    ASSERT_TRUE(form.completeValidation(QStringLiteral("endpoint"), token, false, QStringLiteral("Invalid endpoint")));
+
+    invalidField->hide();
+    EXPECT_FALSE(form.focusFirstError());
+    EXPECT_EQ(outerScroll.verticalOffset(), 0);
+    EXPECT_EQ(innerScroll->verticalOffset(), 0);
+    invalidField->show();
+    invalidEditor->hide();
+    EXPECT_FALSE(form.focusFirstError());
+    EXPECT_EQ(outerScroll.verticalOffset(), 0);
+    EXPECT_EQ(innerScroll->verticalOffset(), 0);
+    invalidEditor->show();
+    QApplication::processEvents();
+    EXPECT_TRUE(form.focusFirstError());
+    EXPECT_EQ(window.focusWidget(), invalidEditor);
+    EXPECT_GT(outerScroll.verticalOffset(), 0);
+    EXPECT_GT(innerScroll->verticalOffset(), 0);
+
+    const QRect inInnerViewport = QRect(invalidField->mapTo(innerScroll->viewport(), QPoint()), invalidField->size());
+    EXPECT_TRUE(innerScroll->viewport()->rect().intersects(inInnerViewport));
+    const QRect inOuterViewport = QRect(invalidField->mapTo(outerScroll.viewport(), QPoint()), invalidField->size());
+    EXPECT_TRUE(outerScroll.viewport()->rect().intersects(inOuterViewport));
 }
