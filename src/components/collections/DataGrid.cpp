@@ -7,6 +7,7 @@
 #include <QAccessible>
 #include <QApplication>
 #include <QBrush>
+#include <QClipboard>
 #include <QCursor>
 #include <QRegularExpressionValidator>
 #include <QFocusEvent>
@@ -100,6 +101,130 @@ QList<int> visibleRows(const QTableView& view)
         y = qMax(y + 1, view.rowViewportPosition(row) + view.rowHeight(row));
     }
     return rows;
+}
+
+QChar clipboardDelimiter(const QString& text)
+{
+    bool quoted = false;
+    bool fieldStart = true;
+    for (const QChar ch : text) {
+        if (ch == QLatin1Char('"') && (quoted || fieldStart)) {
+            // A doubled quote leaves the scanner inside the quoted field.
+            quoted = !quoted;
+            fieldStart = !quoted;
+        } else if (!quoted) {
+            if (ch == QLatin1Char('\t'))
+                return ch;
+            fieldStart = ch == QLatin1Char(',') || ch == QLatin1Char('\n');
+        }
+    }
+    return QLatin1Char(',');
+}
+
+QVector<QStringList> parseTabularClipboardText(const QString& rawText)
+{
+    if (rawText.isEmpty())
+        return {};
+    QString normalized = rawText;
+    normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    normalized.replace(QLatin1Char('\r'), QLatin1Char('\n'));
+    if (normalized.endsWith(QLatin1Char('\n')))
+        normalized.chop(1);
+    if (normalized.isEmpty())
+        return {};
+
+    const QChar delimiter = clipboardDelimiter(normalized);
+    QVector<QStringList> rows;
+    QStringList currentRow;
+    QString cell;
+    bool inQuotes = false;
+    for (int i = 0; i < normalized.size(); ++i) {
+        const QChar ch = normalized.at(i);
+        if (inQuotes) {
+            if (ch == QLatin1Char('"')) {
+                if (i + 1 < normalized.size() && normalized.at(i + 1) == QLatin1Char('"')) {
+                    cell.append(QLatin1Char('"'));
+                    ++i;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                cell.append(ch);
+            }
+            continue;
+        }
+        if (ch == QLatin1Char('"') && cell.isEmpty()) {
+            inQuotes = true;
+        } else if (ch == delimiter) {
+            currentRow.append(cell);
+            cell.clear();
+        } else if (ch == QLatin1Char('\n')) {
+            currentRow.append(cell);
+            rows.append(currentRow);
+            currentRow.clear();
+            cell.clear();
+        } else {
+            cell.append(ch);
+        }
+    }
+    currentRow.append(cell);
+    rows.append(currentRow);
+    return rows;
+}
+
+QVariant coerceClipboardCellValue(const QVariant& existingEditValue, const QString& rawText, bool* ok)
+{
+    *ok = true;
+    const QString trimmed = rawText.trimmed();
+    switch (existingEditValue.userType()) {
+    case QMetaType::Int: {
+        bool parsed = false;
+        const int value = trimmed.toInt(&parsed);
+        *ok = parsed;
+        return parsed ? QVariant(value) : QVariant();
+    }
+    case QMetaType::UInt: {
+        bool parsed = false;
+        const uint value = trimmed.toUInt(&parsed);
+        *ok = parsed;
+        return parsed ? QVariant(value) : QVariant();
+    }
+    case QMetaType::LongLong: {
+        bool parsed = false;
+        const qlonglong value = trimmed.toLongLong(&parsed);
+        *ok = parsed;
+        return parsed ? QVariant(value) : QVariant();
+    }
+    case QMetaType::ULongLong: {
+        bool parsed = false;
+        const qulonglong value = trimmed.toULongLong(&parsed);
+        *ok = parsed;
+        return parsed ? QVariant(value) : QVariant();
+    }
+    case QMetaType::Float: {
+        bool parsed = false;
+        const float value = trimmed.toFloat(&parsed);
+        *ok = parsed && std::isfinite(value);
+        return *ok ? QVariant::fromValue(value) : QVariant();
+    }
+    case QMetaType::Double: {
+        bool parsed = false;
+        const double value = trimmed.toDouble(&parsed);
+        *ok = parsed && std::isfinite(value);
+        return *ok ? QVariant(value) : QVariant();
+    }
+    case QMetaType::Bool: {
+        const QString lower = trimmed.toLower();
+        if (lower == QLatin1String("true") || lower == QLatin1String("1") || lower == QLatin1String("yes"))
+            return QVariant(true);
+        if (lower == QLatin1String("false") || lower == QLatin1String("0") || lower == QLatin1String("no"))
+            return QVariant(false);
+        *ok = false;
+        return QVariant();
+    }
+    default:
+        return QVariant(rawText);
+    }
 }
 
 } // namespace
@@ -677,12 +802,21 @@ DataGrid::DataGrid(QWidget* parent) : QTableView(parent)
     connect(horizontalHeader(), &QHeaderView::geometriesChanged, this, layoutChanged);
     connect(horizontalHeader(), &QHeaderView::sectionResized, this,
         [this, layoutChanged](int c, int before, int width) {
-            if (m_changingColumns)
+            if (m_changingColumns || m_clampingColumnWidth)
                 return;
-            if (width > 0)
+            if (width > 0) {
+                const int clamped = clampedColumnWidth(c, width);
+                if (clamped != width) {
+                    QScopedValueRollback<bool> clamping(m_clampingColumnWidth, true);
+                    setColumnWidth(c, clamped);
+                    width = clamped;
+                }
                 m_columnWidths.insert(c, width);
-            else if (!m_columnWidths.contains(c) && before > 0)
-                m_columnWidths.insert(c, before);
+                if (m_pinnedView && isColumnPinned(c) && m_pinnedView->columnWidth(c) != width)
+                    m_pinnedView->setColumnWidth(c, width);
+            } else if (!m_columnWidths.contains(c) && before > 0) {
+                m_columnWidths.insert(c, clampedColumnWidth(c, before));
+            }
             layoutChanged();
         });
     connect(horizontalHeader(), &QHeaderView::sortIndicatorChanged, this, layoutChanged);
@@ -735,7 +869,12 @@ void DataGrid::setModel(QAbstractItemModel* model)
     m_pinnedColumns.clear();
     m_columnWidths.clear();
     m_columnWidthsBeforeChange.clear();
+    m_columnMinWidths.clear();
+    m_columnMaxWidths.clear();
+    m_columnMinWidthsBeforeChange.clear();
+    m_columnMaxWidthsBeforeChange.clear();
     m_changingColumns = false;
+    m_clampingColumnWidth = false;
     m_pinnedStructureDirty = true;
     m_selectionTransitions.clear();
     if (m_pinnedView)
@@ -771,6 +910,12 @@ void DataGrid::keyPressEvent(QKeyEvent* event)
 {
     m_keyboardFocusVisible = true;
     updateFocusPresentation();
+    if (m_clipboardPasteEnabled && event && event->matches(QKeySequence::Paste)
+        && QTableView::state() != QAbstractItemView::EditingState && model()) {
+        pasteFromClipboard();
+        event->accept();
+        return;
+    }
     if (event && event->key() == Qt::Key_F2 && editTriggers().testFlag(QAbstractItemView::EditKeyPressed)
         && currentIndex().isValid() && edit(currentIndex(), QAbstractItemView::EditKeyPressed, event)) {
         event->accept();
@@ -1102,6 +1247,8 @@ void DataGrid::connectModelSignals(QAbstractItemModel* model)
         if (parent == rootIndex()) {
             m_changingColumns = true;
             m_columnWidthsBeforeChange = m_columnWidths;
+            m_columnMinWidthsBeforeChange = m_columnMinWidths;
+            m_columnMaxWidthsBeforeChange = m_columnMaxWidths;
         }
     };
     m_modelConnections.append(connect(model, &QAbstractItemModel::columnsAboutToBeInserted, this, beforeColumns));
@@ -1110,6 +1257,10 @@ void DataGrid::connectModelSignals(QAbstractItemModel* model)
         m_pinnedColumns.clear();
         m_columnWidths.clear();
         m_columnWidthsBeforeChange.clear();
+        m_columnMinWidths.clear();
+        m_columnMaxWidths.clear();
+        m_columnMinWidthsBeforeChange.clear();
+        m_columnMaxWidthsBeforeChange.clear();
         m_changingColumns = false;
         m_pinnedStructureDirty = true;
         m_selectionTransitions.clear();
@@ -1133,7 +1284,15 @@ void DataGrid::connectModelSignals(QAbstractItemModel* model)
                 m_columnWidths.clear();
                 for (auto it = m_columnWidthsBeforeChange.cbegin(); it != m_columnWidthsBeforeChange.cend(); ++it)
                     m_columnWidths.insert(it.key() >= first ? it.key() + last - first + 1 : it.key(), it.value());
+                m_columnMinWidths.clear();
+                for (auto it = m_columnMinWidthsBeforeChange.cbegin(); it != m_columnMinWidthsBeforeChange.cend(); ++it)
+                    m_columnMinWidths.insert(it.key() >= first ? it.key() + last - first + 1 : it.key(), it.value());
+                m_columnMaxWidths.clear();
+                for (auto it = m_columnMaxWidthsBeforeChange.cbegin(); it != m_columnMaxWidthsBeforeChange.cend(); ++it)
+                    m_columnMaxWidths.insert(it.key() >= first ? it.key() + last - first + 1 : it.key(), it.value());
                 m_columnWidthsBeforeChange.clear();
+                m_columnMinWidthsBeforeChange.clear();
+                m_columnMaxWidthsBeforeChange.clear();
                 m_changingColumns = false;
                 m_pinnedStructureDirty = true;
             }
@@ -1152,7 +1311,19 @@ void DataGrid::connectModelSignals(QAbstractItemModel* model)
                 for (auto it = m_columnWidthsBeforeChange.cbegin(); it != m_columnWidthsBeforeChange.cend(); ++it)
                     if (it.key() < first || it.key() > last)
                         m_columnWidths.insert(it.key() > last ? it.key() - (last - first + 1) : it.key(), it.value());
+                m_columnMinWidths.clear();
+                for (auto it = m_columnMinWidthsBeforeChange.cbegin(); it != m_columnMinWidthsBeforeChange.cend(); ++it)
+                    if (it.key() < first || it.key() > last)
+                        m_columnMinWidths.insert(it.key() > last ? it.key() - (last - first + 1) : it.key(),
+                            it.value());
+                m_columnMaxWidths.clear();
+                for (auto it = m_columnMaxWidthsBeforeChange.cbegin(); it != m_columnMaxWidthsBeforeChange.cend(); ++it)
+                    if (it.key() < first || it.key() > last)
+                        m_columnMaxWidths.insert(it.key() > last ? it.key() - (last - first + 1) : it.key(),
+                            it.value());
                 m_columnWidthsBeforeChange.clear();
+                m_columnMinWidthsBeforeChange.clear();
+                m_columnMaxWidthsBeforeChange.clear();
                 m_changingColumns = false;
                 m_pinnedStructureDirty = true;
             }
@@ -1325,9 +1496,260 @@ void DataGrid::setColumnVisible(int column, bool visible)
     if (!model() || column < 0 || column >= model()->columnCount(rootIndex()) || isColumnVisible(column) == visible)
         return;
     setColumnHidden(column, !visible);
+    if (visible)
+        applyColumnWidthBounds(column);
     m_pinnedStructureDirty = true;
     syncFluentScrollBars();
     emit columnLayoutChanged();
+}
+
+int DataGrid::clampedColumnWidth(int column, int width) const
+{
+    int minWidth = horizontalHeader() ? horizontalHeader()->minimumSectionSize() : 0;
+    if (m_columnMinWidths.contains(column))
+        minWidth = std::max(minWidth, m_columnMinWidths.value(column));
+    int maxWidth = QWIDGETSIZE_MAX;
+    if (m_columnMaxWidths.contains(column))
+        maxWidth = std::max(minWidth, m_columnMaxWidths.value(column));
+    return std::clamp(width, minWidth, maxWidth);
+}
+
+void DataGrid::applyColumnWidthBounds(int column)
+{
+    if (!model() || column < 0 || column >= model()->columnCount(rootIndex()))
+        return;
+    if (isColumnHidden(column)) {
+        if (m_columnWidths.contains(column))
+            m_columnWidths[column] = clampedColumnWidth(column, m_columnWidths.value(column));
+        return;
+    }
+    const int current = columnWidth(column);
+    const int clamped = clampedColumnWidth(column, current);
+    if (clamped != current) {
+        QScopedValueRollback<bool> clamping(m_clampingColumnWidth, true);
+        setColumnWidth(column, clamped);
+        m_columnWidths.insert(column, clamped);
+        if (m_pinnedView && isColumnPinned(column))
+            m_pinnedView->setColumnWidth(column, clamped);
+        m_pinnedStructureDirty = true;
+        syncFluentScrollBars();
+        emit columnLayoutChanged();
+    }
+}
+
+void DataGrid::setColumnMinimumWidth(int column, int width)
+{
+    if (!model() || column < 0 || column >= model()->columnCount(rootIndex()))
+        return;
+    const int normalized = width > 0 ? width : 0;
+    if (m_columnMinWidths.value(column, 0) == normalized)
+        return;
+    if (normalized == 0)
+        m_columnMinWidths.remove(column);
+    else
+        m_columnMinWidths.insert(column, normalized);
+    if (normalized > 0 && m_columnMaxWidths.contains(column) && m_columnMaxWidths.value(column) < normalized)
+        m_columnMaxWidths.insert(column, normalized);
+    emit columnWidthBoundsChanged(column);
+    applyColumnWidthBounds(column);
+}
+
+int DataGrid::columnMinimumWidth(int column) const
+{
+    return m_columnMinWidths.value(column, 0);
+}
+
+void DataGrid::setColumnMaximumWidth(int column, int width)
+{
+    if (!model() || column < 0 || column >= model()->columnCount(rootIndex()))
+        return;
+    int normalized = width > 0 ? width : 0;
+    if (normalized > 0 && m_columnMinWidths.contains(column))
+        normalized = std::max(normalized, m_columnMinWidths.value(column));
+    if (m_columnMaxWidths.value(column, 0) == normalized)
+        return;
+    if (normalized == 0)
+        m_columnMaxWidths.remove(column);
+    else
+        m_columnMaxWidths.insert(column, normalized);
+    emit columnWidthBoundsChanged(column);
+    applyColumnWidthBounds(column);
+}
+
+int DataGrid::columnMaximumWidth(int column) const
+{
+    return m_columnMaxWidths.value(column, 0);
+}
+
+void DataGrid::setColumnWidthBounds(int column, int minimumWidth, int maximumWidth)
+{
+    if (!model() || column < 0 || column >= model()->columnCount(rootIndex()))
+        return;
+    const int normalizedMin = minimumWidth > 0 ? minimumWidth : 0;
+    const int normalizedMax = maximumWidth > 0 ? std::max(normalizedMin, maximumWidth) : 0;
+    if (m_columnMinWidths.value(column, 0) == normalizedMin && m_columnMaxWidths.value(column, 0) == normalizedMax) {
+        return;
+    }
+    if (normalizedMin == 0)
+        m_columnMinWidths.remove(column);
+    else
+        m_columnMinWidths.insert(column, normalizedMin);
+    if (normalizedMax == 0)
+        m_columnMaxWidths.remove(column);
+    else
+        m_columnMaxWidths.insert(column, normalizedMax);
+    emit columnWidthBoundsChanged(column);
+    applyColumnWidthBounds(column);
+}
+
+void DataGrid::clearColumnWidthBounds(int column)
+{
+    if (column < 0) {
+        const auto keys = (m_columnMinWidths.keys() + m_columnMaxWidths.keys());
+        QSet<int> unique(keys.cbegin(), keys.cend());
+        if (unique.isEmpty())
+            return;
+        m_columnMinWidths.clear();
+        m_columnMaxWidths.clear();
+        for (int c : unique)
+            emit columnWidthBoundsChanged(c);
+        return;
+    }
+    const bool hadMin = m_columnMinWidths.remove(column) > 0;
+    const bool hadMax = m_columnMaxWidths.remove(column) > 0;
+    if (hadMin || hadMax)
+        emit columnWidthBoundsChanged(column);
+}
+
+void DataGrid::setClipboardPasteEnabled(bool enabled)
+{
+    if (m_clipboardPasteEnabled == enabled)
+        return;
+    m_clipboardPasteEnabled = enabled;
+    emit clipboardPasteEnabledChanged(m_clipboardPasteEnabled);
+}
+
+int DataGrid::pasteFromClipboard()
+{
+    const QClipboard* clipboard = QApplication::clipboard();
+    if (!clipboard)
+        return 0;
+    return pasteText(clipboard->text());
+}
+
+int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
+{
+    if (!model() || !isEnabled())
+        return 0;
+    const QVector<QStringList> parsedRows = parseTabularClipboardText(text);
+    if (parsedRows.isEmpty())
+        return 0;
+
+    QModelIndex base = anchor;
+    if (!base.isValid() || base.model() != model() || base.parent() != rootIndex())
+        base = currentIndex();
+    if (!base.isValid() || base.model() != model() || base.parent() != rootIndex()) {
+        for (int v = 0; v < horizontalHeader()->count(); ++v) {
+            const int c = horizontalHeader()->logicalIndex(v);
+            if (!isColumnHidden(c)) {
+                base = model()->index(verticalHeader()->logicalIndex(0), c, rootIndex());
+                break;
+            }
+        }
+    }
+    if (!base.isValid())
+        return 0;
+
+    const int startVisualCol = horizontalHeader()->visualIndex(base.column());
+    const int startVisualRow = verticalHeader()->visualIndex(base.row());
+    if (startVisualCol < 0 || startVisualRow < 0)
+        return 0;
+    QVector<int> targetColumns;
+    for (int v = startVisualCol; v < horizontalHeader()->count(); ++v) {
+        const int logical = horizontalHeader()->logicalIndex(v);
+        if (!isColumnHidden(logical))
+            targetColumns.append(logical);
+    }
+    if (targetColumns.isEmpty())
+        return 0;
+
+    QPointer<DataGrid> selfGuard(this);
+    QPointer<QAbstractItemModel> modelGuard(model());
+    const QPersistentModelIndex parentIndex(rootIndex());
+    struct Cell {
+        QPersistentModelIndex index;
+        QString text;
+    };
+    QVector<Cell> targets;
+    int nextRow = 0;
+    auto captureRow = [&](int row) {
+        const auto& values = parsedRows.at(nextRow++);
+        const int count = std::min(values.size(), targetColumns.size());
+        for (int column = 0; column < count; ++column)
+            targets.append({modelGuard->index(row, targetColumns.at(column), parentIndex), values.at(column)});
+    };
+
+    const int currentRows = modelGuard->rowCount(parentIndex);
+    for (int visual = startVisualRow; visual < verticalHeader()->count() && nextRow < parsedRows.size(); ++visual) {
+        const int row = verticalHeader()->logicalIndex(visual);
+        if (!isRowHidden(row))
+            captureRow(row);
+    }
+    if (nextRow < parsedRows.size()) {
+        // Appended records may appear anywhere in a sorted proxy. Capture their identities at insertion.
+        const auto inserted = connect(modelGuard.data(), &QAbstractItemModel::rowsInserted, this,
+            [&](const QModelIndex& parent, int first, int last) {
+                if (parent == parentIndex) {
+                    for (int row = first; row <= last && nextRow < parsedRows.size(); ++row)
+                        captureRow(row);
+                }
+            });
+        emit pasteRowsAppendRequested(currentRows + (parsedRows.size() - nextRow), currentRows);
+        disconnect(inserted);
+        if (!selfGuard || !modelGuard || model() != modelGuard.data())
+            return 0;
+    }
+
+    int appliedCells = 0;
+    int skippedCells = 0;
+    int rejectedCells = 0;
+    QVector<QPersistentModelIndex> appliedIndices;
+    for (const Cell& target : targets) {
+        const auto& index = target.index;
+        const auto flags = index.flags();
+        if (!flags.testFlag(Qt::ItemIsEnabled) || !flags.testFlag(Qt::ItemIsEditable)) {
+            ++skippedCells;
+            continue;
+        }
+        bool ok = true;
+        const QVariant value = coerceClipboardCellValue(index.data(Qt::EditRole), target.text, &ok);
+        if (ok && modelGuard->setData(index, value, Qt::EditRole)) {
+            ++appliedCells;
+            appliedIndices.append(index);
+        } else {
+            ++rejectedCells;
+        }
+        if (!selfGuard || !modelGuard || model() != modelGuard.data())
+            return appliedCells;
+    }
+
+    if (appliedCells > 0 && selectionModel() && QTableView::selectionMode() != QAbstractItemView::NoSelection) {
+        QItemSelection selection;
+        for (const auto& index : appliedIndices) {
+            if (index.isValid())
+                selection.select(index, index);
+        }
+        QItemSelectionModel::SelectionFlags flags = QItemSelectionModel::ClearAndSelect;
+        if (selectionBehavior() == SelectRows)
+            flags |= QItemSelectionModel::Rows;
+        else if (selectionBehavior() == SelectColumns)
+            flags |= QItemSelectionModel::Columns;
+        selectionModel()->select(selection, flags);
+    }
+
+    if (selfGuard)
+        emit pasteCompleted(appliedCells, skippedCells, rejectedCells);
+    return appliedCells;
 }
 
 QByteArray DataGrid::saveColumnState() const
@@ -1386,8 +1808,9 @@ bool DataGrid::restoreColumnState(const QByteArray& state)
             const int c = item.value("column").toInt();
             horizontalHeader()->moveSection(horizontalHeader()->visualIndex(c), visual);
             if (item.value("width").toInt() > 0) {
-                setColumnWidth(c, item.value("width").toInt());
-                m_columnWidths.insert(c, item.value("width").toInt());
+                const int width = clampedColumnWidth(c, item.value("width").toInt());
+                setColumnWidth(c, width);
+                m_columnWidths.insert(c, width);
             }
             setColumnHidden(c, !item.value("visible").toBool());
             if (item.value("pinned").toBool())
@@ -1457,8 +1880,14 @@ void DataGrid::ensurePinnedView()
                     : Qt::AscendingOrder);
     });
     connect(m_pinnedView->horizontalHeader(), &QHeaderView::sectionResized, this, [this](int c, int, int width) {
-        if (!m_syncingColumns)
-            setColumnWidth(c, width);
+        if (!m_syncingColumns && !m_clampingColumnWidth) {
+            const int clamped = clampedColumnWidth(c, width);
+            setColumnWidth(c, clamped);
+            if (m_pinnedView->columnWidth(c) != clamped) {
+                QScopedValueRollback<bool> clamping(m_clampingColumnWidth, true);
+                m_pinnedView->setColumnWidth(c, clamped);
+            }
+        }
     });
     // Fix the stacking order once. Raising this pane during painting hides the
     // border/scrollbars and invalidates the ancestor's composition again.

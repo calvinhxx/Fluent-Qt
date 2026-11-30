@@ -16,6 +16,7 @@
 #include <QScrollBar>
 #include <QSet>
 #include <QSignalSpy>
+#include <QSortFilterProxyModel>
 #include <QStandardItemModel>
 #include <QStyledItemDelegate>
 #include <QVector>
@@ -2729,4 +2730,177 @@ TEST_F(DataGridTest, Contract_RtlScrollBarLeavesPinnedEditorAndCellsClear)
     auto* editor = pinned->findChild<QLineEdit*>();
     ASSERT_TRUE(editor);
     EXPECT_GT(editor->width(), 120);
+}
+
+TEST_F(DataGridTest, Contract_ColumnWidthBoundsClampResizeRestoreAndPinnedSync)
+{
+    QStandardItemModel model(2, 4);
+    DataGrid view;
+    view.setModel(&model);
+    view.setColumnPinned(0, true);
+    showOffscreen(&view, QSize(560, 240));
+    auto* pinned = view.findChild<QTableView*>("fluentDataGridPinnedColumns");
+    ASSERT_NE(pinned, nullptr);
+
+    QSignalSpy boundsSpy(&view, &DataGrid::columnWidthBoundsChanged);
+    view.setColumnWidthBounds(0, 90, 150);
+    view.setColumnMinimumWidth(1, 100);
+    view.setColumnMaximumWidth(1, 180);
+    EXPECT_EQ(boundsSpy.count(), 3);
+    EXPECT_EQ(view.columnMinimumWidth(0), 90);
+    EXPECT_EQ(view.columnMaximumWidth(0), 150);
+    EXPECT_EQ(view.columnMinimumWidth(1), 100);
+    EXPECT_EQ(view.columnMaximumWidth(1), 180);
+
+    view.setColumnWidth(0, 40);
+    EXPECT_EQ(view.columnWidth(0), 90);
+    EXPECT_EQ(pinned->columnWidth(0), 90);
+
+    view.setColumnWidth(0, 320);
+    EXPECT_EQ(view.columnWidth(0), 150);
+    EXPECT_EQ(pinned->columnWidth(0), 150);
+
+    view.setColumnWidth(1, 240);
+    EXPECT_EQ(view.columnWidth(1), 180);
+    const QByteArray saved = view.saveColumnState();
+
+    // Tighten max bound before restore; restoreColumnState must clamp stale wider widths.
+    view.setColumnMaximumWidth(1, 130);
+    EXPECT_EQ(view.columnWidth(1), 130);
+    ASSERT_TRUE(view.restoreColumnState(saved));
+    EXPECT_EQ(view.columnWidth(1), 130);
+
+    // Clear bounds lets caller resize freely afterward.
+    view.clearColumnWidthBounds(1);
+    EXPECT_EQ(view.columnMinimumWidth(1), 0);
+    EXPECT_EQ(view.columnMaximumWidth(1), 0);
+    view.setColumnWidth(1, 240);
+    EXPECT_EQ(view.columnWidth(1), 240);
+}
+
+TEST_F(DataGridTest, Contract_RectangularClipboardPasteRespectsTypesReadOnlyAndAppendHook)
+{
+    QStandardItemModel model(2, 4);
+    model.setHorizontalHeaderLabels(
+        {QStringLiteral("Name"), QStringLiteral("Qty"), QStringLiteral("Note"), QStringLiteral("Tag")});
+    for (int r = 0; r < 2; ++r) {
+        model.setData(model.index(r, 0), QStringLiteral("Item %1").arg(r), Qt::EditRole);
+        auto* qty = new QStandardItem;
+        qty->setData(r + 1, Qt::EditRole);
+        model.setItem(r, 1, qty);
+        auto* locked = new QStandardItem(QStringLiteral("Fixed"));
+        locked->setFlags(locked->flags() & ~Qt::ItemIsEditable);
+        model.setItem(r, 2, locked);
+        model.setData(model.index(r, 3), QStringLiteral("Tag %1").arg(r), Qt::EditRole);
+    }
+
+    DataGrid view;
+    view.setModel(&model);
+    view.setColumnVisible(3, false); // Hidden column skipped so visual col after 2 wraps past nothing.
+
+    int requestedTotalRows = 0;
+    QObject::connect(&view, &DataGrid::pasteRowsAppendRequested, &model, [&](int requiredRows, int currentRows) {
+        requestedTotalRows = requiredRows;
+        for (int r = currentRows; r < requiredRows; ++r) {
+            auto* qty = new QStandardItem;
+            qty->setData(0, Qt::EditRole);
+            auto* locked = new QStandardItem(QStringLiteral("Fixed"));
+            locked->setFlags(locked->flags() & ~Qt::ItemIsEditable);
+            model.appendRow({new QStandardItem, qty, locked, new QStandardItem});
+        }
+    });
+
+    QSignalSpy completedSpy(&view, &DataGrid::pasteCompleted);
+    const QString tsv = QStringLiteral("Alpha\t42\tIgnoredRO\nBeta\tnotanumber\tIgnoredRO\nGamma\t99\tIgnoredRO\n");
+    const int applied = view.pasteText(tsv, model.index(0, 0));
+
+    EXPECT_EQ(requestedTotalRows, 3);
+    ASSERT_EQ(model.rowCount(), 3);
+    EXPECT_EQ(applied, 5); // Alpha, 42, Beta, Gamma, 99
+    ASSERT_EQ(completedSpy.count(), 1);
+    EXPECT_EQ(completedSpy.at(0).at(0).toInt(), 5); // applied
+    EXPECT_EQ(completedSpy.at(0).at(1).toInt(), 3); // skipped read-only col 2 on 3 rows
+    EXPECT_EQ(completedSpy.at(0).at(2).toInt(), 1); // rejected "notanumber" on int cell (1,1)
+
+    EXPECT_EQ(model.index(0, 0).data(Qt::EditRole).toString(), QStringLiteral("Alpha"));
+    EXPECT_EQ(model.index(0, 1).data(Qt::EditRole).userType(), QMetaType::Int);
+    EXPECT_EQ(model.index(0, 1).data(Qt::EditRole).toInt(), 42);
+    EXPECT_EQ(model.index(1, 1).data(Qt::EditRole).toInt(), 2); // Uncorrupted previous int!
+    EXPECT_EQ(model.index(0, 2).data(Qt::EditRole).toString(), QStringLiteral("Fixed"));
+    EXPECT_EQ(model.index(2, 0).data(Qt::EditRole).toString(), QStringLiteral("Gamma"));
+    EXPECT_EQ(model.index(2, 1).data(Qt::EditRole).toInt(), 99);
+
+    // Unhandled append request clips cleanly to available rows; CSV quoted values work too.
+    QObject::disconnect(&view, &DataGrid::pasteRowsAppendRequested, &model, nullptr);
+    const int csvApplied = view.pasteText(QStringLiteral("\"Hello,\n\"\"Qt\"\"\tworld\",7\nOverflow,8"),
+        model.index(2, 0));
+    EXPECT_EQ(csvApplied, 2);
+    EXPECT_EQ(model.index(2, 0).data(Qt::EditRole).toString(), QStringLiteral("Hello,\n\"Qt\"\tworld"));
+    EXPECT_EQ(model.index(2, 1).data(Qt::EditRole).toInt(), 7);
+    EXPECT_EQ(model.rowCount(), 3);
+}
+
+TEST_F(DataGridTest, Contract_PasteKeepsRecordIdentityAcrossSortingAndFiltering)
+{
+    QStandardItemModel source;
+    source.appendRow({new QStandardItem("1"), new QStandardItem("a")});
+    source.appendRow({new QStandardItem("2"), new QStandardItem("b")});
+    QSortFilterProxyModel proxy;
+    proxy.setSourceModel(&source);
+    proxy.sort(0);
+    DataGrid view;
+    view.setModel(&proxy);
+    view.setSelectionBehavior(QAbstractItemView::SelectItems);
+    QSignalSpy done(&view, &DataGrid::pasteCompleted);
+
+    ASSERT_EQ(view.pasteText("9\tnew", proxy.index(0, 0)), 2);
+    EXPECT_EQ(source.item(0, 1)->text(), "new");
+    EXPECT_EQ(source.item(1, 1)->text(), "b");
+    EXPECT_EQ(done.takeFirst(), QVariantList({2, 0, 0}));
+    EXPECT_EQ(view.selectionModel()->selectedIndexes().size(), 2);
+    for (const auto& index : view.selectionModel()->selectedIndexes())
+        EXPECT_EQ(proxy.mapToSource(index).row(), 0);
+
+    proxy.setFilterFixedString("9");
+    ASSERT_EQ(view.pasteText("0\tfiltered", proxy.index(0, 0)), 1);
+    EXPECT_EQ(done.takeFirst(), QVariantList({1, 1, 0}));
+    EXPECT_EQ(source.item(0, 1)->text(), "new");
+    EXPECT_EQ(source.item(1, 1)->text(), "b");
+    EXPECT_TRUE(view.selectionModel()->selectedIndexes().isEmpty());
+
+    proxy.setFilterFixedString({});
+    QObject::connect(&view, &DataGrid::pasteRowsAppendRequested, &source, [&] {
+        source.appendRow({new QStandardItem("1"), new QStandardItem("appended")});
+    });
+    ASSERT_EQ(view.pasteText("4\tsecond\n5\tthird", proxy.index(1, 0)), 4);
+    EXPECT_EQ(done.takeFirst(), QVariantList({4, 0, 0}));
+    EXPECT_EQ(source.item(0, 1)->text(), "new");
+    EXPECT_EQ(source.item(1, 1)->text(), "second");
+    EXPECT_EQ(source.item(2, 1)->text(), "third");
+}
+
+TEST_F(DataGridTest, Contract_PasteUsesDisplayedRowOrderAndCountsOnlyMissingRows)
+{
+    QStandardItemModel model(4, 1);
+    DataGrid view;
+    view.setModel(&model);
+    view.verticalHeader()->moveSection(3, 0); // D, A, B, C
+    view.setRowHidden(1, true);
+    QSignalSpy requests(&view, &DataGrid::pasteRowsAppendRequested);
+    ASSERT_EQ(view.pasteText(QStringLiteral("D\nA\nC")), 3);
+    EXPECT_EQ(model.index(3, 0).data().toString(), QStringLiteral("D"));
+    EXPECT_EQ(model.index(0, 0).data().toString(), QStringLiteral("A"));
+    EXPECT_FALSE(model.index(1, 0).data().isValid());
+    EXPECT_EQ(model.index(2, 0).data().toString(), QStringLiteral("C"));
+    EXPECT_TRUE(requests.isEmpty());
+
+    QObject::connect(&view, &DataGrid::pasteRowsAppendRequested, &model, [&](int required, int current) {
+        model.insertRows(current, required - current);
+    });
+    ASSERT_EQ(view.pasteText(QStringLiteral("first\nsecond\nextra"), model.index(0, 0)), 3);
+    ASSERT_EQ(requests.count(), 1);
+    EXPECT_EQ(requests.first(), QVariantList({5, 4}));
+    EXPECT_EQ(model.index(2, 0).data().toString(), QStringLiteral("second"));
+    EXPECT_EQ(model.index(4, 0).data().toString(), QStringLiteral("extra"));
+    EXPECT_FALSE(model.index(1, 0).data().isValid());
 }
