@@ -809,6 +809,8 @@ private:
 
     void runRuntimeChecks()
     {
+        if (m_startupArguments.isEmpty() || QCoreApplication::arguments() != m_startupArguments)
+            return fail(QStringLiteral("Application arguments changed after browser startup"));
         QWidget* browserSurface = m_window->window();
         if (!browserSurface || browserSurface->windowFlags().testFlag(Qt::WindowDoesNotAcceptFocus)
             || browserSurface->testAttribute(Qt::WA_ShowWithoutActivating) || !m_window->customWindowChromeEnabled()
@@ -1135,6 +1137,7 @@ private:
     bool m_requireChangedSampleProbes = false;
     bool m_teachingTipOpened = false;
     QSet<QString> m_changedSampleRoutesPassed;
+    const QStringList m_startupArguments = QCoreApplication::arguments();
     QStringList m_routes;
     QString m_currentRoute;
     int m_routeIndex = 0;

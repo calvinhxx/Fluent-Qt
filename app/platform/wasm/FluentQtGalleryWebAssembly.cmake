@@ -18,6 +18,7 @@ function(fluent_qt_configure_gallery_webassembly target source_dir)
         "${_adapter_dir}/WasmSmokeRunner.cpp"
         "${_adapter_dir}/WasmSmokeRunner.h")
     target_link_libraries(${target} PRIVATE FluentQt::WebAssembly)
+    target_include_directories(${target} PRIVATE "${source_dir}/../platforms/webassembly")
     if(TARGET FluentQtSpatial)
         target_link_libraries(${target} PRIVATE Qt6::OpenGLWidgets)
     endif()
