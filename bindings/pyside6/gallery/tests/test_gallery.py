@@ -220,6 +220,7 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "EditingCommandRouter",
         "FluentMenuItem",
         "FluentWidget",
+        "FlexItemOptions",
         "FormController",
         "Icons",
         "IconSize",

@@ -47,8 +47,8 @@
 Fluent-Qt（FluentQt）以單一原生 C++17 實作為 C++、PySide6 與 WebAssembly 提供 Fluent UI 桌面與瀏覽器控制項：
 
 - **MIT 授權免費商用** — C++17 函式庫、PySide6 繫結、Qt Designer 外掛與應用範本均採用 MIT 授權條款，開源與商業閉源專案皆可安心整合。
-- **C++ / Python / WASM 同源原生核心** — Gallery 收錄 99 項（含 `DataGrid`、[圖表](docs/architecture/charts.md)、導覽、浮層、對話方塊與視窗），並非單純 QSS 樣式表，同一套 C++17 控制項同時支援 `Qt 5.15+`/`6.2+`、`PySide6` 與 `WebAssembly`。
-- **Page Studio + Qt Designer 視覺化設計** — 可在瀏覽器 **Page Studio** 即時預覽並匯出 C++、PySide6 或 `.ui` 檔案，亦支援在 **Qt Creator** 與 `pyside6-designer` 中拖曳 95 項控制項與 4 組表單範本。
+- **C++ / Python / WASM 同源原生核心** — Gallery 收錄的控制項包括 `DataGrid`、[圖表](docs/architecture/charts.md)、導覽、浮層、對話方塊與視窗，並非單純 QSS 樣式表，同一套 C++17 控制項同時支援 `Qt 5.15+`/`6.2+`、`PySide6` 與 `WebAssembly`。
+- **Page Studio + Qt Designer 視覺化設計** — 可在瀏覽器 **Page Studio** 即時預覽並匯出 C++、PySide6 或 `.ui` 檔案，亦支援在 **Qt Creator** 與 `pyside6-designer` 中拖曳控制項、使用表單範本。
 - **開箱即用的應用範本與 AI Skill** — 透過 `python3 tools/onboarding/fluentqt` 快速產生分層明確的 `monitor`、`workbench` 或 `existing-qt` 專案，並搭配 [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) Skill 輔助介面開發。
 - **按需啟用擴充模組** — 一般 2D 應用僅相依 `Qt Widgets`；可依需求連結 CPU 粒子背景（[Particles](docs/architecture/particles.md)）、3D 透視檢視（[Spatial](docs/architecture/spatial-view.md)）或 QML 混排宿主（[QmlBridge](docs/architecture/qml-bridge.md)）。
 
@@ -101,7 +101,7 @@ python -m fluentqt_gallery
 
 ### Qt Designer
 
-安裝所有模組後，Qt Creator 和 `pyside6-designer` 的工具箱有 95 項，另有 4 個範本可從「新增表單」選取。僅安裝核心模組時，分別為 92 項與 3 個範本。請參閱 [Designer 安裝指南](tools/designer/README.md)。
+Qt Creator 和 `pyside6-designer` 共用控制項與表單範本，可用項目取決於安裝的模組。請參閱[Designer 安裝指南](tools/designer/README.md)。
 
 <p>
   <a href="tools/designer/README.md">

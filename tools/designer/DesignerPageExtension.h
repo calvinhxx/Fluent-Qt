@@ -60,13 +60,11 @@ private:
     QWidget* m_host;
 };
 
-class AccordionExtension final : public QObject, public QDesignerContainerExtension {
+class MultiChildExtension : public QObject, public QDesignerContainerExtension {
     Q_OBJECT
     Q_INTERFACES(QDesignerContainerExtension)
 public:
-    AccordionExtension(fluent::layout::Accordion* host, QObject* parent) : QObject(parent), m_host(host) {}
-    QWidget* widget(int index) const override { return formSectionPage(m_host, index); }
-    int count() const override { return m_host->count(); }
+    using QObject::QObject;
     int currentIndex() const override { return qMin(m_current, count() - 1); }
     bool canAddWidget() const override { return true; }
     bool canRemove(int index) const override { return index >= 0 && index < count(); }
@@ -76,12 +74,37 @@ public:
             m_current = index;
     }
     void addWidget(QWidget* page) override { insertWidget(count(), page); }
+
+private:
+    int m_current = 0;
+};
+
+class AccordionExtension final : public MultiChildExtension {
+public:
+    AccordionExtension(fluent::layout::Accordion* host, QObject* parent) : MultiChildExtension(parent), m_host(host) {}
+    QWidget* widget(int index) const override { return formSectionPage(m_host, index); }
+    int count() const override { return m_host->count(); }
     void insertWidget(int index, QWidget* page) override { insertFormSection(m_host, index, page); }
     void remove(int index) override { removeFormSection(m_host, index); }
 
 private:
     fluent::layout::Accordion* m_host;
-    int m_current = 0;
+};
+
+class FlexExtension final : public MultiChildExtension {
+public:
+    FlexExtension(FlexForm* host, QObject* parent) : MultiChildExtension(parent), m_host(host) {}
+    QWidget* widget(int index) const override
+    {
+        auto* item = m_host->layout()->itemAt(index);
+        return item ? item->widget() : nullptr;
+    }
+    int count() const override { return m_host->layout()->count(); }
+    void insertWidget(int index, QWidget* page) override { m_host->insertFormWidget(index, page); }
+    void remove(int index) override { delete m_host->layout()->takeAt(index); }
+
+private:
+    FlexForm* m_host;
 };
 
 class PageFactory final : public QExtensionFactory {
@@ -91,6 +114,8 @@ public:
     {
         if (iid != Q_TYPEID(QDesignerContainerExtension))
             return nullptr;
+        if (auto* flex = qobject_cast<FlexForm*>(object))
+            return new FlexExtension(flex, parent);
         if (auto* accordion = qobject_cast<fluent::layout::Accordion*>(object))
             return new AccordionExtension(accordion, parent);
         if (qobject_cast<fluent::layout::Field*>(object) || qobject_cast<fluent::layout::Expander*>(object)

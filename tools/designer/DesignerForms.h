@@ -1,9 +1,10 @@
 #pragma once
 
-class QWidget;
+#include <QWidget>
 namespace fluent::layout {
 class Accordion;
-}
+class FlexLayout;
+} // namespace fluent::layout
 
 namespace fluent::spatial {
 class SpatialItem;
@@ -11,6 +12,19 @@ class SpatialView;
 } // namespace fluent::spatial
 
 namespace fluentqt_designer {
+
+// QWidget host for a layout that Designer cannot instantiate as a custom QLayout.
+class FlexForm : public QWidget {
+    Q_OBJECT
+    Q_PROPERTY(int padding READ padding WRITE setPadding)
+public:
+    explicit FlexForm(QWidget* parent = nullptr);
+    fluent::layout::FlexLayout* flexLayout() const;
+    int padding() const;
+    void setPadding(int value);
+    Q_INVOKABLE void addFormWidget(QWidget* widget);
+    void insertFormWidget(int index, QWidget* widget);
+};
 
 // Designer page commands can also supply an ordinary QWidget. Preserve it across save and undo.
 void insertFormSection(fluent::layout::Accordion* host, int index, QWidget* page);

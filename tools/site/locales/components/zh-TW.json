@@ -97,5 +97,6 @@
 "text-edit":{"name":"多行輸入框","description":"適合較長內容輸入的多行文字方塊，支援依行數自動調整高度與捲動。","example":"依顯示行數自動調整高度","usage":"預設啟用高度自動調整：使用 setMinVisibleLines() 與 setMaxVisibleLines() 限制顯示行數範圍，超出部分會自動捲動。"},
 "title-bar":{"name":"標題列","description":"支援自訂內容、拖曳區域與主題外觀的視窗標題列。","example":"避開系統按鈕區域","usage":"使用 setSystemReservedLeadingWidth() 與 setSystemReservedTrailingWidth() 為系統視窗按鈕保留空間，並以 setContentWidget() 放入自訂控制項。"},
 "window":{"name":"視窗","description":"具備自訂標題列、主題樣式與 Mica / Acrylic 背景效果的頂層視窗。","example":"設定視窗內容","usage":"使用 setContentWidget() 設定視窗內容，透過 setBackdropEffect() 請求 Mica 或 Acrylic 背景效果，並以 backdropState() 讀取目前平台生效的背景狀態。"},
-"font-icon":{"name":"字型圖示","description":"可隨主題切換的元件，用於顯示內建 Fluent 圖示或應用程式提供字型中的字形。","example":"視覺尺寸","usage":"FontIcon 會依請求的圖示尺寸自動選用最適合的內建 Fluent 字形變體；呼叫 setFontFamily() 可改用應用程式註冊的自訂圖示字型（傳入空字串即可恢復預設）。"}
+"font-icon":{"name":"字型圖示","description":"可隨主題切換的元件，用於顯示內建 Fluent 圖示或應用程式提供字型中的字形。","example":"視覺尺寸","usage":"FontIcon 會依請求的圖示尺寸自動選用最適合的內建 Fluent 字形變體；呼叫 setFontFamily() 可改用應用程式註冊的自訂圖示字型（傳入空字串即可恢復預設）。"},
+"flex-layout":{"name":"彈性版面配置","description":"受 CSS Flexbox 啟發的 QLayout 版面管理員，支援主軸與交叉軸對齊、自動換行及彈性分配。","example":"換行與彈性伸縮","usage":"安裝至容器控制項後，可透過 ItemOptions 設定 flexGrow、排序與對齊方式。"}
 }

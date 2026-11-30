@@ -134,7 +134,7 @@ from .foundation import (
     themeUsesDarkAppearance,
 )
 from .charts import ChartData, ChartModel, ChartView, LineChart, AreaChart, BarChart, HorizontalBarChart, PieChart, DonutChart, ScatterChart, Sparkline
-from .layout import Accordion, Card, DataGridToolBar, Divider, Expander, Field, ListDetailView
+from .layout import Accordion, Card, DataGridToolBar, Divider, Expander, Field, FlexItemOptions, FlexLayout, ListDetailView
 from .layout import PropertyDefinition, PropertyPanel
 from .menus_toolbars import (
     CommandBar,
@@ -354,6 +354,8 @@ __all__ = [
     "EditingCommandRouter",
     "Expander",
     "Field",
+    "FlexItemOptions",
+    "FlexLayout",
     "ListDetailView",
     "FontIcon",
     "FormController",

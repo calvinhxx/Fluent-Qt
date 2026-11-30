@@ -418,6 +418,15 @@
     "example": "单栏与双栏",
     "usage": "用 setCompactThreshold() 设置切换宽度；在双栏与单栏间切换时详情页控件不会重建，编辑状态保留。"
   },
+  "flex-layout": {
+    "name": "弹性布局",
+    "description": "受 CSS Flexbox 启发的 QLayout 布局管理器，支持主轴/交叉轴对齐、自动换行及按项弹性伸缩。",
+    "description_en": "CSS Flexbox-inspired QLayout managing wrapping, gaps, item order, and flexGrow/flexShrink distribution.",
+    "example": "换行与弹性拉伸",
+    "example_en": "Responsive wrapping and flex grow",
+    "usage": "为父控件安装 FlexLayout，并用 ItemOptions 配置 flexGrow、order 与对齐方式。",
+    "usage_en": "Install FlexLayout on a parent widget and configure wrap, justifyContent, gaps, and per-item ItemOptions."
+  },
   "particle-backdrop": {
     "name": "粒子背景",
     "description": "可配置的粒子动画背景。",

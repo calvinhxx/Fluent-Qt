@@ -38,7 +38,7 @@
   "support.imageError": "QR 코드를 불러오지 못했습니다. 새로고침하거나 다른 티어를 선택해 주세요.",
   "support.footer": "프로젝트 후원",
   "meta.title": "FluentQt (Fluent-Qt) — C++17 및 PySide6용 네이티브 Qt Widgets Fluent UI 라이브러리",
-  "meta.description": "FluentQt(Fluent-Qt)는 MIT 라이선스의 단일 네이티브 C++17 구현으로 C++, PySide6, WebAssembly를 지원하며 Gallery 99개 항목과 Page Studio, Qt Designer를 제공합니다.",
+  "meta.description": "FluentQt(Fluent-Qt)는 MIT 라이선스의 단일 네이티브 C++17 구현으로 C++, PySide6, WebAssembly를 지원하며 Gallery 100개 항목과 Page Studio, Qt Designer를 제공합니다.",
   "a11y.skip": "본문으로 건너뛰기",
   "a11y.primaryNav": "주 탐색",
   "a11y.home": "Fluent-Qt 홈",
@@ -62,7 +62,7 @@
   "nav.aiBuild": "GUI Skill",
   "nav.downloads": "다운로드",
   "hero.tagline": "Qt Widgets용 네이티브 Fluent UI — C++17 & PySide6",
-  "hero.detail": "MIT 라이선스 · 하나의 네이티브 C++17 구현을 C++, PySide6, WebAssembly에서 공유하며 Gallery는 DataGrid, 차트, 3D 뷰 등 99개 항목을 수록하고 Page Studio 및 Qt Designer를 지원합니다.",
+  "hero.detail": "MIT 라이선스 · 하나의 네이티브 C++17 구현을 C++, PySide6, WebAssembly에서 공유하며 Gallery는 DataGrid, 차트, 3D 뷰 등 100개 항목을 수록하고 Page Studio 및 Qt Designer를 지원합니다.",
   "hero.tryGallery": "온라인 Gallery 열기",
   "hero.playground": "속성 미리 보기",
   "hero.download": "Gallery 다운로드",
@@ -207,6 +207,6 @@
   "nav.studio": "Studio",
   "hero.studio": "Page Studio",
   "path.studioTitle": "Page Studio",
-  "path.studioCopy": "99개의 실제 C++ Fluent-Qt 컨트롤을 드래그 앤 드롭으로 배치하고 C++, PySide6 및 .ui 코드를 내보냅니다.",
+  "path.studioCopy": "100개의 실제 C++ Fluent-Qt 컨트롤을 드래그 앤 드롭으로 배치하고 C++, PySide6 및 .ui 코드를 내보냅니다.",
   "path.studioAction": "Studio 열기"
 }

@@ -219,6 +219,10 @@ const QHash<QString, QString>& routeDescriptions()
         {QStringLiteral("field"),
             QStringLiteral("Adds a label, required marker, helper text, and "
                            "validation feedback to any input control.")},
+        {QStringLiteral("flex-layout"),
+            QStringLiteral(
+                "CSS Flexbox-style QLayout that arranges child widgets along a horizontal or vertical main "
+                "axis with line wrapping, spacing gaps, justification modes, and per-item flexGrow weights.")},
         // Menus & toolbars
         {QStringLiteral("command-palette"),
             QStringLiteral(

@@ -1,9 +1,44 @@
 """Attach an editable Designer form body to its FluentQt owner."""
+from PySide6.QtCore import Property, Slot
 from PySide6.QtGui import QVector3D
-from PySide6.QtWidgets import QDialogButtonBox, QVBoxLayout
+from PySide6.QtWidgets import QDialogButtonBox, QVBoxLayout, QWidget
 
 from fluentqt.dialogs_flyouts import ContentDialog, Dialog
 from fluentqt.windowing import Window
+
+
+class FlexForm(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        from fluentqt.layout import FlexLayout
+        self._flex = FlexLayout(self)
+
+    def setPadding(self, value):
+        self._flex.setContentsMargins(value, value, value, value)
+
+    padding = Property(int, lambda self: self._flex.contentsMargins().left(), setPadding)
+
+    @Slot(QWidget)
+    def addFormWidget(self, widget):
+        self._flex.addWidget(widget)
+
+    def insertFormWidget(self, index, widget):
+        self._flex.removeWidget(widget)
+        following = [self._flex.itemAt(i).widget() for i in range(max(0, index), self._flex.count())]
+        self.addFormWidget(widget)
+        for child in following:
+            self.addFormWidget(child)
+
+
+def flex_property(key, kind):
+    def read(host):
+        value = getattr(host.layout(), key)()
+        return value.name if kind is str else value
+
+    def write(host, value):
+        host.layout().setProperty(key, value)
+
+    return Property(kind, read, write)
 
 
 def add_spatial_form(view, body):

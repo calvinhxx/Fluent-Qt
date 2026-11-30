@@ -138,7 +138,7 @@ class HomepageAssetTest(unittest.TestCase):
                     {'ui', 'categories', 'components', 'templates', 'options', 'strings', 'aiErrors'},
                 )
                 self.assertEqual(len(payload['categories']), 13)
-                self.assertEqual(len(payload['components']), 103)
+                self.assertEqual(len(payload['components']), 104)
                 self.assertEqual(len(payload['templates']), 8)
 
 

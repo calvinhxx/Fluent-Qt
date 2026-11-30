@@ -10,7 +10,7 @@ def _script(body: str) -> str:
     return (
         "import fluentqt\n"
         "from PySide6.QtCore import QMarginsF, QPointF, Qt\n"
-        "from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget\n\n"
+        "from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget\n\n"
         + dedent(body).strip() + "\n"
     )
 
@@ -630,6 +630,93 @@ register_source_samples(
                         self.actions.setDirection(QBoxLayout.TopToBottom if narrow else QBoxLayout.LeftToRight)
 
                 panel = ConnectionForm()
+            '''),
+        ),
+    },
+)
+
+register_source_samples(
+    "flex-layout",
+    ("FlexLayout", "FlexItemOptions"),
+    {
+        "flex-layout-basic": (
+            "root",
+            _script('''
+                root = QWidget()
+                vbox = QVBoxLayout(root)
+                vbox.setContentsMargins(0, 0, 0, 0)
+                vbox.setSpacing(10)
+                controls = QWidget(root)
+                ctrl_row = QHBoxLayout(controls)
+                ctrl_row.setContentsMargins(0, 0, 0, 0)
+                ctrl_row.setSpacing(10)
+                justify = fluentqt.ComboBox(controls)
+                justify.setAccessibleName("Justify content")
+                justify.addItems(["FlexStart", "Center", "FlexEnd", "SpaceBetween", "SpaceAround"])
+                wrap_check = fluentqt.CheckBox("Wrap lines", controls)
+                wrap_check.setChecked(True)
+                grow_check = fluentqt.CheckBox("Grow primary (flexGrow)", controls)
+                grow_check.setChecked(False)
+                ctrl_row.addWidget(justify)
+                ctrl_row.addWidget(wrap_check)
+                ctrl_row.addWidget(grow_check)
+                ctrl_row.addStretch()
+                vbox.addWidget(controls)
+
+                width_bar = QWidget(root)
+                width_row = QHBoxLayout(width_bar)
+                width_row.setContentsMargins(0, 0, 0, 0)
+                width_row.setSpacing(10)
+                width_label = fluentqt.Label("Container width: 340 px", width_bar)
+                width_slider = fluentqt.Slider(Qt.Horizontal, width_bar)
+                width_slider.setAccessibleName("Container width")
+                width_slider.setRange(220, 560)
+                width_slider.setValue(340)
+                width_slider.setFixedWidth(220)
+                width_row.addWidget(width_label)
+                width_row.addWidget(width_slider)
+                width_row.addStretch()
+                vbox.addWidget(width_bar)
+
+                surface = fluentqt.Card(root)
+                flex = fluentqt.FlexLayout(surface)
+                flex.setContentsMargins(12, 12, 12, 12)
+                flex.setGap(8)
+                flex.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+                primary = fluentqt.Button("Primary", surface)
+                primary.setFluentStyle(fluentqt.Button.Accent)
+                flex.addWidget(primary)
+                flex.addWidget(fluentqt.Button("Filters", surface))
+                flex.addWidget(fluentqt.Button("Metrics", surface))
+                flex.addWidget(fluentqt.Button("Alerts", surface))
+                flex.addWidget(fluentqt.Button("Export", surface))
+                flex.addWidget(fluentqt.Button("Settings", surface))
+                vbox.addWidget(surface)
+
+                J = fluentqt.FlexLayout.JustifyContent
+                W = fluentqt.FlexLayout.Wrap
+                modes = [J.FlexStart, J.Center, J.FlexEnd, J.SpaceBetween, J.SpaceAround]
+                def apply_width(width):
+                    surface.setFixedWidth(width)
+                    surface.setFixedHeight(max(56, flex.heightForWidth(width)))
+                def on_justify(idx):
+                    if 0 <= idx < len(modes): flex.setJustifyContent(modes[idx])
+                def on_wrap(checked):
+                    flex.setWrap(W.Wrap if checked else W.NoWrap)
+                    apply_width(width_slider.value())
+                def on_grow(checked):
+                    opts = fluentqt.FlexItemOptions()
+                    opts.flexGrow = 1.0 if checked else 0.0
+                    flex.setItemOptions(primary, opts)
+                    apply_width(width_slider.value())
+                def on_width(width):
+                    width_label.setText(f"Container width: {width} px")
+                    apply_width(width)
+                apply_width(340)
+                justify.currentIndexChanged.connect(on_justify)
+                wrap_check.toggled.connect(on_wrap)
+                grow_check.toggled.connect(on_grow)
+                width_slider.valueChanged.connect(on_width)
             '''),
         ),
     },

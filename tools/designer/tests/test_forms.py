@@ -37,6 +37,16 @@ class DesignerForms(unittest.TestCase):
         self.assertTrue(shiboken6.isValid(self.loader))
         self.assertIs(QApplication.instance(), self.app)
 
+    def test_flex_form_reorders_children_without_duplicates(self):
+        from fluentqt_designer import FluentFlexLayout
+        host = FluentFlexLayout()
+        first, second = QWidget(host), QWidget(host)
+        host.addFormWidget(first)
+        host.addFormWidget(second)
+        for index, order in ((1, [second, first]), (0, [first, second])):
+            host.insertFormWidget(index, first)
+            self.assertEqual([host.layout().itemAt(i).widget() for i in range(host.layout().count())], order)
+
     def test_catalog_forms(self):
         for entry in WIDGETS:
             name = entry["name"]

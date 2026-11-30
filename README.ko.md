@@ -47,8 +47,8 @@
 Fluent-Qt(FluentQt)는 단일 네이티브 C++17 코드베이스로 C++, PySide6, WebAssembly에 Fluent UI를 제공합니다:
 
 - **상용 및 오픈소스 모두 자유로운 MIT 라이선스** — C++17 라이브러리, PySide6 바인딩, Qt Designer 플러그인, 앱 스타터 모두 MIT 라이선스를 따릅니다.
-- **하나의 네이티브 C++17 구현** — 단순 스타일시트가 아니라 `DataGrid`, [차트](docs/architecture/charts.md), 내비게이션, 오버레이, 대화 상자, 창 등 99개 Gallery 항목이 `Qt 5.15+`/`6.2+`, `PySide6`, `WebAssembly`에서 동일한 C++17 위젯으로 동작합니다.
-- **Page Studio 및 Qt Designer 시각적 설계** — 브라우저 **Page Studio**에서 C++, PySide6, `.ui` 파일로 내보내거나 **Qt Creator** 및 `pyside6-designer`에서 95개 위젯 항목과 4개 폼 템플릿을 바로 사용할 수 있습니다.
+- **하나의 네이티브 C++17 구현** — 단순 스타일시트가 아니라 `DataGrid`, [차트](docs/architecture/charts.md), 내비게이션, 오버레이, 대화 상자, 창 등 Gallery 항목이 `Qt 5.15+`/`6.2+`, `PySide6`, `WebAssembly`에서 동일한 C++17 위젯으로 동작합니다.
+- **Page Studio 및 Qt Designer 시각적 설계** — 브라우저 **Page Studio**에서 C++, PySide6, `.ui` 파일로 내보내거나 **Qt Creator** 및 `pyside6-designer`에서 위젯과 폼 템플릿을 바로 사용할 수 있습니다.
 - **앱 스타터 CLI 및 AI GUI 스킬** — `python3 tools/onboarding/fluentqt`로 계층화된 `monitor`, `workbench`, `existing-qt` 앱을 생성하고 [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) 스킬로 UI를 구축할 수 있습니다.
 - **선택형 확장 모듈** — 기본 2D 앱은 `Qt Widgets`에만 의존하며 CPU 파티클 배경([Particles](docs/architecture/particles.md)), 3D 원근 뷰([Spatial](docs/architecture/spatial-view.md)), 임베디드 QML 페이지([QmlBridge](docs/architecture/qml-bridge.md))는 필요할 때만 활성화합니다.
 
@@ -101,7 +101,7 @@ python -m fluentqt_gallery
 
 ### Qt Designer
 
-모든 모듈을 설치하면 Qt Creator와 `pyside6-designer`의 위젯 상자에 95개 항목이 표시되며 새 폼을 만들 때 템플릿 4개를 선택할 수 있습니다. 코어 모듈만 설치하면 각각 92개와 3개입니다. [Designer 설정](tools/designer/README.md).
+Qt Creator와 `pyside6-designer`는 같은 위젯과 폼 템플릿을 사용합니다. 사용할 수 있는 항목은 설치한 모듈에 따라 달라집니다. [Designer 설정](tools/designer/README.md).
 
 <p>
   <a href="tools/designer/README.md">

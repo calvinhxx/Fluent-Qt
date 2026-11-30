@@ -395,6 +395,17 @@
       "gap": ""
     },
     {
+      "id": "flex-layout",
+      "classification": "not-applicable",
+      "risk": "low",
+      "status": "not-applicable",
+      "evidence": [
+        "src/components/layout/FlexLayout.h",
+        "tests/components/layout/TestFlexLayout.cpp"
+      ],
+      "gap": "QLayout geometry manager; hosted child widgets own their own accessibility interfaces."
+    },
+    {
       "id": "flip-view",
       "classification": "adapter",
       "risk": "medium",
