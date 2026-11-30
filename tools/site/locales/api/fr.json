@@ -1497,7 +1497,16 @@
 "60bd9444":"Transfère le contenu à la vue. La libération de l’élément associé détruit le contenu.",
 "68430e58":"À sa libération, rend le contenu à son QWidget parent d’origine.",
 "9aaf0226":"Détache et renvoie le widget d’action courant en transférant sa propriété à Python.",
+"4f849981":"Colle les données TSV ou CSV à partir de @p anchor ou de la cellule active, dans l’ordre affiché, en ignorant les lignes et colonnes masquées. Renvoie le nombre de cellules mises à jour.",
+"2ecab253":"Définit simultanément les contraintes de largeur minimale et maximale pour une colonne logique.",
 "765c2dcd":"Place le focus sur le premier éditeur visible et activé présentant une erreur de validation, dans l’ordre d’enregistrement. Fait défiler la vue au besoin.",
+"5972e0b0":"Colle du texte TSV/CSV depuis le presse-papiers système à partir de la cellule active et retourne le nombre de cellules mises à jour.",
+"6f4e213a":"Émis lors du collage lorsque les lignes collées dépassent rowCount(), laissant l'appelant ajouter des lignes avant troncature.",
 "8635b837":"Notifie aux technologies d'assistance que le nom accessible d'un objet a changé.",
-"fc65d15d":"Notifie aux technologies d'assistance que la description accessible d'un objet a changé."
+"91c64d99":"Efface les bornes de largeur explicites de @p column, ou de toutes les colonnes lorsque @p column < 0.",
+"b97b4f30":"Définit la largeur maximale (en px) d'une colonne logique ; passer <= 0 pour supprimer la borne maximale.",
+"c13dfdca":"Définit la largeur minimale (en px) d'une colonne logique ; passer <= 0 pour supprimer la borne minimale.",
+"c33ace4f":"Active le collage rectangulaire de tableaux TSV/CSV via Ctrl/Cmd+V dans les cellules modifiables à partir de la cellule active.",
+"fc65d15d":"Notifie aux technologies d'assistance que la description accessible d'un objet a changé.",
+"cb7a48e8":"Après pasteText() ou pasteFromClipboard(), indique le nombre de cellules modifiées, ignorées (indisponibles ou en lecture seule) et refusées."
 }
