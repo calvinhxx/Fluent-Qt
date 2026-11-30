@@ -75,6 +75,7 @@
           </svg>
         </button>
 
+        <button id="btn-layer-3d" type="button" class="studio-btn is-subtle" aria-pressed="false" data-i18n="toolbar.layer3d">3D 图层</button>
         <button id="btn-code" type="button" class="studio-btn is-accent" aria-expanded="false" data-i18n="toolbar.code">导出代码</button>
       </div>
     </header>
@@ -128,6 +129,17 @@
                 <button type="button" class="artboard-swatch" data-artboard-accent="#C26D2D" title="Warm Amber (#C26D2D)" aria-label="Accent #C26D2D" style="--swatch-color: #C26D2D;"></button>
                 <button id="btn-artboard-reset" type="button" class="artboard-reset-btn" hidden data-i18n="artboard.reset">还原</button>
               </div>
+            </div>
+            <div id="layer3d-controls" class="layer3d-controls" role="toolbar" aria-label="3D Layer Inspector controls" hidden>
+              <span id="layer3d-badge" class="layer3d-badge" data-i18n="toolbar.layer3d">3D 图层</span>
+              <span id="layer3d-hint" class="layer3d-hint" data-i18n="layer3d.hint">拖拽旋转视角 · 滚轮缩放 · 点击选中层</span>
+              <label id="layer3d-depth-field" class="layer3d-depth-field">
+                <span data-i18n="layer3d.depth">层间距</span>
+                <input id="layer3d-depth" type="range" min="8" max="64" value="26" />
+              </label>
+              <button id="btn-layer3d-focus" type="button" class="artboard-seg-btn" aria-pressed="false" data-i18n="layer3d.focusChain">仅突出选中链</button>
+              <button id="btn-layer3d-reset" type="button" class="artboard-seg-btn" data-i18n="layer3d.reset">重置视角</button>
+              <button id="btn-layer3d-close" type="button" class="artboard-seg-btn" data-i18n="layer3d.close">退出 3D</button>
             </div>
             <div id="canvas-shell" class="canvas-shell is-wasm-loading">
               <iframe id="wasm-stage" title="Fluent-Qt WASM Studio Canvas"></iframe>
@@ -191,6 +203,7 @@
                   </div>
                 </div>
               </div>
+              <div id="layer3d-stage" class="layer3d-stage" hidden aria-label="3D Layer Inspector"></div>
             </div>
           </div>
         </div>

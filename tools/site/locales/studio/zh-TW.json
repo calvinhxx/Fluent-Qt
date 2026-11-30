@@ -1,6 +1,15 @@
 {
   "ui": {
     "toolbar.code": "匯出程式碼",
+    "toolbar.layer3d": "3D 圖層",
+    "layer3d.depth": "層間距",
+    "layer3d.outlineOnly": "僅顯示輪廓",
+    "layer3d.focusChain": "僅突出選取鏈",
+    "layer3d.reset": "重設視角",
+    "layer3d.close": "結束 3D",
+    "layer3d.hint": "拖曳旋轉視角 · 滾輪縮放 · 點按選取圖層",
+    "layer3d.playBadge": "3D 試玩",
+    "layer3d.playHint": "可在畫布內直接試玩互動 · 拖曳外圍背景旋轉視角 · 滾輪縮放",
     "selBar.aiRefine": "AI 局部精修此控制項",
     "selBar.moveUp": "在同層版面中上移",
     "selBar.moveDown": "在同層版面中下移",

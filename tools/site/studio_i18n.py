@@ -16,6 +16,15 @@ PLACEHOLDER_RE = re.compile(r"\{[a-zA-Z0-9_]+\}")
 
 STUDIO_UI_KEYS: dict[str, str | tuple[str, ...]] = {
     "toolbar.code": "Export Code",
+    "toolbar.layer3d": "3D Layers",
+    "layer3d.depth": "Depth",
+    "layer3d.outlineOnly": "Outline only",
+    "layer3d.focusChain": "Focus chain",
+    "layer3d.reset": "Reset View",
+    "layer3d.close": "Exit 3D",
+    "layer3d.hint": "Drag to orbit · Scroll to zoom · Click layer to select",
+    "layer3d.playBadge": "3D Play",
+    "layer3d.playHint": "Interact inside canvas · Drag outer backdrop to orbit · Scroll backdrop to zoom",
     "selBar.aiRefine": "AI refine this widget",
     "selBar.moveUp": "Move earlier in parent",
     "selBar.moveDown": "Move later in parent",

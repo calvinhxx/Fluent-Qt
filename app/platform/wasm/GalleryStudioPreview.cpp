@@ -5,8 +5,10 @@
 #include "platform/GalleryPlatform.h"
 #include "view/widgets/GalleryStudioCanvas.h"
 
+#include <QBuffer>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPixmap>
 #include <QPointer>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -149,6 +151,26 @@ extern "C" EMSCRIPTEN_KEEPALIVE void fluentQtGalleryStudioRefresh()
             studioHostWindow->setGeometry(parentRect);
     }
     studioCanvas->refreshResponsiveLayout();
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE int fluentQtGalleryStudioSnapshot()
+{
+    if (!studioCanvas || studioCanvas->width() <= 0 || studioCanvas->height() <= 0)
+        return 0;
+    const int requestId = EM_ASM_INT({ return Number(window.fluentQtStudioSnapshotRequestId || 0) | 0; });
+    const QPixmap pixmap = studioCanvas->grab();
+    if (pixmap.isNull())
+        return 0;
+    QByteArray png;
+    QBuffer buffer(&png);
+    if (!buffer.open(QIODevice::WriteOnly) || !pixmap.save(&buffer, "PNG"))
+        return 0;
+    const QString dataUrl = QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64());
+    emitJsonCallback("fluentQtStudioSnapshot",
+        QJsonObject{{QStringLiteral("requestId"), requestId}, {QStringLiteral("dataUrl"), dataUrl},
+            {QStringLiteral("width"), studioCanvas->width()}, {QStringLiteral("height"), studioCanvas->height()},
+            {QStringLiteral("layout"), studioCanvas->layoutSnapshot(true)}});
+    return 1;
 }
 
 QWidget* createStudioPreview()

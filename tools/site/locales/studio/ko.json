@@ -1,6 +1,15 @@
 {
   "ui": {
     "toolbar.code": "코드 내보내기",
+    "toolbar.layer3d": "3D 레이어",
+    "layer3d.depth": "깊이 간격",
+    "layer3d.outlineOnly": "윤곽선만",
+    "layer3d.focusChain": "선택 체인만 강조",
+    "layer3d.reset": "시점 초기화",
+    "layer3d.close": "3D 종료",
+    "layer3d.hint": "드래그로 회전 · 휠로 확대/축소 · 클릭하여 레이어 선택",
+    "layer3d.playBadge": "3D 미리보기",
+    "layer3d.playHint": "캔버스 안에서 직접 조작 · 바깥 배경 드래그로 회전 · 배경 휠로 확대/축소",
     "selBar.aiRefine": "이 위젯만 AI 부분 다듬기",
     "selBar.moveUp": "상위 레이아웃에서 앞으로 이동",
     "selBar.moveDown": "상위 레이아웃에서 뒤로 이동",

@@ -1,6 +1,15 @@
 {
   "ui": {
     "toolbar.code": "Code exportieren",
+    "toolbar.layer3d": "3D-Ebenen",
+    "layer3d.depth": "Tiefe",
+    "layer3d.outlineOnly": "Nur Umriss",
+    "layer3d.focusChain": "Auswahlpfad hervorheben",
+    "layer3d.reset": "Ansicht zurücksetzen",
+    "layer3d.close": "3D beenden",
+    "layer3d.hint": "Ziehen zum Drehen · Scrollen zum Zoomen · Ebene anklicken",
+    "layer3d.playBadge": "3D-Testmodus",
+    "layer3d.playHint": "Direkt auf der Fläche interagieren · Hintergrund ziehen zum Drehen · Scrollen zum Zoomen",
     "selBar.aiRefine": "Dieses Steuerelement mit KI verfeinern",
     "selBar.moveUp": "Im übergeordneten Layout nach vorn verschieben",
     "selBar.moveDown": "Im übergeordneten Layout nach hinten verschieben",

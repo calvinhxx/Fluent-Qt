@@ -60,7 +60,7 @@ public:
      */
     bool patchNodeProperties(const QString& nodeId, const QJsonObject& patch, bool emitInspection = true);
 
-    QJsonObject layoutSnapshot() const;
+    QJsonObject layoutSnapshot(bool forLayerImage = false) const;
 
     /**
      * @brief Recomputes responsive container geometry for the current viewport width.
