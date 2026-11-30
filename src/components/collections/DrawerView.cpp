@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include <QAbstractScrollArea>
 #include <QApplication>
 #include <QEvent>
 #include <QKeyEvent>
@@ -15,6 +16,7 @@
 #include <QGraphicsEffect>
 #include <QPropertyAnimation>
 #include <QResizeEvent>
+#include <QScrollBar>
 #include <QWheelEvent>
 
 #include "design/Spacing.h"
@@ -97,6 +99,7 @@ DrawerView::DrawerView(QWidget* parent) : QWidget(parent), m_originalParent(pare
             m_transitionTarget = TransitionTarget::None;
     });
 
+    qRegisterMetaType<QList<qreal>>("QList<qreal>");
     ensureApplicationEventFilter();
     m_overlayCoordinator->attachTo(resolveTopLevelWidget());
     onThemeUpdated();
@@ -316,6 +319,101 @@ void DrawerView::setAnimationEnabled(bool enabled)
         m_transitionTarget = TransitionTarget::None;
 }
 
+void DrawerView::setSnapRatios(const QList<qreal>& ratios)
+{
+    QList<qreal> normalized;
+    for (qreal ratio : ratios) {
+        if (std::isfinite(ratio) && ratio > 0.0)
+            normalized.append(std::min<qreal>(1.0, ratio));
+    }
+    std::sort(normalized.begin(), normalized.end());
+    QList<qreal> deduped;
+    for (qreal ratio : normalized) {
+        if (deduped.isEmpty() || std::abs(ratio - deduped.last()) >= 0.01)
+            deduped.append(ratio);
+    }
+    if (!deduped.isEmpty()) {
+        if (deduped.last() >= 0.99)
+            deduped.last() = 1.0;
+        else
+            deduped.append(1.0);
+    }
+
+    bool equal = deduped.size() == m_snapRatios.size();
+    for (int i = 0; equal && i < deduped.size(); ++i)
+        equal = fuzzyEqual(deduped.at(i), m_snapRatios.at(i));
+    if (equal)
+        return;
+
+    m_snapRatios = deduped;
+    QPointer<DrawerView> guard(this);
+    emit snapRatiosChanged(m_snapRatios);
+    if (guard && m_isOpen && !m_isClosing)
+        setActiveDetentInternal(closestDetentForPosition(m_position));
+}
+
+void DrawerView::setActiveDetent(int detent)
+{
+    if (detent < 0) {
+        close();
+        return;
+    }
+    openToDetent(detent);
+}
+
+void DrawerView::openToDetent(int detentIndex)
+{
+    const QList<qreal> detents = effectiveDetents();
+    if (detents.isEmpty())
+        return;
+    const int clampedIndex = std::clamp(detentIndex, 0, static_cast<int>(detents.size()) - 1);
+    openToRatio(detents.at(clampedIndex));
+}
+
+QList<qreal> DrawerView::effectiveDetents() const
+{
+    return m_snapRatios.isEmpty() ? QList<qreal>{1.0} : m_snapRatios;
+}
+
+int DrawerView::closestDetentForPosition(qreal position, int directionHint) const
+{
+    const QList<qreal> detents = effectiveDetents();
+    if (detents.isEmpty())
+        return 0;
+    if (directionHint != 0) {
+        if (directionHint > 0) {
+            for (int i = 0; i < detents.size(); ++i) {
+                if (detents.at(i) > position + 0.02)
+                    return i;
+            }
+            return detents.size() - 1;
+        }
+        for (int i = detents.size() - 1; i >= 0; --i) {
+            if (detents.at(i) < position - 0.02)
+                return i;
+        }
+        return -1;
+    }
+    int bestIndex = 0;
+    qreal bestDist = std::abs(detents.at(0) - position);
+    for (int i = 1; i < detents.size(); ++i) {
+        const qreal dist = std::abs(detents.at(i) - position);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestIndex = i;
+        }
+    }
+    return bestIndex;
+}
+
+void DrawerView::setActiveDetentInternal(int detent)
+{
+    if (m_activeDetent == detent)
+        return;
+    m_activeDetent = detent;
+    emit activeDetentChanged(m_activeDetent);
+}
+
 void DrawerView::setContentWidget(QWidget* widget)
 {
     setContentWidget(widget, WidgetOwnership::Borrowed);
@@ -442,12 +540,24 @@ QSize DrawerView::minimumSizeHint() const
 
 void DrawerView::open()
 {
+    openToRatio(1.0);
+}
+
+void DrawerView::openToRatio(qreal ratio)
+{
+    if (!std::isfinite(ratio) || ratio <= 0.0) {
+        close();
+        return;
+    }
+    const qreal targetPos = std::clamp(normalizedPosition(ratio), 0.001, 1.0);
     if (m_openInProgress)
         return;
-    if (m_isOpen && !m_isClosing && fuzzyEqual(m_position, 1.0))
+    if (m_isOpen && !m_isClosing && fuzzyEqual(m_position, targetPos)
+        && m_activeDetent == closestDetentForPosition(targetPos))
         return;
 
     m_openInProgress = true;
+    m_targetPosition = targetPos;
     QPointer<DrawerView> guard(this);
     stopAnimation();
     m_isClosing = false;
@@ -456,7 +566,7 @@ void DrawerView::open()
         return;
 
     if (!m_animationEnabled) {
-        setPosition(1.0);
+        setPosition(m_targetPosition);
         if (!guard)
             return;
         finalizeOpened();
@@ -465,7 +575,7 @@ void DrawerView::open()
         return;
     }
 
-    startPositionAnimation(1.0, TransitionTarget::Open);
+    startPositionAnimation(m_targetPosition, TransitionTarget::Open);
     if (guard)
         m_openInProgress = false;
 }
@@ -527,7 +637,8 @@ bool DrawerView::eventFilter(QObject* watched, QEvent* event)
             return false;
 
         if (isVisible() && isPointInsidePanel(globalPos)) {
-            beginDrag(globalPos, false);
+            if (!shouldDeferDragToInnerScrollArea(watched))
+                beginDrag(globalPos, false);
             return false;
         }
 
@@ -545,6 +656,8 @@ bool DrawerView::eventFilter(QObject* watched, QEvent* event)
         if (m_drag.active)
             endDrag();
         return false;
+    case QEvent::Wheel:
+        return handleInnerScrollWheel(watched, static_cast<QWheelEvent*>(event));
     default:
         return false;
     }
@@ -735,7 +848,7 @@ void DrawerView::finalizeOpened()
 {
     QPointer<DrawerView> guard(this);
     m_isClosing = false;
-    setPosition(1.0);
+    setPosition(m_targetPosition);
     if (!guard)
         return;
     raiseOverlayStack();
@@ -746,6 +859,9 @@ void DrawerView::finalizeOpened()
         if (!guard || !m_isOpen || m_isClosing)
             return;
     }
+    setActiveDetentInternal(closestDetentForPosition(m_targetPosition));
+    if (!guard)
+        return;
     emit opened();
 }
 
@@ -764,6 +880,10 @@ void DrawerView::finalizeClosed()
     destroyScrim();
     if (m_contentWidget)
         m_contentWidget->hide();
+    m_targetPosition = 1.0;
+    setActiveDetentInternal(-1);
+    if (!guard)
+        return;
     if (m_isOpen) {
         m_isOpen = false;
         detail::notifyDrawerViewAccessibilityOpenChanged(this);
@@ -1046,17 +1166,122 @@ void DrawerView::updateDrag(const QPoint& globalPos)
     setPosition(positionForDragDelta(delta));
 }
 
+bool DrawerView::shouldDeferDragToInnerScrollArea(QObject* watched) const
+{
+    if (m_snapRatios.isEmpty() || !m_contentWidget)
+        return false;
+    const bool horizontalDrawer = (m_edge == DrawerEdge::Left || m_edge == DrawerEdge::Right);
+    for (QWidget* w = qobject_cast<QWidget*>(watched); w && w != this; w = w->parentWidget()) {
+        if (auto* area = qobject_cast<QAbstractScrollArea*>(w)) {
+            QScrollBar* bar = horizontalDrawer ? area->horizontalScrollBar() : area->verticalScrollBar();
+            if (bar && bar->maximum() > bar->minimum())
+                return m_position >= 0.99;
+        }
+    }
+    return false;
+}
+
+bool DrawerView::handleInnerScrollWheel(QObject* watched, QWheelEvent* wheelEvent)
+{
+    if (!m_interactive || !isEnabled() || !isVisible() || m_snapRatios.isEmpty() || !wheelEvent)
+        return false;
+    if (m_positionAnimation->state() == QAbstractAnimation::Running)
+        return false;
+    auto* targetWidget = qobject_cast<QWidget*>(watched);
+    if (!targetWidget || (targetWidget != this && !isAncestorOf(targetWidget)))
+        return false;
+
+    const bool horizontal = (m_edge == DrawerEdge::Left || m_edge == DrawerEdge::Right);
+    const QPoint angle = wheelEvent->angleDelta();
+    const QPoint pixel = wheelEvent->pixelDelta();
+    const qreal rawDelta =
+        !pixel.isNull() ? (horizontal ? pixel.x() : pixel.y()) : (horizontal ? angle.x() : angle.y());
+    if (qFuzzyIsNull(rawDelta))
+        return false;
+
+    // Normalize wheel direction to drawer growth (+1 expands, -1 collapses).
+    // For Bottom/Right drawers, scrolling down/right (negative Qt delta) pushes open to reveal more content.
+    const bool reverseAxis = (m_edge == DrawerEdge::Bottom || m_edge == DrawerEdge::Right);
+    const int growthDirection = (rawDelta * (reverseAxis ? -1.0 : 1.0)) > 0.0 ? 1 : -1;
+
+    QAbstractScrollArea* innerScroll = nullptr;
+    QScrollBar* innerBar = nullptr;
+    for (QWidget* w = targetWidget; w && w != this; w = w->parentWidget()) {
+        if (auto* area = qobject_cast<QAbstractScrollArea*>(w)) {
+            QScrollBar* bar = horizontal ? area->horizontalScrollBar() : area->verticalScrollBar();
+            if (bar && bar->maximum() > bar->minimum()) {
+                innerScroll = area;
+                innerBar = bar;
+                break;
+            }
+        }
+    }
+
+    const QList<qreal> detents = effectiveDetents();
+    const int currentDetent = closestDetentForPosition(m_position);
+    const bool atMaxDetent = currentDetent >= detents.size() - 1 && fuzzyEqual(m_position, detents.last());
+
+    if (growthDirection > 0) {
+        if (!atMaxDetent) {
+            openToDetent(std::min(currentDetent + 1, static_cast<int>(detents.size()) - 1));
+            wheelEvent->accept();
+            return true;
+        }
+        return false; // Fully open: let inner ScrollView scroll normally.
+    }
+
+    // Collapsing toward edge: only collapse when no inner scroll area can scroll back first.
+    if (innerScroll && innerBar && innerBar->value() > innerBar->minimum())
+        return false;
+
+    if (currentDetent > 0)
+        openToDetent(currentDetent - 1);
+    else
+        close();
+    wheelEvent->accept();
+    return true;
+}
+
 void DrawerView::endDrag()
 {
     if (!m_drag.active)
         return;
 
-    const bool shouldOpen = m_position >= 0.5;
+    const qreal deltaPosition = m_position - m_drag.startPosition;
+    const qreal currentPos = m_position;
     m_drag = DragState();
-    if (shouldOpen)
-        open();
-    else
+
+    if (m_snapRatios.isEmpty()) {
+        if (currentPos >= 0.5)
+            open();
+        else
+            close();
+        return;
+    }
+
+    const QList<qreal> detents = effectiveDetents();
+    QList<qreal> stops{0.0};
+    stops.append(detents);
+    int bestStop = 0;
+    qreal bestDist = std::abs(stops.at(0) - currentPos);
+    for (int i = 1; i < stops.size(); ++i) {
+        const qreal dist = std::abs(stops.at(i) - currentPos);
+        if (dist < bestDist) {
+            bestDist = dist;
+            bestStop = i;
+        }
+    }
+    if (std::abs(deltaPosition) > 0.08) {
+        if (deltaPosition > 0.0 && bestStop + 1 < stops.size() && currentPos > stops.at(bestStop))
+            ++bestStop;
+        else if (deltaPosition < 0.0 && bestStop - 1 >= 0 && currentPos < stops.at(bestStop))
+            --bestStop;
+    }
+
+    if (bestStop == 0)
         close();
+    else
+        openToDetent(bestStop - 1);
 }
 
 void DrawerView::cancelDrag()
