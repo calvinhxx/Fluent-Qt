@@ -11725,6 +11725,16 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertEqual(model.item(0, 0).text(), "A")
         self.assertEqual(model.item(0, 1).text(), "B")
 
+        drawer_host = QWidget()
+        drawer_host.resize(320, 420)
+        drawer = fluentqt.DrawerView(drawer_host)
+        drawer.setAnimationEnabled(False)
+        drawer.setSnapRatios([0.5, 1.0])
+        self.assertEqual(len(drawer.snapRatios()), 2)
+        drawer.openToDetent(0)
+        self.assertEqual(drawer.activeDetent(), 0)
+        delete_qobject(drawer)
+        delete_qobject(drawer_host)
         delete_qobject(grid)
 
 

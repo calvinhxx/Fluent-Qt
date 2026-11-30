@@ -1497,6 +1497,8 @@
 "60bd9444":"Transfère le contenu à la vue. La libération de l’élément associé détruit le contenu.",
 "68430e58":"À sa libération, rend le contenu à son QWidget parent d’origine.",
 "9aaf0226":"Détache et renvoie le widget d’action courant en transférant sa propriété à Python.",
+"e5d033bf":"Indice du cran le plus proche de la position du tiroir ouvert, selon les crans actuellement définis. Vaut -1 lorsque le tiroir est fermé.",
+"03e9c6e0":"Paliers d'ancrage intermédiaires normalisés dans (0, 1] (vide utilise un seul palier d'ouverture complète à 1.0).",
 "4f849981":"Colle les données TSV ou CSV à partir de @p anchor ou de la cellule active, dans l’ordre affiché, en ignorant les lignes et colonnes masquées. Renvoie le nombre de cellules mises à jour.",
 "2ecab253":"Définit simultanément les contraintes de largeur minimale et maximale pour une colonne logique.",
 "765c2dcd":"Place le focus sur le premier éditeur visible et activé présentant une erreur de validation, dans l’ordre d’enregistrement. Fait défiler la vue au besoin.",
