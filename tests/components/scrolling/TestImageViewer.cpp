@@ -868,6 +868,181 @@ TEST_F(ImageViewerContractTest, Contract_AccessibilityAnnouncesOnlyRealZoomChang
 
 #endif // QT_CONFIG(accessibility)
 
+namespace {
+
+// Minimal valid 2-frame 2x2 GIF (frame 0: red, frame 1: green, looping).
+QByteArray twoFrameTestGif()
+{
+    static const unsigned char kGifBytes[] = {
+        0x47, 0x49, 0x46, 0x38, 0x39, 0x61, // GIF89a
+        0x02, 0x00, 0x02, 0x00,             // 2x2
+        0x80, 0x00, 0x00,                   // GCT flag, 2 colors
+        0xff, 0x00, 0x00,                   // Color 0: red
+        0x00, 0xff, 0x00,                   // Color 1: green
+        0x21, 0xff, 0x0b,                   // NETSCAPE2.0 loop block
+        0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30, 0x03, 0x01, 0x00, 0x00, 0x00,
+        // Frame 0: delay 40ms, all color 0 (red)
+        0x21, 0xf9, 0x04, 0x04, 0x04, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00,
+        0x02, 0x02, 0x84, 0x51, 0x00,
+        // Frame 1: delay 40ms, all color 1 (green)
+        0x21, 0xf9, 0x04, 0x04, 0x04, 0x00, 0x00, 0x00, 0x2c, 0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x00,
+        0x02, 0x02, 0x8c, 0x51, 0x00,
+        0x3b // Trailer
+    };
+    return QByteArray(reinterpret_cast<const char*>(kGifBytes), sizeof(kGifBytes));
+}
+
+} // namespace
+
+TEST_F(ImageViewerContractTest, Contract_UpdateFramePreservesViewportAndScalesProportionally)
+{
+    ImageViewer viewer;
+    viewer.resize(400, 300);
+    QImage first(800, 600, QImage::Format_ARGB32_Premultiplied);
+    first.fill(Qt::red);
+    viewer.setImage(first);
+    viewer.setZoomFactor(1.5);
+    viewer.setViewCenter(QPointF(260, 210));
+    ASSERT_EQ(viewer.fitMode(), FitMode::Manual);
+
+    QSignalSpy zoomSpy(&viewer, &ImageViewer::zoomFactorChanged);
+    QSignalSpy centerSpy(&viewer, &ImageViewer::viewCenterChanged);
+    QSignalSpy modeSpy(&viewer, &ImageViewer::fitModeChanged);
+
+    QImage second(800, 600, QImage::Format_ARGB32_Premultiplied);
+    second.fill(Qt::blue);
+    viewer.updateImageFrame(second);
+
+    EXPECT_EQ(zoomSpy.count(), 0);
+    EXPECT_EQ(centerSpy.count(), 0);
+    EXPECT_EQ(modeSpy.count(), 0);
+    EXPECT_DOUBLE_EQ(viewer.zoomFactor(), 1.5);
+    EXPECT_EQ(viewer.viewCenter(), QPointF(260, 210));
+
+    // Proportional center update when resolution changes dynamically (2x resolution).
+    QImage third(1600, 1200, QImage::Format_ARGB32_Premultiplied);
+    third.fill(Qt::green);
+    viewer.updateImageFrame(third);
+    EXPECT_DOUBLE_EQ(viewer.zoomFactor(), 1.5);
+    EXPECT_EQ(viewer.viewCenter(), QPointF(520, 420));
+}
+
+TEST_F(ImageViewerContractTest, Contract_MagnifierClampsPropertiesAndRendersLoupe)
+{
+    ImageViewer viewer;
+    viewer.resize(400, 300);
+    viewer.setFrameVisible(false);
+    viewer.setControlsVisibility(ImageViewer::ControlsVisibility::Hidden);
+
+    QImage img(400, 300, QImage::Format_RGB32);
+    img.fill(Qt::white);
+    {
+        QPainter p(&img);
+        p.fillRect(QRect(195, 145, 10, 10), Qt::red);
+    }
+    viewer.setImage(img);
+    EXPECT_FALSE(viewer.isMagnifierEnabled());
+    EXPECT_FALSE(viewer.isMagnifierActive());
+    EXPECT_TRUE(viewer.hasMouseTracking() == false);
+
+    QSignalSpy enabledSpy(&viewer, &ImageViewer::magnifierEnabledChanged);
+    QSignalSpy zoomSpy(&viewer, &ImageViewer::magnifierZoomChanged);
+    QSignalSpy radiusSpy(&viewer, &ImageViewer::magnifierRadiusChanged);
+    QSignalSpy activeSpy(&viewer, &ImageViewer::magnifierActiveChanged);
+
+    viewer.setMagnifierZoom(0.2);
+    EXPECT_DOUBLE_EQ(viewer.magnifierZoom(), 1.25);
+    viewer.setMagnifierZoom(40.0);
+    EXPECT_DOUBLE_EQ(viewer.magnifierZoom(), 16.0);
+    viewer.setMagnifierZoom(4.0);
+    EXPECT_EQ(zoomSpy.count(), 3);
+
+    viewer.setMagnifierRadius(5);
+    EXPECT_EQ(viewer.magnifierRadius(), 32);
+    viewer.setMagnifierRadius(500);
+    EXPECT_EQ(viewer.magnifierRadius(), 240);
+    viewer.setMagnifierRadius(64);
+    EXPECT_EQ(radiusSpy.count(), 3);
+
+    viewer.setMagnifierEnabled(true);
+    viewer.setMagnifierEnabled(true);
+    EXPECT_EQ(enabledSpy.count(), 1);
+    EXPECT_TRUE(viewer.hasMouseTracking());
+
+    viewer.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&viewer));
+    sendMouse(viewer, QEvent::MouseMove, QPoint(200, 150), Qt::NoButton);
+    EXPECT_TRUE(viewer.isMagnifierActive());
+    EXPECT_EQ(activeSpy.count(), 1);
+
+    const QImage rendered = viewer.grab().toImage();
+    const qreal dpr = rendered.devicePixelRatio();
+    // Red square expands by 4x inside the loupe (from +-5px to +-20px around (200, 150)).
+    const QColor magnifiedPixel = rendered.pixelColor(QPoint(214, 150) * dpr);
+    EXPECT_GT(magnifiedPixel.red(), 220);
+    EXPECT_LT(magnifiedPixel.green(), 30);
+
+    // Dragging dismisses active loupe cleanly; leave dismisses too.
+    sendMouse(viewer, QEvent::MouseButtonPress, QPoint(200, 150), Qt::LeftButton);
+    QEvent leave(QEvent::Leave);
+    QApplication::sendEvent(&viewer, &leave);
+    EXPECT_FALSE(viewer.isMagnifierActive());
+}
+
+TEST_F(ImageViewerContractTest, Contract_AnimatedImagePlaybackPreservesViewportAndHonorsMotionPolicy)
+{
+    fluent::MotionPolicy::instance().setMode(fluent::MotionPolicy::Mode::Full);
+    ImageViewer viewer;
+    viewer.setFrameVisible(false);
+    viewer.setControlsVisibility(ImageViewer::ControlsVisibility::Hidden);
+    viewer.resize(10, 10);
+    ASSERT_FALSE(viewer.setAnimatedData(QByteArrayLiteral("not-an-image"), "gif"));
+
+    const QByteArray gif = twoFrameTestGif();
+    if (!viewer.setAnimatedData(gif, "gif"))
+        GTEST_SKIP() << "GIF imageformat plugin unavailable in this Qt build";
+
+    EXPECT_TRUE(viewer.isAnimated());
+    EXPECT_TRUE(viewer.isAnimationPlaying());
+    EXPECT_GE(viewer.animationFrameCount(), 2);
+
+    viewer.setZoomFactor(10.0);
+    viewer.setViewCenter(QPointF(0.6, 0.7));
+    ASSERT_TRUE(viewer.jumpToAnimationFrame(1));
+    EXPECT_EQ(viewer.currentAnimationFrame(), 1);
+    EXPECT_DOUBLE_EQ(viewer.zoomFactor(), 10.0);
+    EXPECT_EQ(viewer.viewCenter(), QPointF(0.6, 0.7));
+
+    fluent::MotionPolicy::instance().setMode(fluent::MotionPolicy::Mode::Reduced);
+    EXPECT_TRUE(viewer.isAnimationPlaying());
+    viewer.pauseAnimation();
+    EXPECT_FALSE(viewer.isAnimationPlaying());
+
+    fluent::MotionPolicy::instance().setMode(fluent::MotionPolicy::Mode::Full);
+    viewer.playAnimation();
+    EXPECT_TRUE(viewer.isAnimationPlaying());
+
+    QSignalSpy playing(&viewer, &ImageViewer::animationPlayingChanged);
+    ASSERT_TRUE(viewer.setAnimatedData(gif, "gif"));
+    EXPECT_TRUE(viewer.isAnimationPlaying());
+    EXPECT_TRUE(playing.isEmpty());
+    viewer.pauseAnimation();
+    ASSERT_EQ(playing.count(), 1);
+    EXPECT_FALSE(playing.takeFirst().first().toBool());
+    ASSERT_TRUE(viewer.setAnimatedData(gif, "gif"));
+    ASSERT_EQ(playing.count(), 1);
+    EXPECT_TRUE(playing.takeFirst().first().toBool());
+    ASSERT_FALSE(viewer.setAnimatedData("invalid", "gif"));
+    EXPECT_TRUE(viewer.isAnimationPlaying());
+    viewer.setPixmap(QPixmap(2, 2));
+    ASSERT_EQ(playing.count(), 1);
+    EXPECT_FALSE(playing.takeFirst().first().toBool());
+    viewer.clearAnimation();
+    EXPECT_TRUE(playing.isEmpty());
+    EXPECT_FALSE(viewer.isAnimated());
+    EXPECT_EQ(viewer.currentAnimationFrame(), -1);
+}
+
 TEST_F(ImageViewerContractTest, VisualCheck)
 {
     if (qEnvironmentVariableIsSet("SKIP_VISUAL_TEST"))

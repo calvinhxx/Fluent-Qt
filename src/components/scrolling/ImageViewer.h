@@ -14,6 +14,7 @@
 #include "../foundation/QMLPlus.h"
 
 class QImage;
+class QMovie;
 class QVariantAnimation;
 
 namespace compatibility::detail {
@@ -101,6 +102,51 @@ class ImageViewer : public QWidget, public FluentElement, public QMLPlus {
         READ transformationMode
         WRITE setTransformationMode
         NOTIFY transformationModeChanged)
+    /**
+     * @brief Enables the local pointer magnifier loupe over the image.
+     * zh_CN: 是否启用随指针移动的局部放大镜。
+     */
+    Q_PROPERTY(bool magnifierEnabled READ isMagnifierEnabled WRITE setMagnifierEnabled NOTIFY magnifierEnabledChanged)
+    /**
+     * @brief Extra zoom multiplier applied inside the magnifier loupe [1.25, 16.0]; default 2.5.
+     * zh_CN: 局部放大镜的额外放大倍率 [1.25, 16.0]，默认 2.5。
+     */
+    Q_PROPERTY(qreal magnifierZoom READ magnifierZoom WRITE setMagnifierZoom NOTIFY magnifierZoomChanged)
+    /**
+     * @brief Radius of the circular magnifier lens in logical pixels [32, 240]; default 84.
+     * zh_CN: 放大镜圆形视口的半径（逻辑像素 [32, 240]，默认 84）。
+     */
+    Q_PROPERTY(int magnifierRadius READ magnifierRadius WRITE setMagnifierRadius NOTIFY magnifierRadiusChanged)
+    /**
+     * @brief Whether the magnifier loupe is currently visible at the pointer position.
+     * zh_CN: 放大镜当前是否在指针位置处于显示状态。
+     */
+    Q_PROPERTY(bool magnifierActive READ isMagnifierActive NOTIFY magnifierActiveChanged)
+    /**
+     * @brief Whether an animated image source (GIF/APNG/WebP) is loaded.
+     * zh_CN: 当前是否加载了动图资源（GIF/APNG/WebP）。
+     */
+    Q_PROPERTY(bool animated READ isAnimated NOTIFY animationSourceChanged)
+    /**
+     * @brief Playback request state for the active animated image.
+     * zh_CN: 当前动图的播放状态。
+     */
+    Q_PROPERTY(bool animationPlaying READ isAnimationPlaying WRITE setAnimationPlaying NOTIFY animationPlayingChanged)
+    /**
+     * @brief Whether animated playback loops continuously; default true.
+     * zh_CN: 动图是否循环播放，默认 true。
+     */
+    Q_PROPERTY(bool animationLooping READ isAnimationLooping WRITE setAnimationLooping NOTIFY animationLoopingChanged)
+    /**
+     * @brief Frame count of the loaded animated image, or 0 if unknown/static.
+     * zh_CN: 当前动图的总帧数；静态图或未知帧数时为 0。
+     */
+    Q_PROPERTY(int animationFrameCount READ animationFrameCount NOTIFY animationSourceChanged)
+    /**
+     * @brief Current frame index of the active animated image, or -1 for static images.
+     * zh_CN: 当前动图帧索引；静态图时为 -1。
+     */
+    Q_PROPERTY(int currentAnimationFrame READ currentAnimationFrame NOTIFY currentAnimationFrameChanged)
 
 public:
     /**
@@ -142,10 +188,57 @@ public:
     void setPixmap(const QPixmap& pixmap);
 
     /**
-     * @brief Converts an image to a pixmap and shows it.
-     * zh_CN: 将图片转换为 pixmap 并显示。
+     * @brief Converts an image to a pixmap and shows it (resets view and clears active animation).
+     * zh_CN: 将图片转换为 pixmap 并显示（会复位视图并清除当前动图）。
      */
     void setImage(const QImage& image);
+
+    /**
+     * @brief Replaces the displayed frame without resetting pan, zoom, or fit mode when an image is already shown.
+     * zh_CN: 更新当前显示帧，在已有图片时保留当前的缩放、平移与适应模式。
+     */
+    Q_INVOKABLE void updatePixmapFrame(const QPixmap& pixmap);
+    /**
+     * @brief Converts an image to a pixmap and updates the frame while preserving the active viewport.
+     * zh_CN: 将图像转换为 pixmap 并保留当前视口缩放与平移进行帧更新。
+     */
+    Q_INVOKABLE void updateImageFrame(const QImage& image);
+
+    /**
+     * @brief Loads and starts playing an animated image file (such as GIF, APNG, or WebP) while preserving zoom/pan across frames.
+     * zh_CN: 加载并播放动图文件（如 GIF、APNG 或 WebP），帧切换时保留当前缩放与平移状态。
+     */
+    bool setAnimatedFile(const QString& filePath);
+    /**
+     * @brief Loads and starts playing encoded animated image bytes while preserving zoom/pan across frames.
+     * zh_CN: 从字节数据加载并播放动图，帧切换时保留当前缩放与平移状态。
+     */
+    bool setAnimatedData(const QByteArray& data, const QByteArray& format = QByteArray());
+    /**
+     * @brief Stops and releases any loaded animation source, leaving the current frame if present or clearing via setPixmap().
+     * zh_CN: 停止并释放当前动图资源，保留当前显示的静态帧。
+     */
+    void clearAnimation();
+
+    bool isAnimated() const;
+    bool isAnimationPlaying() const { return m_animationPlaying; }
+    void setAnimationPlaying(bool playing);
+    bool isAnimationLooping() const { return m_animationLooping; }
+    void setAnimationLooping(bool looping);
+    int animationFrameCount() const;
+    int currentAnimationFrame() const;
+
+    Q_INVOKABLE void playAnimation();
+    Q_INVOKABLE void pauseAnimation();
+    Q_INVOKABLE bool jumpToAnimationFrame(int frame);
+
+    bool isMagnifierEnabled() const { return m_magnifierEnabled; }
+    void setMagnifierEnabled(bool enabled);
+    qreal magnifierZoom() const { return m_magnifierZoom; }
+    void setMagnifierZoom(qreal zoom);
+    int magnifierRadius() const { return m_magnifierRadius; }
+    void setMagnifierRadius(int radius);
+    bool isMagnifierActive() const { return m_magnifierActive; }
 
     /**
      * @brief Returns the image's device-independent size, or an empty size without an image.
@@ -256,6 +349,14 @@ signals:
     void zoomIndicatorEnabledChanged(bool enabled);
     void frameVisibleChanged(bool visible);
     void transformationModeChanged(Qt::TransformationMode mode);
+    void magnifierEnabledChanged(bool enabled);
+    void magnifierZoomChanged(qreal zoom);
+    void magnifierRadiusChanged(int radius);
+    void magnifierActiveChanged(bool active);
+    void animationSourceChanged();
+    void animationPlayingChanged(bool playing);
+    void animationLoopingChanged(bool looping);
+    void currentAnimationFrameChanged(int frame);
 
 protected:
     bool event(QEvent* event) override;
@@ -296,6 +397,14 @@ private:
     qreal presetStep(bool zoomIn) const;
 
     void applyView(qreal zoom, const QPointF& center, FitMode mode, ChangeSource source);
+    void setPixmapInternal(const QPixmap& pixmap, bool resetView, bool keepAnimation);
+    bool installMovie(std::unique_ptr<QMovie> movie);
+    void discardMovie();
+    void syncMoviePlaybackState();
+    void updateMagnifierAt(const QPointF& viewportPos);
+    void deactivateMagnifier();
+    QRect magnifierLensRect() const;
+    void paintMagnifier(QPainter& painter);
     void zoomAround(qreal factor, const QPointF& viewportAnchor, bool animated, ChangeSource source);
     void fitWithMode(FitMode mode, bool animated, ChangeSource source);
     void stepZoom(bool zoomIn, bool animated, ChangeSource source);
@@ -351,6 +460,16 @@ private:
 
     ImageViewerZoomBar* m_zoomBar = nullptr;
     ImageViewerZoomIndicator* m_zoomIndicator = nullptr;
+
+    bool m_magnifierEnabled = false;
+    bool m_magnifierActive = false;
+    qreal m_magnifierZoom = 2.5;
+    int m_magnifierRadius = 84;
+    QPointF m_magnifierPos;
+
+    QMovie* m_movie = nullptr;
+    bool m_animationPlaying = false;
+    bool m_animationLooping = true;
 
     std::unique_ptr<detail::ImageViewerPixmapCache> m_pixmapCache;
 };
