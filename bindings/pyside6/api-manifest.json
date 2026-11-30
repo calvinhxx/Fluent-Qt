@@ -804,6 +804,7 @@
       "visibleItemCount"
     ],
     "DrawerView": [
+      "activeDetent",
       "availableMargins",
       "backdropBlurRadius",
       "close",
@@ -821,11 +822,14 @@
       "isModal",
       "isOpen",
       "open",
+      "openToDetent",
+      "openToRatio",
       "outerCornerRadius",
       "panelGeometry",
       "position",
       "refreshBackdrop",
       "scrimGeometry",
+      "setActiveDetent",
       "setAnimationEnabled",
       "setAvailableMargins",
       "setBackdropBlurRadius",
@@ -844,6 +848,8 @@
       "setOwnedContentWidget",
       "setPosition",
       "setReparentedContentWidget",
+      "setSnapRatios",
+      "snapRatios",
       "takeContentWidget"
     ],
     "FlipView": [

@@ -1497,6 +1497,8 @@
 "60bd9444":"Überträgt den Inhalt an die Ansicht. Die Freigabe des zugehörigen Eintrags zerstört den Inhalt.",
 "68430e58":"Gibt den Inhalt bei der Freigabe an sein ursprüngliches übergeordnetes QWidget zurück.",
 "9aaf0226":"Gibt das aktuelle Aktionswidget frei und überträgt es beim Zurückgeben in die Verantwortung von Python.",
+"e5d033bf":"Index der Raststufe aus den aktuellen Rastpositionen, die der geöffneten Schublade am nächsten liegt. Bei geschlossener Schublade ist der Wert -1.",
+"03e9c6e0":"Normalisierte Zwischen-Einraststufen im Bereich (0, 1] (leer verwendet nur die vollständig geöffnete Stufe 1.0).",
 "4f849981":"Fügt TSV- oder CSV-Daten ab @p anchor oder der aktuellen Zelle in der angezeigten Reihenfolge ein. Ausgeblendete Zeilen und Spalten werden übersprungen. Gibt die Anzahl der aktualisierten Zellen zurück.",
 "2ecab253":"Legt minimale und maximale Breitenbeschränkungen einer logischen Spalte atomar fest.",
 "765c2dcd":"Fokussiert in Registrierungsreihenfolge den ersten sichtbaren und aktivierten Editor mit einem Validierungsfehler und scrollt ihn bei Bedarf ins Bild.",

@@ -104,6 +104,16 @@ class DrawerView : public QWidget, public FluentElement, public QMLPlus {
      */
     Q_PROPERTY(bool animationEnabled READ isAnimationEnabled WRITE setAnimationEnabled NOTIFY animationEnabledChanged)
     /**
+     * @brief Normalized intermediate snap detents in (0, 1] (empty uses single full-open detent 1.0).
+     * zh_CN: 抽屉停靠档位比例列表（取值 (0, 1]，为空时使用单档全开 1.0）。
+     */
+    Q_PROPERTY(QList<qreal> snapRatios READ snapRatios WRITE setSnapRatios NOTIFY snapRatiosChanged)
+    /**
+     * @brief Nearest detent in the current snap ratios when open (-1 when closed).
+     * zh_CN: 打开时按当前档位列表返回距抽屉位置最近的档位索引，关闭时为 -1。
+     */
+    Q_PROPERTY(int activeDetent READ activeDetent WRITE setActiveDetent NOTIFY activeDetentChanged)
+    /**
      * @brief Widget hosted inside the drawer panel.
      * zh_CN: 承载在抽屉面板中的内容控件。
      */
@@ -173,6 +183,15 @@ public:
     bool isAnimationEnabled() const { return m_animationEnabled; }
     void setAnimationEnabled(bool enabled);
 
+    QList<qreal> snapRatios() const { return m_snapRatios; }
+    void setSnapRatios(const QList<qreal>& ratios);
+
+    int activeDetent() const { return m_activeDetent; }
+    void setActiveDetent(int detent);
+
+    Q_INVOKABLE void openToDetent(int detentIndex);
+    Q_INVOKABLE void openToRatio(qreal ratio);
+
     QWidget* contentWidget() const { return m_contentWidget.data(); }
 
     /**
@@ -221,6 +240,8 @@ signals:
     void dragMarginChanged(int margin);
     void outerCornerRadiusChanged(int radius);
     void animationEnabledChanged(bool enabled);
+    void snapRatiosChanged(const QList<qreal>& ratios);
+    void activeDetentChanged(int detent);
     void contentWidgetChanged(QWidget* widget);
     void contentOwnershipChanged(WidgetOwnership ownership);
     void aboutToShow();
@@ -257,6 +278,11 @@ private:
     void removeApplicationEventFilter();
     void ensureAttachedToTopLevel();
     void beginVisibleTransition();
+    QList<qreal> effectiveDetents() const;
+    int closestDetentForPosition(qreal position, int directionHint = 0) const;
+    void setActiveDetentInternal(int detent);
+    bool handleInnerScrollWheel(QObject* watched, QWheelEvent* wheelEvent);
+    bool shouldDeferDragToInnerScrollArea(QObject* watched) const;
     void finalizeOpened();
     void finalizeClosed();
     void startPositionAnimation(qreal endPosition, TransitionTarget target);
@@ -306,6 +332,9 @@ private:
     int m_dragMargin = 24;
     int m_outerCornerRadius = 8;
     bool m_animationEnabled = true;
+    QList<qreal> m_snapRatios;
+    int m_activeDetent = -1;
+    qreal m_targetPosition = 1.0;
 
     QPointer<QWidget> m_originalParent;
     QPointer<QWidget> m_focusRestoreTarget;
