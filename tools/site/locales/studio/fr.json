@@ -1,6 +1,17 @@
 {
   "ui": {
     "toolbar.code": "Exporter le code",
+    "selBar.aiRefine": "Affiner ce composant avec l’IA",
+    "selBar.moveUp": "Déplacer avant dans le parent",
+    "selBar.moveDown": "Déplacer après dans le parent",
+    "selBar.duplicate": "Dupliquer la sélection",
+    "selBar.delete": "Supprimer la sélection",
+    "multiSelect.count": "{count} sélectionnés",
+    "multiSelect.mixed": "Mixte",
+    "multiSelect.hint": "Les propriétés partagées s'appliquent ensemble en une seule annulation.",
+    "multiSelect.noShared": "Aucune propriété commune ; duplication et suppression groupées restent disponibles.",
+    "multiSelect.duplicateAll": "Tout dupliquer",
+    "multiSelect.deleteAll": "Tout supprimer",
     "toolbar.ai": "Créer avec l’IA",
     "toolbar.templates": "Modèles",
     "templates.title": "Modèles de départ et métiers",

@@ -1537,7 +1537,7 @@ body.is-studio-dragging .edit-overlay {
   border-radius: 5px 5px 0 0;
   font-size: 11px;
   font-weight: 600;
-  pointer-events: auto;
+  pointer-events: none;
   white-space: nowrap;
 }
 .selection-bar.is-inside {
@@ -1547,7 +1547,7 @@ body.is-studio-dragging .edit-overlay {
   border-radius: 5px;
 }
 .selection-ops[hidden] { display: none; }
-.selection-ops { display: inline-flex; gap: 2px; }
+.selection-ops { display: inline-flex; gap: 2px; pointer-events: auto; }
 .selection-ops button {
   border: 0;
   background: color-mix(in srgb, var(--accent-fg) 18%, transparent);
@@ -1556,8 +1556,17 @@ body.is-studio-dragging .edit-overlay {
   padding: 0 5px;
   font-size: 11px;
   line-height: 17px;
+  cursor: pointer;
 }
-.selection-ops button:hover {
+.selection-ops button[hidden] {
+  display: none;
+}
+.selection-ops button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.selection-ops button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent-fg) 32%, transparent);
 }
 .selection-ops button.sel-ai-btn {
@@ -3634,4 +3643,70 @@ dialog.ai-modal-backdrop::backdrop { background: transparent; }
     border-top: 1px solid var(--line);
   }
   .pane-scroll { max-height: 360px; }
+}
+
+/* Marquee Multi-Select & Batch Property Inspector */
+.marquee-box {
+  position: absolute;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 32;
+}
+.multi-selection-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+}
+.multi-sel-item {
+  position: absolute;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 85%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-radius: 5px;
+  pointer-events: none;
+}
+.tree-row.is-multi-selected:not(.is-selected) {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.multi-batch-banner {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.multi-batch-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.multi-batch-actions {
+  display: flex;
+  gap: 8px;
+}
+.multi-batch-actions button {
+  flex: 1 1 0;
+}
+.insp-mixed-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  vertical-align: middle;
+}
+.insp-field.is-mixed .studio-input::placeholder,
+.insp-field.is-mixed .studio-textarea::placeholder {
+  color: var(--accent);
+  opacity: 0.9;
 }

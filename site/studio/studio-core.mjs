@@ -291,7 +291,7 @@ export const STUDIO_CATALOG = {
     { maxRating: 5, value: 4, enabled: true },
     [
       { key: 'maxRating', kind: 'number', min: 1, max: 10, label: { zh: '最大星数', en: 'Max Stars' } },
-      { key: 'value', kind: 'number', min: 0, max: 10, label: { zh: '评分', en: 'Rating' } },
+      { key: 'value', kind: 'number', min: 0, max: 10, step: 0.5, label: { zh: '评分', en: 'Rating' } },
       { key: 'enabled', kind: 'boolean', label: { zh: '启用', en: 'Enabled' } },
     ]),
   ColorPicker: def('ColorPicker', 'basic-input', '颜色选择器', 'ColorPicker', '<FluentQt/BasicInput.h>', 'fluent::basicinput::ColorPicker', 'fluentqt.basicinput', 'ColorPicker',
@@ -340,7 +340,7 @@ export const STUDIO_CATALOG = {
       { key: 'header', kind: 'text', label: { zh: '标题', en: 'Header' } },
       { key: 'minimum', kind: 'number', min: -100000, max: 100000, label: { zh: '最小值', en: 'Minimum' } },
       { key: 'maximum', kind: 'number', min: 1, max: 100000, label: { zh: '最大值', en: 'Maximum' } },
-      { key: 'value', kind: 'number', min: -100000, max: 100000, label: { zh: '数值', en: 'Value' } },
+      { key: 'value', kind: 'number', min: -100000, max: 100000, step: 0.5, label: { zh: '数值', en: 'Value' } },
       { key: 'enabled', kind: 'boolean', label: { zh: '启用', en: 'Enabled' } },
     ]),
   TextEdit: def('TextEdit', 'text-fields', '多行输入框', 'TextEdit', '<FluentQt/TextFields.h>', 'fluent::textfields::TextEdit', 'fluentqt.textfields', 'TextEdit',
@@ -1477,19 +1477,43 @@ export function duplicateNode(doc, nodeId) {
   return insertNode(doc, found.parent.id, found.index + 1, clone);
 }
 
+export function checkboxState(props) {
+  return props.checkState ?? (props.checked ? 'Checked' : 'Unchecked');
+}
+
+function applyNodePropPatch(target, patch) {
+  const meta = STUDIO_CATALOG[target.type];
+  const changes = { ...patch };
+  for (const [key, val] of Object.entries(changes)) {
+    if (!safeKey(key) || (val !== undefined && !validProperty(meta, key, val))) {
+      return { ok: false, error: `Invalid ${target.type} property: ${key}` };
+    }
+  }
+  if (target.type === 'CheckBox') {
+    if (changes.checkState !== undefined) {
+      changes.checked = changes.checkState === 'Checked';
+      if (changes.checkState === 'PartiallyChecked') changes.tristate = true;
+    } else if (typeof changes.checked === 'boolean') {
+      changes.checkState = changes.checked ? 'Checked' : 'Unchecked';
+    } else if (changes.tristate === false && target.props?.checkState === 'PartiallyChecked') {
+      changes.checkState = 'Unchecked';
+      changes.checked = false;
+    }
+  }
+  const props = target.props ||= {};
+  for (const [key, val] of Object.entries(changes)) {
+    if (val === undefined) delete props[key];
+    else props[key] = val;
+  }
+  return { ok: true, patch: changes };
+}
+
 export function updateNodeProps(doc, nodeId, patch) {
   const next = cloneDoc(doc);
   const target = findNode(next.root, nodeId);
   if (!target) return { ok: false, error: 'Node not found.' };
-  const merged = { ...(target.props || {}) };
-  for (const [key, val] of Object.entries(patch || {})) {
-    if (!safeKey(key)) return { ok: false, error: 'Invalid property name.' };
-    if (val === undefined) delete merged[key];
-    else if (validProperty(STUDIO_CATALOG[target.type], key, val)) merged[key] = val;
-    else return { ok: false, error: `Invalid ${target.type} property: ${key}` };
-  }
-  target.props = merged;
-  return { ok: true, document: next };
+  const result = applyNodePropPatch(target, patch);
+  return result.ok ? { ...result, document: next } : result;
 }
 
 export function resetNodeProps(doc, nodeId, preserveKeys = []) {
@@ -1504,6 +1528,259 @@ export function resetNodeProps(doc, nodeId, preserveKeys = []) {
   }
   target.props = restored;
   return { ok: true, document: next };
+}
+
+function topLevelSelectedIds(root, nodeIds) {
+  const raw = new Set((nodeIds || []).filter((id) => id && id !== root?.id && findNode(root, id)));
+  return [...raw].filter((id) => {
+    let cur = findParent(root, id)?.parent;
+    while (cur) {
+      if (raw.has(cur.id)) return false;
+      cur = findParent(root, cur.id)?.parent;
+    }
+    return true;
+  });
+}
+
+function batchNumberBounds(node, key, field, props = node.props || {}) {
+  const meta = STUDIO_CATALOG[node.type];
+  const spec = meta.propSchema.find(f => f.key === key);
+  const numeric = playgroundFields[node.type]?.[key];
+  const setting = id => props[id] ?? meta.defaultProps[id];
+  let min = Math.max(spec?.min ?? -Infinity, numeric?.minimum ?? -Infinity, field?.minimum ?? field?.min ?? -Infinity);
+  let max = Math.min(spec?.max ?? Infinity, numeric?.maximum ?? Infinity, field?.maximum ?? field?.max ?? Infinity);
+  if (key === 'value' || key === 'lowerValue' || key === 'upperValue') {
+    // A document can configure a larger range than the Gallery playground's example.
+    min = Math.max(spec?.min ?? -Infinity, setting('minimum') ?? min);
+    max = Math.min(spec?.max ?? Infinity, setting('maximum') ?? setting('maxRating') ?? max);
+  }
+  if (node.type === 'RangeSlider') {
+    if (key === 'lowerValue') max = Math.min(max, setting('upperValue') - 1);
+    if (key === 'upperValue') min = Math.max(min, setting('lowerValue') + 1);
+  }
+  const step = numeric?.step ?? field?.step ?? spec?.step ?? 1;
+  const integer = numeric?.integer ?? field?.integer ?? (Number.isInteger(step) && step >= 1);
+  return { min, max, integer, step };
+}
+
+export function collectSharedProperties(doc, nodeIds, extraSchemas = {}) {
+  const uniqueIds = [];
+  const seen = new Set();
+  for (const id of nodeIds || []) {
+    if (!id || id === doc?.root?.id || seen.has(id)) continue;
+    const node = findNode(doc?.root, id);
+    if (!node) continue;
+    seen.add(id);
+    uniqueIds.push(id);
+  }
+  const nodes = uniqueIds.map((id) => findNode(doc.root, id)).filter(Boolean);
+  if (!nodes.length) {
+    return { nodeIds: [], nodes: [], commonType: null, allInAnchorBox: false, sharedKeys: [], fields: [], values: {}, mixedKeys: [] };
+  }
+
+  const commonType = nodes.every((n) => n.type === nodes[0].type) ? nodes[0].type : null;
+  const infos = nodes.map((n) => findParent(doc.root, n.id));
+  const allInAnchorBox = infos.every((i) => i?.parent?.type === 'AnchorBox');
+  const anchorPadding = infos[0]?.parent?.props?.padding ?? 12;
+
+  const fieldListForNode = (node) => {
+    const meta = STUDIO_CATALOG[node.type];
+    const schema = extraSchemas?.[node.type];
+    const out = [];
+    const seenKeys = new Set();
+    if (Array.isArray(schema?.properties)) {
+      for (const f of schema.properties) {
+        if (!f?.id || seenKeys.has(f.id)) continue;
+        seenKeys.add(f.id);
+        out.push({ id: f.id, field: { ...f, source: 'playground' } });
+      }
+    }
+    for (const sf of meta?.propSchema || []) {
+      if (!sf?.key || seenKeys.has(sf.key)) continue;
+      seenKeys.add(sf.key);
+      out.push({ id: sf.key, field: sf });
+    }
+    if (allInAnchorBox) {
+      for (const af of ANCHOR_CHILD_SCHEMA) {
+        if (seenKeys.has(af.key)) continue;
+        seenKeys.add(af.key);
+        out.push({
+          id: af.key,
+          field: {
+            ...af,
+            anchor: true,
+            default: af.key === 'anchorMargin' ? anchorPadding : (af.key === 'anchorPosition' ? 'TopLeft' : 0),
+          },
+        });
+      }
+    }
+    return out;
+  };
+
+  const lists = nodes.map(fieldListForNode);
+  const firstFields = lists[0];
+  const byId = lists.map(list => new Map(list.map(({ id, field }) => [id, field])));
+  const compatKind = (f) => {
+    const k = f.kind || f.type || 'text';
+    return k === 'select' ? 'enum' : (k === 'list' ? 'string-list' : k);
+  };
+  const fields = [];
+  for (const item of firstFields) {
+    const peers = byId.map(map => map.get(item.id));
+    if (peers.some(peer => !peer)) continue;
+    const k0 = compatKind(peers[0]);
+    if (!peers.every((p) => compatKind(p) === k0)) continue;
+    if (k0 === 'enum' && peers[0].options && !peers.every((p) => JSON.stringify(p.options) === JSON.stringify(peers[0].options))) {
+      continue;
+    }
+    if (k0 === 'number') {
+      const bounds = nodes.map((node, i) => batchNumberBounds(node, item.id, peers[i]));
+      const min = Math.max(...bounds.map(b => b.min));
+      const max = Math.min(...bounds.map(b => b.max));
+      if (min > max) continue;
+      const field = { ...item.field };
+      if (Number.isFinite(min)) field.minimum = field.min = min;
+      if (Number.isFinite(max)) field.maximum = field.max = max;
+      field.integer = bounds.some(b => b.integer);
+      field.step = field.integer ? 1 : Math.max(...bounds.map(b => Number(b.step) || 0.05));
+      fields.push({ id: item.id, field });
+    } else {
+      fields.push(item);
+    }
+  }
+
+  const effVal = (node, id, fieldDef) => {
+    if (node.type === 'CheckBox' && (id === 'checkState' || (id === 'checked' && node.props?.checkState))) {
+      const state = checkboxState(node.props || {});
+      return id === 'checkState' ? state : state === 'Checked';
+    }
+    if (node.props && Object.prototype.hasOwnProperty.call(node.props, id) && node.props[id] !== undefined) {
+      return node.props[id];
+    }
+    const meta = STUDIO_CATALOG[node.type];
+    if (meta?.defaultProps && Object.prototype.hasOwnProperty.call(meta.defaultProps, id)) {
+      return meta.defaultProps[id];
+    }
+    if (fieldDef?.default !== undefined) return fieldDef.default;
+    if (id === 'anchorPosition') return 'TopLeft';
+    if (id === 'anchorMargin') return anchorPadding;
+    if (id === 'anchorOffsetX' || id === 'anchorOffsetY') return 0;
+    return undefined;
+  };
+
+  const values = {};
+  const mixedKeys = [];
+  for (const { id, field } of fields) {
+    const firstVal = effVal(nodes[0], id, field);
+    const same = nodes.slice(1).every((n) => JSON.stringify(effVal(n, id, field)) === JSON.stringify(firstVal));
+    if (same) {
+      values[id] = firstVal;
+    } else {
+      mixedKeys.push(id);
+      values[id] = undefined;
+    }
+  }
+
+  return {
+    nodeIds: uniqueIds,
+    nodes,
+    commonType,
+    allInAnchorBox,
+    sharedKeys: fields.map((f) => f.id),
+    fields: fields.map((f) => ({ id: f.id, ...f.field })),
+    values,
+    mixedKeys,
+  };
+}
+
+export function updateMultipleNodesProps(doc, nodeIds, patch, schemas = {}) {
+  const next = cloneDoc(doc);
+  const updatedIds = [];
+  const seen = new Set();
+  for (const nodeId of nodeIds || []) {
+    if (!nodeId || seen.has(nodeId)) continue;
+    const target = findNode(next.root, nodeId);
+    if (!target) return { ok: false, error: 'Node not found.' };
+    seen.add(nodeId);
+    const result = applyNodePropPatch(target, patch);
+    if (!result.ok) return result;
+    for (const [key, value] of Object.entries(result.patch)) {
+      if (typeof value !== 'number') continue;
+      const field = schemas[target.type]?.properties?.find(f => f.id === key);
+      const { min, max, integer } = batchNumberBounds(target, key, field);
+      if (value < min || value > max || (integer && !Number.isInteger(value))) {
+        return { ok: false, error: `Value outside the range for ${target.type}.${key}.` };
+      }
+    }
+    updatedIds.push(nodeId);
+  }
+  if (!updatedIds.length) return { ok: false, error: 'No target nodes specified.' };
+  return { ok: true, document: next, updatedIds };
+}
+
+export function removeMultipleNodes(doc, nodeIds) {
+  const topIds = topLevelSelectedIds(doc?.root, nodeIds);
+  if (!topIds.length) return { ok: false, error: 'Cannot delete the root container.' };
+  const next = cloneDoc(doc);
+  let fallback = next.root.id;
+  for (const id of topIds) {
+    const found = findParent(next.root, id);
+    if (!found || !found.parent) continue;
+    found.parent.children.splice(found.index, 1);
+    const siblings = found.parent.children;
+    fallback = siblings[Math.min(found.index, siblings.length - 1)]?.id || found.parent.id;
+  }
+  return { ok: true, document: next, removedIds: topIds, nextSelectedId: fallback };
+}
+
+export function duplicateMultipleNodes(doc, nodeIds) {
+  const topIds = topLevelSelectedIds(doc?.root, nodeIds);
+  if (!topIds.length) return { ok: false, error: 'Cannot duplicate root container.' };
+  const next = cloneDoc(doc);
+  const used = collectIds(next.root);
+  const reid = (src) => {
+    const slug = src.type.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+    let seq = 1;
+    while (used.has(`${slug}_${seq}`)) seq++;
+    const freshId = `${slug}_${seq}`;
+    used.add(freshId);
+    const copy = { id: freshId, type: src.type, props: structuredClone(src.props || {}) };
+    if (src.children) copy.children = src.children.map(reid);
+    return copy;
+  };
+  const duplicatedIds = [];
+  for (const id of topIds) {
+    const found = findParent(next.root, id);
+    if (!found || !found.parent) return { ok: false, error: 'Node not found.' };
+    if (!canAcceptChild(found.parent, 1)) {
+      return { ok: false, error: `${found.parent.type} cannot accept another child.` };
+    }
+    const clone = reid(found.node);
+    if (countNodes(next.root) + countNodes(clone) > MAX_NODES) {
+      return { ok: false, error: `Maximum ${MAX_NODES} nodes reached.` };
+    }
+    if (nodeDepth(next.root, found.parent.id) + subtreeHeight(clone) > MAX_DEPTH) {
+      return { ok: false, error: `Maximum depth (${MAX_DEPTH}) exceeded.` };
+    }
+    if (found.parent.type === 'AnchorBox') {
+      const pos = clone.props.anchorPosition || 'TopLeft';
+      if (!['Fill', 'TopBar', 'BottomBar', 'LeftDock', 'RightDock'].includes(pos)) {
+        if (!clone.props.anchorPosition) clone.props.anchorPosition = pos;
+        if (clone.props.anchorMargin === undefined) {
+          clone.props.anchorMargin = found.parent.props?.padding ?? 12;
+        }
+        const baseOy = found.node.props?.anchorOffsetY
+          ?? (!found.node.props?.anchorPosition && pos === 'TopLeft' ? found.index * 44 : 0);
+        clone.props.anchorOffsetX = clampNum((clone.props.anchorOffsetX ?? 0) + 24, -1200, 1200);
+        clone.props.anchorOffsetY = clampNum(baseOy + 24, -1200, 1200);
+      }
+    }
+    found.parent.children.splice(found.index + 1, 0, clone);
+    duplicatedIds.push(clone.id);
+  }
+  const check = validateDocument(next);
+  if (!check.ok) return check;
+  return { ok: true, document: next, duplicatedIds };
 }
 
 export function dateTimeOffsetSuffix(value) {
@@ -2272,14 +2549,18 @@ export function generateCpp(doc, extraSchemas = {}) {
         emitted.add('items');
         break;
       }
-      case 'CheckBox':
+      case 'CheckBox': {
+        const state = checkboxState(p);
         lines.push(`auto* ${v} = new CheckBox(${cppStr(p.text ?? 'CheckBox')}, ${parentArg});`);
-        if (p.checkState && p.checkState !== 'Unchecked') lines.push(`${v}->setCheckState(Qt::${p.checkState});`);
-        else if (p.checked && !p.checkState) lines.push(`${v}->setChecked(true);`);
+        if (p.tristate) lines.push(`${v}->setTristate(true);`);
+        if (state === 'PartiallyChecked') lines.push(`${v}->setCheckState(Qt::PartiallyChecked);`);
+        else if (state === 'Checked') lines.push(`${v}->setChecked(true);`);
         emitted.add('text');
         emitted.add('checked');
         emitted.add('checkState');
+        emitted.add('tristate');
         break;
+      }
       case 'RadioButton':
         lines.push(`auto* ${v} = new RadioButton(${cppStr(p.text ?? node.type)}, ${parentArg});`);
         if (p.checked) lines.push(`${v}->setChecked(true);`);
@@ -2317,6 +2598,8 @@ export function generateCpp(doc, extraSchemas = {}) {
         break;
       case 'RatingControl':
         lines.push(`auto* ${v} = new RatingControl(${parentArg});`);
+        if (p.maxRating !== undefined) lines.push(`${v}->setMaxRating(${p.maxRating});`);
+        emitted.add('maxRating');
         lines.push(`${v}->setValue(${p.value ?? 4});`);
         emitted.add('value');
         break;
@@ -3071,14 +3354,17 @@ export function generatePython(doc, extraSchemas = {}) {
         pyEmitted.add('fluentSize');
         pyEmitted.add('icon');
         if (node.type === 'CheckBox') {
-          if (p.checkState && p.checkState !== 'Unchecked') {
+          const state = checkboxState(p);
+          if (p.tristate) lines.push(`${v}.setTristate(True)`);
+          if (state === 'PartiallyChecked') {
             qtCore.add('Qt');
-            lines.push(`${v}.setCheckState(Qt.CheckState.${p.checkState})`);
-          } else if (p.checked && !p.checkState) {
+            lines.push(`${v}.setCheckState(Qt.CheckState.PartiallyChecked)`);
+          } else if (state === 'Checked') {
             lines.push(`${v}.setChecked(True)`);
           }
           pyEmitted.add('checked');
           pyEmitted.add('checkState');
+          pyEmitted.add('tristate');
         } else if (node.type === 'ToggleButton' || node.type === 'RadioButton') {
           if (p.checked) lines.push(`${v}.setChecked(True)`);
           pyEmitted.add('checked');
@@ -3116,6 +3402,13 @@ export function generatePython(doc, extraSchemas = {}) {
         pyEmitted.add('value');
         pyEmitted.add('lowerValue');
         pyEmitted.add('upperValue');
+        break;
+      case 'RatingControl':
+        lines.push(`${v} = RatingControl(${parentArg})`);
+        if (p.maxRating !== undefined) lines.push(`${v}.setMaxRating(${p.maxRating})`);
+        lines.push(`${v}.setValue(${p.value ?? 4})`);
+        pyEmitted.add('maxRating');
+        pyEmitted.add('value');
         break;
       case 'Label': {
         lines.push(`${v} = Label(${pyStr(p.text ?? 'Label')}${parentComma})`);
@@ -3454,7 +3747,21 @@ export function generateDesignerUi(doc) {
       }
       for (const key of ['rowGap', 'columnGap', 'padding']) property(key, options[key], indent);
     }
+    if (node.type === 'RatingControl') {
+      if (p.maxRating !== undefined) property('maxRating', p.maxRating, indent);
+      property('value', p.value ?? 4, indent);
+    }
+    if (node.type === 'CheckBox') {
+      const state = checkboxState(p);
+      if (p.tristate !== undefined || state === 'PartiallyChecked') {
+        property('tristate', Boolean(p.tristate || state === 'PartiallyChecked'), indent);
+      }
+      if (state === 'PartiallyChecked') property('formCheckState', 1, indent);
+      else property('checked', state === 'Checked', indent);
+    }
     for (const [key, value] of Object.entries(p)) {
+      if (node.type === 'CheckBox' && ['checked', 'checkState', 'tristate'].includes(key)) continue;
+      if (node.type === 'RatingControl' && ['maxRating', 'value'].includes(key)) continue;
       if (node.type === 'FlexLayout' && key !== 'minHeight') continue;
       if (['seriesName', 'values', 'items', 'headers', 'modelData'].includes(key)) continue;
       if (key.startsWith('anchor') || ['padding','align','spacing','columns'].includes(key)) continue;

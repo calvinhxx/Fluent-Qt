@@ -1,6 +1,17 @@
 {
   "ui": {
     "toolbar.code": "Code exportieren",
+    "selBar.aiRefine": "Dieses Steuerelement mit KI verfeinern",
+    "selBar.moveUp": "Im übergeordneten Layout nach vorn verschieben",
+    "selBar.moveDown": "Im übergeordneten Layout nach hinten verschieben",
+    "selBar.duplicate": "Auswahl duplizieren",
+    "selBar.delete": "Auswahl löschen",
+    "multiSelect.count": "{count} ausgewählt",
+    "multiSelect.mixed": "Gemischt",
+    "multiSelect.hint": "Änderungen an gemeinsamen Eigenschaften gelten als ein Rückgängig-Schritt.",
+    "multiSelect.noShared": "Keine gemeinsamen Eigenschaften gefunden; Stapel-Duplizieren und -Löschen verfügbar.",
+    "multiSelect.duplicateAll": "Alle duplizieren",
+    "multiSelect.deleteAll": "Alle löschen",
     "toolbar.ai": "KI-Entwurf",
     "toolbar.templates": "Vorlagen",
     "templates.title": "Start- & Branchenvorlagen",

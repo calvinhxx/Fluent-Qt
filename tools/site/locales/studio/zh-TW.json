@@ -1,6 +1,17 @@
 {
   "ui": {
     "toolbar.code": "匯出程式碼",
+    "selBar.aiRefine": "AI 局部精修此控制項",
+    "selBar.moveUp": "在同層版面中上移",
+    "selBar.moveDown": "在同層版面中下移",
+    "selBar.duplicate": "複製目前選取項目",
+    "selBar.delete": "刪除目前選取項目",
+    "multiSelect.count": "已選 {count} 項",
+    "multiSelect.mixed": "混合值",
+    "multiSelect.hint": "修改共有屬性會一次套用至所有選取控制項，單次復原即可還原。",
+    "multiSelect.noShared": "所選控制項沒有可批次編輯的共有屬性，但仍可執行批次複製或刪除。",
+    "multiSelect.duplicateAll": "全部複製",
+    "multiSelect.deleteAll": "全部刪除",
     "toolbar.ai": "AI 建置",
     "toolbar.templates": "範本",
     "templates.title": "起始與產業預設範本",

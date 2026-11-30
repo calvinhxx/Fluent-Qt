@@ -86,6 +86,9 @@ def verify(form, root):
         if kind == "Button" and "fluentStyle" in props:
             style = widget.fluentStyle()
             assert style == getattr(type(style), props["fluentStyle"]), (node["id"], style)
+        if kind == "CheckBox":
+            expected = props.get("checkState", "Checked" if props.get("checked") else "Unchecked")
+            assert widget.checkState().name == expected, node["id"]
         if kind == "Expander":
             assert widget.isExpanded() == props["expanded"], node["id"]
         if kind in ("Slider", "RatingControl", "ProgressRing", "ProgressBar", "InfoBadge"):
@@ -107,7 +110,7 @@ def inspect_forms():
             form.core().formWindowManager().setActiveFormWindow(form)
             QApplication.processEvents()
             verify(form, templates[name])
-            if name in ("zoned-range", "flex-wrap"):
+            if name in ("zoned-range", "flex-wrap", "batch-checks"):
                 (Path(os.environ["STUDIO_SAVED_FORMS"]) / (name + ".ui")).write_text(form.contents(), encoding="utf-8")
             captures = os.environ.get("STUDIO_DESIGNER_CAPTURES")
             if captures:

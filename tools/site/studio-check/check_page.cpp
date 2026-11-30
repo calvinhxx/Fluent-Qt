@@ -5,6 +5,7 @@
 #include <FluentQt/FluentQt.h>
 #include <FluentQt/Foundation.h>
 #include <QApplication>
+#include <QCheckBox>
 #include <QLayout>
 #include <QWidget>
 #include <cstdio>
@@ -64,6 +65,14 @@ int main(int argc, char** argv)
         }
     }
 
+    if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("batch-checks")) {
+        const auto boxes = page->findChildren<QCheckBox*>();
+        if (boxes.size() != 3 || boxes[0]->checkState() != Qt::Checked || boxes[1]->checkState() != Qt::Checked
+            || boxes[2]->checkState() != Qt::PartiallyChecked || !boxes[2]->isTristate()) {
+            std::fprintf(stderr, "Exported checkbox states differ from the document.\n");
+            return 1;
+        }
+    }
     if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("zoned-range")) {
         auto* picker = page->findChild<fluent::date_time::DateTimeRangePicker*>();
         if (!picker || picker->startDateTime().toString(Qt::ISODate) != QStringLiteral("2031-03-14T22:10:00+05:30")
