@@ -49,9 +49,11 @@ def run_chart_workbench_contract(browser: object, base_url: str, artifact_dir: P
 
     def feedback(text: str) -> None:
         page.wait_for_function(
-            """text => [...document.querySelector('#qt-shadow-container').shadowRoot
-                .querySelectorAll('[id$=".fluentToastMessage"][aria-hidden="false"]')]
-                .some(node => (node.value ?? node.textContent).includes(text))""",
+            """text => {
+                const messages = document.querySelector('#qt-shadow-container').shadowRoot
+                    .querySelectorAll('[id$=".fluentToastMessage"][aria-hidden="false"]');
+                return messages.length === 1 && (messages[0].value ?? messages[0].textContent).includes(text);
+            }""",
             arg=text, timeout=10_000,
         )
 
@@ -208,7 +210,6 @@ def run_chart_workbench_contract(browser: object, base_url: str, artifact_dir: P
         click("chartCopyImage")
         feedback("Copy unavailable")
         status("4 original rows")
-        expect(page.locator('[id$=".fluentToastMessage"][aria-hidden="false"]')).to_have_count(1)
         page.screenshot(path=str(artifact_dir / "workbench.png"))
         page.goto(f"{base_url}/app/index.html?route=chart-view&window-mode=maximized&wasm-smoke=interaction-state",
                   wait_until="domcontentloaded")
@@ -224,7 +225,6 @@ def run_chart_workbench_contract(browser: object, base_url: str, artifact_dir: P
             raise RuntimeError("Atomic chart copy did not preserve the CSV header")
         click("chartCopyDataButton")
         feedback("Data copied")
-        expect(page.locator('[id$=".fluentToastMessage"][aria-hidden="false"]')).to_have_count(1)
         page.screenshot(path=str(artifact_dir / "chart-copy-toast.png"))
 
         if errors:
