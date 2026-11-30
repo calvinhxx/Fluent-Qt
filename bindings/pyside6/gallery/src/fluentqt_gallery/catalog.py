@@ -89,7 +89,7 @@ def _load_contract() -> dict[str, object]:
     expected = {
         "route_count": 125,
         "component_count": 99,
-        "sample_count": 291,
+        "sample_count": 292,
     }
     if summary != expected:
         raise RuntimeError(

@@ -196,7 +196,8 @@ configure_file(
     COPYONLY)
 
 file(GLOB FLUENTQT_PYSIDE6_NATIVE_GALLERY_SAMPLE_SOURCES CONFIGURE_DEPENDS
-    "${PROJECT_SOURCE_DIR}/app/view/widgets/samples/*Samples.cpp")
+    "${PROJECT_SOURCE_DIR}/app/view/widgets/samples/*Samples.cpp"
+    "${PROJECT_SOURCE_DIR}/app/view/widgets/samples/*.h")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${FLUENTQT_PYSIDE6_NATIVE_GALLERY_SAMPLE_SOURCES}
     "${PROJECT_SOURCE_DIR}/app/model/GalleryComponentCatalog.cpp"

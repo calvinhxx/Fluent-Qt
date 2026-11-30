@@ -1302,7 +1302,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/charts/TestChartView.cpp"
         }
       ],
-      "sample_count": 4,
+      "sample_count": 5,
       "documentation": {
         "name": {
           "en": "ChartView",

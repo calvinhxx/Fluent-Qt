@@ -1,6 +1,8 @@
 #include "ChartsSamples.h"
+#include "LinkedAnalyticsWorkbenchSample.h"
 #include "SampleBuilders.h"
 #include <FluentQt/FluentQt.h>
+#include <QFile>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 
@@ -541,7 +543,30 @@ layout->addLayout(actions);)"),
                 layout->addWidget(append, 0, Qt::AlignLeft);
                 return panel;
             },
-            true)};
+            true),
+        [] {
+            QFile linkedSource(QStringLiteral(":/app/samples/LinkedAnalyticsWorkbenchSample.h"));
+            linkedSource.open(QIODevice::ReadOnly);
+            auto linked = makeSample(
+                QStringLiteral("chart-view-linked-analysis"), QStringLiteral("Linked telemetry analysis workbench"),
+                QStringLiteral(
+                    "Filter regions and click any grid row or chart point to synchronize latency, throughput, and details."),
+                QString::fromUtf8(linkedSource.readAll()),
+                [](QWidget* parent) { return new LinkedAnalyticsWorkbenchSample(parent); }, true);
+            linked.usageSnippet = QStringLiteral(
+                "// Filter rows and keep ChartModel series and DataGrid selection synchronized.\n"
+                "connect(grid->selectionModel(), &QItemSelectionModel::currentRowChanged, this,\n"
+                "    [this](const QModelIndex& current, const QModelIndex&) {\n"
+                "        const int row = current.isValid() ? current.row() : -1;\n"
+                "        latencyChart->setCurrentPoint(0, row);\n"
+                "        throughputChart->setCurrentPoint(0, row);\n"
+                "    });\n"
+                "connect(latencyChart, &fluent::charts::ChartView::currentPointChanged, this,\n"
+                "    [this](int, int row) { syncSelectedRow(row); });");
+            linked.sourceFiles = {{QStringLiteral("LinkedAnalyticsWorkbenchSample.h"), QStringLiteral("cpp"),
+                linked.codeSnippet, linked.usageSnippet}};
+            return linked;
+        }()};
 }
 } // namespace
 QVector<GallerySample> chartsSamples(const QString& routeId)
