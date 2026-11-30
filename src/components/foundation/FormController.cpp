@@ -2,6 +2,8 @@
 
 #include "components/layout/Field.h"
 
+#include <QScrollArea>
+
 #include <algorithm>
 
 namespace fluent {
@@ -380,11 +382,33 @@ bool FormController::completeSubmit(quint64 token, bool success, const QString& 
 bool FormController::focusFirstError()
 {
     for (const auto& entry : m_entries) {
-        if (entry.status == Status::Invalid && entry.field && entry.field->editor()
-            && entry.field->editor()->isEnabled() && entry.field->editor()->isVisible()) {
-            entry.field->editor()->setFocus(Qt::OtherFocusReason);
-            return true;
+        QPointer<layout::Field> fieldGuard(entry.field);
+        QPointer<QWidget> editorGuard(entry.field ? entry.field->editor() : nullptr);
+        if (entry.status != Status::Invalid || !fieldGuard || !editorGuard || !editorGuard->isEnabled()
+            || !editorGuard->isVisible())
+            continue;
+
+        // A shown editor may be outside several nested viewports. Reveal its field from the inside out.
+        QVector<QPointer<QScrollArea>> scrollAreas;
+        for (QWidget* ancestor = fieldGuard->parentWidget(); ancestor; ancestor = ancestor->parentWidget()) {
+            if (auto* area = qobject_cast<QScrollArea*>(ancestor))
+                scrollAreas.append(area);
         }
+        for (const auto& area : scrollAreas) {
+            if (!area || !fieldGuard)
+                break;
+            if (area->widget() && area->widget()->isAncestorOf(fieldGuard)) {
+                area->ensureWidgetVisible(fieldGuard.data(), 16, 24);
+                if (editorGuard && fieldGuard && fieldGuard->height() > area->viewport()->height())
+                    area->ensureWidgetVisible(editorGuard.data(), 16, 16);
+            }
+        }
+
+        if (!editorGuard || !editorGuard->isEnabled() || !editorGuard->isVisible())
+            continue;
+
+        editorGuard->setFocus(Qt::OtherFocusReason);
+        return true;
     }
     return false;
 }

@@ -8,10 +8,53 @@
 
 #include "components/foundation/FontIcon.h"
 #include "components/textfields/Label.h"
+#include "compatibility/AccessibilityCompat.h"
 #include "design/Typography.h"
 
 namespace fluent::layout {
 namespace {
+
+QWidget* resolveFocusTarget(QWidget* editor)
+{
+    QWidget* current = editor ? editor->focusProxy() : nullptr;
+    QWidget* last = nullptr;
+    for (int depth = 0; current && depth < 4 && current != editor; ++depth) {
+        if (current == last)
+            break;
+        last = current;
+        current = current->focusProxy();
+    }
+    return last && last != editor ? last : nullptr;
+}
+
+void syncManagedAccessibleProperty(QWidget* target,
+    const QString& value,
+    bool& managed,
+    QString& originalValue,
+    QString& managedValue,
+    bool isDescription)
+{
+    if (!target || !managed)
+        return;
+    const QString current = isDescription ? target->accessibleDescription() : target->accessibleName();
+    if (current != managedValue) {
+        // Caller set an explicit accessible property on the widget; stop auto-syncing.
+        managed = false;
+        originalValue.clear();
+        managedValue.clear();
+        return;
+    }
+    if (current == value)
+        return;
+    if (isDescription) {
+        target->setAccessibleDescription(value);
+        fluentNotifyAccessibleDescriptionChanged(target);
+    } else {
+        target->setAccessibleName(value);
+        fluentNotifyAccessibleNameChanged(target);
+    }
+    managedValue = value;
+}
 
 QString colorCss(const QColor& color)
 {
@@ -194,6 +237,7 @@ void Field::setValidationState(ValidationState state)
 
     m_validationState = state;
     applyStatusColor();
+    updateAccessible();
     emit validationStateChanged(m_validationState);
 }
 
@@ -218,6 +262,9 @@ bool Field::setEditor(QWidget* widget, WidgetOwnership ownership)
     m_editorOriginalAccessibleName = widget ? widget->accessibleName() : QString();
     m_editorManagedAccessibleName = m_editorOriginalAccessibleName;
     m_editorAccessibleNameManaged = widget && m_editorOriginalAccessibleName.isEmpty();
+    m_editorOriginalAccessibleDescription = widget ? widget->accessibleDescription() : QString();
+    m_editorManagedAccessibleDescription = m_editorOriginalAccessibleDescription;
+    m_editorAccessibleDescriptionManaged = widget && m_editorOriginalAccessibleDescription.isEmpty();
     const WidgetOwnership previousOwnership = m_editorOwnership;
     m_editorOwnership = widget ? ownership : WidgetOwnership::Borrowed;
 
@@ -233,6 +280,7 @@ bool Field::setEditor(QWidget* widget, WidgetOwnership ownership)
         setFocusProxy(nullptr);
         m_caption->setBuddy(nullptr);
     }
+    syncFocusTarget();
 
     updateAccessible();
     emit editorChanged(m_editor.data());
@@ -249,7 +297,8 @@ QWidget* Field::takeEditor()
 
     QObject::disconnect(m_editorDestroyedConnection);
     m_editorDestroyedConnection = QMetaObject::Connection();
-    restoreEditorAccessibleName(editor);
+    restoreFocusTargetAccessibleMetadata(m_editorFocusTarget.data());
+    restoreEditorAccessibleMetadata(editor);
     m_editor = nullptr;
     m_editorOriginalParent = nullptr;
     const WidgetOwnership previousOwnership = m_editorOwnership;
@@ -303,12 +352,15 @@ void Field::changeEvent(QEvent* event)
 void Field::releaseEditorInternal(bool deleteOwned, bool restoreParent)
 {
     QWidget* editor = m_editor.data();
-    if (!editor)
+    if (!editor) {
+        restoreFocusTargetAccessibleMetadata(m_editorFocusTarget.data());
         return;
+    }
 
     QObject::disconnect(m_editorDestroyedConnection);
     m_editorDestroyedConnection = QMetaObject::Connection();
-    restoreEditorAccessibleName(editor);
+    restoreFocusTargetAccessibleMetadata(m_editorFocusTarget.data());
+    restoreEditorAccessibleMetadata(editor);
     m_editor = nullptr;
     QWidget* originalParent = m_editorOriginalParent.data();
     m_editorOriginalParent = nullptr;
@@ -335,11 +387,23 @@ void Field::releaseEditorInternal(bool deleteOwned, bool restoreParent)
 void Field::handleEditorDestroyed()
 {
     m_editorDestroyedConnection = QMetaObject::Connection();
+    QObject::disconnect(m_focusTargetDestroyedConnection);
+    m_focusTargetDestroyedConnection = QMetaObject::Connection();
     m_editor = nullptr;
     m_editorOriginalParent = nullptr;
     m_editorOriginalAccessibleName.clear();
     m_editorManagedAccessibleName.clear();
     m_editorAccessibleNameManaged = false;
+    m_editorOriginalAccessibleDescription.clear();
+    m_editorManagedAccessibleDescription.clear();
+    m_editorAccessibleDescriptionManaged = false;
+    m_editorFocusTarget = nullptr;
+    m_focusTargetOriginalAccessibleName.clear();
+    m_focusTargetManagedAccessibleName.clear();
+    m_focusTargetAccessibleNameManaged = false;
+    m_focusTargetOriginalAccessibleDescription.clear();
+    m_focusTargetManagedAccessibleDescription.clear();
+    m_focusTargetAccessibleDescriptionManaged = false;
     const WidgetOwnership previousOwnership = m_editorOwnership;
     m_editorOwnership = WidgetOwnership::Borrowed;
     setFocusProxy(nullptr);
@@ -384,39 +448,94 @@ void Field::applyStatusColor()
     m_status->setStyleSheet(colorCss(effectiveStatusColor));
 }
 
+void Field::syncFocusTarget()
+{
+    QWidget* nextTarget = resolveFocusTarget(m_editor.data());
+    if (nextTarget == m_editorFocusTarget.data())
+        return;
+    restoreFocusTargetAccessibleMetadata(m_editorFocusTarget.data());
+    m_editorFocusTarget = nextTarget;
+    if (!nextTarget)
+        return;
+    m_focusTargetOriginalAccessibleName = nextTarget->accessibleName();
+    m_focusTargetManagedAccessibleName = m_focusTargetOriginalAccessibleName;
+    m_focusTargetAccessibleNameManaged = m_focusTargetOriginalAccessibleName.isEmpty();
+    m_focusTargetOriginalAccessibleDescription = nextTarget->accessibleDescription();
+    m_focusTargetManagedAccessibleDescription = m_focusTargetOriginalAccessibleDescription;
+    m_focusTargetAccessibleDescriptionManaged = m_focusTargetOriginalAccessibleDescription.isEmpty();
+    m_focusTargetDestroyedConnection = connect(nextTarget, &QObject::destroyed, this, [this]() {
+        m_focusTargetDestroyedConnection = QMetaObject::Connection();
+        m_editorFocusTarget = nullptr;
+        m_focusTargetOriginalAccessibleName.clear();
+        m_focusTargetManagedAccessibleName.clear();
+        m_focusTargetAccessibleNameManaged = false;
+        m_focusTargetOriginalAccessibleDescription.clear();
+        m_focusTargetManagedAccessibleDescription.clear();
+        m_focusTargetAccessibleDescriptionManaged = false;
+    });
+}
+
 void Field::updateAccessible()
 {
-    setAccessibleName(m_labelText);
+    if (accessibleName() != m_labelText) {
+        setAccessibleName(m_labelText);
+        fluentNotifyAccessibleNameChanged(this);
+    }
     QStringList parts;
     if (!m_helperText.isEmpty())
         parts.append(m_helperText);
     if (!m_validationMessage.isEmpty())
         parts.append(m_validationMessage);
-    setAccessibleDescription(parts.join(QLatin1Char('\n')));
-
-    if (!m_editor || !m_editorAccessibleNameManaged)
-        return;
-
-    if (m_editor->accessibleName() != m_editorManagedAccessibleName) {
-        // Caller set an explicit accessibleName on the editor; stop auto-syncing labelText to it.
-        m_editorAccessibleNameManaged = false;
-        m_editorOriginalAccessibleName.clear();
-        m_editorManagedAccessibleName.clear();
-        return;
+    const QString description = parts.join(QLatin1Char('\n'));
+    if (accessibleDescription() != description) {
+        setAccessibleDescription(description);
+        fluentNotifyAccessibleDescriptionChanged(this);
     }
 
-    m_editor->setAccessibleName(m_labelText);
-    m_editorManagedAccessibleName = m_labelText;
+    syncFocusTarget();
+    syncManagedAccessibleProperty(m_editor.data(), m_labelText, m_editorAccessibleNameManaged,
+        m_editorOriginalAccessibleName, m_editorManagedAccessibleName, false);
+    syncManagedAccessibleProperty(m_editor.data(), description, m_editorAccessibleDescriptionManaged,
+        m_editorOriginalAccessibleDescription, m_editorManagedAccessibleDescription, true);
+    syncManagedAccessibleProperty(m_editorFocusTarget.data(), m_labelText, m_focusTargetAccessibleNameManaged,
+        m_focusTargetOriginalAccessibleName, m_focusTargetManagedAccessibleName, false);
+    syncManagedAccessibleProperty(m_editorFocusTarget.data(), description, m_focusTargetAccessibleDescriptionManaged,
+        m_focusTargetOriginalAccessibleDescription, m_focusTargetManagedAccessibleDescription, true);
 }
 
-void Field::restoreEditorAccessibleName(QWidget* editor)
+void Field::restoreEditorAccessibleMetadata(QWidget* editor)
 {
-    if (editor && m_editorAccessibleNameManaged && editor->accessibleName() == m_editorManagedAccessibleName) {
+    if (editor && m_editorAccessibleNameManaged && editor->accessibleName() == m_editorManagedAccessibleName)
         editor->setAccessibleName(m_editorOriginalAccessibleName);
+    if (editor && m_editorAccessibleDescriptionManaged
+        && editor->accessibleDescription() == m_editorManagedAccessibleDescription) {
+        editor->setAccessibleDescription(m_editorOriginalAccessibleDescription);
     }
     m_editorOriginalAccessibleName.clear();
     m_editorManagedAccessibleName.clear();
     m_editorAccessibleNameManaged = false;
+    m_editorOriginalAccessibleDescription.clear();
+    m_editorManagedAccessibleDescription.clear();
+    m_editorAccessibleDescriptionManaged = false;
+}
+
+void Field::restoreFocusTargetAccessibleMetadata(QWidget* target)
+{
+    QObject::disconnect(m_focusTargetDestroyedConnection);
+    m_focusTargetDestroyedConnection = QMetaObject::Connection();
+    if (target && m_focusTargetAccessibleNameManaged && target->accessibleName() == m_focusTargetManagedAccessibleName)
+        target->setAccessibleName(m_focusTargetOriginalAccessibleName);
+    if (target && m_focusTargetAccessibleDescriptionManaged
+        && target->accessibleDescription() == m_focusTargetManagedAccessibleDescription) {
+        target->setAccessibleDescription(m_focusTargetOriginalAccessibleDescription);
+    }
+    m_editorFocusTarget = nullptr;
+    m_focusTargetOriginalAccessibleName.clear();
+    m_focusTargetManagedAccessibleName.clear();
+    m_focusTargetAccessibleNameManaged = false;
+    m_focusTargetOriginalAccessibleDescription.clear();
+    m_focusTargetManagedAccessibleDescription.clear();
+    m_focusTargetAccessibleDescriptionManaged = false;
 }
 
 QColor Field::statusColor() const

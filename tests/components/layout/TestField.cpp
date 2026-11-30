@@ -13,6 +13,8 @@
 #include "components/layout/Field.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
+#include "components/textfields/TagInput.h"
+#include <QAccessible>
 
 using fluent::WidgetOwnership;
 using fluent::layout::Field;
@@ -522,4 +524,56 @@ TEST_F(FieldTest, Contract_DisabledUpdatesRequiredAndStatusStyles)
     field.setEnabled(false);
     EXPECT_NE(requiredMark->styleSheet(), enabledRequired);
     EXPECT_NE(statusLabel->styleSheet(), enabledStatus);
+}
+
+TEST_F(FieldTest, Contract_AccessibilityForwardsDescriptionToEditorAndCompositeFocusProxy)
+{
+    Field field;
+    field.setLabelText(QStringLiteral("Tags"));
+    field.setHelperText(QStringLiteral("Separate topics with Enter."));
+
+    auto* composite = new QWidget;
+    auto* compositeLayout = new QVBoxLayout(composite);
+    compositeLayout->setContentsMargins(0, 0, 0, 0);
+    auto* subEditor = new LineEdit(composite);
+    compositeLayout->addWidget(subEditor);
+    composite->setFocusProxy(subEditor);
+
+    ASSERT_TRUE(field.setEditor(composite, WidgetOwnership::Borrowed));
+    EXPECT_EQ(composite->accessibleName(), QStringLiteral("Tags"));
+    EXPECT_EQ(subEditor->accessibleName(), QStringLiteral("Tags"));
+    EXPECT_EQ(composite->accessibleDescription(), QStringLiteral("Separate topics with Enter."));
+    EXPECT_EQ(subEditor->accessibleDescription(), QStringLiteral("Separate topics with Enter."));
+
+    field.setValidationState(Field::ValidationState::Error);
+    field.setValidationMessage(QStringLiteral("Select at least one tag."));
+    const QString expected = QStringLiteral("Separate topics with Enter.\nSelect at least one tag.");
+    EXPECT_EQ(composite->accessibleDescription(), expected);
+    EXPECT_EQ(subEditor->accessibleDescription(), expected);
+
+    QAccessibleInterface* subAcc = QAccessible::queryAccessibleInterface(subEditor);
+    ASSERT_NE(subAcc, nullptr);
+    EXPECT_EQ(subAcc->text(QAccessible::Name), QStringLiteral("Tags"));
+    EXPECT_EQ(subAcc->text(QAccessible::Description), expected);
+
+    // Caller override on the sub-editor stays caller-owned while wrapper tracking remains intact.
+    subEditor->setAccessibleDescription(QStringLiteral("Custom sub description"));
+    field.setValidationMessage(QStringLiteral("Updated validation"));
+    EXPECT_EQ(subEditor->accessibleDescription(), QStringLiteral("Custom sub description"));
+    EXPECT_EQ(composite->accessibleDescription(), QStringLiteral("Separate topics with Enter.\nUpdated validation"));
+
+    ASSERT_EQ(field.takeEditor(), composite);
+    EXPECT_TRUE(composite->accessibleName().isEmpty());
+    EXPECT_TRUE(composite->accessibleDescription().isEmpty());
+    EXPECT_TRUE(subEditor->accessibleName().isEmpty());
+    EXPECT_EQ(subEditor->accessibleDescription(), QStringLiteral("Custom sub description"));
+    delete composite;
+
+    // Real TagInput composition retains label and error feedback on its accessible interface.
+    auto* tags = new fluent::textfields::TagInput;
+    ASSERT_TRUE(field.setEditor(tags, WidgetOwnership::Owned));
+    field.setLabelText(QStringLiteral("Labels"));
+    field.setValidationMessage(QStringLiteral("Duplicate key"));
+    EXPECT_EQ(tags->accessibleName(), QStringLiteral("Labels"));
+    EXPECT_EQ(tags->accessibleDescription(), QStringLiteral("Separate topics with Enter.\nDuplicate key"));
 }

@@ -128,3 +128,35 @@ inline void fluentRefreshAccessibleInterfaceAfterConstruction(QObject* object, Q
     Q_UNUSED(expectedRole);
 #endif
 }
+
+/**
+ * @brief Notifies assistive technology that an object's accessible name changed.
+ * zh_CN: 通知无障碍接口对象的名称已变更。
+ */
+inline void fluentNotifyAccessibleNameChanged(QObject* object)
+{
+#if QT_CONFIG(accessibility)
+    if (!object)
+        return;
+    QAccessibleEvent event(object, QAccessible::NameChanged);
+    QAccessible::updateAccessibility(&event);
+#else
+    Q_UNUSED(object);
+#endif
+}
+
+/**
+ * @brief Notifies assistive technology that an object's accessible description changed.
+ * zh_CN: 通知无障碍接口对象的描述信息已变更。
+ */
+inline void fluentNotifyAccessibleDescriptionChanged(QObject* object)
+{
+#if QT_CONFIG(accessibility)
+    if (!object)
+        return;
+    QAccessibleEvent event(object, QAccessible::DescriptionChanged);
+    QAccessible::updateAccessibility(&event);
+#else
+    Q_UNUSED(object);
+#endif
+}

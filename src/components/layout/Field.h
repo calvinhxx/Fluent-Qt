@@ -112,7 +112,9 @@ private:
     void updateHelperAndStatus();
     void applyStatusColor();
     void updateAccessible();
-    void restoreEditorAccessibleName(QWidget* editor);
+    void restoreEditorAccessibleMetadata(QWidget* editor);
+    void restoreFocusTargetAccessibleMetadata(QWidget* target);
+    void syncFocusTarget();
     QColor statusColor() const;
     QString statusGlyph() const;
 
@@ -140,6 +142,18 @@ private:
     QString m_editorOriginalAccessibleName;
     QString m_editorManagedAccessibleName;
     bool m_editorAccessibleNameManaged = false;
+    QString m_editorOriginalAccessibleDescription;
+    QString m_editorManagedAccessibleDescription;
+    bool m_editorAccessibleDescriptionManaged = false;
+
+    QPointer<QWidget> m_editorFocusTarget;
+    QMetaObject::Connection m_focusTargetDestroyedConnection;
+    QString m_focusTargetOriginalAccessibleName;
+    QString m_focusTargetManagedAccessibleName;
+    bool m_focusTargetAccessibleNameManaged = false;
+    QString m_focusTargetOriginalAccessibleDescription;
+    QString m_focusTargetManagedAccessibleDescription;
+    bool m_focusTargetAccessibleDescriptionManaged = false;
 };
 
 } // namespace fluent::layout
