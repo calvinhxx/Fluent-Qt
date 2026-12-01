@@ -6,20 +6,26 @@
 #include <QtMath>
 
 #include "components/foundation/private/DpiPaintMetrics_p.h"
+#include "components/foundation/private/PaintedSurface_p.h"
 #include "components/windowing/WindowBackdrop.h"
 
 namespace fluent::layout {
 
 namespace {
 
-bool hasPublishedSurfaceAncestor(const QWidget* widget)
+bool preservesParentSurface(const QWidget* widget)
 {
-    for (const QWidget* ancestor = widget ? widget->parentWidget() : nullptr; ancestor && !ancestor->isWindow();
-        ancestor = ancestor->parentWidget()) {
-        const QVariant surface = ancestor->property("fluentSurfaceColor");
-        if (surface.isValid() && surface.canConvert<QColor>() && surface.value<QColor>().isValid()) {
+    for (const QWidget* current = widget; current; current = current->parentWidget()) {
+        if (current->property("fluentPreserveParentSurface").toBool())
             return true;
+        if (current != widget && !current->property("fluentSkipSurfacePaint").toBool()) {
+            const QColor fill = current->property("fluentSurfaceColor").value<QColor>();
+            const QColor isolated = current->property(painting::kIsolatedSurfaceFill).value<QColor>();
+            if ((fill.isValid() && fill.alpha() > 0) || (isolated.isValid() && isolated.alpha() > 0))
+                return true;
         }
+        if (current->isWindow())
+            break;
     }
     return false;
 }
@@ -28,7 +34,7 @@ bool requiresBackdropReplacement(const QWidget* widget)
 {
     const QWidget* topLevel = widget ? widget->window() : nullptr;
     return topLevel && topLevel->testAttribute(Qt::WA_TranslucentBackground)
-        && windowing::windowBackdropRequiresTransparentClear(topLevel) && !hasPublishedSurfaceAncestor(widget);
+        && windowing::windowBackdropRequiresTransparentClear(topLevel) && !preservesParentSurface(widget);
 }
 
 } // namespace
@@ -140,7 +146,7 @@ void Divider::paintEvent(QPaintEvent* event)
     }
 
     // Translucent hairlines directly over a composited OS backdrop can accumulate alpha in Qt's shared
-    // backing store, so clear and replace unless nested inside an opaque parent container (fluentSurfaceColor).
+    // backing store, so clear and replace unless this divider or an ancestor preserves a painted surface.
     if (requiresBackdropReplacement(this)) {
         painter.setCompositionMode(QPainter::CompositionMode_Source);
         painter.fillRect(rect(), Qt::transparent);
