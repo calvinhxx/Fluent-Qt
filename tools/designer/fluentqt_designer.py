@@ -28,11 +28,25 @@ def __getattr__(name):
     if name == "FluentCheckBox":
         from PySide6.QtCore import Property, Qt
 
-        def set_form_check_state(self, state):
-            if 0 <= state <= 2:
-                self.setCheckState(Qt.CheckState(state))
+        states = (Qt.CheckState.Unchecked, Qt.CheckState.PartiallyChecked, Qt.CheckState.Checked)
 
-        attributes["formCheckState"] = Property(int, lambda self: self.checkState().value, set_form_check_state)
+        def set_form_check_state(self, state):
+            if 0 <= state < len(states):
+                self.setCheckState(states[state])
+
+        attributes["formCheckState"] = Property(int, lambda self: states.index(self.checkState()), set_form_check_state)
+    if name == "FluentDiffView":
+        from PySide6.QtCore import Property
+
+        def text_parts(getter, setter):
+            return Property("QStringList", lambda self: getter(self).split("\r"),
+                            lambda self, parts: setter(self, "\r".join(parts)))
+
+        attributes["formOriginalTextParts"] = text_parts(base.originalText, base.setOriginalText)
+        attributes["formModifiedTextParts"] = text_parts(base.modifiedText, base.setModifiedText)
+        attributes["formUnified"] = Property(
+            bool, lambda self: self.isUnified(),
+            lambda self, value: self.setViewMode(base.ViewMode.Unified if value else base.ViewMode.SideBySide))
     if name == "FluentDateTimeRangePicker":
         from PySide6.QtCore import Property, QDateTime, Qt
 

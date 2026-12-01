@@ -18,7 +18,7 @@ from fluentqt import initialize_resources
 from fluentqt.collections import DataGrid
 from fluentqt.layout import Accordion
 from fluentqt.date_time import DatePicker, DateTimeRangePicker, TimePicker
-from fluentqt.textfields import Label
+from fluentqt.textfields import DiffView, Label
 from fluentqt.foundation import accent_color, set_accent_color
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -53,6 +53,13 @@ def verify_checkboxes(widget):
         Qt.CheckState.Checked, Qt.CheckState.Checked, Qt.CheckState.PartiallyChecked,
     ]
     assert boxes[-1].isTristate()
+
+
+def verify_diff_text(widget):
+    view = widget.findChild(DiffView)
+    assert view.isUnified()
+    assert view.originalText() == "\ralpha\r\nbeta\rgamma\n"
+    assert view.modifiedText() == "alpha\r\n雪<&>\r\rgamma\r"
 
 
 def flex_geometry(widget, width):
@@ -104,6 +111,9 @@ for name in names:
             verify_checkboxes(widget)
     if name == "flex-wrap":
         verify_flex_export(form, page)
+    if name == "diff-line-endings":
+        for widget in (form, page):
+            verify_diff_text(widget)
     if name == "zoned-range":
         for widget in (form, page):
             verify_zoned_range(widget)
@@ -131,6 +141,9 @@ with tempfile.TemporaryDirectory(prefix="studio-designer-") as settings:
         if "zoned-range" in names:
             verify_zoned_range(load_form(saved / "zoned-range.ui"))
             print("Designer round-trip verified zoned-range", flush=True)
+        if "diff-line-endings" in names:
+            verify_diff_text(load_form(saved / "diff-line-endings.ui"))
+            print("Designer round-trip verified diff-line-endings", flush=True)
         if "flex-wrap" in names:
             reference = runpy.run_path(str(directory / "flex-wrap.py"))["create_studio_page"]()
             verify_flex_export(load_form(saved / "flex-wrap.ui"), reference)

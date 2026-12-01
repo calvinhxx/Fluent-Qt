@@ -82,6 +82,15 @@ int main(int argc, char** argv)
         }
     }
 
+    if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("diff-line-endings")) {
+        const auto* view = page->findChild<fluent::textfields::DiffView*>();
+        if (!view || !view->isUnified() || view->originalText() != QStringLiteral("\ralpha\r\nbeta\rgamma\n")
+            || view->modifiedText() != QStringLiteral("alpha\r\n\u96ea<&>\r\rgamma\r")) {
+            std::fprintf(stderr, "Exported DiffView source text changed during the round trip.\n");
+            return 1;
+        }
+    }
+
     if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("flex-wrap")) {
         auto* flex = qobject_cast<fluent::layout::FlexLayout*>(page->layout());
         if (!flex || flex->count() != 2 || flex->columnGap() != 17 || flex->rowGap() != 13)
