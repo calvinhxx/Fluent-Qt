@@ -6,23 +6,25 @@
 
 namespace fluent::detail {
 
-// Shared check indicator painter for model-backed multi-selection views without per-row widgets.
+// Shared check indicator painter for model-backed views without per-row widgets.
 inline void paintSelectionCheckIndicator(QPainter& painter,
     const QRect& rect,
     const FluentElement::Colors& colors,
     qreal radius,
-    bool selected,
+    Qt::CheckState checkState,
     bool hovered,
-    bool enabled)
+    bool enabled,
+    const QColor& idleStroke)
 {
+    const bool active = checkState != Qt::Unchecked;
     const QColor fill = !enabled ? colors.controlDisabled
-        : selected
+        : active
         ? (hovered ? colors.accentSecondary : colors.accentDefault)
         : (hovered ? colors.controlSecondary : colors.controlDefault);
     const QColor stroke = !enabled ? colors.strokeDivider
-        : selected
+        : active
         ? QColor(Qt::transparent)
-        : (hovered ? colors.strokeStrong : colors.strokeDefault);
+        : (hovered ? colors.strokeStrong : idleStroke);
     painter.setPen(Qt::NoPen);
     painter.setBrush(fill);
     painter.drawRoundedRect(rect, radius, radius);
@@ -31,11 +33,24 @@ inline void paintSelectionCheckIndicator(QPainter& painter,
         painter.setBrush(Qt::NoBrush);
         painter.drawRoundedRect(QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
     }
-    if (selected) {
+    if (active) {
         painter.setPen(enabled ? colors.textOnAccent : colors.textDisabled);
-        Typography::Icons::paintGlyph(painter, QRectF(rect), Typography::Icons::CheckMark,
-            Typography::IconSize::Compact, Qt::AlignCenter);
+        const QString glyph =
+            checkState == Qt::PartiallyChecked ? Typography::Icons::Hyphen : Typography::Icons::CheckMark;
+        Typography::Icons::paintGlyph(painter, QRectF(rect), glyph, Typography::IconSize::Compact, Qt::AlignCenter);
     }
+}
+
+inline void paintSelectionCheckIndicator(QPainter& painter,
+    const QRect& rect,
+    const FluentElement::Colors& colors,
+    qreal radius,
+    bool selected,
+    bool hovered,
+    bool enabled)
+{
+    paintSelectionCheckIndicator(painter, rect, colors, radius, selected ? Qt::Checked : Qt::Unchecked, hovered,
+        enabled, colors.strokeDefault);
 }
 
 } // namespace fluent::detail

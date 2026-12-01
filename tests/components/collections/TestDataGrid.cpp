@@ -10,6 +10,7 @@
 #include <QImage>
 #include <QItemSelectionModel>
 #include <QLineEdit>
+#include <QLinearGradient>
 #include <QPainter>
 #include <QPalette>
 #include <QPointer>
@@ -329,12 +330,14 @@ QLineEdit* beginKeyboardEdit(DataGrid* view, const QModelIndex& index)
     return view->viewport()->findChild<QLineEdit*>();
 }
 
-void renderViewport(DataGrid* view)
+QImage renderViewport(QTableView* view)
 {
     QImage image(view->viewport()->size(), QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
     QPainter painter(&image);
     view->viewport()->render(&painter);
+    painter.end();
+    return image;
 }
 
 int visibleCellCount(const DataGrid& view)
@@ -752,8 +755,10 @@ TEST_F(DataGridTest, Contract_ReadOnlyDefaultsAndThemePaletteUseTokens)
     EXPECT_FALSE(view.verticalHeader()->isVisible());
 
     const QColor lightBase = view.themeColorsRef().bgLayer;
+    const QColor lightAlternateBase = view.palette().color(QPalette::AlternateBase);
     EXPECT_EQ(view.palette().color(QPalette::Base), lightBase);
-    EXPECT_EQ(view.palette().color(QPalette::AlternateBase), view.themeColorsRef().bgLayer);
+    EXPECT_EQ(lightAlternateBase.alpha(), 255);
+    EXPECT_NE(lightAlternateBase, lightBase);
     EXPECT_EQ(view.palette().color(QPalette::Highlight), view.themeColorsRef().subtleSecondary);
     EXPECT_EQ(view.palette().color(QPalette::HighlightedText), view.themeColorsRef().textPrimary);
     EXPECT_EQ(view.palette().color(QPalette::Disabled, QPalette::Text), view.themeColorsRef().textDisabled);
@@ -769,7 +774,9 @@ TEST_F(DataGridTest, Contract_ReadOnlyDefaultsAndThemePaletteUseTokens)
 
     EXPECT_EQ(view.effectiveTheme(), fluent::FluentElement::Dark);
     EXPECT_EQ(view.palette().color(QPalette::Base), view.themeColorsRef().bgLayer);
-    EXPECT_EQ(view.palette().color(QPalette::AlternateBase), view.themeColorsRef().bgLayer);
+    EXPECT_EQ(view.palette().color(QPalette::AlternateBase).alpha(), 255);
+    EXPECT_NE(view.palette().color(QPalette::AlternateBase), view.themeColorsRef().bgLayer);
+    EXPECT_NE(view.palette().color(QPalette::AlternateBase), lightAlternateBase);
     EXPECT_EQ(view.palette().color(QPalette::Highlight), view.themeColorsRef().subtleSecondary);
     EXPECT_EQ(view.palette().color(QPalette::Disabled, QPalette::Text), view.themeColorsRef().textDisabled);
     EXPECT_NE(view.palette().color(QPalette::Base), lightBase);
@@ -2037,7 +2044,7 @@ TEST_F(DataGridTest, Contract_NumberEditorsCommitCurrentTextAndRetainNumericType
                 processEvents();
                 auto* editor = view.findChild<fluent::textfields::NumberBox*>();
                 ASSERT_NE(editor, nullptr);
-                EXPECT_FALSE(editor->isFrameVisible());
+                EXPECT_TRUE(editor->isFrameVisible());
                 EXPECT_DOUBLE_EQ(editor->value(), initial.toDouble());
                 editor->selectAll();
                 QTest::keyClicks(editor, "42");
@@ -2199,8 +2206,8 @@ TEST_F(DataGridTest, Contract_InsetEditorsReuseFluentInputAcrossThemes)
         auto* owner = column == 0 ? pinned : &view;
         auto* editor = owner->viewport()->findChild<fluent::textfields::LineEdit*>();
         ASSERT_NE(editor, nullptr);
-        EXPECT_FALSE(editor->isClearButtonEnabled());
-        EXPECT_FALSE(editor->isFrameVisible());
+        EXPECT_TRUE(editor->isClearButtonEnabled());
+        EXPECT_TRUE(editor->isFrameVisible());
         EXPECT_FALSE(editor->accessibleName().isEmpty());
         const auto cell = owner->visualRect(index);
         EXPECT_EQ(editor->geometry(), cell.adjusted(4, 2, -4, -2));
@@ -2903,4 +2910,389 @@ TEST_F(DataGridTest, Contract_PasteUsesDisplayedRowOrderAndCountsOnlyMissingRows
     EXPECT_EQ(model.index(2, 0).data().toString(), QStringLiteral("second"));
     EXPECT_EQ(model.index(4, 0).data().toString(), QStringLiteral("extra"));
     EXPECT_FALSE(model.index(1, 0).data().isValid());
+}
+
+TEST_F(DataGridTest, Contract_AlternatingRowColorsPaintAcrossMainAndPinnedColumns)
+{
+    QStandardItemModel model(4, 3);
+    for (int row = 0; row < 4; ++row) {
+        for (int col = 0; col < 3; ++col) {
+            model.setData(model.index(row, col), QStringLiteral("R%1C%2").arg(row).arg(col));
+        }
+    }
+    const QColor explicitBg(0xD8, 0xEC, 0xFA);
+    model.setData(model.index(3, 1), explicitBg, Qt::BackgroundRole);
+    QLinearGradient gradient(0, 0, 1, 0);
+    gradient.setCoordinateMode(QGradient::ObjectBoundingMode);
+    gradient.setColorAt(0, Qt::red);
+    gradient.setColorAt(1, Qt::blue);
+    model.setData(model.index(2, 0), QBrush(gradient), Qt::BackgroundRole);
+    model.setData(model.index(3, 2), QBrush(gradient), Qt::BackgroundRole);
+
+    DataGrid view;
+    EXPECT_FALSE(view.alternatingRowColors());
+    view.setModel(&model);
+    view.setColumnWidth(0, 140);
+    view.setColumnWidth(1, 140);
+    view.setColumnWidth(2, 140);
+    view.setColumnPinned(0, true);
+    view.setAlternatingRowColors(true);
+    showOffscreen(&view, QSize(460, 220));
+
+    auto* pinned = view.findChild<QTableView*>("fluentDataGridPinnedColumns");
+    ASSERT_NE(pinned, nullptr);
+    EXPECT_TRUE(pinned->alternatingRowColors());
+
+    view.clearSelection();
+    view.setCurrentIndex(QModelIndex());
+    processEvents();
+
+    for (const auto theme : {fluent::FluentElement::Dark, fluent::FluentElement::Light}) {
+        SCOPED_TRACE(::testing::Message() << "theme=" << theme);
+        fluent::FluentElement::setTheme(theme);
+        processEvents();
+
+        const QColor evenBg = view.themeColorsRef().bgLayer;
+        const QColor altBg = view.palette().color(QPalette::AlternateBase);
+        ASSERT_NE(altBg, evenBg);
+
+        const QImage mainImg = renderViewport(&view);
+
+        const QImage pinnedImg = renderViewport(pinned);
+
+        const QRect row0Main = view.visualRect(model.index(0, 1));
+        const QRect row1Main = view.visualRect(model.index(1, 1));
+        const QRect row3Main = view.visualRect(model.index(3, 1));
+        const QRect row0Pin = pinned->visualRect(model.index(0, 0));
+        const QRect row1Pin = pinned->visualRect(model.index(1, 0));
+
+        const auto expectGradient = [](const QImage& image, const QRect& cell) {
+            const QColor left = image.pixelColor(cell.left() + 8, cell.top() + 4);
+            const QColor right = image.pixelColor(cell.right() - 8, cell.top() + 4);
+            EXPECT_GT(left.red(), left.blue());
+            EXPECT_GT(right.blue(), right.red());
+        };
+        expectGradient(mainImg, view.visualRect(model.index(3, 2)));
+        expectGradient(pinnedImg, pinned->visualRect(model.index(2, 0)));
+
+        EXPECT_EQ(mainImg.pixelColor(row0Main.right() - 10, row0Main.center().y()), evenBg);
+        EXPECT_EQ(mainImg.pixelColor(row1Main.right() - 10, row1Main.center().y()), altBg);
+        EXPECT_EQ(mainImg.pixelColor(row3Main.right() - 10, row3Main.center().y()), explicitBg);
+        EXPECT_EQ(pinnedImg.pixelColor(row0Pin.right() - 10, row0Pin.center().y()), evenBg);
+        EXPECT_EQ(pinnedImg.pixelColor(row1Pin.right() - 10, row1Pin.center().y()), altBg);
+    }
+}
+
+TEST_F(DataGridTest, Contract_CheckableCellsRenderFluentIndicatorAndToggleOnClickAndSpace)
+{
+    fluent::FluentElement::setTheme(fluent::FluentElement::Light);
+    QStandardItemModel model(3, 2);
+
+    auto* pinItem = new QStandardItem(QStringLiteral("Pin"));
+    pinItem->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable | Qt::ItemIsUserCheckable);
+    pinItem->setCheckState(Qt::Unchecked);
+    model.setItem(0, 0, pinItem);
+
+    auto* checkedItem = new QStandardItem(QStringLiteral("Checked"));
+    checkedItem->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable | Qt::ItemIsUserCheckable);
+    checkedItem->setCheckState(Qt::Checked);
+    model.setItem(1, 1, checkedItem);
+
+    auto* partialItem = new QStandardItem(QStringLiteral("Mixed"));
+    partialItem->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
+    partialItem->setCheckState(Qt::PartiallyChecked);
+    model.setItem(2, 1, partialItem);
+
+    DataGrid view;
+    view.setModel(&model);
+    view.setColumnWidth(0, 160);
+    view.setColumnWidth(1, 200);
+    view.setColumnPinned(0, true);
+    showOffscreen(&view, QSize(420, 200));
+
+    auto* pinned = view.findChild<QTableView*>("fluentDataGridPinnedColumns");
+    ASSERT_NE(pinned, nullptr);
+    view.clearSelection();
+    view.setCurrentIndex(QModelIndex());
+    processEvents();
+
+    const QImage mainImg = renderViewport(&view);
+
+    const QImage pinnedImg = renderViewport(pinned);
+
+    const QColor accent = view.themeColorsRef().accentDefault;
+    const QColor bgLayer = view.themeColorsRef().bgLayer;
+    auto countPixels = [](const QImage& img, const QRect& zone, const QColor& target, bool equalTarget) {
+        int count = 0;
+        for (int y = zone.top(); y <= zone.bottom(); ++y) {
+            for (int x = zone.left(); x <= zone.right(); ++x) {
+                const bool match = (img.pixelColor(x, y) == target);
+                if (match == equalTarget)
+                    ++count;
+            }
+        }
+        return count;
+    };
+
+    const QRect cell00 = pinned->visualRect(model.index(0, 0));
+    const QRect cell11 = view.visualRect(model.index(1, 1));
+    const QRect cell21 = view.visualRect(model.index(2, 1));
+
+    const QRect boxZone00(cell00.left() + 6, cell00.top() + 4, 28, cell00.height() - 8);
+    const QRect boxZone11(cell11.left() + 6, cell11.top() + 4, 28, cell11.height() - 8);
+    const QRect boxZone21(cell21.left() + 6, cell21.top() + 4, 28, cell21.height() - 8);
+
+    EXPECT_GT(countPixels(mainImg, boxZone11, accent, true), 120);
+    EXPECT_GT(countPixels(mainImg, boxZone21, accent, true), 120);
+    EXPECT_EQ(countPixels(pinnedImg, boxZone00, accent, true), 0);
+    EXPECT_GT(countPixels(pinnedImg, boxZone00, bgLayer, false), 30);
+
+    int firstTextX = cell11.right();
+    for (int x = cell11.left() + 33; x <= cell11.right(); ++x) {
+        bool hasInk = false;
+        for (int y = cell11.top() + 8; y <= cell11.bottom() - 8; ++y) {
+            if (mainImg.pixelColor(x, y) != bgLayer) {
+                hasInk = true;
+                break;
+            }
+        }
+        if (hasInk) {
+            firstTextX = x;
+            break;
+        }
+    }
+    EXPECT_LT(firstTextX, cell11.left() + 44)
+        << "Single Fluent checkbox must not leave a duplicate native check indicator beside the text";
+
+    QTest::mouseClick(view.viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(cell11.left() + 19, cell11.center().y()));
+    processEvents();
+    EXPECT_EQ(model.index(1, 1).data(Qt::CheckStateRole).toInt(), Qt::Unchecked);
+
+    view.setCurrentIndex(model.index(1, 1));
+    view.setFocus(Qt::OtherFocusReason);
+    processEvents();
+    QTest::keyClick(&view, Qt::Key_Space);
+    processEvents();
+    EXPECT_EQ(model.index(1, 1).data(Qt::CheckStateRole).toInt(), Qt::Checked);
+
+    const QPoint pinnedCheckPoint(cell00.left() + 19, cell00.center().y());
+    QTest::mouseClick(pinned->viewport(), Qt::LeftButton, Qt::NoModifier, pinnedCheckPoint);
+    processEvents();
+    EXPECT_EQ(model.index(0, 0).data(Qt::CheckStateRole).toInt(), Qt::Checked);
+
+    QTest::mouseDClick(pinned->viewport(), Qt::LeftButton, Qt::NoModifier, pinnedCheckPoint);
+    processEvents();
+    EXPECT_EQ(pinned->viewport()->findChild<fluent::textfields::LineEdit*>(), nullptr);
+    EXPECT_EQ(view.viewport()->findChild<fluent::textfields::LineEdit*>(), nullptr);
+}
+
+TEST_F(DataGridTest, Contract_FramedInlineEditorDrawsDistinctFocusFrame)
+{
+    QStandardItemModel model(2, 2);
+    model.setData(model.index(0, 1), QStringLiteral("Editable"));
+
+    DataGrid view;
+    view.setModel(&model);
+    view.setColumnWidth(0, 140);
+    view.setColumnWidth(1, 180);
+    showOffscreen(&view, QSize(360, 160));
+    view.activateWindow();
+
+    const auto index = model.index(0, 1);
+    view.setCurrentIndex(index);
+    view.edit(index);
+    processEvents();
+
+    auto* editor = view.viewport()->findChild<fluent::textfields::LineEdit*>();
+    ASSERT_NE(editor, nullptr);
+    editor->setFocus(Qt::OtherFocusReason);
+    processEvents();
+
+    EXPECT_TRUE(editor->isFrameVisible());
+    EXPECT_TRUE(editor->isClearButtonEnabled());
+    EXPECT_EQ(editor->selectedText(), QStringLiteral("Editable"));
+
+    for (const auto theme : {fluent::FluentElement::Dark, fluent::FluentElement::Light}) {
+        SCOPED_TRACE(::testing::Message() << "theme=" << theme);
+        fluent::FluentElement::setTheme(theme);
+        processEvents();
+
+        QImage rendered(view.viewport()->size(), QImage::Format_ARGB32_Premultiplied);
+        rendered.fill(Qt::transparent);
+        QPainter painter(&rendered);
+        view.viewport()->render(&painter, QPoint(), QRegion(), QWidget::DrawWindowBackground | QWidget::DrawChildren);
+        painter.end();
+
+        const QRect g = editor->geometry();
+        const QColor bgLayer = view.themeColorsRef().bgLayer;
+        const QColor accent = view.themeColorsRef().accentDefault;
+        int distinctBottomPixels = 0;
+        int accentPixels = 0;
+        for (int y = g.bottom() - 3; y <= g.bottom(); ++y) {
+            for (int x = g.left() + 12; x <= g.right() - 12; ++x) {
+                const QColor c = rendered.pixelColor(x, y);
+                if (c != bgLayer)
+                    ++distinctBottomPixels;
+                if (c == accent)
+                    ++accentPixels;
+            }
+        }
+        EXPECT_GT(distinctBottomPixels, 20);
+        if (editor->hasFocus())
+            EXPECT_GT(accentPixels, 20);
+    }
+
+    EXPECT_EQ(editor->selectedText(), QStringLiteral("Editable"));
+    editor->end(false);
+    QTest::keyClicks(editor, "X");
+    model.setData(index, QColor(Qt::red), Qt::ForegroundRole);
+    EXPECT_EQ(editor->text(), QStringLiteral("EditableX"));
+    EXPECT_FALSE(editor->hasSelectedText());
+    editor->setSelection(0, 2);
+    model.setData(index, QStringLiteral("Validation hint"), Qt::ToolTipRole);
+    EXPECT_EQ(editor->selectedText(), QStringLiteral("Ed"));
+    editor->end(false);
+    QTest::keyClicks(editor, "Y");
+    QTest::keyClick(editor, Qt::Key_Return);
+    processEvents();
+    EXPECT_EQ(index.data().toString(), QStringLiteral("EditableXY"));
+
+    view.edit(index);
+    processEvents();
+    editor = view.viewport()->findChild<fluent::textfields::LineEdit*>();
+    ASSERT_NE(editor, nullptr);
+    model.setData(index, QStringLiteral("External edit"), Qt::EditRole);
+    EXPECT_EQ(editor->text(), QStringLiteral("External edit"));
+}
+
+TEST_F(DataGridTest, Contract_GridLinesVisibilityPaintsHairlinesAcrossMainAndPinnedColumns)
+{
+    QStandardItemModel model(3, 3);
+    for (int row = 0; row < 3; ++row) {
+        for (int col = 0; col < 3; ++col) {
+            model.setData(model.index(row, col), QStringLiteral("R%1C%2").arg(row).arg(col));
+        }
+    }
+
+    DataGrid view;
+    EXPECT_EQ(view.gridLinesVisibility(), DataGrid::GridLinesVisibility::None);
+    QSignalSpy spy(&view, &DataGrid::gridLinesVisibilityChanged);
+    view.setGridLinesVisibility(DataGrid::GridLinesVisibility::None);
+    EXPECT_EQ(spy.count(), 0);
+    view.setGridLinesVisibility(DataGrid::GridLinesVisibility::Horizontal);
+    view.setGridLinesVisibility(DataGrid::GridLinesVisibility::Horizontal);
+    EXPECT_EQ(spy.count(), 1);
+    view.setGridLinesVisibility(DataGrid::GridLinesVisibility::Vertical);
+    EXPECT_EQ(spy.count(), 2);
+    view.setGridLinesVisibility(DataGrid::GridLinesVisibility::Both);
+    EXPECT_EQ(spy.count(), 3);
+
+    view.setModel(&model);
+    view.setItemDelegateForColumn(1, new QStyledItemDelegate(&view));
+    view.setColumnWidth(0, 120);
+    view.setColumnWidth(1, 140);
+    view.setColumnWidth(2, 140);
+    view.setColumnPinned(0, true);
+    showOffscreen(&view, QSize(440, 200));
+
+    auto* pinned = view.findChild<QTableView*>("fluentDataGridPinnedColumns");
+    ASSERT_NE(pinned, nullptr);
+    view.clearSelection();
+    view.setCurrentIndex(QModelIndex());
+    processEvents();
+
+    const QRect row0Main = view.visualRect(model.index(0, 1));
+    const QRect row0Col2 = view.visualRect(model.index(0, 2));
+    const QRect row0Pin = pinned->visualRect(model.index(0, 0));
+
+    for (const auto theme : {fluent::FluentElement::Dark, fluent::FluentElement::Light}) {
+        SCOPED_TRACE(::testing::Message() << "theme=" << theme);
+        fluent::FluentElement::setTheme(theme);
+        processEvents();
+        const QColor bgLayer = view.themeColorsRef().bgLayer;
+
+        for (const auto mode : {
+                 DataGrid::GridLinesVisibility::None,
+                 DataGrid::GridLinesVisibility::Horizontal,
+                 DataGrid::GridLinesVisibility::Vertical,
+                 DataGrid::GridLinesVisibility::Both,
+             }) {
+            SCOPED_TRACE(::testing::Message() << "mode=" << int(mode));
+            view.setGridLinesVisibility(mode);
+            processEvents();
+
+            const QImage mainImg = renderViewport(&view);
+
+            const QImage pinnedImg = renderViewport(pinned);
+
+            const bool expectH = mode == DataGrid::GridLinesVisibility::Horizontal
+                || mode == DataGrid::GridLinesVisibility::Both;
+            const bool expectV = mode == DataGrid::GridLinesVisibility::Vertical
+                || mode == DataGrid::GridLinesVisibility::Both;
+
+            const QColor mainBottom = mainImg.pixelColor(row0Main.center().x(), row0Main.bottom());
+            const QColor pinnedBottom = pinnedImg.pixelColor(row0Pin.center().x(), row0Pin.bottom());
+            const QColor mainRightSeam = mainImg.pixelColor(row0Main.right(), row0Main.center().y());
+            const QColor outerRightEdge = mainImg.pixelColor(row0Col2.right(), row0Col2.center().y());
+
+            EXPECT_EQ(mainBottom != bgLayer, expectH);
+            EXPECT_EQ(pinnedBottom != bgLayer, expectH);
+            EXPECT_EQ(mainRightSeam != bgLayer, expectV);
+            EXPECT_EQ(outerRightEdge, bgLayer);
+        }
+    }
+    view.setColumnPinned(0, false);
+    view.setBorderVisible(false);
+    view.setSpan(0, 1, 2, 2);
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        view.setLayoutDirection(direction);
+        for (bool hidden : {false, true}) {
+            view.setRowHidden(model.rowCount() - 1, hidden);
+            processEvents();
+            const QImage cells = renderViewport(&view);
+            const QColor base = view.palette().color(QPalette::Base);
+            const auto span = view.visualRect(model.index(0, 1));
+            const int trailing = direction == Qt::RightToLeft ? span.left() : span.right();
+            EXPECT_EQ(cells.pixelColor(trailing, span.center().y()), base);
+            EXPECT_EQ(cells.pixelColor(span.center().x(), view.rowHeight(0) - 1), base);
+            const auto last = view.visualRect(model.index(model.rowCount() - (hidden ? 2 : 1), 0));
+            EXPECT_EQ(cells.pixelColor(last.center().x(), last.bottom()), base);
+        }
+    }
+}
+
+TEST_F(DataGridTest, Contract_CompactRowDensityKeepsEditorsAndCheckboxesBounded)
+{
+    fluent::FluentElement::setTheme(fluent::FluentElement::Light);
+    QStandardItemModel model(3, 2);
+    auto* item = new QStandardItem(QStringLiteral("Compact task"));
+    item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsEditable | Qt::ItemIsUserCheckable);
+    item->setCheckState(Qt::Unchecked);
+    model.setItem(0, 0, item);
+    model.setData(model.index(0, 1), QStringLiteral("Ready"));
+
+    DataGrid view;
+    view.setModel(&model);
+    view.verticalHeader()->setDefaultSectionSize(28);
+    view.setColumnWidth(0, 180);
+    view.setColumnWidth(1, 160);
+    showOffscreen(&view, QSize(380, 150));
+
+    EXPECT_EQ(view.rowHeight(0), 28);
+    const QRect cell0 = view.visualRect(model.index(0, 0));
+    EXPECT_EQ(cell0.height(), 28);
+
+    QTest::mouseClick(view.viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(cell0.left() + 19, cell0.center().y()));
+    processEvents();
+    EXPECT_EQ(model.index(0, 0).data(Qt::CheckStateRole).toInt(), Qt::Checked);
+
+    const QModelIndex textIndex = model.index(0, 1);
+    view.setCurrentIndex(textIndex);
+    view.edit(textIndex);
+    processEvents();
+    auto* editor = view.viewport()->findChild<fluent::textfields::LineEdit*>();
+    ASSERT_NE(editor, nullptr);
+    const QRect cell1 = view.visualRect(textIndex);
+    EXPECT_LE(editor->geometry().height(), 26);
+    EXPECT_TRUE(cell1.contains(editor->geometry()));
 }
