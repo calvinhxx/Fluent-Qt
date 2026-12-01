@@ -446,7 +446,7 @@
             "open",
             "placement"
           ],
-          "execution": "registered-only"
+          "execution": "ci"
         }
       ],
       "manual_evidence": {
@@ -835,7 +835,7 @@
             "open",
             "placement"
           ],
-          "execution": "registered-only"
+          "execution": "ci"
         },
         {
           "kind": "interaction",
@@ -844,7 +844,7 @@
             "open",
             "dismissed"
           ],
-          "execution": "registered-only"
+          "execution": "ci"
         }
       ],
       "manual_evidence": {
