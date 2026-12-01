@@ -115,6 +115,7 @@ if (!paletteGuard) {
     <function signature="appliedInterfaceZoomForBinding()"/>
     <function signature="initializeResources()"/>
     <function signature="fontForRole(Typography::FontRole)"/>
+    <function signature="fontForRole(Typography::FontRole,const QWidget*)"/>
     <function signature="setTheme(fluent::binding::Theme)"/>
     <function signature="currentTheme()"/>
     <function signature="themeUsesDarkAppearance(fluent::binding::Theme)"/>
@@ -670,6 +671,7 @@ if (!paletteGuard) {
                 </modify-function>
             </object-type>
             <object-type name="DataGrid">
+                <enum-type name="GridLinesVisibility"/>
                 <!-- DataGrid redeclares the model and selection-model entry
                      points. Preserve the caller-owned Qt objects while their
                      Python wrappers are installed in the generated class. -->

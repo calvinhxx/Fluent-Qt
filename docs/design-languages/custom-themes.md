@@ -83,6 +83,8 @@ fluentqt.set_widget_theme_overrides(button, {
     "font": {"scale": 1.25},
 })
 saved = fluentqt.widget_theme_overrides(button)
+text_color = fluentqt.widget_theme_tokens(button).colors.textPrimary
+caption = fluentqt.font_for_role(fluentqt.FontRole.Caption, button)
 fluentqt.set_widget_theme_overrides(button, {})  # Restore global tokens.
 ```
 

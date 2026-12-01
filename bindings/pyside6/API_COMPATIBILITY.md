@@ -152,7 +152,11 @@ collection tests guard that boundary. Its Python Gallery routes use the same
 read-only, selection/column, editing/validation, and filter-workspace scenarios as C++.
 Use `grid.setHeaderBackground(QColor("#e4edf3"))` to color the existing
 row and column headers, their shared corner, and pinned headers. `grid.resetHeaderBackground()` restores
-the theme color.
+the theme color. `grid.setAlternatingRowColors(True)` enables alternating backgrounds.
+`DataGrid.GridLinesVisibility` (`None_`, `Horizontal`, `Vertical`, `Both`) controls interior
+dividers for default and custom delegates in both panes. The default delegate paints the model's
+`Qt.BackgroundRole` brush and uses `Qt.ItemIsUserCheckable` and `Qt.CheckStateRole` for check indicators.
+Custom delegates can read their host colors with `fluentqt.widget_theme_tokens(grid).colors`.
 
 ## Gates
 

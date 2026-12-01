@@ -175,7 +175,8 @@
     "set_widget_theme_overrides",
     "theme_revision",
     "theme_uses_dark_appearance",
-    "widget_theme_overrides"
+    "widget_theme_overrides",
+    "widget_theme_tokens"
   ],
   "methods": {
     "FontIcon": [
@@ -424,6 +425,7 @@
       "clearColumnWidthBounds",
       "columnMaximumWidth",
       "columnMinimumWidth",
+      "gridLinesVisibility",
       "headerBackground",
       "horizontalFluentScrollBar",
       "isAnimationEnabled",
@@ -454,6 +456,7 @@
       "setColumnPinned",
       "setColumnVisible",
       "setColumnWidthBounds",
+      "setGridLinesVisibility",
       "setHeaderBackground",
       "setItemDelegate",
       "setModel",

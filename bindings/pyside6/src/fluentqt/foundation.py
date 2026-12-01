@@ -707,9 +707,9 @@ def anchors(
     return spec
 
 
-def font_for_role(role=FontRole.Body):
-    """Return the Fluent application font for a typography role."""
-    return fontForRole(role)
+def font_for_role(role=FontRole.Body, widget=None):
+    """Return a Fluent role font, using the supplied widget's effective typography."""
+    return fontForRole(role, widget)
 
 
 def set_theme(theme):
@@ -773,6 +773,11 @@ def widget_theme_overrides(widget):
     return _native.widgetThemeOverridesForBinding(widget)
 
 
+def widget_theme_tokens(widget):
+    """Return effective Fluent tokens for the widget, including its local overrides."""
+    return ThemeTokens(_native.themeTokensForWidgetForBinding(widget))
+
+
 def apply_user_theme():
     """Load the user-editable Fluent token overrides, if present."""
     applyUserTheme()
@@ -829,6 +834,7 @@ __all__ = [
     "apply_theme_overrides",
     "set_widget_theme_overrides",
     "widget_theme_overrides",
+    "widget_theme_tokens",
     "apply_user_theme",
     "applyUserTheme",
     "bind",

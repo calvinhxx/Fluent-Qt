@@ -257,6 +257,14 @@ bool prepareInterfaceZoomForBinding(qreal zoom);
 qreal appliedInterfaceZoomForBinding();
 bool initializeResources();
 QFont fontForRole(Typography::FontRole role);
+inline QFont fontForRole(Typography::FontRole role, const QWidget* widget)
+{
+    for (auto* node = widget; node; node = node->parentWidget()) {
+        if (const auto* element = dynamic_cast<const fluent::FluentElement*>(node))
+            return element->themeFont(role).toQFont();
+    }
+    return fontForRole(role);
+}
 void setTheme(fluent::binding::Theme theme);
 fluent::binding::Theme currentTheme();
 bool themeUsesDarkAppearance(fluent::binding::Theme theme);
