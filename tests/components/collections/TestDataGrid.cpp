@@ -2873,6 +2873,36 @@ TEST_F(DataGridTest, Contract_RectangularClipboardPasteRespectsTypesReadOnlyAndA
     EXPECT_EQ(model.rowCount(), 3);
 }
 
+TEST_F(DataGridTest, Contract_PasteIntoEmptyModelRequestsRowsAndReportsClippedCells)
+{
+    QStandardItemModel model(0, 3);
+    DataGrid view;
+    view.setModel(&model);
+    view.horizontalHeader()->moveSection(2, 0);
+    view.setColumnVisible(1, false);
+    const QString cells = QStringLiteral("A\tB\tclipped\nC\tD");
+    QSignalSpy append(&view, &DataGrid::pasteRowsAppendRequested);
+    QSignalSpy completed(&view, &DataGrid::pasteCompleted);
+
+    EXPECT_EQ(view.pasteText(cells), 0);
+    ASSERT_EQ(append.count(), 1);
+    EXPECT_EQ(append.at(0), (QVariantList{2, 0}));
+    ASSERT_EQ(completed.count(), 1);
+    EXPECT_EQ(completed.at(0), (QVariantList{0, 5, 0}));
+    EXPECT_EQ(model.rowCount(), 0);
+
+    QObject::connect(&view, &DataGrid::pasteRowsAppendRequested, &model, [&](int required, int current) {
+        model.insertRows(current, required - current);
+    });
+    EXPECT_EQ(view.pasteText(cells), 4);
+    ASSERT_EQ(completed.count(), 2);
+    EXPECT_EQ(completed.at(1), (QVariantList{4, 1, 0}));
+    EXPECT_EQ(model.index(0, 2).data().toString(), QStringLiteral("A"));
+    EXPECT_EQ(model.index(0, 0).data().toString(), QStringLiteral("B"));
+    EXPECT_EQ(model.index(1, 2).data().toString(), QStringLiteral("C"));
+    EXPECT_EQ(model.index(1, 0).data().toString(), QStringLiteral("D"));
+}
+
 TEST_F(DataGridTest, Contract_PasteKeepsRecordIdentityAcrossSortingAndFiltering)
 {
     QStandardItemModel source;
