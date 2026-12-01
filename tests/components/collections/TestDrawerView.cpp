@@ -7,6 +7,7 @@
 #include <QPainter>
 #include <QPalette>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 #include <QVBoxLayout>
@@ -16,13 +17,20 @@
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/QMLPlus.h"
+#include "components/foundation/ThemeRegistry.h"
 #include "components/foundation/overlay/OverlayGeometry.h"
 #include "components/foundation/overlay/OverlayScrim.h"
 #include "components/basicinput/Button.h"
 #include "components/basicinput/ToggleSwitch.h"
 #include "components/collections/DrawerView.h"
+#include "components/collections/FlipView.h"
+#include "components/collections/ListView.h"
+#include "components/layout/Divider.h"
 #include "components/scrolling/ScrollView.h"
+#include "components/status_info/Avatar.h"
+#include "components/status_info/InfoBadge.h"
 #include "components/textfields/Label.h"
+#include "components/windowing/WindowBackdrop.h"
 #include <QScrollBar>
 #include "QtTestEnvironment.h"
 
@@ -1241,4 +1249,125 @@ TEST_F(DrawerViewTest, MultiDetentSnapRatiosOpenDragAndInnerScrollHandoff)
     EXPECT_FALSE(drawer.isOpen());
     EXPECT_EQ(drawer.activeDetent(), -1);
     EXPECT_GE(detentSpy.count(), 4);
+}
+
+TEST_F(DrawerViewTest, PublishesOpaqueSurfaceColorAndPreservesSurfaceUnderDivider)
+{
+    DrawerTestWindow window;
+    window.setAttribute(Qt::WA_TranslucentBackground, true);
+    fluent::windowing::BackdropState backdrop;
+    backdrop.surfaceMode = fluent::windowing::BackdropSurfaceMode::CompositedTransparent;
+    fluent::windowing::publishWindowBackdropState(&window, backdrop);
+    prepareWindow(window, QSize(480, 320));
+
+    DrawerView drawer(&window);
+    auto* content = new QWidget;
+    auto* layout = new QVBoxLayout(content);
+    layout->setContentsMargins(16, 16, 16, 16);
+    auto* divider = new fluent::layout::Divider(content);
+    divider->setFixedHeight(3);
+    layout->addWidget(divider);
+    ASSERT_TRUE(drawer.setContentWidget(content, WidgetOwnership::Owned));
+    openWithoutAnimation(drawer);
+
+    for (const char* theme : {"Light", "Dark"}) {
+        SCOPED_TRACE(theme);
+        drawer.setProperty("fluentThemeOverride", theme);
+        drawer.onThemeUpdated();
+        processEvents();
+
+        const QColor expectedSurface = drawer.themeColorsRef().bgLayer;
+        const QColor publishedSurface = drawer.property("fluentSurfaceColor").value<QColor>();
+        EXPECT_TRUE(publishedSurface.isValid());
+        EXPECT_EQ(publishedSurface.alpha(), 255);
+        EXPECT_EQ(publishedSurface, expectedSurface);
+
+        ASSERT_TRUE(divider->isVisibleTo(&drawer));
+        ASSERT_GE(divider->width(), 20);
+        ASSERT_GE(divider->height(), 3);
+
+        QImage canvas(divider->size(), QImage::Format_ARGB32_Premultiplied);
+        canvas.fill(expectedSurface);
+        {
+            QPainter painter(&canvas);
+            divider->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+        }
+        EXPECT_EQ(canvas.pixelColor(divider->width() / 2, 0).alpha(), 255);
+        EXPECT_EQ(canvas.pixelColor(divider->width() / 2, divider->height() - 1).alpha(), 255);
+    }
+}
+
+TEST_F(DrawerViewTest, ChildCornersAndPresenceRingMatchSkippedTransparentAndTintedPanel)
+{
+    const auto theme = fluent::FluentElement::Light;
+    auto& registry = fluent::ThemeRegistry::instance();
+    const auto original = registry.colors(theme);
+    const auto restore = qScopeGuard([&] { registry.setColors(theme, original); });
+    QWidget host;
+    host.resize(480, 320);
+    const QColor backing(12, 102, 214);
+    QPalette palette = host.palette();
+    palette.setColor(QPalette::Window, backing);
+    host.setPalette(palette);
+    host.setAutoFillBackground(true);
+    host.setProperty("fluentSurfaceColor", backing);
+    DrawerView drawer(&host);
+    drawer.setDim(false);
+    drawer.setModal(false);
+    auto* body = new QWidget;
+    auto* flip = new fluent::collections::FlipView(body);
+    flip->setGeometry(32, 32, 100, 70);
+    auto* red = new QWidget;
+    palette.setColor(QPalette::Window, Qt::red);
+    red->setPalette(palette);
+    red->setAutoFillBackground(true);
+    flip->addPage(red);
+    auto* list = new fluent::collections::ListView(body);
+    list->setGeometry(32, 120, 100, 70);
+    list->setBorderVisible(false);
+    auto* avatar = new fluent::status_info::Avatar(body);
+    avatar->move(32, 210);
+    avatar->setPresence(fluent::status_info::Avatar::PresenceStatus::Available);
+    ASSERT_TRUE(drawer.setContentWidget(body, WidgetOwnership::Owned));
+    host.show();
+    openWithoutAnimation(drawer);
+
+    auto expectPanel = [&](const QColor& fill) {
+        processEvents();
+        QImage image(host.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(backing);
+        QPainter painter(&image);
+        host.render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+        painter.end();
+        const QPoint corner = flip->mapTo(&host, QPoint());
+        ASSERT_TRUE(image.rect().contains(corner - QPoint(3, 0)));
+        QImage reference(1, 1, QImage::Format_ARGB32_Premultiplied);
+        reference.fill(backing);
+        QPainter referencePainter(&reference);
+        referencePainter.fillRect(reference.rect(), fill);
+        referencePainter.end();
+        const QColor expected = reference.pixelColor(0, 0);
+        EXPECT_EQ(image.pixelColor(corner - QPoint(3, 0)), expected);
+        EXPECT_EQ(image.pixelColor(corner), expected);
+        EXPECT_EQ(image.pixelColor(list->viewport()->mapTo(&host, QPoint())), expected);
+        auto* badge = avatar->presenceBadge();
+        EXPECT_EQ(image.pixelColor(badge->mapTo(&host, QPoint(badge->width() / 2, 1))), expected);
+        EXPECT_EQ(image.pixelColor(corner + QPoint(20, 20)), QColor(Qt::red));
+    };
+
+    drawer.setProperty("fluentSkipSurfacePaint", true);
+    EXPECT_FALSE(drawer.property("fluentSurfaceColor").isValid());
+    expectPanel(Qt::transparent);
+    drawer.setProperty("fluentSkipSurfacePaint", false);
+    EXPECT_EQ(drawer.property("fluentSurfaceColor").value<QColor>(), original.bgLayer);
+    expectPanel(original.bgLayer);
+    for (const int alpha : {128, 0, 255}) {
+        SCOPED_TRACE(alpha);
+        auto colors = original;
+        colors.bgLayer = QColor(246, 201, 108, alpha);
+        registry.setColors(theme, colors);
+        drawer.onThemeUpdated();
+        EXPECT_EQ(drawer.property("fluentSurfaceColor").isValid(), alpha == 255);
+        expectPanel(colors.bgLayer);
+    }
 }

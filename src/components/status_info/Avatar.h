@@ -124,7 +124,6 @@ protected:
 private:
     int avatarExtent() const;
     QColor effectiveForegroundColor(const QColor& background) const;
-    QColor surroundingSurfaceColor() const;
     void updatePresenceBadge();
     void updateFixedExtent();
 
