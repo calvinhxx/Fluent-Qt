@@ -1851,7 +1851,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/collections/TestDataGrid.cpp"
         }
       ],
-      "sample_count": 4,
+      "sample_count": 7,
       "documentation": {
         "name": {
           "en": "DataGrid",
@@ -7009,9 +7009,10 @@
     {
       "include": "<FluentQt/components/collections/DataGrid.h>",
       "source": "src/components/collections/DataGrid.h",
-      "summary": "Table view backed by a Qt item model with selection, sorting, and on-demand editing.",
+      "summary": "Table view backed by a Qt item model with selection, sorting, optional alternating rows, interior grid lines, checkable cells, and on-demand editing.",
       "declarations": [
-        "DataGrid"
+        "DataGrid",
+        "GridLinesVisibility"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/collections/DataGrid.h"
     },

@@ -31,7 +31,7 @@ QT = {
                     'resize', 'move', 'show', 'hide'}),
     'QFrame': (('QWidget',), set()),
     'QAbstractScrollArea': (('QFrame',), set()),
-    'QAbstractItemView': (('QAbstractScrollArea',), set()),
+    'QAbstractItemView': (('QAbstractScrollArea',), {'alternatingRowColors', 'setAlternatingRowColors'}),
     'QListView': (('QAbstractItemView',), set()),
     'QTreeView': (('QAbstractItemView',), {'header', 'setHeader', 'isHeaderHidden', 'setHeaderHidden', 'setColumnWidth'}),
     'QTableView': (('QAbstractItemView',), set()),
