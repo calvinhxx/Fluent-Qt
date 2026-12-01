@@ -11800,7 +11800,8 @@ class FluentQtBindingTest(unittest.TestCase):
                     with self.subTest(before=before, after=after, context=context):
                         diff.setContextLines(context)
                         path.write_bytes(before.encode())
-                        args = ["git", "apply", "--no-index", "--whitespace=nowarn"]
+                        # Verify the patch bytes independently of the user's Git checkout policy.
+                        args = ["git", "-c", "core.autocrlf=false", "apply", "--no-index", "--whitespace=nowarn"]
                         if not context:
                             args.append("--unidiff-zero")
                         result = subprocess.run(args + ["-"], cwd=directory, input=diff.unifiedPatch().encode(),
