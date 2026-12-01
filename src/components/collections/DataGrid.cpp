@@ -47,6 +47,7 @@
 #include "design/IconCatalog.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/overlay/OverlayGeometry.h"
+#include "components/foundation/private/DpiPaintMetrics_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "components/foundation/private/SelectionCheckIndicator_p.h"
 #include "components/textfields/LineEdit.h"
@@ -719,28 +720,61 @@ public:
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         painter->fillRect(option.rect, background);
-        const auto editor = m_editors.isEmpty() ? QPointer<QWidget>() : m_editors.value(index);
-        if (editor && editor->isVisible()) {
-            // The editor owns cell text and focus chrome; avoid selection/hover
-            // fills underneath, drawing only a fallback line for custom non-Fluent editors.
-            // zh_CN: 编辑器负责文字与焦点外观；底层不叠加选中/悬停底色，仅对非 Fluent 自定义编辑器保留底线提示。
-            if (editor->hasFocus() && !qobject_cast<fluent::textfields::LineEdit*>(editor.data())) {
+        auto editor = m_editors.isEmpty() ? QPointer<QWidget>() : m_editors.value(index);
+        if (editor) {
+            const auto* view = qobject_cast<const QAbstractItemView*>(option.widget);
+            if (!editor->isVisible() || (view && editor->parentWidget() != view->viewport()))
+                editor.clear();
+        }
+        const auto* field = editor ? qobject_cast<fluent::textfields::LineEdit*>(editor.data()) : nullptr;
+        const qreal selectionOpacity = enabled ? m_grid->selectionOpacity(index, selected || rowSelected) : 0.0;
+        const bool showSelection = selectionOpacity > 0.0;
+        const qreal opacity = showSelection ? selectionOpacity : hoverOpacity;
+        if (opacity > 0.0) {
+            if (editor) {
+                // Leave the editor interior clean, including on fractional-scale viewports.
+                // zh_CN: 保留输入框内部的底色，圆角与输入框边框按同一设备像素位置对齐。
+                QPainterPath margin;
+                margin.addRect(option.rect);
+                if (field && field->isFrameVisible()) {
+                    const auto frame = fluent::painting::DpiPaintMetrics(*painter).alignedStroke(editor->geometry(), 1);
+                    const qreal radius = field->themeRadius().control;
+                    margin.addRoundedRect(frame.rect, radius, radius);
+                } else {
+                    margin.addRect(editor->geometry());
+                }
+                painter->save();
+                painter->setClipPath(margin, Qt::IntersectClip);
+            }
+            QColor tint = showSelection
+                ? collectionItemVisualStyle(QStyle::State_Enabled | QStyle::State_Selected, colors).background
+                : colors.subtleTertiary;
+            tint.setAlphaF(tint.alphaF() * opacity);
+            painter->fillRect(option.rect, tint);
+
+            if (showSelection && m_grid->selectionBehavior() == QAbstractItemView::SelectRows
+                && isFirstVisibleColumn(index.column())) {
+                const bool rtl = option.direction == Qt::RightToLeft;
+                const qreal inset = editor ? 1.0 : 4.0;
+                const qreal x = rtl ? option.rect.right() - inset - 2.0 : option.rect.left() + inset;
+                QColor accent = colors.accentDefault;
+                accent.setAlphaF(accent.alphaF() * selectionOpacity);
+                QPainterPath marker;
+                marker.addRoundedRect(QRectF(x, option.rect.center().y() - 8.0, 3.0, 16.0), ::CornerRadius::Indicator,
+                    ::CornerRadius::Indicator);
+                painter->fillPath(marker, accent);
+            }
+            if (editor)
+                painter->restore();
+        }
+        if (editor) {
+            if (editor->hasFocus() && !field) {
                 painter->setPen(QPen(colors.accentDefault, 2.0));
                 const QRect inset = editor->geometry();
                 painter->drawLine(QPointF(inset.left(), inset.bottom()), QPointF(inset.right(), inset.bottom()));
             }
             painter->restore();
             return;
-        }
-        const qreal selectionOpacity = enabled ? m_grid->selectionOpacity(index, selected || rowSelected) : 0.0;
-        if (selectionOpacity > 0.0) {
-            QColor tint = collectionItemVisualStyle(QStyle::State_Enabled | QStyle::State_Selected, colors).background;
-            tint.setAlphaF(tint.alphaF() * selectionOpacity);
-            painter->fillRect(option.rect, tint);
-        } else if (hoverOpacity > 0.0) {
-            QColor tint = colors.subtleTertiary;
-            tint.setAlphaF(tint.alphaF() * hoverOpacity);
-            painter->fillRect(option.rect, tint);
         }
 
         content.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
@@ -770,18 +804,6 @@ public:
         const QWidget* widget = content.widget;
         QStyle* style = (widget && widget->style()) ? widget->style() : QApplication::style();
         style->drawControl(QStyle::CE_ItemViewItem, &content, painter, widget);
-
-        if (selectionOpacity > 0.0 && m_grid->selectionBehavior() == QAbstractItemView::SelectRows
-            && isFirstVisibleColumn(index.column())) {
-            const bool rtl = m_grid->layoutDirection() == Qt::RightToLeft;
-            const qreal indicatorX = rtl ? option.rect.right() - 6.0 : option.rect.left() + 4.0;
-            const QRectF indicator(indicatorX, option.rect.center().y() - 8.0, 3.0, 16.0);
-            painter->setPen(Qt::NoPen);
-            QColor indicatorColor = colors.accentDefault;
-            indicatorColor.setAlphaF(indicatorColor.alphaF() * selectionOpacity);
-            painter->setBrush(indicatorColor);
-            painter->drawRoundedRect(indicator, ::CornerRadius::Indicator, ::CornerRadius::Indicator);
-        }
 
         const bool rowFocus = m_grid->selectionBehavior() == QAbstractItemView::SelectRows
             && index.row() == m_grid->currentIndex().row();
