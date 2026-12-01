@@ -589,6 +589,47 @@ TEST_F(CoachMarkTest, OpenWhenTargetReadyEmitsTimeoutAndHonorsCancel)
     EXPECT_EQ(cancelledTimeoutSpy.count(), 0);
 }
 
+TEST_F(CoachMarkTest, Contract_PendingTargetKeepsResolverStateAndHonorsReplacement)
+{
+    auto* first = makeTarget(QPoint(80, 80));
+    auto* second = makeTarget(QPoint(160, 120));
+    CoachMark coach(window);
+    QSignalSpy timedOut(&coach, &CoachMark::targetTimedOut);
+    coach.openWhenTargetReady([first, attempt = 0]() mutable -> QWidget* { return ++attempt == 3 ? first : nullptr; },
+        500);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return coach.isOpen(); }, 1000));
+    EXPECT_EQ(coach.target(), first);
+    EXPECT_EQ(timedOut.count(), 0);
+    coach.close();
+
+    coach.openWhenTargetReady([&]() -> QWidget* {
+        coach.openWhenTargetReady([second] { return second; });
+        return first;
+    });
+    EXPECT_EQ(coach.target(), second);
+    EXPECT_TRUE(coach.isOpen());
+}
+
+TEST_F(CoachMarkTest, Contract_PendingTargetCanCancelFromItsOwnPoll)
+{
+    auto* target = makeTarget(QPoint(80, 80));
+    CoachMark coach(window);
+    int calls = 0;
+    QSignalSpy timedOut(&coach, &CoachMark::targetTimedOut);
+    coach.openWhenTargetReady(
+        [&]() -> QWidget* {
+            if (++calls == 1)
+                return nullptr;
+            coach.cancelPendingTarget();
+            return target;
+        },
+        1000);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return calls >= 2; }, 1000));
+    EXPECT_FALSE(coach.isOpen());
+    EXPECT_EQ(coach.target(), nullptr);
+    EXPECT_EQ(timedOut.count(), 0);
+}
+
 TEST_F(CoachMarkTest, VisualCheck)
 {
     if (qEnvironmentVariableIsSet("SKIP_VISUAL_TEST")) {

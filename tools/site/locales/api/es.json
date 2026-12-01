@@ -1545,7 +1545,7 @@
 "91c64d99":"Borra los límites de ancho explícitos para @p column, o de todas las columnas cuando @p column < 0.",
 "9b25b289":"Título de cabecera que identifica el panel original.",
 "4c822ada":"Dirección de flujo del eje principal. Las filas siguen la dirección de lectura del widget padre.",
-"a0374007":"Sondea @p resolver hasta que devuelva un widget objetivo visible o venza el tiempo de espera y luego abre.",
+"94653f5d":"Se abre cuando @p resolver devuelve un widget visible. Una nueva solicitud sustituye la búsqueda pendiente.",
 "a2ddf17a":"Establece rowGap y columnGap de manera uniforme.",
 "a82c5eaf":"Se desplaza al siguiente bloque de cambios y lo activa (de forma circular).",
 "81ba621a":"Lenguaje del resaltado de sintaxis. Al cambiarlo se conservan el bloque de diferencias actual y la posición de desplazamiento.",

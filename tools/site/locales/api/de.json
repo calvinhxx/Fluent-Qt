@@ -1545,7 +1545,7 @@
 "91c64d99":"Löscht explizite Breitenbegrenzungen für @p column oder für alle Spalten, wenn @p column < 0.",
 "9b25b289":"Überschriftstitel zur Kennzeichnung des ursprünglichen Bereichs.",
 "4c822ada":"Flussrichtung der Hauptachse. Zeilen folgen der Leserichtung des übergeordneten Widgets.",
-"a0374007":"Fragt @p resolver wiederholt ab, bis ein sichtbares Ziel-Widget zurückgegeben wird oder ein Timeout eintritt, und öffnet dann.",
+"94653f5d":"Öffnet die Karte, sobald @p resolver ein sichtbares Widget zurückgibt. Eine neue Anfrage ersetzt die laufende Suche.",
 "a2ddf17a":"Setzt rowGap und columnGap einheitlich auf denselben Wert.",
 "a82c5eaf":"Scrollt zum nächsten Änderungs-Hunk und aktiviert ihn (mit Umlauf am Ende).",
 "81ba621a":"Sprache der Syntaxhervorhebung. Beim Wechsel bleiben der aktuelle Änderungsblock und die Scrollposition erhalten.",

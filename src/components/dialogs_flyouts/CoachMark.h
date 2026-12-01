@@ -6,6 +6,7 @@
 #include <QSize>
 #include <QWidget>
 #include <functional>
+#include <memory>
 
 #include "../foundation/FluentElement.h"
 #include "../foundation/QMLPlus.h"
@@ -96,8 +97,8 @@ public:
     void setTargetTimeout(int timeoutMs);
 
     /**
-     * @brief Polls @p resolver until it returns a visible target widget or times out, then opens.
-     * zh_CN: 轮询 @p resolver 直至返回可见的目标控件或超时；目标就绪后自动打开引导卡片。
+     * @brief Opens when @p resolver returns a visible widget. A new request replaces the pending lookup.
+     * zh_CN: 轮询 @p resolver，目标可见时打开引导卡片。新请求会替换仍在等待的请求。
      */
     void openWhenTargetReady(std::function<QWidget*()> resolver, int timeoutMs = -1);
 
@@ -160,7 +161,7 @@ private:
     int m_tailEdge = 0;
     int m_tailCenter = 0;
     int m_targetTimeout = 0;
-    std::function<QWidget*()> m_pendingTargetResolver;
+    std::shared_ptr<std::function<QWidget*()>> m_pendingTargetResolver;
     int m_pendingTimeoutMs = 0;
     QElapsedTimer m_pendingElapsed;
     QTimer* m_pendingTargetTimer = nullptr;
