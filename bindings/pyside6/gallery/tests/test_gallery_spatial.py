@@ -1142,7 +1142,14 @@ class GallerySpatialTest(unittest.TestCase):
             view = window.findChildren(fluentqt.FlipView)[0]
             controller = window._spatial_controller
             handle = window.windowHandle()
-            QTest.mouseMove(handle, QPoint(window.width() // 2, 25))
+            self.addCleanup(QCursor.setPos, QCursor.pos())
+
+            def move_pointer(position):
+                # Keep native hover and the QWindow test events at the same point across the 3D/2D switch.
+                QCursor.setPos(handle.mapToGlobal(position))
+                QTest.mouseMove(handle, position)
+
+            move_pointer(QPoint(window.width() // 2, 25))
             _qwait(100)
             def point(local):
                 return handle.mapFromGlobal(window.mapToGlobal(controller.projected_position(view, local)))
@@ -1156,10 +1163,10 @@ class GallerySpatialTest(unittest.TestCase):
                     controller.settle()
                     view.setCurrentIndex(1)
                     _qwait(300)
-                    QTest.mouseMove(handle, QPoint(window.width() // 2, 25))
+                    move_pointer(QPoint(window.width() // 2, 25))
                     _qwait(80)
                     idle = view.grab().toImage()
-                    QTest.mouseMove(handle, point(view.rect().center()))
+                    move_pointer(point(view.rect().center()))
                     _qwait(250)
                     hover = view.grab().toImage()
                     dpr = hover.devicePixelRatio()
