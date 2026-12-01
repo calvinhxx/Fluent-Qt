@@ -18,6 +18,7 @@
 #include "components/foundation/overlay/OverlayShadow.h"
 #include "components/foundation/private/DpiPaintMetrics_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
+#include "components/foundation/private/PaintedSurface_p.h"
 #include "components/navigation/StackContentHost.h"
 #include "components/windowing/WindowBackdrop.h"
 #include "design/Elevation.h"
@@ -253,7 +254,7 @@ NavigationView::~NavigationView()
         QWidget* widget = record->widget.data();
         if (!widget)
             continue;
-        widget->setProperty("fluentNavPaneFloating", false);
+        widget->setProperty(painting::kFloatingPaneUnderlay, false);
         if (record->ownership == WidgetOwnership::Borrowed) {
             widget->setParent(nullptr);
         } else if (record->ownership == WidgetOwnership::Reparented) {
@@ -938,7 +939,7 @@ void NavigationView::setChromeWidgetsFloating(bool floating)
     // Opt-in pane widgets observe "fluentNavPaneFloating" to suppress their own fill while floating over the flyout card.
     for (QWidget* widget : {headerChromeWidget(), mainChromeWidget(), footerChromeWidget()}) {
         if (widget)
-            widget->setProperty("fluentNavPaneFloating", floating);
+            widget->setProperty(painting::kFloatingPaneUnderlay, floating);
     }
 }
 
@@ -1031,7 +1032,7 @@ void NavigationView::releaseChromeRecord(const ChromeRecord& record)
     QWidget* widget = record.widget.data();
     if (!widget)
         return;
-    widget->setProperty("fluentNavPaneFloating", false);
+    widget->setProperty(painting::kFloatingPaneUnderlay, false);
     widget->hide();
     if (record.ownership == WidgetOwnership::Owned) {
         delete widget;
@@ -1047,7 +1048,7 @@ QWidget* NavigationView::transferChromeRecord(const ChromeRecord& record)
     QWidget* widget = record.widget.data();
     if (!widget)
         return nullptr;
-    widget->setProperty("fluentNavPaneFloating", false);
+    widget->setProperty(painting::kFloatingPaneUnderlay, false);
     widget->hide();
     widget->setParent(nullptr);
     return widget;

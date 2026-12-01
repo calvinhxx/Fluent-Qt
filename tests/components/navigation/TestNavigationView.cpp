@@ -14,6 +14,7 @@
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/QMLPlus.h"
+#include "components/layout/Divider.h"
 #include "components/navigation/NavigationView.h"
 #include "components/navigation/StackContentHost.h"
 #include "components/textfields/Label.h"
@@ -1094,4 +1095,116 @@ TEST(NavigationViewTransitionTest, LayoutMotionUsesBalancedThemeEasing)
         }
     }
     policy.setMode(fluent::MotionPolicy::Mode::Full);
+}
+
+TEST_F(NavigationViewTest, NavigationViewOverlayPreservesSurfaceUnderDivider)
+{
+    NavigationView nav;
+    nav.setAnimationEnabled(false);
+    nav.setDisplayMode(NavigationView::DisplayMode::Left);
+    nav.setExpandedPaneWidth(120);
+    nav.setAttribute(Qt::WA_TranslucentBackground, true);
+    publishCompositedBackdrop(&nav);
+    nav.resize(320, 200);
+
+    auto* page = new QWidget;
+    auto* pageLayout = new QVBoxLayout(page);
+    pageLayout->setContentsMargins(16, 16, 16, 16);
+    auto* divider = new fluent::layout::Divider(page);
+    divider->setLeadingInset(12);
+    divider->setTrailingInset(12);
+    divider->setFixedHeight(5);
+    pageLayout->addWidget(divider);
+    pageLayout->addStretch(1);
+
+    StackContentHost* host = nav.contentHost();
+    ASSERT_NE(host, nullptr);
+    ASSERT_TRUE(host->insertPage(0, page, WidgetOwnership::Owned));
+    host->setCurrentIndex(0, 0, false);
+    showAndProcess(nav);
+
+    for (const char* theme : {"Light", "Dark"}) {
+        SCOPED_TRACE(theme);
+        nav.setProperty("fluentThemeOverride", theme);
+        nav.onThemeUpdated();
+        QApplication::processEvents();
+
+        EXPECT_TRUE(host->property("fluentPreserveParentSurface").toBool());
+        EXPECT_FALSE(host->property("fluentSurfaceColor").isValid());
+        ASSERT_TRUE(divider->isVisibleTo(host));
+        ASSERT_GE(divider->width(), 40);
+        ASSERT_GE(divider->height(), 5);
+
+        const QRect dividerRect(divider->mapTo(host, QPoint(0, 0)), divider->size());
+        const QPoint insetPoint(dividerRect.left() + 4, dividerRect.center().y());
+        const QPoint linePoint(dividerRect.center().x(), dividerRect.center().y());
+        const QColor expectedOverlay = nav.themeColorsRef().bgLayerOverlay;
+
+        QImage firstRender(host->size(), QImage::Format_ARGB32_Premultiplied);
+        firstRender.fill(Qt::transparent);
+        {
+            QPainter painter(&firstRender);
+            host->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+        }
+
+        EXPECT_EQ(firstRender.pixelColor(insetPoint).alpha(), expectedOverlay.alpha());
+        EXPECT_GT(firstRender.pixelColor(linePoint).alpha(), expectedOverlay.alpha());
+
+        QImage secondRender = firstRender;
+        {
+            QPainter painter(&secondRender);
+            host->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+        }
+        EXPECT_EQ(secondRender, firstRender);
+    }
+
+    host->setContentSurface(QColor(), 0.0, QColor());
+    EXPECT_FALSE(host->property("fluentPreserveParentSurface").toBool());
+}
+
+TEST_F(NavigationViewTest, FloatingChromePreservesCustomDividerUntilClosedOrDetached)
+{
+    NavigationView nav;
+    nav.setAttribute(Qt::WA_TranslucentBackground);
+    publishCompositedBackdrop(&nav);
+    nav.setAnimationEnabled(false);
+    nav.setDisplayMode(NavigationView::DisplayMode::LeftCompact);
+    nav.setExpandedPaneWidth(200);
+    nav.resize(500, 320);
+
+    QWidget footer;
+    footer.setFixedHeight(40);
+    QVBoxLayout layout(&footer);
+    fluent::layout::Divider divider;
+    divider.setFixedHeight(5);
+    divider.setLeadingInset(12);
+    layout.addWidget(&divider);
+    ASSERT_TRUE(nav.setFooterChromeWidget(&footer, WidgetOwnership::Borrowed));
+    showAndProcess(nav);
+
+    auto insetAlpha = [&] {
+        QImage image(divider.size(), QImage::Format_ARGB32_Premultiplied);
+        image.fill(QColor(12, 102, 214, 128));
+        QPainter painter(&image);
+        divider.render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+        return image.pixelColor(4, 2).alpha();
+    };
+    for (const QVariant& preference : {QVariant(), QVariant(false), QVariant(true)}) {
+        footer.setProperty("fluentPreserveParentSurface", preference);
+        nav.setPaneOpen(true);
+        ASSERT_TRUE(footer.property("fluentNavPaneFloating").toBool());
+        EXPECT_EQ(insetAlpha(), 128);
+        EXPECT_EQ(footer.property("fluentPreserveParentSurface"), preference);
+        nav.setPaneOpen(false);
+        EXPECT_EQ(insetAlpha(), preference.toBool() ? 128 : 0);
+        EXPECT_EQ(footer.property("fluentPreserveParentSurface"), preference);
+    }
+
+    nav.setPaneOpen(true);
+    footer.setProperty("fluentPreserveParentSurface", false);
+    EXPECT_EQ(insetAlpha(), 128);
+    ASSERT_EQ(nav.takeFooterChromeWidget(), &footer);
+    footer.setParent(&nav);
+    EXPECT_EQ(insetAlpha(), 0);
+    EXPECT_EQ(footer.property("fluentPreserveParentSurface"), QVariant(false));
 }

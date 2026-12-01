@@ -144,9 +144,6 @@ void GalleryNavigationPane::setSurfaceVisible(bool visible)
             m_treeView->viewport()->update();
         }
     }
-    // Re-push the footer divider with the new surface state so it stops erasing through the flyout
-    // card (and resumes erasing on the inline Mica pane). zh_CN: 用新的 surface 状态重设页脚分隔线，
-    // 使其在浮层卡片上不再擦穿、回到内嵌 Mica 窗格时恢复擦除。
     updateDividerPalette();
     update();
 }

@@ -16,7 +16,8 @@ namespace {
 bool preservesParentSurface(const QWidget* widget)
 {
     for (const QWidget* current = widget; current; current = current->parentWidget()) {
-        if (current->property("fluentPreserveParentSurface").toBool())
+        if (current->property("fluentPreserveParentSurface").toBool()
+            || current->property(painting::kFloatingPaneUnderlay).toBool())
             return true;
         if (current != widget && !current->property("fluentSkipSurfacePaint").toBool()) {
             const QColor fill = current->property("fluentSurfaceColor").value<QColor>();
