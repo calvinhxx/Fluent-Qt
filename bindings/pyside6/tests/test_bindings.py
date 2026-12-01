@@ -4064,6 +4064,9 @@ class FluentQtBindingTest(unittest.TestCase):
             for theme in (fluentqt.Theme.Dark, fluentqt.Theme.Light):
                 fluentqt.set_theme(theme)
                 QCoreApplication.processEvents()
+                expected = spec["dark" if theme == fluentqt.Theme.Dark else "light"]["textPrimary"]
+                self.assertEqual(fluentqt.widget_theme_tokens(button).colors.textPrimary, QColor(expected))
+                self.assertEqual(fluentqt.font_for_role(fluentqt.FontRole.Body, button).pixelSize(), 21)
                 self.assertEqual(button.font().pixelSize(), 21)
                 self.assertNotEqual(button.font(), other.font())
             self.assertTrue(fluentqt.set_widget_theme_overrides(button, {}))
@@ -8691,6 +8694,30 @@ class FluentQtBindingTest(unittest.TestCase):
         view.setSelectionMode(fluentqt.SelectionMode.Single)
         view.setSelectionMode(fluentqt.SelectionMode.Single)
         self.assertEqual(changes, [True])
+
+        self.assertEqual(
+            view.gridLinesVisibility(),
+            fluentqt.DataGrid.GridLinesVisibility.None_,
+        )
+        grid_line_changes = []
+        view.gridLinesVisibilityChanged.connect(
+            lambda: grid_line_changes.append(view.gridLinesVisibility())
+        )
+        for mode in (
+            fluentqt.DataGrid.GridLinesVisibility.Horizontal,
+            fluentqt.DataGrid.GridLinesVisibility.Horizontal,
+            fluentqt.DataGrid.GridLinesVisibility.Vertical,
+            fluentqt.DataGrid.GridLinesVisibility.Both,
+        ):
+            view.setGridLinesVisibility(mode)
+        self.assertEqual(
+            grid_line_changes,
+            [
+                fluentqt.DataGrid.GridLinesVisibility.Horizontal,
+                fluentqt.DataGrid.GridLinesVisibility.Vertical,
+                fluentqt.DataGrid.GridLinesVisibility.Both,
+            ],
+        )
 
         for method_name in (
             "selectionMode",
