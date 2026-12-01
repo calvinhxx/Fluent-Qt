@@ -200,17 +200,21 @@ and generated files differently, but CMake owns the module hierarchy.
 
 ## Install the Widgets library with vcpkg
 
-The [fluent-qt overlay port](../../ports/fluent-qt) builds the static C++ Widgets
-library against vcpkg's Qt 6. It tracks the release tag in the port manifest.
-Gallery, tests, PySide6 and optional FluentQt modules are excluded.
+The official [`fluent-qt` vcpkg port](https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt)
+(available in `microsoft/vcpkg` starting with `1.12.4`) builds the static C++
+Widgets library against vcpkg's Qt 6. Gallery, tests, PySide6 and optional
+FluentQt modules (`Plugins`, `Particles`, `Spatial`, `QmlBridge`) are excluded.
 
-1. For a release with a `fluent-qt-vX.Y.Z-vcpkg.zip` asset, extract it into
-   `vcpkg-ports/` in the consuming application. This provides the exact port
-   for that release while the official registry PR is under review. For
-   v1.12.3, copy the checked-in `ports/fluent-qt/` to `vcpkg-ports/fluent-qt/`.
+### Manifest mode (recommended)
+
+1. Ensure your `vcpkg` checkout includes commit
+   `81471e33e106ad7827f8fd1ad5c8d85f606297c2` or newer (run `git pull` in your
+   `vcpkg` checkout and update `builtin-baseline` if your manifest pins one).
 2. Add `fluent-qt` to the application's `vcpkg.json`. For a new Widgets-only
-   application, the following manifest lets the port select the Qt features it
-   uses. Existing applications can keep their own Qt features.
+   application, setting `"default-features": false` on `qtbase` lets the port
+   pull only the Qt features FluentQt uses instead of Qt's full default feature
+   set (such as SQL drivers, D-Bus, ICU and OpenSSL). Existing applications can
+   keep their own Qt features.
 
    ```json
    {
@@ -221,32 +225,50 @@ Gallery, tests, PySide6 and optional FluentQt modules are excluded.
    }
    ```
 
-3. Add the overlay directory to the application's `vcpkg-configuration.json`.
-
-   ```json
-   { "overlay-ports": ["./vcpkg-ports"] }
-   ```
-
-4. Link the installed target after defining the application.
+3. Link the installed target after defining the application in `CMakeLists.txt`.
 
    ```cmake
    find_package(FluentQt CONFIG REQUIRED)
    target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
    ```
 
-5. Configure a fresh build directory with the vcpkg toolchain and build.
+4. Configure a fresh build directory with the vcpkg toolchain and build.
 
    ```sh
    cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake -DCMAKE_BUILD_TYPE=Release
    cmake --build build --config Release
    ```
 
-The toolchain installs the manifest dependencies during configuration. Use the
-same triplet for the application and its dependencies. On Linux and macOS,
-Qt's source dependencies use `autoconf`, `autoconf-archive`, `automake`,
-`libtool` and `pkg-config` as host tools. On Linux the XCB backend also
-requires the X11, XCB and xkbcommon development packages. The
-[vcpkg port workflow](../../.github/workflows/vcpkg-port.yml) lists the Ubuntu packages.
+The toolchain installs the manifest dependencies during configuration.
+
+### Classic mode
+
+To install `fluent-qt` globally into a vcpkg checkout (which installs `qtbase`
+with its default features), run:
+
+```sh
+vcpkg install fluent-qt
+```
+
+Then configure CMake with `-DCMAKE_TOOLCHAIN_FILE=/path/to/vcpkg/scripts/buildsystems/vcpkg.cmake`
+and link `FluentQt::FluentQt` after `find_package(FluentQt CONFIG REQUIRED)`.
+
+### Platform prerequisites and overlay fallback
+
+Use the same triplet for the application and its dependencies. On Linux and
+macOS, Qt's source dependencies require `autoconf`, `autoconf-archive`,
+`automake`, `libtool` and `pkg-config` as host tools (for example,
+`brew install autoconf autoconf-archive automake libtool pkg-config` on macOS).
+On Linux the XCB backend also requires the X11, XCB and xkbcommon development
+packages. The [vcpkg port workflow](../../.github/workflows/vcpkg-port.yml)
+lists the Ubuntu packages.
+
+If your application is pinned to an older vcpkg baseline or you want to test a
+release before its upstream `microsoft/vcpkg` update merges, extract the
+release's `fluent-qt-vX.Y.Z-vcpkg.zip` asset (or copy the checked-in
+[`ports/fluent-qt`](../../ports/fluent-qt) recipe) into `vcpkg-ports/` and add
+`{ "overlay-ports": ["./vcpkg-ports"] }` to `vcpkg-configuration.json` (or pass
+`--overlay-ports=./vcpkg-ports`).
 
 ## Build the Widgets library with Conan 2
 

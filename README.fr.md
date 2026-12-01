@@ -22,6 +22,7 @@
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg">
   <a href="bindings/pyside6/README.md"><img alt="PySide6" src="https://img.shields.io/badge/PySide6-6.2.4%2B-3776AB.svg"></a>
   <a href="https://pypi.org/project/FluentQt/"><img alt="PyPI" src="https://img.shields.io/pypi/v/FluentQt?color=3776AB"></a>
+  <a href="https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt"><img alt="vcpkg" src="https://img.shields.io/vcpkg/v/fluent-qt?color=00599C"></a>
 </p>
 
 <p align="center">
@@ -184,6 +185,16 @@ add_executable(my_app main.cpp)
 target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
 ```
 
+#### vcpkg
+
+Pour les applications Qt 6, vous pouvez installer la bibliothèque statique de base de Widgets (`1.12.4+`) directement depuis le registre officiel [vcpkg](https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt) :
+
+```bash
+vcpkg install fluent-qt
+```
+
+Vous pouvez aussi ajouter `"fluent-qt"` à `vcpkg.json`, configurer avec la chaîne d’outils vcpkg et lier `FluentQt::FluentQt` via `find_package(FluentQt CONFIG REQUIRED)`. Consultez le [guide d’installation vcpkg](docs/development/build-workflow.md#install-the-widgets-library-with-vcpkg) pour la sélection des fonctionnalités du manifeste et les prérequis système.
+
 #### Intégration par sources
 
 Après avoir défini votre cible applicative, ajoutez le répertoire source de Fluent-Qt et liez la cible exportée :
@@ -203,8 +214,6 @@ target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
 ```
 
 Si FluentQt se trouve hors des chemins de recherche système, configurez avec `-DCMAKE_PREFIX_PATH=/path/to/fluentqt`.
-
-Si vous gérez les dépendances de votre application Qt 6 avec vcpkg, vous pouvez installer la bibliothèque de base de Widgets à l’aide du [port overlay de Fluent-Qt](docs/development/build-workflow.md#install-the-widgets-library-with-vcpkg).
 
 Avec Conan 2, vous pouvez [compiler la bibliothèque de base de Widgets dans le cache local](docs/development/build-workflow.md#build-the-widgets-library-with-conan-2).
 

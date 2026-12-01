@@ -40,7 +40,7 @@ Do not migrate to FluentQt simply for styling if another architecture fits your 
 
 Existing CMake/Qt Widgets applications do not need to rewrite their domain model, `QApplication` event loop, or legacy dialogs all at once:
 
-1. **Check toolchain readiness**: run `python3 tools/onboarding/fluentqt doctor --profile cpp` or review [CMake setup](../../README.md#c-setup) (`FetchContent`, installed `find_package(FluentQt CONFIG REQUIRED)`, vcpkg overlay, or Conan 2).
+1. **Check toolchain readiness**: run `python3 tools/onboarding/fluentqt doctor --profile cpp` or review [CMake setup](../../README.md#c-setup) (`FetchContent`, installed `find_package(FluentQt CONFIG REQUIRED)`, vcpkg, or Conan 2).
 2. **Initialize theme tokens at startup**: call `fluent::prepareHighDpiApplication()` before `QApplication`, call `fluent::initializeResources()`, apply `Typography::fontStyle(Typography::FontRole::Body).toQFont()`, and apply `fluent::UserTheme::apply()`.
 3. **Migrate one panel or page first**: scaffold a bounded slice with `python3 tools/onboarding/fluentqt create panel-slice --language cpp --starter existing-qt` or construct FluentQt widgets directly inside existing `QLayout` containers. Existing business signals and `QAbstractItemModel` models stay caller-owned.
 4. **Add `.ui` forms visually when needed**: load the [Qt Designer plugin](../../tools/designer/README.md) into Qt Creator or export `.ui`, C++, or PySide6 snippets from [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/).
