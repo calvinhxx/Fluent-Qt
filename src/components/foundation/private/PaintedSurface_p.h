@@ -8,6 +8,8 @@
 
 namespace fluent::painting {
 
+// NavigationView publishes this on each chrome root while its sibling flyout card is underneath.
+inline constexpr char kFloatingPaneUnderlay[] = "fluentNavPaneFloating";
 // A translucent fill rendered with its children in a separate alpha layer.
 inline constexpr char kIsolatedSurfaceFill[] = "_fluentIsolatedSurfaceFill";
 

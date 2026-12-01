@@ -1962,6 +1962,27 @@ TEST_F(GalleryShellFrameworkTest, FooterNavigationHasTopDivider)
     ASSERT_NE(divider, nullptr);
     EXPECT_EQ(divider->height(), 1);
     EXPECT_TRUE(divider->isVisibleTo(footerPane));
+    auto* nav = window.findChild<NavigationView*>(QStringLiteral("galleryNavigationView"));
+    ASSERT_NE(nav, nullptr);
+    nav->setAnimationEnabled(false);
+    nav->setDisplayMode(NavigationView::DisplayMode::LeftCompact);
+    nav->setPaneOpen(true);
+    QApplication::processEvents();
+    ASSERT_TRUE(footerPane->property("fluentNavPaneFloating").toBool());
+    fluent::windowing::BackdropState state;
+    state.surfaceMode = fluent::windowing::BackdropSurfaceMode::CompositedTransparent;
+    window.setAttribute(Qt::WA_TranslucentBackground);
+    fluent::windowing::publishWindowBackdropState(&window, state);
+
+    QImage image(nav->size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    nav->render(&painter, QPoint(), QRegion(), QWidget::DrawChildren);
+    painter.end();
+    const QPoint inset = divider->mapTo(nav, QPoint(4, 0));
+    ASSERT_TRUE(image.rect().contains(inset));
+    EXPECT_EQ(image.pixelColor(inset).alpha(), 255);
+    EXPECT_EQ(image.pixelColor(inset), image.pixelColor(inset - QPoint(0, 2)));
 }
 
 TEST_F(GalleryShellFrameworkTest, MainNavigationScrollbarUsesInsetOverlay)

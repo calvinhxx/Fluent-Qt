@@ -257,9 +257,11 @@ z-2  content pages and opaque cards/controls
 - In `CompositedTransparent`, z-0/z-1 expose the native/compositor surface.
 - In `PaintedOpaque`, z-0 paints the software material and z-1 shares it without
   replacing it with a flat fallback color.
-- Transparent page gaps share the same z-0 material in both native/composited
-  and app-painted modes. Cards, controls, dialogs, and any explicitly configured
-  content surfaces remain opaque Fluent layers above it.
+- Transparent page gaps share the same z-0 material in both modes. A content
+  surface retains the alpha of its configured fill. A divider preserves that
+  fill, including the tint on a navigation page and the card behind floating
+  navigation chrome. On exposed compositor material it replaces its own pixels
+  on each repaint. Surface lookup ends at the current top-level window.
 
 ## Historical pitfalls retained as rules
 
