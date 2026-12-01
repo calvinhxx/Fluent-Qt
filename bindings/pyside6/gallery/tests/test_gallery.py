@@ -1119,11 +1119,47 @@ class PythonGalleryTest(unittest.TestCase):
         panel.close()
         delete_qobject(panel)
 
+    def test_data_grid_full_examples_run_with_the_installed_python_api(self):
+        from fluentqt_gallery.native_samples import build_native_sample
+        from fluentqt_gallery.native_source_files import source_files_for_sample
+
+        for sample_id, root in (("data-grid-custom-cells", "grid"), ("data-grid-advanced-options", "panel")):
+            with self.subTest(sample=sample_id):
+                example = build_native_sample("data-grid", sample_id, None)
+                namespace = {"__name__": "copied_example"}
+                try:
+                    source, = source_files_for_sample(sample_id, example)
+                    exec(compile(source["code"], source["name"], "exec"), namespace)
+                    widget = namespace[root]
+                    if root == "grid":
+                        widget.sortByColumn(3, Qt.SortOrder.DescendingOrder)
+                        self.assertEqual(widget.model().index(0, 0).data(), "4")
+                        widget.show()
+                        self.app.processEvents()
+                        rect = widget.visualRect(widget.model().index(0, 3))
+                        point = QPoint(rect.left() + 20, rect.center().y())
+                        for accent in ("#287655", "#A14162"):
+                            fluentqt.set_widget_theme_overrides(widget, {
+                                mode: {"accentDefault": accent} for mode in ("light", "dark", "contrast")
+                            })
+                            image = widget.viewport().grab().toImage()
+                            self.assertEqual(image.pixelColor(point * image.devicePixelRatio()), QColor(accent))
+                    else:
+                        switch = next(s for s in widget.findChildren(fluentqt.ToggleSwitch)
+                                      if s.accessibleName() == "1,000 items")
+                        switch.setIsOn(False)
+                        self.assertTrue(widget.findChild(fluentqt.DataGrid).isShowingPlaceholder())
+                finally:
+                    if root in namespace:
+                        delete_qobject(namespace[root])
+                    delete_qobject(example.widget)
+
     def test_atomic_examples_keep_table_and_basic_controls_independent(self):
         from fluentqt_gallery.native_samples import build_native_sample
 
         for sample_id in ("data-grid-pinned-columns", "data-grid-large-read-only",
-                          "data-grid-column-selection", "data-grid-edit-validation"):
+                          "data-grid-column-selection", "data-grid-edit-validation",
+                          "data-grid-checkable-rows", "data-grid-custom-cells"):
             result = build_native_sample("data-grid", sample_id, None)
             try:
                 self.assertIsInstance(result.widget, fluentqt.DataGrid)
@@ -1153,15 +1189,70 @@ class PythonGalleryTest(unittest.TestCase):
                     self.app.processEvents()
                     editor = grid.findChild(fluentqt.LineEdit)
                     self.assertIsNotNone(editor)
-                    self.assertFalse(editor.isClearButtonEnabled())
-                    self.assertFalse(editor.isFrameVisible())
+                    self.assertTrue(editor.isClearButtonEnabled())
+                    self.assertTrue(editor.isFrameVisible())
                     self.assertEqual(editor.geometry(), grid.visualRect(index).adjusted(4, 2, -4, -2))
                     editor.setText("Project scope")
                     QTest.keyClick(editor, Qt.Key.Key_Return)
                     self.app.processEvents()
                     self.assertEqual(index.data(), "Project scope")
+                elif sample_id == "data-grid-checkable-rows":
+                    grid = result.widget
+                    self.assertTrue(grid.alternatingRowColors())
+                    self.assertEqual(
+                        Qt.CheckState(grid.model().index(0, 0).data(Qt.ItemDataRole.CheckStateRole)),
+                        Qt.CheckState.Checked,
+                    )
+                    self.assertEqual(
+                        Qt.CheckState(grid.model().index(2, 0).data(Qt.ItemDataRole.CheckStateRole)),
+                        Qt.CheckState.PartiallyChecked,
+                    )
+                    self.assertEqual(
+                        Qt.CheckState(grid.model().index(3, 0).data(Qt.ItemDataRole.CheckStateRole)),
+                        Qt.CheckState.Unchecked,
+                    )
+                elif sample_id == "data-grid-custom-cells":
+                    grid = result.widget
+                    self.assertEqual(grid.model().rowCount(), 5)
+                    grid.sortByColumn(3, Qt.SortOrder.DescendingOrder)
+                    self.assertEqual(grid.model().index(0, 0).data(), "4")
             finally:
                 delete_qobject(result.widget)
+
+        advanced = build_native_sample("data-grid", "data-grid-advanced-options", None)
+        try:
+            grid = advanced.widget.findChild(fluentqt.DataGrid)
+            self.assertIsNotNone(grid)
+            self.assertFalse(grid.isScrollChainingEnabled())
+            self.assertFalse(advanced.widget.findChildren(fluentqt.DataGridToolBar))
+            self.assertNotIn("DataGridToolBar", advanced.source)
+            self.assertEqual(grid.verticalHeader().defaultSectionSize(), 30)
+            self.assertEqual(
+                grid.gridLinesVisibility(),
+                fluentqt.DataGrid.GridLinesVisibility.Vertical,
+            )
+            combos = advanced.widget.findChildren(fluentqt.ComboBox)
+            self.assertEqual(len(combos), 2)
+            combos[0].setCurrentIndex(2)
+            combos[1].setCurrentIndex(3)
+            self.assertEqual(grid.verticalHeader().defaultSectionSize(), 44)
+            self.assertEqual(
+                grid.gridLinesVisibility(),
+                fluentqt.DataGrid.GridLinesVisibility.Both,
+            )
+            switches = advanced.widget.findChildren(fluentqt.ToggleSwitch)
+            self.assertEqual(len(switches), 3)
+            switches[0].setIsOn(False)
+            switches[1].setIsOn(False)
+            switches[2].setIsOn(False)
+            self.assertFalse(grid.alternatingRowColors())
+            self.assertEqual(
+                grid.editTriggers(),
+                QAbstractItemView.EditTrigger.NoEditTriggers,
+            )
+            self.assertTrue(grid.isShowingPlaceholder())
+        finally:
+            delete_qobject(advanced.widget)
 
         result = build_native_sample("tree-select", "tree-select-basic", None)
         try:
@@ -3695,6 +3786,8 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
             "data-grid-large-read-only",
             "data-grid-column-selection",
             "data-grid-edit-validation",
+            "data-grid-checkable-rows",
+            "data-grid-custom-cells",
         ):
             result = build_sample("data-grid", sample_id)
             try:
@@ -3706,6 +3799,14 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
                 )
             finally:
                 dispose(result)
+
+        result = build_sample("data-grid", "data-grid-advanced-options")
+        try:
+            grid = result.widget.findChild(fluentqt.DataGrid)
+            self.assertIsNotNone(grid)
+            self.assertFalse(grid.isScrollChainingEnabled())
+        finally:
+            dispose(result)
 
         result = build_sample("scroll-view", "scroll-view-content-zoom")
         try:
@@ -5414,16 +5515,15 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
                                 entry.route_id, sample.id
                             ),
                         )
-                        # Extension samples display a short integration excerpt and
-                        # a separately selectable Full example, like the C++ Gallery.
-                        # Check the full example for API and design-token parity.
-                        contract_source = (result.preview_source
-                                           if entry.category_id in {"spatial", "qml-bridge"}
-                                           else result.source)
-                        if sample.id in {"text-edit-caret-completion", "transfer-project-members", "tree-select-project-teams", "tag-input-project-members", "auto-suggest-box-async", "field-connection-form", "list-detail-file-browser", "data-grid-tool-bar-basic", "command-palette-shared-actions", "popup-modal-dim",
-                                         "dialog-backdrop-effects", "drawer-view-backdrop-effects",
-                                         "property-panel-chart-workbench", "chart-view-linked-analysis"}:
+                        # Compare the code available under Full example when the card has one.
+                        from fluentqt_gallery.native_source_files import source_files_for_sample
+                        files = source_files_for_sample(sample.id, result)
+                        if files:
+                            contract_source = files[0]["code"]
+                        elif entry.category_id in {"spatial", "qml-bridge"} or sample.id == "chart-view-linked-analysis":
                             contract_source = result.preview_source
+                        else:
+                            contract_source = result.source
                         if entry.route_id == "qml-view":
                             from fluentqt.qmlbridge import QmlView
                             from fluentqt_gallery.native_samples_qmlbridge import (

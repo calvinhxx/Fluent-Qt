@@ -1369,6 +1369,9 @@ _CPP_DISPLAY_MEMBER_ALIASES = {
     "setEditor": ("setOwnedEditor",),
     "setInitialItem": ("setInitialOwnedItem",),
     "setThemeOverrides": ("set_widget_theme_overrides",),
+    "themeColorsRef": ("widget_theme_tokens",),
+    "themeFont": ("font_for_role",),
+    "toQFont": ("font_for_role",),
     "setWidget": ("setOwnedContentWidget",),
 }
 
