@@ -203,7 +203,7 @@ private:
     {
         return m_direction == Direction::RowReverse || m_direction == Direction::ColumnReverse;
     }
-    int computeLayout(const QRect& rect, bool applyGeometry, int* outTotalCross = nullptr) const;
+    int computeLayout(const QRect& rect, bool applyGeometry) const;
     int findIndex(const QWidget* widget) const;
 
     QList<Entry> m_entries;
