@@ -3250,6 +3250,14 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
         widget->setEnabled(enabled);
         return widget;
     };
+    const auto setTextSizePolicy = [parentWidget](QWidget* widget, QSizePolicy::Policy vertical) {
+        auto policy = widget->sizePolicy();
+        // Box and grid previews may shrink text freely. Flex uses its preferred width as the item basis.
+        if (!parentWidget || !qobject_cast<fluent::layout::FlexLayout*>(parentWidget->layout()))
+            policy.setHorizontalPolicy(QSizePolicy::Ignored);
+        policy.setVerticalPolicy(vertical);
+        widget->setSizePolicy(policy);
+    };
 
     // --- Layout leaves ---
     if (type == QStringLiteral("Divider")) {
@@ -3413,7 +3421,7 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
         auto* box = new CheckBox(props.value(QStringLiteral("text")).toString(QStringLiteral("CheckBox")),
             parentWidget);
         box->setMinimumWidth(0);
-        box->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        setTextSizePolicy(box, QSizePolicy::Fixed);
         box->setChecked(props.value(QStringLiteral("checked")).toBool(false));
         connect(box, &CheckBox::toggled, this, [this, id, box](bool checked) {
             if (!box->isTristate())
@@ -3435,7 +3443,7 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
         auto* radio = new RadioButton(props.value(QStringLiteral("text")).toString(QStringLiteral("Radio option")),
             parentWidget);
         radio->setMinimumWidth(0);
-        radio->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        setTextSizePolicy(radio, QSizePolicy::Fixed);
         radio->setChecked(props.value(QStringLiteral("checked")).toBool(false));
         connect(radio, &RadioButton::toggled, this, [this, id](bool checked) {
             emit interactionEvent(id, QStringLiteral("toggled"), checked);
@@ -3582,7 +3590,7 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
         label->setWordWrap(wrap);
         label->setMinimumWidth(0);
         if (wrap)
-            label->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            setTextSizePolicy(label, QSizePolicy::Preferred);
         if (m_stagingResponsive
             && (configuredRole == Typography::FontRole::Display || configuredRole == Typography::FontRole::TitleLarge
                 || configuredRole == Typography::FontRole::Title)) {

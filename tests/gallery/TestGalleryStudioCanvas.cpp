@@ -273,6 +273,40 @@ TEST_F(GalleryStudioCanvasTest, SwitchesThemeAndRebuildsWithoutLeakingOldNodes)
     EXPECT_EQ(canvas.nodeCount(), 2);
 }
 
+TEST_F(GalleryStudioCanvasTest, FlexRowKeepsWrappedLabelsAndChoiceControlsVisible)
+{
+    GalleryStudioCanvas canvas;
+    canvas.resize(450, 320);
+    canvas.show();
+    const auto row = node(QStringLiteral("root"), QStringLiteral("FlexLayout"),
+        {{QStringLiteral("wrap"), QStringLiteral("NoWrap")}},
+        {node(QStringLiteral("caption"), QStringLiteral("Label"),
+             {{QStringLiteral("text"), QStringLiteral("A long caption with several words. ").repeated(8)},
+                 {QStringLiteral("wordWrap"), true}}),
+            node(QStringLiteral("check"), QStringLiteral("CheckBox"),
+                {{QStringLiteral("text"), QStringLiteral("Check")}}),
+            node(QStringLiteral("radio"), QStringLiteral("RadioButton"),
+                {{QStringLiteral("text"), QStringLiteral("Option")}})});
+    ASSERT_TRUE(canvas.applyDocument({{QStringLiteral("schemaVersion"), 1}, {QStringLiteral("root"), row}}));
+    const auto bounds = canvas.layoutSnapshot().value(QStringLiteral("nodes")).toObject();
+    const auto rectOf = [&bounds](const QString& id) {
+        const auto item = bounds.value(id).toObject();
+        return QRect(item.value(QStringLiteral("x")).toInt(), item.value(QStringLiteral("y")).toInt(),
+            item.value(QStringLiteral("w")).toInt(), item.value(QStringLiteral("h")).toInt());
+    };
+    const QRect container = rectOf(QStringLiteral("root"));
+    QRect previous;
+    for (const auto& id : {QStringLiteral("caption"), QStringLiteral("check"), QStringLiteral("radio")}) {
+        SCOPED_TRACE(id.toStdString());
+        const QRect child = rectOf(id);
+        EXPECT_GT(child.width(), 0);
+        EXPECT_GT(child.height(), 0);
+        EXPECT_TRUE(container.contains(child));
+        EXPECT_FALSE(previous.intersects(child));
+        previous = child;
+    }
+}
+
 TEST_F(GalleryStudioCanvasTest, AdaptsLayoutsAcrossExpandedMediumAndCompactBreakpoints)
 {
     GalleryStudioCanvas canvas;
