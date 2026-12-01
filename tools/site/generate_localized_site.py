@@ -316,6 +316,7 @@ def structured_data(locale: Locale, values: dict[str, str], version: str) -> str
                 "sameAs": [
                     REPOSITORY_URL,
                     "https://pypi.org/project/FluentQt/",
+                    "https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt",
                 ],
             },
             {

@@ -22,6 +22,7 @@
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg">
   <a href="bindings/pyside6/README.md"><img alt="PySide6" src="https://img.shields.io/badge/PySide6-6.2.4%2B-3776AB.svg"></a>
   <a href="https://pypi.org/project/FluentQt/"><img alt="PyPI" src="https://img.shields.io/pypi/v/FluentQt?color=3776AB"></a>
+  <a href="https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt"><img alt="vcpkg" src="https://img.shields.io/vcpkg/v/fluent-qt?color=00599C"></a>
 </p>
 
 <p align="center">
@@ -184,6 +185,16 @@ add_executable(my_app main.cpp)
 target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
 ```
 
+#### vcpkg
+
+Qt 6 애플리케이션에서는 공식 [vcpkg](https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt) 레지스트리에서 정적 Widgets 핵심 라이브러리(`1.12.4+`)를 바로 설치할 수 있습니다:
+
+```bash
+vcpkg install fluent-qt
+```
+
+또는 `vcpkg.json`에 `"fluent-qt"`를 추가하고 vcpkg 툴체인으로 구성한 뒤 `find_package(FluentQt CONFIG REQUIRED)`로 `FluentQt::FluentQt`를 링크하세요. manifest 구성 및 플랫폼 사전 요구 사항은 [vcpkg 설치 가이드](docs/development/build-workflow.md#install-the-widgets-library-with-vcpkg)를 참고하세요.
+
 #### 소스 통합
 
 애플리케이션 타깃을 정의한 뒤 Fluent-Qt 소스 디렉터리를 추가하고 내보낸 타깃을 링크하세요:
@@ -203,8 +214,6 @@ target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
 ```
 
 FluentQt가 시스템 검색 경로 밖에 있는 경우 `-DCMAKE_PREFIX_PATH=/path/to/fluentqt`로 구성하세요.
-
-vcpkg로 의존성을 관리하는 Qt 6 애플리케이션에서는 [Fluent-Qt 오버레이 포트](docs/development/build-workflow.md#install-the-widgets-library-with-vcpkg)를 사용해 Widgets 핵심 라이브러리를 설치할 수 있습니다.
 
 Conan 2를 사용한다면 [로컬 캐시에 Widgets 핵심 라이브러리를 빌드](docs/development/build-workflow.md#build-the-widgets-library-with-conan-2)할 수 있습니다.
 

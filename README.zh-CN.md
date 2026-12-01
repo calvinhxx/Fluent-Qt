@@ -22,6 +22,7 @@
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg">
   <a href="bindings/pyside6/README.md"><img alt="PySide6" src="https://img.shields.io/badge/PySide6-6.2.4%2B-3776AB.svg"></a>
   <a href="https://pypi.org/project/FluentQt/"><img alt="PyPI" src="https://img.shields.io/pypi/v/FluentQt?color=3776AB"></a>
+  <a href="https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt"><img alt="vcpkg" src="https://img.shields.io/vcpkg/v/fluent-qt?color=00599C"></a>
 </p>
 
 <p align="center">
@@ -184,6 +185,16 @@ add_executable(my_app main.cpp)
 target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
 ```
 
+#### vcpkg
+
+对于 Qt 6 应用，可直接从官方 [vcpkg](https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt) 仓库安装静态 Widgets 核心库（`1.12.4+`）：
+
+```bash
+vcpkg install fluent-qt
+```
+
+或在 `vcpkg.json` 中添加 `"fluent-qt"`，配置 vcpkg 工具链后通过 `find_package(FluentQt CONFIG REQUIRED)` 链接 `FluentQt::FluentQt`。manifest 精简依赖配置与平台构建前置条件见 [vcpkg 安装指南](docs/development/build-workflow.md#install-the-widgets-library-with-vcpkg)。
+
 #### 源码集成
 
 定义好应用目标后，加入 Fluent-Qt 源码目录并链接导出目标：
@@ -203,8 +214,6 @@ target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
 ```
 
 如果 FluentQt 不在系统搜索路径中，配置时传入 `-DCMAKE_PREFIX_PATH=/path/to/fluentqt`。
-
-使用 vcpkg 管理依赖的 Qt 6 应用可以通过 [Fluent-Qt overlay port](docs/development/build-workflow.md#install-the-widgets-library-with-vcpkg) 安装 Widgets 核心库。
 
 使用 Conan 2 的项目可以[在本地缓存中构建 Widgets 核心库](docs/development/build-workflow.md#build-the-widgets-library-with-conan-2)。
 

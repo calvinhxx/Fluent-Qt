@@ -22,6 +22,7 @@
   <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B-17-00599C.svg">
   <a href="bindings/pyside6/README.md"><img alt="PySide6" src="https://img.shields.io/badge/PySide6-6.2.4%2B-3776AB.svg"></a>
   <a href="https://pypi.org/project/FluentQt/"><img alt="PyPI" src="https://img.shields.io/pypi/v/FluentQt?color=3776AB"></a>
+  <a href="https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt"><img alt="vcpkg" src="https://img.shields.io/vcpkg/v/fluent-qt?color=00599C"></a>
 </p>
 
 <p align="center">
@@ -184,6 +185,16 @@ add_executable(my_app main.cpp)
 target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
 ```
 
+#### vcpkg
+
+Für Qt-6-Anwendungen lässt sich die statische Widgets-Kernbibliothek (`1.12.4+`) direkt über die offizielle [vcpkg](https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt)-Registry installieren:
+
+```bash
+vcpkg install fluent-qt
+```
+
+Alternativ kannst du `"fluent-qt"` in `vcpkg.json` aufnehmen, mit der vcpkg-Toolchain konfigurieren und `FluentQt::FluentQt` über `find_package(FluentQt CONFIG REQUIRED)` verlinken. Hinweise zur Manifest-Auswahl der Qt-Features und zu Systemvoraussetzungen bietet die [vcpkg-Installationsanleitung](docs/development/build-workflow.md#install-the-widgets-library-with-vcpkg).
+
 #### Quellcode-Integration
 
 Füge nach der Definition deines App-Targets das Fluent-Qt-Quellverzeichnis hinzu und verlinke das exportierte Target:
@@ -203,8 +214,6 @@ target_link_libraries(my_app PRIVATE FluentQt::FluentQt)
 ```
 
 Liegt FluentQt außerhalb des System-Suchpfads, konfiguriere mit `-DCMAKE_PREFIX_PATH=/path/to/fluentqt`.
-
-Wenn du die Abhängigkeiten deiner Qt-6-Anwendung mit vcpkg verwaltest, kannst du die Widgets-Kernbibliothek über den [Overlay-Port für Fluent-Qt](docs/development/build-workflow.md#install-the-widgets-library-with-vcpkg) installieren.
 
 Mit Conan 2 kannst du [die Widgets-Kernbibliothek im lokalen Cache bauen](docs/development/build-workflow.md#build-the-widgets-library-with-conan-2).
 
