@@ -273,7 +273,7 @@ def main() -> int:
     if summary != {
         "route_count": 127,
         "component_count": 101,
-        "sample_count": 295,
+        "sample_count": 298,
     }:
         raise AssertionError("unexpected Gallery contract summary: {0!r}".format(summary))
     routes = {route["id"]: route for route in generated["routes"]}

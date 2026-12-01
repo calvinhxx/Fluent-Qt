@@ -597,7 +597,9 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
     for (const auto& sample : samples) {
         SCOPED_TRACE(sample.id.toStdString());
         std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
-        auto* grid = qobject_cast<fluent::collections::DataGrid*>(preview.get());
+        auto* grid = sample.id == QStringLiteral("data-grid-advanced-options")
+            ? preview->findChild<fluent::collections::DataGrid*>()
+            : qobject_cast<fluent::collections::DataGrid*>(preview.get());
         ASSERT_NE(grid, nullptr);
         EXPECT_FALSE(grid->isScrollChainingEnabled());
         EXPECT_TRUE(preview->findChildren<fluent::layout::DataGridToolBar*>().isEmpty());
@@ -608,6 +610,35 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
             EXPECT_EQ(grid->model()->rowCount(), 2);
             EXPECT_TRUE(grid->model()->setData(grid->model()->index(0, 0), QStringLiteral("Edited project")));
             EXPECT_EQ(grid->model()->index(0, 0).data().toString(), QStringLiteral("Edited project"));
+        } else if (sample.id == QStringLiteral("data-grid-custom-cells")) {
+            ASSERT_EQ(sample.sourceFiles.size(), 1);
+            EXPECT_EQ(sample.sourceFiles.first().name, QStringLiteral("DataGridCustomCellsSample.h"));
+            EXPECT_EQ(sample.sourceFiles.first().code, sample.codeSnippet);
+            ASSERT_NE(grid->model(), nullptr);
+            EXPECT_EQ(grid->model()->rowCount(), 5);
+            grid->sortByColumn(3, Qt::DescendingOrder);
+            EXPECT_EQ(grid->model()->index(0, 0).data().toString(), QStringLiteral("4"));
+        } else if (sample.id == QStringLiteral("data-grid-advanced-options")) {
+            ASSERT_EQ(sample.sourceFiles.size(), 1);
+            EXPECT_EQ(sample.sourceFiles.first().name, QStringLiteral("DataGridOptionsSample.h"));
+            EXPECT_EQ(sample.sourceFiles.first().code, sample.codeSnippet);
+            EXPECT_EQ(grid->verticalHeader()->defaultSectionSize(), 30);
+            EXPECT_EQ(grid->gridLinesVisibility(), fluent::collections::DataGrid::GridLinesVisibility::Vertical);
+            EXPECT_TRUE(grid->alternatingRowColors());
+            const auto combos = preview->findChildren<fluent::basicinput::ComboBox*>();
+            ASSERT_EQ(combos.size(), 2);
+            combos.at(0)->setCurrentIndex(2);
+            combos.at(1)->setCurrentIndex(3);
+            EXPECT_EQ(grid->verticalHeader()->defaultSectionSize(), 44);
+            EXPECT_EQ(grid->gridLinesVisibility(), fluent::collections::DataGrid::GridLinesVisibility::Both);
+            const auto switches = preview->findChildren<fluent::basicinput::ToggleSwitch*>();
+            ASSERT_EQ(switches.size(), 3);
+            switches.at(0)->setIsOn(false);
+            switches.at(1)->setIsOn(false);
+            switches.at(2)->setIsOn(false);
+            EXPECT_FALSE(grid->alternatingRowColors());
+            EXPECT_EQ(grid->editTriggers(), QAbstractItemView::NoEditTriggers);
+            EXPECT_TRUE(grid->isShowingPlaceholder());
         }
     }
     fluent::gallery::GallerySample toolbar;
@@ -684,8 +715,8 @@ TEST_F(GalleryContentPagesTest, DataGridCappedPreviewAndValidationEditorStayCons
     QApplication::processEvents();
     auto* editor = grid->findChild<fluent::textfields::LineEdit*>();
     ASSERT_NE(editor, nullptr) << "Validation paint must retain the default Fluent editor";
-    EXPECT_FALSE(editor->isClearButtonEnabled());
-    EXPECT_FALSE(editor->isFrameVisible());
+    EXPECT_TRUE(editor->isClearButtonEnabled());
+    EXPECT_TRUE(editor->isFrameVisible());
     EXPECT_EQ(editor->geometry(), grid->visualRect(index).adjusted(4, 2, -4, -2));
     editor->setText(QStringLiteral("Project scope"));
     fluent::FluentElement::setTheme(fluent::FluentElement::Dark);

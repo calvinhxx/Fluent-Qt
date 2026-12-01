@@ -11,6 +11,8 @@ _FACTORIES = {
     "tag-input-project-members": ("text_window", "member_selection_source_files"),
     "tree-select-project-teams": ("basic", "team_selection_source_files"),
     "auto-suggest-box-async": ("text_window", "async_search_source_files"),
+    "data-grid-custom-cells": ("collections", "data_grid_custom_cells_source_files"),
+    "data-grid-advanced-options": ("collections", "data_grid_options_source_files"),
     "data-grid-tool-bar-basic": ("collections", "data_grid_source_files"),
     "list-detail-file-browser": ("layout", "file_browser_source_files"),
     "property-panel-chart-workbench": ("property_panel", "workbench_source_files"),

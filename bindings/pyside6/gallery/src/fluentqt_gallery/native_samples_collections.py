@@ -18,6 +18,16 @@ def data_grid_source_files(result):
     return complete_sample_source_files(result, "data_grid_workspace.py", root_name="workspace")
 
 
+def data_grid_custom_cells_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "data_grid_custom_cells.py", root_name="grid")
+
+
+def data_grid_options_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "data_grid_options.py")
+
+
 def _script(body: str, imports: str = "") -> str:
     prefix = "import fluentqt\n"
     if imports:
@@ -175,6 +185,18 @@ _DATA_GRID_IMPORTS = (
     "from PySide6.QtWidgets import QAbstractItemView, QStyledItemDelegate\n"
     "from fluentqt_gallery.foundation_pages import _theme_snapshot, _theme_tokens"
 )
+_DATA_GRID_TEMPLATE_IMPORTS = (
+    "from math import cos, pi, sin\n"
+    "from PySide6.QtCore import (QEvent, QModelIndex, QPointF, QRect, QRectF, QSize, "
+    "QSortFilterProxyModel, Qt)\n"
+    "from PySide6.QtGui import (QFont, QFontMetrics, QPainter, QPainterPath, "
+    "QPen, QStandardItem, QStandardItemModel)\n"
+    "from PySide6.QtWidgets import QAbstractItemView, QStyledItemDelegate"
+)
+_DATA_GRID_ADVANCED_IMPORTS = (
+    "from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt\n"
+    "from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget"
+)
 
 _DATA_GRID_MODEL_HELPER = _SourceHelper(dedent(
     """
@@ -320,6 +342,280 @@ _DATA_GRID_VALIDATION_HELPER = _SourceHelper(dedent(
             line = QRectF(option.rect).adjusted(4.5, 2.5, -4.5, -2.5)
             painter.drawLine(line.bottomLeft(), line.bottomRight())
             painter.restore()
+    """
+))
+
+_DATA_GRID_TEMPLATE_HELPER = _SourceHelper(dedent(
+    """
+    class TemplateDataGridModel(QStandardItemModel):
+        SORT_ROLE = int(Qt.ItemDataRole.UserRole) + 430
+        SUBTITLE_ROLE = int(Qt.ItemDataRole.UserRole) + 431
+        INITIALS_ROLE = int(Qt.ItemDataRole.UserRole) + 432
+        STATUS_ROLE = int(Qt.ItemDataRole.UserRole) + 433
+        VALUE_ROLE = int(Qt.ItemDataRole.UserRole) + 434
+        RATING_ROLE = int(Qt.ItemDataRole.UserRole) + 435
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self.setHorizontalHeaderLabels(("ID", "Item", "Status", "Value", "Rating"))
+            entries = (
+                (1, "Item 1", "Alpha", "I1", "Active", 25, 1),
+                (2, "Item 2", "Beta", "I2", "Paused", 80, 2),
+                (3, "Item 3", "Gamma", "I3", "Active", 50, 3),
+                (4, "Item 4", "Alpha", "I4", "Paused", 100, 4),
+                (5, "Item 5", "Beta", "I5", "Active", 10, 5),
+            )
+            for row_id, title, subtitle, initials, status, value, rating in entries:
+                id_item = QStandardItem(str(row_id))
+                id_item.setData(row_id, self.SORT_ROLE)
+                id_item.setTextAlignment(
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                )
+                id_item.setEditable(False)
+
+                item_cell = QStandardItem()
+                item_cell.setData(title, self.SORT_ROLE)
+                item_cell.setData(subtitle, self.SUBTITLE_ROLE)
+                item_cell.setData(initials, self.INITIALS_ROLE)
+                item_cell.setData(
+                    f"{title}, {subtitle}", Qt.ItemDataRole.AccessibleTextRole
+                )
+                item_cell.setEditable(False)
+
+                status_cell = QStandardItem()
+                status_cell.setData(status, self.SORT_ROLE)
+                status_cell.setData(status, self.STATUS_ROLE)
+                status_cell.setData(status, Qt.ItemDataRole.AccessibleTextRole)
+                status_cell.setEditable(False)
+
+                value_cell = QStandardItem()
+                value_cell.setData(value, self.SORT_ROLE)
+                value_cell.setData(value, self.VALUE_ROLE)
+                value_cell.setData(f"{value}%", Qt.ItemDataRole.AccessibleTextRole)
+                value_cell.setEditable(False)
+
+                rating_cell = QStandardItem()
+                rating_cell.setData(rating, self.SORT_ROLE)
+                rating_cell.setData(rating, self.RATING_ROLE)
+                rating_cell.setData(
+                    f"{rating} of 5 stars", Qt.ItemDataRole.AccessibleTextRole
+                )
+                rating_cell.setEditable(False)
+
+                self.appendRow([id_item, item_cell, status_cell, value_cell, rating_cell])
+
+
+    class DataGridTemplateDelegate(QStyledItemDelegate):
+        def __init__(self, grid):
+            super().__init__(grid)
+            self._grid = grid
+            self._base_delegate = grid.itemDelegate()
+            self._colors = None
+            self._viewport = grid.viewport()
+            self._viewport.installEventFilter(self)
+            self._star = QPainterPath()
+            for point in range(10):
+                radius = 6.5 if point % 2 == 0 else 2.8
+                angle = -pi / 2.0 + point * pi / 5.0
+                pos = QPointF(radius * cos(angle), radius * sin(angle))
+                if point == 0:
+                    self._star.moveTo(pos)
+                else:
+                    self._star.lineTo(pos)
+            self._star.closeSubpath()
+
+        def eventFilter(self, watched, event):
+            if watched is self._viewport:
+                if event.type() == QEvent.Type.Paint:
+                    self._colors = None
+                return False
+            return super().eventFilter(watched, event)
+
+        def sizeHint(self, option, index):
+            hint = (
+                self._base_delegate.sizeHint(option, index)
+                if self._base_delegate is not None
+                else super().sizeHint(option, index)
+            )
+            hint.setHeight(max(hint.height(), 48))
+            return hint
+
+        def paint(self, painter, option, index):
+            if self._base_delegate is not None:
+                self._base_delegate.paint(painter, option, index)
+            else:
+                super().paint(painter, option, index)
+            if not index.isValid() or index.column() == 0:
+                return
+            if self._colors is None:
+                self._colors = fluentqt.widget_theme_tokens(self._grid).colors
+                self._body = fluentqt.font_for_role(fluentqt.FontRole.Body, self._grid)
+                self._caption = fluentqt.font_for_role(fluentqt.FontRole.Caption, self._grid)
+                self._title = QFont(self._body)
+                self._title.setWeight(QFont.Weight.DemiBold)
+                self._initials = QFont(self._caption)
+                self._initials.setWeight(QFont.Weight.DemiBold)
+            colors = self._colors
+            rect = option.rect.adjusted(10, 4, -10, -4)
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+            col = index.column()
+            if col == 1:
+                title = str(index.data(TemplateDataGridModel.SORT_ROLE) or "")
+                subtitle = str(index.data(TemplateDataGridModel.SUBTITLE_ROLE) or "")
+                initials = str(index.data(TemplateDataGridModel.INITIALS_ROLE) or "")
+                avatar = QRectF(rect.left(), rect.center().y() - 14.0, 28.0, 28.0)
+                painter.setBrush(colors["controlSecondary"])
+                painter.setPen(QPen(colors["strokeDefault"], 1.0))
+                painter.drawEllipse(avatar)
+                painter.setFont(self._initials)
+                painter.setPen(colors["textPrimary"])
+                painter.drawText(avatar, Qt.AlignmentFlag.AlignCenter, initials)
+                text_x = rect.left() + 38
+                text_w = max(0, rect.right() - text_x + 1)
+                painter.setFont(self._title)
+                painter.drawText(
+                    QRect(text_x, rect.top() + 2, text_w, 18),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom,
+                    QFontMetrics(self._title).elidedText(
+                        title, Qt.TextElideMode.ElideRight, text_w
+                    ),
+                )
+                painter.setFont(self._caption)
+                painter.setPen(colors["textSecondary"])
+                painter.drawText(
+                    QRect(text_x, rect.top() + 20, text_w, 16),
+                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop,
+                    QFontMetrics(self._caption).elidedText(
+                        subtitle, Qt.TextElideMode.ElideRight, text_w
+                    ),
+                )
+            elif col == 2:
+                status = str(index.data(TemplateDataGridModel.STATUS_ROLE) or "")
+                badge = QRectF(rect.left(), option.rect.center().y() - 11.0, 62.0, 22.0)
+                painter.setBrush(colors["controlSecondary"])
+                painter.setPen(QPen(colors["strokeDefault"], 1.0))
+                painter.drawRoundedRect(badge, 4.0, 4.0)
+                painter.setFont(self._caption)
+                painter.setPen(colors["textPrimary"])
+                painter.drawText(badge, Qt.AlignmentFlag.AlignCenter, status)
+            elif col == 3:
+                value = max(0, min(100, int(index.data(TemplateDataGridModel.VALUE_ROLE) or 0)))
+                track_w = max(40, rect.width() - 36)
+                track_y = option.rect.center().y() - 2.0
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(colors["strokeDivider"])
+                painter.drawRoundedRect(QRectF(rect.left(), track_y, track_w, 4.0), 2.0, 2.0)
+                if value > 0:
+                    painter.setBrush(colors["accentDefault"])
+                    painter.drawRoundedRect(
+                        QRectF(rect.left(), track_y, track_w * value / 100.0, 4.0), 2.0, 2.0
+                    )
+                painter.setFont(self._body)
+                painter.setPen(colors["textPrimary"])
+                painter.drawText(
+                    QRect(rect.right() - 30, rect.top(), 30, rect.height()),
+                    Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                    str(value),
+                )
+            elif col == 4:
+                rating = max(0, min(5, int(index.data(TemplateDataGridModel.RATING_ROLE) or 0)))
+                painter.translate(rect.left() + 7.0, option.rect.center().y())
+                for idx in range(5):
+                    if idx < rating:
+                        painter.setPen(Qt.PenStyle.NoPen)
+                        painter.setBrush(colors["accentDefault"])
+                    else:
+                        painter.setPen(
+                            QPen(
+                                colors["textTertiary"],
+                                1.2,
+                                Qt.PenStyle.SolidLine,
+                                Qt.PenCapStyle.RoundCap,
+                                Qt.PenJoinStyle.RoundJoin,
+                            )
+                        )
+                        painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawPath(self._star)
+                    painter.translate(18.0, 0)
+            painter.restore()
+    """
+))
+
+_DATA_GRID_ADVANCED_MODEL_HELPER = _SourceHelper(dedent(
+    """
+    class AdvancedDataGridModel(QAbstractTableModel):
+        _CATEGORIES = ("Alpha", "Beta", "Gamma")
+        _VALUES = (25, 80, 50, 100, 10)
+        _HEADERS = ("ID", "Name", "Category", "Value")
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self._empty = False
+            self._overrides = {}
+
+        def rowCount(self, parent=QModelIndex()):
+            return 0 if parent.isValid() or self._empty else 1000
+
+        def columnCount(self, parent=QModelIndex()):
+            return 0 if parent.isValid() else 4
+
+        def flags(self, index):
+            if not index.isValid():
+                return Qt.ItemFlag.NoItemFlags
+            base = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+            if index.column() in (1, 2):
+                base |= Qt.ItemFlag.ItemIsEditable
+            return base
+
+        def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+            if not index.isValid() or self._empty or not (0 <= index.row() < 1000):
+                return None
+            if role == Qt.ItemDataRole.TextAlignmentRole and index.column() in (0, 3):
+                return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            if role not in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
+                return None
+            key = (index.row(), index.column())
+            if key in self._overrides:
+                return self._overrides[key]
+            if index.column() == 0:
+                return str(index.row() + 1)
+            if index.column() == 1:
+                return f"Item {index.row() + 1}"
+            if index.column() == 2:
+                return self._CATEGORIES[index.row() % 3]
+            return self._VALUES[index.row() % 5]
+
+        def setData(self, index, value, role=Qt.ItemDataRole.EditRole):
+            if (
+                not index.isValid()
+                or role != Qt.ItemDataRole.EditRole
+                or index.column() not in (1, 2)
+            ):
+                return False
+            self._overrides[(index.row(), index.column())] = str(value)
+            self.dataChanged.emit(
+                index,
+                index,
+                [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole],
+            )
+            return True
+
+        def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+            if role != Qt.ItemDataRole.DisplayRole:
+                return None
+            if orientation == Qt.Orientation.Horizontal:
+                return self._HEADERS[section] if 0 <= section < 4 else None
+            return str(section + 1)
+
+        def setEmpty(self, empty):
+            empty = bool(empty)
+            if self._empty == empty:
+                return
+            self.beginResetModel()
+            self._empty = empty
+            self.endResetModel()
     """
 ))
 
@@ -1807,6 +2103,157 @@ register_source_samples(
                 grid.setColumnWidth(1, 220)
                 """,
                 _DATA_GRID_IMPORTS,
+            ),
+        ),
+        "data-grid-checkable-rows": (
+            "grid",
+            _script(
+                """
+                grid = fluentqt.DataGrid(globals().get("gallery_parent"))
+                grid.setAccessibleName("Release checklist")
+                grid.setFixedSize(680, 268)
+                grid.setAlternatingRowColors(True)
+                model = QStandardItemModel(grid)
+                model.setHorizontalHeaderLabels(("Task", "Owner", "Stage", "Estimate"))
+                rows = (
+                    ("Build macOS bundle", "Maya", "Ready", "15 min", Qt.CheckState.Checked),
+                    ("Verify dark tokens", "Noah", "Ready", "20 min", Qt.CheckState.Checked),
+                    ("Audit accessibility", "Priya", "In progress", "45 min",
+                        Qt.CheckState.PartiallyChecked),
+                    ("Sync PySide6 wheel", "Riley", "Queued", "30 min", Qt.CheckState.Unchecked),
+                    ("Publish changelog", "Maya", "Queued", "15 min", Qt.CheckState.Unchecked),
+                    ("Archive release notes", "Noah", "Queued", "10 min", Qt.CheckState.Unchecked),
+                )
+                for task, owner, stage, estimate, state in rows:
+                    task_item = QStandardItem(task)
+                    task_item.setCheckable(True)
+                    task_item.setCheckState(state)
+                    model.appendRow([
+                        task_item,
+                        QStandardItem(owner),
+                        QStandardItem(stage),
+                        QStandardItem(estimate),
+                    ])
+                grid.setModel(model)
+                grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+                grid.setEditTriggers(
+                    QAbstractItemView.EditTrigger.DoubleClicked
+                    | QAbstractItemView.EditTrigger.EditKeyPressed
+                )
+                grid.horizontalHeader().setStretchLastSection(True)
+                grid.setColumnWidth(0, 240)
+                grid.setColumnWidth(1, 120)
+                grid.setColumnWidth(2, 140)
+                """,
+                _DATA_GRID_IMPORTS,
+            ),
+        ),
+        "data-grid-custom-cells": (
+            "grid",
+            _script(
+                _DATA_GRID_TEMPLATE_HELPER
+                + """
+                grid = fluentqt.DataGrid(globals().get("gallery_parent"))
+                grid.setAccessibleName("Custom cell templates")
+                grid.setFixedSize(700, 284)
+                grid.verticalHeader().setDefaultSectionSize(48)
+                proxy = QSortFilterProxyModel(grid)
+                proxy.setSortRole(TemplateDataGridModel.SORT_ROLE)
+                proxy.setSourceModel(TemplateDataGridModel(proxy))
+                grid.setModel(proxy)
+                grid.setItemDelegate(DataGridTemplateDelegate(grid))
+                grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+                grid.setSortingEnabled(True)
+                grid.sortByColumn(0, Qt.SortOrder.AscendingOrder)
+                grid.horizontalHeader().setStretchLastSection(True)
+                grid.setColumnWidth(0, 76)
+                grid.setColumnWidth(1, 196)
+                grid.setColumnWidth(2, 106)
+                grid.setColumnWidth(3, 168)
+                """,
+                _DATA_GRID_TEMPLATE_IMPORTS,
+            ),
+        ),
+        "data-grid-advanced-options": (
+            "panel",
+            _script(
+                _DATA_GRID_ADVANCED_MODEL_HELPER
+                + """
+                panel = QWidget(globals().get("gallery_parent"))
+                panel.setMaximumWidth(860)
+                row = QHBoxLayout(panel)
+                row.setContentsMargins(0, 0, 0, 0)
+                row.setSpacing(16)
+                model = AdvancedDataGridModel(panel)
+                grid = fluentqt.DataGrid(panel)
+                grid.setAccessibleName("Advanced table view")
+                grid.setMinimumWidth(460)
+                grid.setFixedHeight(324)
+                grid.setModel(model)
+                grid.setPlaceholderText("No items to display")
+                grid.setAlternatingRowColors(True)
+                GLV = fluentqt.DataGrid.GridLinesVisibility
+                grid.setGridLinesVisibility(GLV.Vertical)
+                grid.verticalHeader().setDefaultSectionSize(30)
+                grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+                ET = QAbstractItemView.EditTrigger
+                triggers = ET.DoubleClicked | ET.EditKeyPressed
+                grid.setEditTriggers(triggers)
+                grid.horizontalHeader().setStretchLastSection(True)
+                grid.setColumnWidth(0, 64)
+                grid.setColumnWidth(1, 160)
+                grid.setColumnWidth(2, 130)
+                row.addWidget(grid, 1)
+                controls = QWidget(panel)
+                controls.setFixedWidth(196)
+                column = QVBoxLayout(controls)
+                column.setContentsMargins(0, 0, 0, 0)
+                column.setSpacing(10)
+                density_label = fluentqt.Label("Density", controls)
+                density_label.setFluentTypography(fluentqt.FontRole.Caption)
+                column.addWidget(density_label)
+                density = fluentqt.ComboBox(controls)
+                density.setAccessibleName("Density")
+                density.addItems(["Compact", "Standard", "Comfortable"])
+                density.currentIndexChanged.connect(lambda idx:
+                    grid.verticalHeader().setDefaultSectionSize((30, 36, 44)[idx]))
+                column.addWidget(density)
+                lines_label = fluentqt.Label("Grid lines", controls)
+                lines_label.setFluentTypography(fluentqt.FontRole.Caption)
+                column.addWidget(lines_label)
+                lines = fluentqt.ComboBox(controls)
+                lines.setAccessibleName("Grid lines")
+                lines.addItems(["None", "Horizontal", "Vertical", "Both"])
+                lines.setCurrentIndex(2)
+                modes = (GLV.None_, GLV.Horizontal, GLV.Vertical, GLV.Both)
+                lines.currentIndexChanged.connect(lambda i: grid.setGridLinesVisibility(modes[i]))
+                column.addWidget(lines)
+                banding = fluentqt.ToggleSwitch(controls)
+                banding.setAccessibleName("Alternating rows")
+                banding.setIsOn(True)
+                banding.setOnContent("Alternating rows")
+                banding.setOffContent("Alternating rows")
+                banding.toggled.connect(grid.setAlternatingRowColors)
+                column.addWidget(banding)
+                editable = fluentqt.ToggleSwitch(controls)
+                editable.setAccessibleName("Editable")
+                editable.setIsOn(True)
+                editable.setOnContent("Editable")
+                editable.setOffContent("Read-only")
+                editable.toggled.connect(lambda on: grid.setEditTriggers(
+                    triggers if on else ET.NoEditTriggers))
+                column.addWidget(editable)
+                items_toggle = fluentqt.ToggleSwitch(controls)
+                items_toggle.setAccessibleName("1,000 items")
+                items_toggle.setIsOn(True)
+                items_toggle.setOnContent("1,000 items")
+                items_toggle.setOffContent("Empty")
+                items_toggle.toggled.connect(lambda on: model.setEmpty(not on))
+                column.addWidget(items_toggle)
+                column.addStretch(1)
+                row.addWidget(controls, 0, Qt.AlignmentFlag.AlignTop)
+                """,
+                _DATA_GRID_ADVANCED_IMPORTS,
             ),
         ),
     },
