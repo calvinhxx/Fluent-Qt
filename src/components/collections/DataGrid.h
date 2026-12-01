@@ -41,8 +41,8 @@ class DataGridPinnedView;
 } // namespace detail
 
 /**
- * @brief Table view backed by a Qt item model with selection, sorting, and on-demand editing.
- * zh_CN: 基于 Qt 数据模型的表格视图，支持行/单元格选择、排序与按需编辑。
+ * @brief Table view backed by a Qt item model with selection, sorting, optional alternating rows, interior grid lines, checkable cells, and on-demand editing.
+ * zh_CN: 基于 Qt 数据模型的表格视图，支持行/单元格选择、排序、可选隔行底色、内部网格线、可勾选单元格与按需编辑。
  */
 class DataGrid : public QTableView, public FluentElement, public QMLPlus {
     Q_OBJECT
@@ -53,6 +53,10 @@ class DataGrid : public QTableView, public FluentElement, public QMLPlus {
         READ isBackgroundVisible
         WRITE setBackgroundVisible
         NOTIFY backgroundVisibleChanged)
+    Q_PROPERTY(GridLinesVisibility gridLinesVisibility
+        READ gridLinesVisibility
+        WRITE setGridLinesVisibility
+        NOTIFY gridLinesVisibilityChanged)
     Q_PROPERTY(QColor headerBackground
         READ headerBackground
         WRITE setHeaderBackground
@@ -74,6 +78,18 @@ class DataGrid : public QTableView, public FluentElement, public QMLPlus {
 
 public:
     using SelectionMode = ::fluent::collections::SelectionMode;
+
+    /**
+     * @brief Controls which interior hairline grid dividers DataGrid paints between cells.
+     * zh_CN: 控制 DataGrid 在单元格之间绘制哪些细网格分隔线。
+     */
+    enum class GridLinesVisibility {
+        None,
+        Horizontal,
+        Vertical,
+        Both,
+    };
+    Q_ENUM(GridLinesVisibility)
 
     using QTableView::edit;
     explicit DataGrid(QWidget* parent = nullptr);
@@ -103,6 +119,17 @@ public:
 
     bool isBackgroundVisible() const { return m_backgroundVisible; }
     void setBackgroundVisible(bool visible);
+
+    /**
+     * @brief Returns which interior hairline grid dividers DataGrid paints between cells.
+     * zh_CN: 返回 DataGrid 在单元格之间绘制的细网格分隔线模式。
+     */
+    GridLinesVisibility gridLinesVisibility() const { return m_gridLinesVisibility; }
+    /**
+     * @brief Sets interior dividers for default and custom delegates in both scrolling and pinned columns.
+     * zh_CN: 设置滚动列和固定列的内部分隔线，默认委托和自定义委托均生效。
+     */
+    void setGridLinesVisibility(GridLinesVisibility visibility);
 
     /** @brief Header color override. An invalid color follows the theme's layer surface.
      * zh_CN: 表头底色覆盖值。无效颜色表示跟随主题的层背景色。
@@ -208,6 +235,7 @@ signals:
     void placeholderTextChanged();
     void borderVisibleChanged();
     void backgroundVisibleChanged();
+    void gridLinesVisibilityChanged();
     void headerBackgroundChanged();
     void scrollChainingEnabledChanged();
     void animationEnabledChanged();
@@ -264,6 +292,7 @@ private:
     qreal selectionOpacity(const QModelIndex& index, bool selected) const;
 
     SelectionMode m_selectionMode = SelectionMode::Single;
+    GridLinesVisibility m_gridLinesVisibility = GridLinesVisibility::None;
     QString m_placeholderText;
     QColor m_headerBackground;
     QPointer<QAbstractButton> m_headerCorner;
