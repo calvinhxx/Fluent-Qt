@@ -258,8 +258,9 @@ NumberBox's inherited `frameVisible`
 switch controls its whole surface. Numeric text and editors leave clearance for
 the shared overlay scrollbar. The validation example starts with valid data and
 uses a single error underline after a rejected edit.
-Selected cells use the shared neutral collection surface; the leading accent
-indicator and keyboard focus outline continue to distinguish selection and focus.
+Selected cells use the shared neutral collection surface. During inline editing the
+selected row continues around the input, including in pinned columns. The leading accent
+indicator marks the row, and the focused input draws its own underline.
 The browser regression also checks that committed numbers update Chromium's
 accessibility tree. The private table compatibility adapter refreshes changed
 visible cells when Qt's WASM backend omits the standard model-data notification;
