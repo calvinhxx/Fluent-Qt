@@ -216,8 +216,8 @@
     "name": "数据表格",
     "description": "显示、选择和编辑表格数据。",
     "example": "固定列与编辑",
-    "usage": "setColumnPinned(0, true) 固定第一列。双击单元格或按 F2 编辑。setHeaderBackground() 统一设置行头、列头、两者的交角和固定列表头的底色，点击列头仍可排序。resetHeaderBackground() 恢复主题色。",
-    "usage_en": "Pin the first column with setColumnPinned(0, true). Double-click a cell or press F2 to edit. Use setHeaderBackground() to color the row and column headers, their shared corner, and pinned headers. Click a column header to sort. Call resetHeaderBackground() to follow the theme again."
+    "usage": "setColumnPinned(0, true) 固定第一列；setAlternatingRowColors(true) 开启斑马纹交替行背景；setGridLinesVisibility() 配置 None / Horizontal / Vertical / Both 内部网格线；模型项设置 Qt::ItemIsUserCheckable 与 Qt::CheckStateRole 即可绘制 Fluent 复选框并支持点击或空格键切换。双击单元格或按 F2 打开带边框的行内编辑器，setHeaderBackground() / resetHeaderBackground() 控制表头与固定列表头底色，点击列头仍可排序。",
+    "usage_en": "Pin the first column with setColumnPinned(0, true), enable zebra striping with setAlternatingRowColors(true), choose None / Horizontal / Vertical / Both hairlines via setGridLinesVisibility(), and configure Qt::ItemIsUserCheckable / Qt::CheckStateRole for Fluent checkable cells toggled by click or Space. Double-click a cell or press F2 to open the framed inline editor. Use setHeaderBackground() to tint row, column, corner, and pinned headers, click column headers to sort, and call resetHeaderBackground() to follow the theme again."
   },
   "drawer-view": {
     "name": "抽屉视图",
