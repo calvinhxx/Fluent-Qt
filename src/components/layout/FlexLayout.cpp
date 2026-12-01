@@ -26,8 +26,14 @@ struct LineItem {
     int baseMain = 0;
     int resolvedMain = 0;
     int baseCross = 0;
-    int resolvedCross = 0;
+    FlexLayout::AlignItems align = FlexLayout::AlignItems::Stretch;
     int insertionIndex = 0;
+
+    int crossSize(int lineSize) const
+    {
+        const int preferred = align == FlexLayout::AlignItems::Stretch ? lineSize : std::min(lineSize, baseCross);
+        return std::clamp(preferred, minCross, maxCross);
+    }
 };
 
 struct FlexLine {
@@ -361,14 +367,20 @@ int FlexLayout::findIndex(const QWidget* widget) const
 
 bool FlexLayout::hasHeightForWidth() const
 {
-    return isHorizontal() && m_wrap != Wrap::NoWrap;
+    const bool horizontal = isHorizontal();
+    if (m_wrap != Wrap::NoWrap)
+        return horizontal;
+    return std::any_of(m_entries.cbegin(), m_entries.cend(), [horizontal](const Entry& entry) {
+        return (horizontal || entry.options.flexBasis < 0) && participatesInLayout(entry.item)
+            && entry.item->hasHeightForWidth();
+    });
 }
 
 int FlexLayout::heightForWidth(int width) const
 {
-    int totalCross = 0;
-    computeLayout(QRect(0, 0, width, 0), false, &totalCross);
-    return totalCross;
+    if (width < 0 || (!isHorizontal() && m_wrap != Wrap::NoWrap))
+        return -1;
+    return computeLayout(QRect(0, 0, width, 0), false);
 }
 
 void FlexLayout::addItem(QLayoutItem* item)
@@ -403,7 +415,7 @@ QLayoutItem* FlexLayout::takeAt(int index)
 
 Qt::Orientations FlexLayout::expandingDirections() const
 {
-    if (hasHeightForWidth())
+    if (isHorizontal() && m_wrap != Wrap::NoWrap)
         return Qt::Horizontal;
     return Qt::Horizontal | Qt::Vertical;
 }
@@ -470,11 +482,12 @@ void FlexLayout::setGeometry(const QRect& rect)
     computeLayout(rect, true);
 }
 
-int FlexLayout::computeLayout(const QRect& rect, bool applyGeometry, int* outTotalCross) const
+int FlexLayout::computeLayout(const QRect& rect, bool applyGeometry) const
 {
     const QMargins margins = contentsMargins();
     const QRect inner = rect.adjusted(margins.left(), margins.top(), -margins.right(), -margins.bottom());
     const bool horizontal = isHorizontal();
+    const bool singleColumn = !horizontal && m_wrap == Wrap::NoWrap;
     const bool mainReversed = isMainReversed();
     const int availMain = horizontal ? inner.width() : inner.height();
     const int availCross = applyGeometry ? (horizontal ? inner.height() : inner.width()) : -1;
@@ -498,13 +511,30 @@ int FlexLayout::computeLayout(const QRect& rect, bool applyGeometry, int* outTot
         li.maxMain = std::max(li.minMain, horizontal ? maxSz.width() : maxSz.height());
         li.minCross = std::max(0, horizontal ? minSz.height() : minSz.width());
         li.maxCross = std::max(li.minCross, horizontal ? maxSz.height() : maxSz.width());
-        const int naturalMain = horizontal ? hint.width() : hint.height();
+        li.align = (li.options.alignSelf >= static_cast<int>(AlignItems::Stretch)
+                       && li.options.alignSelf <= static_cast<int>(AlignItems::Center))
+            ? static_cast<AlignItems>(li.options.alignSelf)
+            : m_alignItems;
+        li.baseCross = std::clamp(horizontal ? hint.height() : hint.width(), li.minCross, li.maxCross);
+        int naturalMain = horizontal ? hint.width() : hint.height();
+        if (singleColumn && li.options.flexBasis < 0 && li.item->hasHeightForWidth()) {
+            const int height = li.item->heightForWidth(li.crossSize(inner.width()));
+            if (height >= 0)
+                naturalMain = height;
+        }
         li.baseMain = std::clamp(li.options.flexBasis >= 0 ? li.options.flexBasis : naturalMain, li.minMain,
             li.maxMain);
-        li.baseCross = std::clamp(horizontal ? hint.height() : hint.width(), li.minCross, li.maxCross);
         li.resolvedMain = li.baseMain;
-        li.resolvedCross = li.baseCross;
         ordered.append(li);
+    }
+
+    if (singleColumn && !applyGeometry) {
+        int height = margins.top() + margins.bottom();
+        if (!ordered.isEmpty())
+            height += mainGap * (ordered.size() - 1);
+        for (const auto& item : ordered)
+            height += item.baseMain;
+        return height;
     }
 
     std::stable_sort(ordered.begin(), ordered.end(), [](const LineItem& a, const LineItem& b) {
@@ -543,20 +573,15 @@ int FlexLayout::computeLayout(const QRect& rect, bool applyGeometry, int* outTot
                 li.baseCross = std::clamp(li.item->heightForWidth(li.resolvedMain), li.minCross, li.maxCross);
             lineMaxCross = std::max(lineMaxCross, li.baseCross);
         }
-        line.lineCross = lineMaxCross;
+        line.lineCross = singleColumn ? std::max(0, inner.width()) : lineMaxCross;
     }
 
     QVector<int> lineStarts;
     int totalCross = 0;
     computeContentLineOffsets(availCross, lines, crossGap, m_alignContent, lineStarts, totalCross);
 
-    if (outTotalCross) {
-        const int marginCross = horizontal ? (margins.top() + margins.bottom()) : (margins.left() + margins.right());
-        *outTotalCross = totalCross + marginCross;
-    }
-
     if (!applyGeometry)
-        return totalCross;
+        return totalCross + margins.top() + margins.bottom();
 
     const auto layoutDirection = parentWidget() ? parentWidget()->layoutDirection() : QApplication::layoutDirection();
     for (int lineIdx = 0; lineIdx < lines.size(); ++lineIdx) {
@@ -574,21 +599,11 @@ int FlexLayout::computeLayout(const QRect& rect, bool applyGeometry, int* outTot
 
         int cursorMain = startMain;
         for (const LineItem& li : line.items) {
-            const AlignItems effectiveAlign =
-                (li.options.alignSelf >= static_cast<int>(AlignItems::Stretch)
-                    && li.options.alignSelf <= static_cast<int>(AlignItems::Center))
-                ? static_cast<AlignItems>(li.options.alignSelf)
-                : m_alignItems;
-
-            int itemCross = li.baseCross;
+            const int itemCross = li.crossSize(lineCross);
             int crossPos = lineCrossStart;
-            switch (effectiveAlign) {
+            switch (li.align) {
             case AlignItems::Stretch:
-                itemCross = std::clamp(lineCross, li.minCross, li.maxCross);
-                crossPos = lineCrossStart;
-                break;
             case AlignItems::FlexStart:
-                crossPos = lineCrossStart;
                 break;
             case AlignItems::FlexEnd:
                 crossPos = lineCrossStart + (lineCross - itemCross);
