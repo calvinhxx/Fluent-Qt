@@ -234,8 +234,10 @@ PySide6, and WebAssembly. Native screen-reader acceptance remains a manual check
 
 `FlexLayout` is a non-visual `QLayout` geometry manager (`flex-layout`); child
 widgets remain standard `QWidget` children with their own native accessible roles
-and keyboard focus order. `TestFlexLayout.cpp` covers ordering, wrapping,
-`heightForWidth()`, alignment, and hidden-item skipping.
+and keyboard focus order. A single row or column reports the height that
+word-wrapped children need at the available width. `TestFlexLayout.cpp` checks
+that following controls start below the text, along with ordering, wrapping,
+alignment, and hidden-item skipping.
 
 ## DataGrid filters and columns
 

@@ -2,9 +2,11 @@
 #include <gtest/gtest.h>
 
 #include <QSignalSpy>
+#include <QVBoxLayout>
 #include <QWidget>
 
 #include "components/basicinput/Button.h"
+#include "components/textfields/Label.h"
 
 using fluent::basicinput::Button;
 using fluent::layout::FlexLayout;
@@ -192,6 +194,72 @@ TEST(FlexLayoutTest, Contract_WrappingHeightForWidthAndDirectionReversal)
     EXPECT_EQ(a->x(), 0);
     EXPECT_EQ(c->x(), 100);
     EXPECT_EQ(c->y(), 0);
+}
+
+TEST(FlexLayoutTest, Contract_NoWrapPropagatesWordWrappedChildHeightToParent)
+{
+    for (auto direction : {FlexLayout::Direction::Row, FlexLayout::Direction::RowReverse, FlexLayout::Direction::Column,
+             FlexLayout::Direction::ColumnReverse}) {
+        SCOPED_TRACE(static_cast<int>(direction));
+        QWidget surface;
+        QVBoxLayout outer(&surface);
+        outer.setContentsMargins(0, 0, 0, 0);
+        outer.setSpacing(0);
+        auto* host = new QWidget(&surface);
+        auto* flex = new FlexLayout(host);
+        flex->setContentsMargins(3, 4, 5, 6);
+        flex->setDirection(direction);
+        auto* text = new fluent::textfields::Label(
+            QStringLiteral("A sequence of words that wraps across several lines in a narrow window. ").repeated(3),
+            host);
+        text->setWordWrap(true);
+        flex->addWidget(text);
+        outer.addWidget(host, 0, Qt::AlignTop);
+        auto* following = fixedBox(20, 16, &surface);
+        outer.addWidget(following);
+        outer.addStretch();
+        surface.resize(148, 750);
+        surface.show();
+        outer.activate();
+        flex->activate();
+
+        ASSERT_TRUE(outer.hasHeightForWidth());
+        EXPECT_GT(flex->heightForWidth(148), flex->heightForWidth(420));
+        EXPECT_LE(text->width(), host->width() - 8);
+        EXPECT_GE(text->height(), text->heightForWidth(text->width()));
+        EXPECT_GE(following->y(), host->y() + text->geometry().bottom() + 1 + 6);
+
+        text->hide();
+        EXPECT_FALSE(flex->hasHeightForWidth());
+    }
+}
+
+TEST(FlexLayoutTest, Contract_ColumnMeasuresAssignedWidthAndHonorsExplicitBasis)
+{
+    QWidget host;
+    FlexLayout flex(&host);
+    flex.setDirection(FlexLayout::Direction::Column);
+    flex.setContentsMargins(3, 4, 5, 6);
+    flex.setRowGap(7);
+    auto* text = new fluent::textfields::Label(QStringLiteral("Several words of text repeat here. ").repeated(5),
+        &host);
+    text->setWordWrap(true);
+    text->setMaximumWidth(130);
+    FlexLayout::ItemOptions options;
+    options.alignSelf = static_cast<int>(FlexLayout::AlignItems::Center);
+    flex.addWidget(text, options);
+    flex.addWidget(fixedBox(15, 21, &host));
+    const int height = flex.heightForWidth(400);
+    flex.setGeometry(QRect(0, 0, 400, height));
+    EXPECT_EQ(height, 4 + text->heightForWidth(text->width()) + 7 + 21 + 6);
+    EXPECT_LE(text->width(), 130);
+    EXPECT_GT(text->x(), 3);
+
+    options.flexBasis = 60;
+    flex.setItemOptions(text, options);
+    EXPECT_FALSE(flex.hasHeightForWidth());
+    flex.setGeometry(QRect(0, 0, 100, 160));
+    EXPECT_EQ(text->height(), 60);
 }
 
 TEST(FlexLayoutTest, Contract_JustifyModesAndColumnDirection)
