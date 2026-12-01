@@ -12,25 +12,28 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFontDatabase>
+#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLinearGradient>
 #include <QMouseEvent>
+#include <QLabel>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
-#include <QLabel>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPersistentModelIndex>
 #include <QPointer>
+#include <QSortFilterProxyModel>
 #include <QStandardItem>
 #include <QStandardItemModel>
-#include <QStyledItemDelegate>
 #include <QStringList>
+#include <QStyledItemDelegate>
 #include <QUrl>
 #include <QUrlQuery>
 #include <QVBoxLayout>
+#include <QWidget>
 #include <QtGlobal>
 
 #include "compatibility/QtCompat.h"
@@ -53,6 +56,8 @@
 #include "design/Typography.h"
 #include "support/logging/Log.h"
 #include "CollectionSampleDelegates.h"
+#include "DataGridCustomCellsSample.h"
+#include "DataGridOptionsSample.h"
 #include "CollectionsSampleSupport.h"
 #include "view/shell/GalleryWindowMetrics.h"
 #include "SampleBuilders.h"
@@ -1498,7 +1503,118 @@ QVector<GallerySample> dataGridSamples()
                 grid->setColumnWidth(0, 180);
                 grid->setColumnWidth(1, 220);
                 return grid;
+            }),
+        makeSample(QStringLiteral("data-grid-checkable-rows"),
+            QStringLiteral("Alternating rows, checkboxes, and editing"),
+            QStringLiteral(
+                "Enable setAlternatingRowColors(true) for zebra rows, mark items with "
+                "Qt::ItemIsUserCheckable and Qt::CheckStateRole for Fluent checkboxes, and double-click or "
+                "press F2 to edit with the framed Fluent input."),
+            QStringLiteral(
+                "auto* grid = new DataGrid(this);\n"
+                "grid->setAccessibleName(\"Release checklist\");\n"
+                "grid->setAlternatingRowColors(true);\n"
+                "auto* model = new QStandardItemModel(grid);\n"
+                "model->setHorizontalHeaderLabels({\"Task\", \"Owner\", \"Stage\", \"Estimate\"});\n"
+                "const struct { const char* task; const char* owner; const char* stage; const char* est; Qt::CheckState state; } rows[] = {\n"
+                "    {\"Build macOS bundle\", \"Maya\", \"Ready\", \"15 min\", Qt::Checked},\n"
+                "    {\"Verify dark tokens\", \"Noah\", \"Ready\", \"20 min\", Qt::Checked},\n"
+                "    {\"Audit accessibility\", \"Priya\", \"In progress\", \"45 min\", Qt::PartiallyChecked},\n"
+                "    {\"Sync PySide6 wheel\", \"Riley\", \"Queued\", \"30 min\", Qt::Unchecked},\n"
+                "    {\"Publish changelog\", \"Maya\", \"Queued\", \"15 min\", Qt::Unchecked},\n"
+                "    {\"Archive release notes\", \"Noah\", \"Queued\", \"10 min\", Qt::Unchecked}};\n"
+                "for (const auto& entry : rows) {\n"
+                "    auto* taskItem = new QStandardItem(entry.task);\n"
+                "    taskItem->setCheckable(true);\n"
+                "    taskItem->setCheckState(entry.state);\n"
+                "    model->appendRow({taskItem, new QStandardItem(entry.owner),\n"
+                "        new QStandardItem(entry.stage), new QStandardItem(entry.est)});\n"
+                "}\n"
+                "grid->setModel(model);\n"
+                "grid->setSelectionBehavior(QAbstractItemView::SelectRows);\n"
+                "grid->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);\n"
+                "grid->horizontalHeader()->setStretchLastSection(true);\n"
+                "grid->setColumnWidth(0, 240);\n"
+                "grid->setColumnWidth(1, 120);\n"
+                "grid->setColumnWidth(2, 140);\n"
+                "grid->setFixedSize(680, 268);"),
+            [](QWidget* parent) {
+                auto* grid = new DataGrid(parent);
+                grid->setAccessibleName(QStringLiteral("Release checklist"));
+                grid->setFixedSize(680, 268);
+                grid->setAlternatingRowColors(true);
+                auto* model = new QStandardItemModel(grid);
+                model->setHorizontalHeaderLabels({QStringLiteral("Task"), QStringLiteral("Owner"),
+                    QStringLiteral("Stage"), QStringLiteral("Estimate")});
+                const struct {
+                    QString task;
+                    QString owner;
+                    QString stage;
+                    QString estimate;
+                    Qt::CheckState state;
+                } rows[] = {
+                    {QStringLiteral("Build macOS bundle"), QStringLiteral("Maya"), QStringLiteral("Ready"),
+                        QStringLiteral("15 min"), Qt::Checked},
+                    {QStringLiteral("Verify dark tokens"), QStringLiteral("Noah"), QStringLiteral("Ready"),
+                        QStringLiteral("20 min"), Qt::Checked},
+                    {QStringLiteral("Audit accessibility"), QStringLiteral("Priya"), QStringLiteral("In progress"),
+                        QStringLiteral("45 min"), Qt::PartiallyChecked},
+                    {QStringLiteral("Sync PySide6 wheel"), QStringLiteral("Riley"), QStringLiteral("Queued"),
+                        QStringLiteral("30 min"), Qt::Unchecked},
+                    {QStringLiteral("Publish changelog"), QStringLiteral("Maya"), QStringLiteral("Queued"),
+                        QStringLiteral("15 min"), Qt::Unchecked},
+                    {QStringLiteral("Archive release notes"), QStringLiteral("Noah"), QStringLiteral("Queued"),
+                        QStringLiteral("10 min"), Qt::Unchecked},
+                };
+                for (const auto& entry : rows) {
+                    auto* taskItem = new QStandardItem(entry.task);
+                    taskItem->setCheckable(true);
+                    taskItem->setCheckState(entry.state);
+                    model->appendRow({taskItem, new QStandardItem(entry.owner), new QStandardItem(entry.stage),
+                        new QStandardItem(entry.estimate)});
+                }
+                grid->setModel(model);
+                grid->setSelectionBehavior(QAbstractItemView::SelectRows);
+                grid->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
+                grid->horizontalHeader()->setStretchLastSection(true);
+                grid->setColumnWidth(0, 240);
+                grid->setColumnWidth(1, 120);
+                grid->setColumnWidth(2, 140);
+                return grid;
             })};
+
+    QFile cellsSource(QStringLiteral(":/app/samples/DataGridCustomCellsSample.h"));
+    cellsSource.open(QIODevice::ReadOnly);
+    auto customCells = makeSample(QStringLiteral("data-grid-custom-cells"),
+        QStringLiteral("Customizing cells with delegates"),
+        QStringLiteral(
+            "Combine a text column with custom delegate cells: an avatar and two lines of text, "
+            "a status badge, a progress bar, and a read-only star rating. A proxy sort role lets "
+            "template columns sort by their underlying values."),
+        QString::fromUtf8(cellsSource.readAll()), [](QWidget* parent) { return createCustomCellsGrid(parent); });
+    customCells.usageSnippet = QStringLiteral(
+        "#include \"DataGridCustomCellsSample.h\"\n\n"
+        "auto* grid = fluent::gallery::createCustomCellsGrid(this);\n"
+        "grid->sortByColumn(3, Qt::DescendingOrder);");
+    customCells.sourceFiles = {{QStringLiteral("DataGridCustomCellsSample.h"), QStringLiteral("cpp"),
+        customCells.codeSnippet, customCells.usageSnippet}};
+    samples.append(customCells);
+
+    QFile optionsSource(QStringLiteral(":/app/samples/DataGridOptionsSample.h"));
+    optionsSource.open(QIODevice::ReadOnly);
+    auto options = makeSample(
+        QStringLiteral("data-grid-advanced-options"), QStringLiteral("Density, grid lines, banding, and empty state"),
+        QStringLiteral(
+            "Adjust row density, hairline grid lines, alternating rows, editing mode, "
+            "or toggle between 1,000 virtualized items and the empty placeholder."),
+        QString::fromUtf8(optionsSource.readAll()), [](QWidget* parent) { return createDataGridOptions(parent); },
+        true);
+    options.usageSnippet = QStringLiteral(
+        "#include \"DataGridOptionsSample.h\"\n\n"
+        "auto* panel = fluent::gallery::createDataGridOptions(this);");
+    options.sourceFiles = {
+        {QStringLiteral("DataGridOptionsSample.h"), QStringLiteral("cpp"), options.codeSnippet, options.usageSnippet}};
+    samples.append(options);
     return samples;
 }
 
