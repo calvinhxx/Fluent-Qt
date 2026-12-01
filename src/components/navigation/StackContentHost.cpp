@@ -64,6 +64,12 @@ StackContentHost::~StackContentHost()
 
 void StackContentHost::setContentSurface(const QColor& fill, qreal topLeftRadius, const QColor& border)
 {
+    // Advertise painted content surfaces (including translucent overlays like bgLayerOverlay) without
+    // publishing semi-transparent fills to fluentSurfaceColor, which FlipView/ListView/Avatar expect opaque.
+    const bool hasSurface = fill.isValid() && fill.alpha() > 0;
+    if (property("fluentPreserveParentSurface").toBool() != hasSurface)
+        setProperty("fluentPreserveParentSurface", hasSurface);
+
     if (m_surfaceFill == fill && m_surfaceBorder == border
         && qFuzzyCompare(m_surfaceTopLeftRadius + 1.0, topLeftRadius + 1.0))
         return;
