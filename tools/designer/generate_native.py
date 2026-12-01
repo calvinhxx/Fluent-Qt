@@ -54,6 +54,18 @@ def main():
                 "        if (state >= Qt::Unchecked && state <= Qt::Checked) setCheckState(Qt::CheckState(state));",
                 "    }",
             ])
+        if name == "FluentDiffView":
+            header.extend([
+                "    Q_PROPERTY(bool formUnified READ isUnified WRITE setFormUnified)",
+                "    void setFormUnified(bool value) { setViewMode(value ? ViewMode::Unified : ViewMode::SideBySide); }",
+            ])
+            for side in ("Original", "Modified"):
+                prop = f"form{side}TextParts"
+                header.extend([
+                    f"    Q_PROPERTY(QStringList {prop} READ {prop} WRITE setForm{side}TextParts)",
+                    f"    QStringList {prop}() const {{ return {side.lower()}Text().split(QLatin1Char('\\r')); }}",
+                    f"    void setForm{side}TextParts(const QStringList& parts) {{ set{side}Text(parts.join(QLatin1Char('\\r'))); }}",
+                ])
         if name == "FluentDateTimeRangePicker":
             for endpoint in ("Start", "End"):
                 prop = f"{endpoint.lower()}DateTime"

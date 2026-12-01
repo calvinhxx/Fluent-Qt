@@ -1921,7 +1921,7 @@ function cppStr(str) {
   const escaped = String(str ?? '')
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
-    .replace(/\r/g, '')
+    .replace(/\r/g, '\\r')
     .replace(/\n/g, '\\n');
   return `QStringLiteral("${escaped}")`;
 }
@@ -3637,10 +3637,11 @@ export function generateDesignerUi(doc) {
   const pageMethods = {FlexLayout: 'addFormWidget', Accordion: 'addFormSection', Field: 'setFormPage', Expander: 'setFormPage', ScrollView: 'setFormPage'};
   const aliases = {minHeight: 'minimumHeight', typography: 'fluentTypography', colorRole: 'textColorRole'};
 
-  function property(name, value, indent) {
+  function property(name, value, indent, translatable = true) {
     if (Array.isArray(value)) {
       const entries = value.map(v => `<string>${xmlEscape(v)}</string>`).join('');
-      lines.push(`${indent}<property name="${name}" stdset="0"><stringlist>${entries}</stringlist></property>`);
+      const flags = translatable ? '' : ' notr="true"';
+      lines.push(`${indent}<property name="${name}" stdset="0"><stringlist${flags}>${entries}</stringlist></property>`);
     } else if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') {
       const tag = typeof value === 'boolean' ? 'bool'
         : typeof value === 'number' ? (Number.isInteger(value) ? 'number' : 'double') : 'string';
@@ -3763,6 +3764,17 @@ export function generateDesignerUi(doc) {
       if (node.type === 'CheckBox' && ['checked', 'checkState', 'tristate'].includes(key)) continue;
       if (node.type === 'RatingControl' && ['maxRating', 'value'].includes(key)) continue;
       if (node.type === 'FlexLayout' && key !== 'minHeight') continue;
+      if (node.type === 'DiffView' && key === 'viewMode') {
+        property('formUnified', value === 'Unified', indent);
+        continue;
+      }
+      // XML and uic normalize carriage returns in ordinary string properties.
+      if (node.type === 'DiffView' && (key === 'originalText' || key === 'modifiedText')
+          && typeof value === 'string' && value.includes('\r')) {
+        const parts = key === 'originalText' ? 'formOriginalTextParts' : 'formModifiedTextParts';
+        property(parts, value.split('\r'), indent, false);
+        continue;
+      }
       if (['seriesName', 'values', 'items', 'headers', 'modelData'].includes(key)) continue;
       if (key.startsWith('anchor') || ['padding','align','spacing','columns'].includes(key)) continue;
       if (isLayout && key !== 'minHeight') continue;

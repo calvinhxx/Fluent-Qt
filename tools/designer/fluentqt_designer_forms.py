@@ -3,6 +3,7 @@ from PySide6.QtCore import Property, Slot
 from PySide6.QtGui import QVector3D
 from PySide6.QtWidgets import QDialogButtonBox, QVBoxLayout, QWidget
 
+from fluentqt._qt_widgets import enum_name
 from fluentqt.dialogs_flyouts import ContentDialog, Dialog
 from fluentqt.windowing import Window
 
@@ -33,7 +34,7 @@ class FlexForm(QWidget):
 def flex_property(key, kind):
     def read(host):
         value = getattr(host.layout(), key)()
-        return value.name if kind is str else value
+        return enum_name(value) if kind is str else value
 
     def write(host, value):
         host.layout().setProperty(key, value)
