@@ -252,7 +252,9 @@ placement, and window-edge clamping are covered by geometry tests. DataGrid's
 default numeric cell editor reuses NumberBox for int, uint, float and double,
 preserves EditRole types and unchanged precision, and parses text before Tab or
 focus-out commits. Every default editor suppresses the old cell content while
-open; Escape leaves the model unchanged. NumberBox's inherited `frameVisible`
+open. Text cells select their initial value and expose a clear button. Presentation-only model
+updates preserve the draft and selection. Escape restores the model value after clearing or typing.
+NumberBox's inherited `frameVisible`
 switch controls its whole surface. Numeric text and editors leave clearance for
 the shared overlay scrollbar. The validation example starts with valid data and
 uses a single error underline after a rejected edit.

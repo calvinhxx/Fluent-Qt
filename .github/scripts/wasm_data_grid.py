@@ -322,8 +322,11 @@ def run_data_grid_contract(browser: object, base_url: str, artifact_dir: Path) -
         page.keyboard.press("End")
         page.keyboard.insert_text(" edited")
         expect(editor).to_have_text("Maya edited")
-        expect(control("fluentLineEditClearButton")).to_have_count(0)
+        clear = control("fluentLineEditClearButton")
+        expect(clear).to_be_visible()
         page.screenshot(path=str(artifact_dir / "atomic-inset-editor.png"))
+        pointer(clear)
+        expect(editor).to_have_text("")
         page.keyboard.press("Escape")
         expect(editor).to_have_count(0)
         # Start in the pinned Project column, then cross into Owner and back.
@@ -350,7 +353,7 @@ def run_data_grid_contract(browser: object, base_url: str, artifact_dir: Path) -
         if errors:
             raise RuntimeError("DataGrid browser errors: " + "; ".join(errors))
         (artifact_dir / "result.json").write_text(json.dumps({
-            "status": "pass", "checks": ["header-click-sort-both-directions", "search", "combined-facets", "clear", "save-restore", "column-menu", "pin-column", "hide-column", "move-column", "restore-columns", "reopened-menu-accessibility", "atomic-table-route", "wheel-containment-main-and-pinned", "leading-alignment", "fluent-editor-keyboard-cancel"],
+            "status": "pass", "checks": ["header-click-sort-both-directions", "search", "combined-facets", "clear", "save-restore", "column-menu", "pin-column", "hide-column", "move-column", "restore-columns", "reopened-menu-accessibility", "atomic-table-route", "wheel-containment-main-and-pinned", "leading-alignment", "text-editor-clear-and-cancel", "fluent-editor-keyboard-cancel"],
             "accessibility_openings": accessibility_checks,
             "toolbar_geometry": toolbar_geometry,
             "facet_geometry": facet_geometry,

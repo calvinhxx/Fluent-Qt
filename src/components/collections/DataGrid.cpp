@@ -15,6 +15,7 @@
 #include <QItemSelectionModel>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
@@ -33,6 +34,7 @@
 #include <QScopedValueRollback>
 #include <QSignalBlocker>
 #include <QWheelEvent>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -46,6 +48,7 @@
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/overlay/OverlayGeometry.h"
 #include "components/foundation/private/MotionPolicy_p.h"
+#include "components/foundation/private/SelectionCheckIndicator_p.h"
 #include "components/textfields/LineEdit.h"
 #include "components/textfields/NumberBox.h"
 #include "compatibility/private/VariantCompat_p.h"
@@ -61,6 +64,24 @@ constexpr int kScrollBarInset = ::Spacing::XSmall / 2;
 constexpr int kHeaderHeight = ::Spacing::ControlHeight::Standard + ::Spacing::XSmall;
 constexpr int kRowHeight = ::Spacing::ControlHeight::Standard + ::Spacing::XSmall;
 constexpr int kCellHorizontalInset = ::Spacing::Medium;
+
+QColor blendOpaque(const QColor& a, const QColor& b, qreal weightB)
+{
+    const qreal w = std::clamp(weightB, 0.0, 1.0);
+    return QColor(qRound((a.redF() + (b.redF() - a.redF()) * w) * 255.0),
+        qRound((a.greenF() + (b.greenF() - a.greenF()) * w) * 255.0),
+        qRound((a.blueF() + (b.blueF() - a.blueF()) * w) * 255.0));
+}
+
+QColor alternateRowBackground(const FluentElement::Colors& colors)
+{
+    if (colors.bgLayer == colors.bgLayerAlt)
+        return colors.bgLayer;
+    // Light mode stripes softly toward bgCanvas; dark mode steps subtly above bgLayer without reaching selection tint.
+    if (colors.bgLayer.lightness() > colors.bgLayerAlt.lightness())
+        return blendOpaque(colors.bgLayerAlt, colors.bgCanvas, 0.4);
+    return blendOpaque(colors.bgLayer, colors.bgLayerAlt, 0.35);
+}
 
 QRect clearOfVerticalScrollBar(const DataGrid* grid, const QWidget* viewport, QRect rect)
 {
@@ -87,6 +108,47 @@ void paintViewportBackground(DataGrid* grid, QWidget* viewport)
     } else if (detail::shouldClearCompositedViewport(grid)) {
         painter.setCompositionMode(QPainter::CompositionMode_Source);
         painter.fillRect(viewport->rect(), Qt::transparent);
+    }
+}
+
+// The view owns dividers, including cells painted by a caller's delegate.
+void paintViewportGridLines(const DataGrid& grid, QTableView& view, const QRect& damage)
+{
+    using Lines = DataGrid::GridLinesVisibility;
+    const auto mode = grid.gridLinesVisibility();
+    if (mode == Lines::None || view.showGrid() || !view.model())
+        return;
+
+    const QRect dirty = damage.intersected(view.viewport()->rect());
+    const bool rtl = view.layoutDirection() == Qt::RightToLeft;
+    const int step = rtl ? -1 : 1;
+    QPainter painter(view.viewport());
+    painter.setPen(QPen(grid.themeColorsRef().strokeDivider, 1));
+    const auto* columns = grid.horizontalHeader();
+    for (int y = dirty.top(); y <= dirty.bottom();) {
+        const int row = view.rowAt(y);
+        if (row < 0)
+            break;
+        const int bottom = view.rowViewportPosition(row) + view.rowHeight(row) - 1;
+        for (int x = rtl ? dirty.right() : dirty.left(); x >= dirty.left() && x <= dirty.right();) {
+            const QModelIndex index = view.indexAt(QPoint(x, y));
+            if (!index.isValid())
+                break;
+            const QRect cell = view.visualRect(index); // Includes spans whose anchor is outside the damage.
+            if (!cell.contains(x, y))
+                break;
+            const int edge = rtl ? cell.left() : cell.right();
+            if (mode != Lines::Vertical && bottom == cell.bottom() && view.rowAt(bottom + 1) >= 0)
+                painter.drawLine(cell.left(), bottom, cell.right(), bottom);
+            if (mode != Lines::Horizontal) {
+                const int column = view.columnAt(edge);
+                // The main header also knows about the scrolling neighbour of the last pinned column.
+                if (column >= 0 && columns->sectionPosition(column) + columns->sectionSize(column) < columns->length())
+                    painter.drawLine(edge, y, edge, qMin(bottom, dirty.bottom()));
+            }
+            x = edge + step;
+        }
+        y = bottom + 1;
     }
 }
 
@@ -261,6 +323,7 @@ protected:
         // zh_CN: 与主视口共用背景绘制，覆盖空行区域和透明合成。
         paintViewportBackground(m_grid, viewport());
         QTableView::paintEvent(event);
+        paintViewportGridLines(*m_grid, *this, event->rect());
     }
 
 private:
@@ -502,12 +565,14 @@ public:
         const QString columnName = index.model()->headerData(index.column(), Qt::Horizontal).toString();
         editor->setAccessibleName(columnName.isEmpty() ? tr("Cell value") : columnName);
         if (auto* text = qobject_cast<fluent::textfields::LineEdit*>(editor)) {
-            text->setClearButtonEnabled(false);
-            text->setFrameVisible(false);
+            const bool isNumber = qobject_cast<fluent::textfields::NumberBox*>(text) != nullptr;
+            text->setClearButtonEnabled(!isNumber);
+            text->setFrameVisible(true);
+            text->setMinimumHeight(0);
             const int padding = kCellHorizontalInset - ::Spacing::XSmall;
             QMargins margins = text->contentMargins();
             margins.setLeft(padding);
-            if (!qobject_cast<fluent::textfields::NumberBox*>(text))
+            if (!isNumber)
                 margins.setRight(padding);
             margins.setTop(0);
             margins.setBottom(0);
@@ -525,14 +590,25 @@ public:
 
     void setEditorData(QWidget* editor, const QModelIndex& index) const override
     {
-        if (auto* number = qobject_cast<fluent::textfields::NumberBox*>(editor)) {
-            const QPointer<fluent::textfields::NumberBox> guard(number);
-            number->setValue(index.data(Qt::EditRole).toDouble());
-            if (guard)
-                number->selectAll();
+        const QPointer<fluent::textfields::LineEdit> text = qobject_cast<fluent::textfields::LineEdit*>(editor);
+        if (!text) {
+            QStyledItemDelegate::setEditorData(editor, index);
             return;
         }
-        QStyledItemDelegate::setEditorData(editor, index);
+        auto* number = qobject_cast<fluent::textfields::NumberBox*>(editor);
+        const QVariant editValue = index.data(Qt::EditRole);
+        const QVariant value = number ? QVariant(editValue.toDouble()) : QVariant(editValue.toString());
+        // Qt also refreshes open editors for changes to presentation roles.
+        const QVariant previous = editor->property("fluentDataGridLoadedValue");
+        if (previous == value && previous.isValid())
+            return;
+        editor->setProperty("fluentDataGridLoadedValue", value);
+        if (number)
+            number->setValue(value.toDouble());
+        else
+            text->setText(value.toString());
+        if (text && !previous.isValid())
+            text->selectAll();
     }
 
     void setModelData(QWidget* editor, QAbstractItemModel* model, const QModelIndex& index) const override
@@ -574,10 +650,43 @@ public:
         QStyledItemDelegate::updateEditorGeometry(editor, option, index);
         if (qobject_cast<fluent::textfields::LineEdit*>(editor)) {
             const int horizontal = ::Spacing::XSmall;
-            const int vertical = ::Spacing::XSmall / 2;
+            const int vertical = option.rect.height() <= 30 ? 1 : ::Spacing::XSmall / 2;
             editor->setGeometry(clearOfVerticalScrollBar(m_grid, editor->parentWidget(), option.rect)
                     .adjusted(horizontal, vertical, -horizontal, -vertical));
         }
+    }
+
+    bool editorEvent(QEvent* event,
+        QAbstractItemModel* model,
+        const QStyleOptionViewItem& option,
+        const QModelIndex& index) override
+    {
+        if (m_grid && model && index.isValid() && index.flags().testFlag(Qt::ItemIsEnabled)
+            && index.flags().testFlag(Qt::ItemIsUserCheckable)) {
+            QStyleOptionViewItem adjusted = option;
+            initStyleOption(&adjusted, index);
+            adjusted.rect = cellContentRect(option);
+            QRect rawCheck, checkRect;
+            if (checkIndicatorMetrics(adjusted, &rawCheck, &checkRect) && event
+                && (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::MouseButtonDblClick)) {
+                const auto* mouse = static_cast<const QMouseEvent*>(event);
+                const QPoint pos = fluentMousePos(mouse);
+                if (mouse->button() == Qt::LeftButton && checkRect.contains(pos) && !rawCheck.contains(pos)) {
+                    const QVariant value = index.data(Qt::CheckStateRole);
+                    if (!value.isValid())
+                        return false;
+                    if (event->type() == QEvent::MouseButtonDblClick)
+                        return true;
+                    const int cur = value.toInt();
+                    const Qt::CheckState next = index.flags().testFlag(Qt::ItemIsUserTristate)
+                        ? static_cast<Qt::CheckState>((cur + 1) % 3)
+                        : (cur == Qt::Checked ? Qt::Unchecked : Qt::Checked);
+                    return model->setData(index, static_cast<int>(next), Qt::CheckStateRole);
+                }
+            }
+            return QStyledItemDelegate::editorEvent(event, model, adjusted, index);
+        }
+        return QStyledItemDelegate::editorEvent(event, model, option, index);
     }
 
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
@@ -596,19 +705,15 @@ public:
             hoverOpacity = m_grid->m_previousHoverOpacity * (1.0 - m_grid->m_hoverProgress);
         const bool current = index == m_grid->currentIndex();
 
-        QColor background = m_grid->isBackgroundVisible() ? colors.bgLayer : Qt::transparent;
-        const QVariant backgroundRole = index.data(Qt::BackgroundRole);
-        if (backgroundRole.canConvert<QBrush>()) {
-            const QBrush brush = qvariant_cast<QBrush>(backgroundRole);
-            if (brush.style() != Qt::NoBrush)
-                background = brush.color();
-        }
-        QColor foreground = enabled ? colors.textPrimary : colors.textDisabled;
-        const QVariant foregroundRole = index.data(Qt::ForegroundRole);
-        if (foregroundRole.canConvert<QBrush>()) {
-            const QBrush brush = qvariant_cast<QBrush>(foregroundRole);
-            if (brush.style() != Qt::NoBrush)
-                foreground = brush.color();
+        QStyleOptionViewItem content = option;
+        initStyleOption(&content, index);
+        const bool alternate = m_grid->alternatingRowColors()
+            && content.features.testFlag(QStyleOptionViewItem::Alternate);
+        QBrush background = content.backgroundBrush;
+        if (background.style() == Qt::NoBrush) {
+            background = m_grid->isBackgroundVisible()
+                ? content.palette.brush(alternate ? QPalette::AlternateBase : QPalette::Base)
+                : QBrush(alternate ? colors.subtleTertiary : QColor(Qt::transparent));
         }
 
         painter->save();
@@ -616,10 +721,10 @@ public:
         painter->fillRect(option.rect, background);
         const auto editor = m_editors.isEmpty() ? QPointer<QWidget>() : m_editors.value(index);
         if (editor && editor->isVisible()) {
-            // The transparent editor owns the text. Keep one focus cue and no
-            // selection/hover fill underneath it, including in the pinned pane.
-            // zh_CN: 透明编辑器负责文字；固定列也只保留一条焦点提示，不叠加选中或悬停底色。
-            if (editor->hasFocus()) {
+            // The editor owns cell text and focus chrome; avoid selection/hover
+            // fills underneath, drawing only a fallback line for custom non-Fluent editors.
+            // zh_CN: 编辑器负责文字与焦点外观；底层不叠加选中/悬停底色，仅对非 Fluent 自定义编辑器保留底线提示。
+            if (editor->hasFocus() && !qobject_cast<fluent::textfields::LineEdit*>(editor.data())) {
                 painter->setPen(QPen(colors.accentDefault, 2.0));
                 const QRect inset = editor->geometry();
                 painter->drawLine(QPointF(inset.left(), inset.bottom()), QPointF(inset.right(), inset.bottom()));
@@ -638,18 +743,33 @@ public:
             painter->fillRect(option.rect, tint);
         }
 
-        QStyleOptionViewItem content = option;
-        initStyleOption(&content, index);
         content.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
+        content.features &= ~QStyleOptionViewItem::Alternate;
         content.backgroundBrush = Qt::NoBrush;
-        content.palette.setColor(QPalette::Text, foreground);
-        content.palette.setColor(QPalette::WindowText, foreground);
-        const int nativeTextMargin = m_grid->style()->pixelMetric(QStyle::PM_FocusFrameHMargin, &content, m_grid) + 1;
-        const int inset = qMax(0, kCellHorizontalInset - nativeTextMargin);
-        const auto* view = qobject_cast<const QAbstractItemView*>(option.widget);
-        content.rect = clearOfVerticalScrollBar(m_grid, view ? view->viewport() : m_grid->viewport(), content.rect);
-        content.rect.adjust(inset, 0, -inset, 0);
-        QStyledItemDelegate::paint(painter, content, index);
+        content.rect = cellContentRect(content);
+        if (content.features.testFlag(QStyleOptionViewItem::HasCheckIndicator)) {
+            QRect rawCheck, checkRect;
+            if (checkIndicatorMetrics(content, &rawCheck, &checkRect)) {
+                QColor idleStroke = colors.strokeStrong;
+                if (idleStroke.alpha() < 255)
+                    idleStroke.setAlphaF(idleStroke.alphaF() * 0.65);
+                ::fluent::detail::paintSelectionCheckIndicator(*painter, checkRect, colors,
+                    m_grid->themeRadius().control, content.checkState, hoverOpacity > 0.0, enabled, idleStroke);
+                const QRect occupied = checkRect.united(rawCheck);
+                const int nativeTextMargin =
+                    m_grid->style()->pixelMetric(QStyle::PM_FocusFrameHMargin, &content, m_grid) + 1;
+                const int checkTextGap = qMax(0, ::Spacing::Gap::Normal - nativeTextMargin);
+                if (content.direction == Qt::RightToLeft)
+                    content.rect.setRight(qMax(content.rect.left(), occupied.left() - checkTextGap));
+                else
+                    content.rect.setLeft(qMin(content.rect.right(), occupied.right() + checkTextGap));
+            }
+            content.features &= ~QStyleOptionViewItem::HasCheckIndicator;
+            content.checkState = Qt::Unchecked;
+        }
+        const QWidget* widget = content.widget;
+        QStyle* style = (widget && widget->style()) ? widget->style() : QApplication::style();
+        style->drawControl(QStyle::CE_ItemViewItem, &content, painter, widget);
 
         if (selectionOpacity > 0.0 && m_grid->selectionBehavior() == QAbstractItemView::SelectRows
             && isFirstVisibleColumn(index.column())) {
@@ -698,12 +818,50 @@ public:
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
     {
         QSize hint = QStyledItemDelegate::sizeHint(option, index);
-        hint.setHeight(qMax(hint.height(), kRowHeight));
+        const int rowHeight = (m_grid && m_grid->verticalHeader() && m_grid->verticalHeader()->defaultSectionSize() > 0)
+            ? m_grid->verticalHeader()->defaultSectionSize()
+            : kRowHeight;
+        hint.setHeight(qMax(hint.height(), rowHeight));
         return hint;
     }
 
 private:
     mutable QHash<QPersistentModelIndex, QPointer<QWidget>> m_editors;
+
+    QRect cellContentRect(const QStyleOptionViewItem& option) const
+    {
+        const int nativeTextMargin = m_grid->style()->pixelMetric(QStyle::PM_FocusFrameHMargin, &option, m_grid) + 1;
+        const int inset = qMax(0, kCellHorizontalInset - nativeTextMargin);
+        const auto* view = qobject_cast<const QAbstractItemView*>(option.widget);
+        QRect rect = clearOfVerticalScrollBar(m_grid, view ? view->viewport() : m_grid->viewport(), option.rect);
+        rect.adjust(inset, 0, -inset, 0);
+        return rect;
+    }
+
+    bool checkIndicatorMetrics(const QStyleOptionViewItem& content, QRect* rawOut, QRect* boxOut) const
+    {
+        const auto* view = qobject_cast<const QAbstractItemView*>(content.widget);
+        const QStyle* style = (view && view->style()) ? view->style() : m_grid->style();
+        const QRect raw = style->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &content, view ? view : m_grid);
+        if (!raw.isValid() || raw.isEmpty())
+            return false;
+        const int boxSize = qBound(14, qMin(18, content.rect.height() - 8), 18);
+        QRect box(0, 0, boxSize, boxSize);
+        box.moveCenter(raw.center());
+        if (box.top() < content.rect.top())
+            box.moveTop(content.rect.top());
+        if (box.bottom() > content.rect.bottom())
+            box.moveBottom(content.rect.bottom());
+        if (box.left() < content.rect.left())
+            box.moveLeft(content.rect.left());
+        if (box.right() > content.rect.right())
+            box.moveRight(content.rect.right());
+        if (rawOut)
+            *rawOut = raw;
+        if (boxOut)
+            *boxOut = box;
+        return true;
+    }
 
     bool isFirstVisibleColumn(int logicalIndex) const
     {
@@ -755,7 +913,7 @@ DataGrid::DataGrid(QWidget* parent) : QTableView(parent)
     horizontalHeader()->setSectionsMovable(true);
 
     verticalHeader()->setDefaultSectionSize(kRowHeight);
-    verticalHeader()->setMinimumSectionSize(::Spacing::ControlHeight::Standard);
+    verticalHeader()->setMinimumSectionSize(::Spacing::ControlHeight::Small);
     verticalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     verticalHeader()->setFixedWidth(::Spacing::ControlHeight::Large);
     verticalHeader()->hide();
@@ -1058,6 +1216,7 @@ void DataGrid::paintEvent(QPaintEvent* event)
     const auto& colors = themeColorsRef();
     paintViewportBackground(this, viewport());
     QTableView::paintEvent(event);
+    paintViewportGridLines(*this, *this, event->rect());
 
     if (isShowingPlaceholder()) {
         QPainter placeholder(viewport());
@@ -1186,7 +1345,7 @@ void DataGrid::applyThemePalette()
     const auto& colors = themeColorsRef();
     const QColor transparent = Qt::transparent;
     const QColor base = m_backgroundVisible ? colors.bgLayer : transparent;
-    const QColor alternate = base;
+    const QColor alternate = m_backgroundVisible ? alternateRowBackground(colors) : transparent;
 
     QPalette viewPalette = palette();
     viewPalette.setColor(QPalette::Base, base);
@@ -1399,6 +1558,18 @@ void DataGrid::syncFluentScrollBars()
     }
     m_verticalFluentScrollBar->raise();
     m_horizontalFluentScrollBar->raise();
+}
+
+void DataGrid::setGridLinesVisibility(GridLinesVisibility visibility)
+{
+    if (m_gridLinesVisibility == visibility)
+        return;
+    m_gridLinesVisibility = visibility;
+    if (viewport())
+        viewport()->update();
+    if (m_pinnedView && m_pinnedView->viewport())
+        m_pinnedView->viewport()->update();
+    emit gridLinesVisibilityChanged();
 }
 
 void DataGrid::setAnimationEnabled(bool enabled)
@@ -1917,6 +2088,8 @@ void DataGrid::syncPinnedColumns()
         m_pinnedView->verticalHeader()->hide();
         m_pinnedStructureDirty = true;
     }
+    if (m_pinnedView->verticalHeader()->minimumSectionSize() != verticalHeader()->minimumSectionSize())
+        m_pinnedView->verticalHeader()->setMinimumSectionSize(verticalHeader()->minimumSectionSize());
     if (m_pinnedView->verticalHeader()->defaultSectionSize() != verticalHeader()->defaultSectionSize())
         m_pinnedView->verticalHeader()->setDefaultSectionSize(verticalHeader()->defaultSectionSize());
     if (m_pinnedView->selectionModel() != selectionModel()) {
@@ -1935,6 +2108,8 @@ void DataGrid::syncPinnedColumns()
         m_pinnedView->setSelectionMode(QTableView::selectionMode());
     if (m_pinnedView->editTriggers() != editTriggers())
         m_pinnedView->setEditTriggers(editTriggers());
+    if (m_pinnedView->alternatingRowColors() != alternatingRowColors())
+        m_pinnedView->setAlternatingRowColors(alternatingRowColors());
     if (m_pinnedView->palette() != palette())
         m_pinnedView->setPalette(palette());
     if (m_pinnedView->font() != font())
