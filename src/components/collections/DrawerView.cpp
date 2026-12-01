@@ -25,6 +25,7 @@
 #include "components/foundation/overlay/OverlayScrim.h"
 #include "components/foundation/overlay/OverlayWindow.h"
 #include "components/foundation/private/MotionPolicy_p.h"
+#include "components/foundation/private/PaintedSurface_p.h"
 #include "components/collections/private/DrawerViewAccessibility_p.h"
 
 namespace fluent::collections {
@@ -113,8 +114,28 @@ DrawerView::~DrawerView()
     releaseContentWidget(true, true);
 }
 
+void DrawerView::updatePublishedSurface()
+{
+    const QColor fill =
+        property("fluentSkipSurfacePaint").toBool() ? QColor(Qt::transparent) : themeColorsRef().bgLayer;
+    const bool opaque = fill.isValid() && fill.alpha() == 255;
+    setProperty("fluentSurfaceColor", opaque ? QVariant(fill) : QVariant());
+    setProperty(painting::kIsolatedSurfaceFill, opaque ? QVariant() : QVariant(fill));
+}
+
+bool DrawerView::event(QEvent* event)
+{
+    if (event->type() == QEvent::DynamicPropertyChange
+        && static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName() == "fluentSkipSurfacePaint") {
+        updatePublishedSurface();
+        update();
+    }
+    return QWidget::event(event);
+}
+
 void DrawerView::onThemeUpdated()
 {
+    updatePublishedSurface();
     update();
     ::fluent::overlay::refreshFluentDescendants(this);
     if (auto* scrimElement = dynamic_cast<FluentElement*>(m_overlayCoordinator->scrim()))
@@ -683,19 +704,9 @@ void DrawerView::paintEvent(QPaintEvent*)
     const QRectF strokeRect = QRectF(panelRect).adjusted(0.5, 0.5, -0.5, -0.5);
     const QPainterPath strokePath = outerRoundedPanelPath(strokeRect);
 
-    painter.setBrush(colors.bgLayer);
-    painter.setPen(Qt::NoPen);
-    painter.drawPath(fillPath);
-
+    painter.fillPath(fillPath, colors.bgLayer);
     painter.setPen(colors.strokeDefault);
-    switch (m_edge) {
-    case DrawerEdge::Left:
-    case DrawerEdge::Right:
-    case DrawerEdge::Top:
-    case DrawerEdge::Bottom:
-        painter.drawPath(strokePath);
-        break;
-    }
+    painter.drawPath(strokePath);
 }
 
 void DrawerView::resizeEvent(QResizeEvent* event)
