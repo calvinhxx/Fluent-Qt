@@ -21,6 +21,11 @@ properties `formStartDateTime` and `formEndDateTime`. These ISO 8601 strings
 preserve the UTC offset and the instant when a form is saved and reopened. Local
 endpoints use Qt Designer's regular date-time properties.
 
+For DiffView source text containing carriage returns, Studio stores the segments
+between returns in `formOriginalTextParts` and `formModifiedTextParts`. The form
+adapters rejoin them so CRLF, LF and bare CR survive a Designer save and reload.
+The boolean form property `formUnified` selects the unified or side-by-side view.
+
 Eleven entries have a `Button` suffix because the button supplies a trigger and anchor for a real FluentQt surface. Edit the button caption with `text`. In form preview, click it to try the component.
 
 | Widget Box entry | Designer properties |

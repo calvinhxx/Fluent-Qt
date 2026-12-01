@@ -58,6 +58,11 @@ def verify(form, root):
                 assert (center - widget.rect().center()).manhattanLength() <= 4, (child["id"], center, widget.rect())
             inspect(child, control)
         props = node.get("props", {})
+        if kind == "DiffView":
+            assert widget.isUnified() == (props.get("viewMode") == "Unified")
+            for key in ("originalText", "modifiedText"):
+                if key in props:
+                    assert getattr(widget, key)() == props[key], (node["id"], key)
         if kind == "DateTimeRangePicker":
             for prop, form_prop in (("startDateTime", "formStartDateTime"), ("endDateTime", "formEndDateTime")):
                 expected = QDateTime.fromString(props.get(prop, ""), Qt.DateFormat.ISODate)
@@ -88,7 +93,7 @@ def verify(form, root):
             assert style == getattr(type(style), props["fluentStyle"]), (node["id"], style)
         if kind == "CheckBox":
             expected = props.get("checkState", "Checked" if props.get("checked") else "Unchecked")
-            assert widget.checkState().name == expected, node["id"]
+            assert widget.checkState() == getattr(Qt.CheckState, expected), node["id"]
         if kind == "Expander":
             assert widget.isExpanded() == props["expanded"], node["id"]
         if kind in ("Slider", "RatingControl", "ProgressRing", "ProgressBar", "InfoBadge"):
@@ -110,7 +115,7 @@ def inspect_forms():
             form.core().formWindowManager().setActiveFormWindow(form)
             QApplication.processEvents()
             verify(form, templates[name])
-            if name in ("zoned-range", "flex-wrap", "batch-checks"):
+            if name in ("zoned-range", "flex-wrap", "batch-checks", "diff-line-endings"):
                 (Path(os.environ["STUDIO_SAVED_FORMS"]) / (name + ".ui")).write_text(form.contents(), encoding="utf-8")
             captures = os.environ.get("STUDIO_DESIGNER_CAPTURES")
             if captures:

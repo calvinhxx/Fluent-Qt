@@ -45,6 +45,13 @@ exportPage('zoned-range', {
     } },
   ] },
 });
+exportPage('diff-line-endings', {
+  root: { id: 'root', type: 'VBox', children: [
+    { id: 'diff', type: 'DiffView', props: {
+      originalText: '\ralpha\r\nbeta\rgamma\n', modifiedText: 'alpha\r\n雪<&>\r\rgamma\r', viewMode: 'Unified',
+    } },
+  ] },
+});
 exportPage('flex-wrap', {
   root: { id: 'root', type: 'FlexLayout',
     props: { direction: 'RowReverse', wrap: 'Wrap', justifyContent: 'SpaceBetween', alignItems: 'Center',

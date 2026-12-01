@@ -9,7 +9,7 @@ from xml.etree import ElementTree as ET
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PySide6.QtCore import QBuffer, QCoreApplication, QEvent, QIODevice
+from PySide6.QtCore import QBuffer, QCoreApplication, QEvent, QIODevice, Qt
 from PySide6.QtGui import QStandardItemModel
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QWidget
@@ -46,6 +46,20 @@ class DesignerForms(unittest.TestCase):
         for index, order in ((1, [second, first]), (0, [first, second])):
             host.insertFormWidget(index, first)
             self.assertEqual([host.layout().itemAt(i).widget() for i in range(host.layout().count())], order)
+
+    def test_form_properties_round_trip_enum_values(self):
+        flex = self.widgets["FluentFlexLayout"]()
+        for key, value in (("direction", "RowReverse"), ("wrap", "Wrap"),
+                           ("justifyContent", "SpaceBetween"), ("alignItems", "Center")):
+            with self.subTest(key=key):
+                self.assertTrue(flex.setProperty(key, value))
+                self.assertEqual(flex.property(key), value)
+        checkbox = self.widgets["FluentCheckBox"]()
+        checkbox.setTristate(True)
+        for value, state in enumerate((Qt.CheckState.Unchecked, Qt.CheckState.PartiallyChecked, Qt.CheckState.Checked)):
+            self.assertTrue(checkbox.setProperty("formCheckState", value))
+            self.assertEqual(checkbox.checkState(), state)
+            self.assertEqual(checkbox.property("formCheckState"), value)
 
     def test_catalog_forms(self):
         for entry in WIDGETS:
