@@ -8,8 +8,8 @@
 #include <QRegularExpression>
 #include <QResizeEvent>
 #include <QTextBoundaryFinder>
-#include <QVariant>
 
+#include "components/foundation/private/PaintedSurface_p.h"
 #include "components/status_info/InfoBadge.h"
 #include "design/Typography.h"
 
@@ -249,7 +249,9 @@ void Avatar::paintEvent(QPaintEvent*)
     if (m_presence != PresenceStatus::None && m_presenceBadge->isVisible()) {
         const QRect badgeGeometry = m_presenceBadge->geometry();
         painter.setPen(Qt::NoPen);
-        painter.setBrush(surroundingSurfaceColor());
+        const auto surface = painting::surroundingSurface(this, themeColorsRef().bgCanvas);
+        painter.setCompositionMode(surface.composition);
+        painter.setBrush(surface.color);
         painter.drawEllipse(QRectF(badgeGeometry).adjusted(0.5, 0.5, -0.5, -0.5));
     }
 }
@@ -302,19 +304,6 @@ QColor Avatar::effectiveForegroundColor(const QColor& background) const
     if (m_foregroundColor.isValid())
         return m_foregroundColor;
     return contrastingTextColor(background);
-}
-
-QColor Avatar::surroundingSurfaceColor() const
-{
-    for (QWidget* ancestor = parentWidget(); ancestor; ancestor = ancestor->parentWidget()) {
-        const QVariant surface = ancestor->property("fluentSurfaceColor");
-        if (surface.canConvert<QColor>()) {
-            const QColor color = surface.value<QColor>();
-            if (color.isValid())
-                return color;
-        }
-    }
-    return themeColorsRef().bgCanvas;
 }
 
 void Avatar::updatePresenceBadge()

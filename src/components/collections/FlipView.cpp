@@ -2,6 +2,7 @@
 #include "compatibility/InputEventCompat.h"
 #include "FlipView.h"
 #include "components/foundation/private/MotionPolicy_p.h"
+#include "components/foundation/private/PaintedSurface_p.h"
 #include "design/Typography.h"
 #include "private/FlipViewAccessibility_p.h"
 #include <QKeyEvent>
@@ -10,7 +11,6 @@
 #include <QPainterPath>
 #include <QPropertyAnimation>
 #include <QResizeEvent>
-#include <QVariant>
 #include <QWheelEvent>
 
 namespace fluent::collections {
@@ -51,24 +51,15 @@ protected:
         const auto& c = m_fv->themeColorsRef();
         qreal r = radius.control;
 
-        // Mask rounded corners using the nearest ancestor's fluentSurfaceColor, skipping layout containers
-        // and ignoring QPalette::Window (which stays light in dark theme without a global dark palette).
         QPainterPath outer;
         outer.addRect(QRectF(rect()));
         QPainterPath inner;
         inner.addRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), r, r);
-        QColor parentBg = c.bgCanvas;
-        for (const QWidget* w = m_fv->parentWidget(); w; w = w->parentWidget()) {
-            const QVariant surfaceColor = w->property("fluentSurfaceColor");
-            if (!surfaceColor.isValid())
-                continue;
-            const QColor sc = surfaceColor.value<QColor>();
-            if (sc.isValid() && sc.alpha() > 0)
-                parentBg = sc;
-            break;
-        }
-        p.setPen(Qt::NoPen);
-        p.fillPath(outer - inner, parentBg);
+        const auto surface = painting::surroundingSurface(m_fv, c.bgCanvas);
+        p.save();
+        p.setCompositionMode(surface.composition);
+        p.fillPath(outer - inner, surface.color);
+        p.restore();
 
         p.setPen(QPen(m_fv->isEnabled() ? c.strokeDefault : c.strokeDivider, 1.0));
         p.setBrush(Qt::NoBrush);

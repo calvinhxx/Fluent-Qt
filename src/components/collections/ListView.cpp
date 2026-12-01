@@ -33,6 +33,7 @@
 #include "components/collections/CollectionViewBackdrop_p.h"
 #include "components/collections/private/CollectionItemState_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
+#include "components/foundation/private/PaintedSurface_p.h"
 #include "components/scrolling/OverlayScrollChrome.h"
 #include "components/scrolling/OverscrollController.h"
 #include "components/scrolling/ScrollBar.h"
@@ -46,22 +47,6 @@ namespace {
 // Pixels per 120-delta wheel notch (overscroll state lives in OverscrollController).
 constexpr qreal kDiscreteWheelStepPx = ::Spacing::ControlHeight::Large;
 constexpr int kScrollBarEdgeInset = ::Spacing::XSmall / 2;
-
-QColor surroundingSurfaceColor(const QWidget* widget, const QColor& fallback)
-{
-    // Skip plain layout containers that do not paint their inherited palette.
-    for (const QWidget* parent = widget->parentWidget(); parent; parent = parent->parentWidget()) {
-        const QColor surface = parent->property("fluentSurfaceColor").value<QColor>();
-        if (surface.isValid() && surface.alpha() > 0)
-            return surface;
-        if (parent->autoFillBackground()) {
-            const QColor fill = parent->palette().color(parent->backgroundRole());
-            if (fill.alpha() > 0)
-                return fill;
-        }
-    }
-    return fallback;
-}
 
 qreal lerp(qreal from, qreal to, qreal progress)
 {
@@ -906,7 +891,7 @@ QPixmap ListView::renderItemPixmap(int row) const
     const qreal dpr = devicePixelRatioF();
     QPixmap pix(QSize(w, h) * dpr);
     pix.setDevicePixelRatio(dpr);
-    pix.fill(surroundingSurfaceColor(this, themeColorsRef().bgLayer));
+    pix.fill(painting::surroundingSurface(this, themeColorsRef().bgLayer).color);
 
     FluentRasterCachePainter p(&pix);
     p.setRenderHint(QPainter::Antialiasing);
@@ -1049,7 +1034,9 @@ void ListView::paintEvent(QPaintEvent* event)
         roundedArea.addRoundedRect(QRectF(viewport()->rect()), r, r);
         QPainterPath corners = fullRect - roundedArea;
 
-        cp.fillPath(corners, surroundingSurfaceColor(this, c.bgCanvas));
+        const auto surface = painting::surroundingSurface(this, c.bgCanvas);
+        cp.setCompositionMode(surface.composition);
+        cp.fillPath(corners, surface.color);
         cp.end();
     }
 

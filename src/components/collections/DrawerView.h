@@ -250,6 +250,7 @@ signals:
     void closed();
 
 protected:
+    bool event(QEvent* event) override;
     bool eventFilter(QObject* watched, QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
@@ -295,6 +296,7 @@ private:
     QRect panelRectForPosition(qreal position) const;
     QPainterPath outerRoundedPanelPath(const QRectF& rect) const;
     void updateClipMask();
+    void updatePublishedSurface();
     void updateOverlayGeometry();
     void updateContentGeometry();
     void updateScrimGeometry();
