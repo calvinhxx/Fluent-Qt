@@ -2189,53 +2189,79 @@ TEST_F(DataGridTest, Contract_NumberEditorSuppressesOldTextAndSelectionFill)
 
 TEST_F(DataGridTest, Contract_InsetEditorsReuseFluentInputAcrossThemes)
 {
-    QStandardItemModel model(2, 2);
-    model.setData(model.index(0, 0), QStringLiteral("Project"));
-    model.setData(model.index(0, 1), QStringLiteral("Active"));
+    QStandardItemModel model(2, 3);
+    model.setData(model.index(1, 0), QStringLiteral("Project"));
+    model.setData(model.index(1, 1), QStringLiteral("Active"));
     DataGrid view;
     view.setModel(&model);
-    view.setColumnWidth(0, 180);
+    view.setAnimationEnabled(false);
+    view.setAlternatingRowColors(true);
+    view.setSelectionBehavior(QAbstractItemView::SelectRows);
+    view.setColumnWidth(0, 125);
+    view.setColumnWidth(1, 125);
+    view.setColumnWidth(2, 125);
     view.setColumnPinned(0, true);
     showOffscreen(&view, QSize(420, 220));
     auto* pinned = view.findChild<QTableView*>("fluentDataGridPinnedColumns");
-    for (const int column : {0, 1}) {
-        const auto index = model.index(0, column);
-        view.setCurrentIndex(index);
-        view.edit(index);
+    ASSERT_NE(pinned, nullptr);
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        SCOPED_TRACE(::testing::Message() << "direction=" << direction);
+        view.setLayoutDirection(direction);
         processEvents();
-        auto* owner = column == 0 ? pinned : &view;
-        auto* editor = owner->viewport()->findChild<fluent::textfields::LineEdit*>();
-        ASSERT_NE(editor, nullptr);
-        EXPECT_TRUE(editor->isClearButtonEnabled());
-        EXPECT_TRUE(editor->isFrameVisible());
-        EXPECT_FALSE(editor->accessibleName().isEmpty());
-        const auto cell = owner->visualRect(index);
-        EXPECT_EQ(editor->geometry(), cell.adjusted(4, 2, -4, -2));
-        editor->setText(QStringLiteral("未保存"));
-        for (const auto theme : {fluent::FluentElement::Dark, fluent::FluentElement::Light}) {
-            fluent::FluentElement::setTheme(theme);
+        for (const int column : {0, 1}) {
+            const auto index = model.index(1, column);
+            view.setCurrentIndex(index);
+            ASSERT_TRUE(view.selectionModel()->isRowSelected(1, {}));
+            view.edit(index);
             processEvents();
-            fluent::textfields::LineEdit reference;
-            EXPECT_EQ(editor->palette().color(QPalette::Text), reference.palette().color(QPalette::Text));
-            EXPECT_EQ(editor->text(), QStringLiteral("未保存"));
-            QImage cells(owner->viewport()->size(), QImage::Format_ARGB32_Premultiplied);
-            cells.fill(Qt::transparent);
-            QPainter painter(&cells);
-            owner->viewport()->render(&painter, QPoint(), QRegion(), QWidget::DrawWindowBackground);
-            painter.end();
-            const auto plainCell = cell.adjusted(6, 4, -6, -6);
-            const auto background = view.themeColorsRef().bgLayer;
-            for (int y = plainCell.top(); y <= plainCell.bottom(); ++y) {
-                for (int x = plainCell.left(); x <= plainCell.right(); ++x) {
-                    ASSERT_EQ(cells.pixelColor(x, y), background)
-                        << "An edited cell must not paint the old text or a selection/hover fill beneath its editor";
+            auto* owner = column == 0 ? pinned : &view;
+            auto* editor = owner->viewport()->findChild<fluent::textfields::LineEdit*>();
+            ASSERT_NE(editor, nullptr);
+            EXPECT_TRUE(editor->isClearButtonEnabled());
+            EXPECT_TRUE(editor->isFrameVisible());
+            EXPECT_FALSE(editor->accessibleName().isEmpty());
+            const auto cell = owner->visualRect(index);
+            EXPECT_EQ(editor->geometry(), cell.adjusted(4, 2, -4, -2));
+            editor->setText(QStringLiteral("未保存"));
+            for (const auto theme : {fluent::FluentElement::Dark, fluent::FluentElement::Light}) {
+                fluent::FluentElement::setTheme(theme);
+                processEvents();
+                fluent::textfields::LineEdit reference;
+                EXPECT_EQ(editor->palette().color(QPalette::Text), reference.palette().color(QPalette::Text));
+                EXPECT_EQ(editor->text(), QStringLiteral("未保存"));
+                QImage cells(owner->viewport()->size(), QImage::Format_ARGB32_Premultiplied);
+                cells.fill(Qt::transparent);
+                QPainter painter(&cells);
+                owner->viewport()->render(&painter, QPoint(), QRegion(), QWidget::DrawWindowBackground);
+                painter.end();
+                const auto plainCell = cell.adjusted(6, 4, -6, -6);
+                const auto background = view.palette().color(QPalette::AlternateBase);
+                const auto referenceImage = renderViewport(&view);
+                const auto neighbor = view.visualRect(model.index(1, 2));
+                const QColor rowFill = referenceImage.pixelColor(neighbor.left() + 8, neighbor.top() + 6);
+                ASSERT_NE(rowFill, background);
+                for (const QPoint point :
+                    {QPoint(cell.left() + 1, cell.top() + 6), QPoint(cell.right() - 1, cell.top() + 6),
+                        QPoint(cell.center().x(), cell.top()), QPoint(cell.center().x(), cell.bottom())}) {
+                    EXPECT_EQ(cells.pixelColor(point), rowFill)
+                        << "The edited cell interrupts its row at " << point.x() << "," << point.y();
+                }
+                if (column == 0) {
+                    const int markerX = direction == Qt::RightToLeft ? cell.right() - 2 : cell.left() + 2;
+                    EXPECT_EQ(cells.pixelColor(markerX, cell.center().y()), view.themeColorsRef().accentDefault);
+                }
+                for (int y = plainCell.top(); y <= plainCell.bottom(); ++y) {
+                    for (int x = plainCell.left(); x <= plainCell.right(); ++x) {
+                        ASSERT_EQ(cells.pixelColor(x, y), background)
+                            << "An edited cell must not paint the old text or a selection/hover fill beneath its editor";
+                    }
                 }
             }
+            QTest::keyClick(editor, Qt::Key_Escape);
+            processEvents();
         }
-        QTest::keyClick(editor, Qt::Key_Escape);
-        processEvents();
     }
-    EXPECT_EQ(model.index(0, 1).data().toString(), QStringLiteral("Active"));
+    EXPECT_EQ(model.index(1, 1).data().toString(), QStringLiteral("Active"));
 }
 
 TEST_F(DataGridTest, Contract_HeaderDividersFollowVisibleColumnBoundaries)
