@@ -23,11 +23,13 @@ set(FLUENT_QT_CI_FULL_CONTRACT_TARGETS
     test_chart_model
     test_chart_view
     test_field
+    test_form_controller
     test_property_panel
     test_foundation_contracts
     test_motion_policy
     test_user_theme
     test_anchor_layout
+    test_flex_layout
     test_qml_plus
     test_resource_initialization
     test_font_icon
@@ -61,6 +63,7 @@ set(FLUENT_QT_CI_FULL_CONTRACT_TARGETS
     test_line_edit
     test_password_box
     test_text_edit
+    test_diff_view
     test_onboarding_monitor
     test_onboarding_workbench
 )
@@ -83,6 +86,8 @@ set(FLUENT_QT_CI_FULL_TARGETS
     test_flip_view
     test_calendar_date_picker
     test_popup
+    test_coach_mark
+    test_drawer_view
     test_scroll_view
     test_image_viewer
     test_navigation_view
