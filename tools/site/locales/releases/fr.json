@@ -1,4 +1,11 @@
 {
+"fc4c8480":"`FlexLayout` répartit les widgets sur plusieurs lignes lorsque la fenêtre rétrécit. `DiffView` compare deux textes côte à côte ou dans une vue unifiée et permet de copier un correctif au format diff unifié.",
+"e4971d0c":"`DataGrid` colle les cellules dans l’ordre des colonnes visibles et propose des couleurs de lignes alternées, un quadrillage et des cases à cocher.",
+"f8033a47":"`DrawerView` propose des positions d’arrêt intermédiaires et transmet le geste de glissement entre le tiroir et son contenu défilant.",
+"1d5fa1ac":"`ImageViewer` ajoute une loupe sous le pointeur et conserve le zoom et le cadrage pendant la lecture d’une animation.",
+"78bc2bfd":"`CoachMark` peut attendre l’apparition de la cible d’une visite, avec un délai maximal ou une annulation explicite.",
+"8c21f92b":"La Gallery illustre la sélection synchronisée entre graphique et tableau, les annotations 3D interactives et les tableaux modifiables.",
+"f84b3ead":"Page Studio permet de modifier plusieurs contrôles à la fois, de déplacer des calques 3D et d’exporter `FlexLayout` et `DiffView` vers C++, PySide6 et Qt Designer.",
 "a8872962":"Les en-têtes publics du SDK installé sont accessibles depuis la racine des inclusions. Cette version fournit un overlay vcpkg pour la bibliothèque Widgets statique.",
 "7fa542d9":"Les boutons de la barre de titre réagissent au survol et à l’appui même dans les fenêtres inactives.",
 "cc56ac82":"Page Studio ajoute trois modèles métiers et prend en charge neuf langues. Les exports C++, PySide6 et Designer conservent la sélection de date et d’heure, les lignes de `DataGrid` et les sections `Accordion`.",

@@ -2,8 +2,8 @@
   "schema_version": 2,
   "project": {
     "name": "FluentQt",
-    "version": "1.12.4",
-    "api_version": "1.12",
+    "version": "1.13.0",
+    "api_version": "1.13",
     "cpp_standard": "C++17",
     "qt_versions": [
       "5.15+",
