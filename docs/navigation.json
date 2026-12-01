@@ -168,6 +168,12 @@
       "index": "releases/README.md",
       "groups": [
         {
+          "title": "1.13",
+          "pages": [
+            "releases/v1.13.0.md"
+          ]
+        },
+        {
           "title": "1.12",
           "pages": [
             "releases/v1.12.4.md",

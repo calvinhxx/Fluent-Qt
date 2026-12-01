@@ -1,4 +1,11 @@
 {
+"fc4c8480":"`FlexLayout` 可在視窗變窄時將控制項自動換行。`DiffView` 可並排或合併顯示兩份文字的差異，並複製統一格式的修補檔。",
+"e4971d0c":"`DataGrid` 可依可見欄位順序貼上試算表資料，也可顯示交錯列色、格線與核取方塊。",
+"f8033a47":"`DrawerView` 可在多個位置停靠，並在抽屜與內部捲動區域之間交接拖曳手勢。",
+"1d5fa1ac":"`ImageViewer` 新增指標放大鏡，播放動畫時會保留目前的縮放比例和位置。",
+"78bc2bfd":"`CoachMark` 可以等候導覽目標出現，支援設定逾時或主動取消等候。",
+"8c21f92b":"Gallery 新增圖表與表格連動選取、互動式 3D 標註和可編輯表格範例。",
+"f84b3ead":"Page Studio 支援同時編輯多個控制項、拖曳 3D 圖層，並將 `FlexLayout` 和 `DiffView` 匯出為 C++、PySide6 或 Qt Designer 表單。",
 "a8872962":"安裝後的 SDK 可從 include 根目錄引用公開標頭。發行附件提供靜態 Widgets 函式庫的 vcpkg overlay。",
 "7fa542d9":"視窗未啟用時，標題列按鈕也會回應游標停留和按下。",
 "cc56ac82":"Page Studio 新增三種產業範本，介面支援九種語言。C++、PySide6 和 Designer 匯出會保留日期時間選取值、`DataGrid` 資料列及 `Accordion` 區段。",

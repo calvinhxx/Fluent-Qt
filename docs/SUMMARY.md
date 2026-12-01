@@ -96,6 +96,8 @@ standalone reading tasks.
   - **Historical records**
     - [Python publication history](../bindings/pyside6/publication-history.md)
 - [Releases](releases/README.md)
+  - **1.13**
+    - [Fluent-Qt 1.13.0](releases/v1.13.0.md)
   - **1.12**
     - [Fluent-Qt 1.12.4](releases/v1.12.4.md)
     - [Fluent-Qt 1.12.3](releases/v1.12.3.md)

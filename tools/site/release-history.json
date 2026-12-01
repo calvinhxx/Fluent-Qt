@@ -2,6 +2,78 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.13.0",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "90100c6345096f6d2939d1d6995f66afd183343717fdd22e6d192c110d97e9c0",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "`FlexLayout` wraps widgets as a window narrows. `DiffView` compares text side by side or in a unified view and can copy a unified patch.",
+            "zh": "`FlexLayout` 可在窗口变窄时将控件自动换行。`DiffView` 可并排或合并显示两份文本的差异，并复制统一格式的补丁。"
+          },
+          "changes": [
+            {
+              "en": "`DataGrid` pastes spreadsheet cells in visible column order and supports alternating row colors, grid lines and checkboxes.",
+              "zh": "`DataGrid` 可按可见列顺序粘贴表格数据，也可显示交替行色、网格线和复选框。"
+            },
+            {
+              "en": "`DrawerView` supports intermediate snap points and hands dragging between the drawer and its scrolling content.",
+              "zh": "`DrawerView` 可在多个位置停靠，并在抽屉与内部滚动区域之间交接拖动手势。"
+            },
+            {
+              "en": "`ImageViewer` adds a pointer magnifier and keeps zoom and pan across animation frames.",
+              "zh": "`ImageViewer` 新增指针放大镜，播放动图时会保持当前缩放比例和位置。"
+            },
+            {
+              "en": "`CoachMark` can wait for a tour target to appear, with a timeout or explicit cancellation.",
+              "zh": "`CoachMark` 可以等待引导目标出现，支持设置超时或主动取消等待。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "flex-layout",
+            "diff-view",
+            "data-grid",
+            "drawer-view",
+            "image-viewer",
+            "coach-mark"
+          ],
+          "headers": []
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "Gallery adds examples of linked chart and table selection, interactive 3D annotations and editable grids.",
+            "zh": "Gallery 新增图表与表格联动选择、可交互 3D 标注和可编辑表格示例。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [
+            "chart-view",
+            "spatial-view",
+            "data-grid"
+          ],
+          "headers": []
+        },
+        {
+          "scope": "project",
+          "summary": {
+            "en": "Page Studio edits several controls together, supports dragging 3D layers and exports `FlexLayout` and `DiffView` to C++, PySide6 and Qt Designer.",
+            "zh": "Page Studio 支持同时编辑多个控件、拖动 3D 图层，并将 `FlexLayout` 和 `DiffView` 导出为 C++、PySide6 或 Qt Designer 表单。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [
+            "flex-layout",
+            "diff-view"
+          ],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.12.4",
       "status": "published",
       "published_at": "2026-11-27T09:55:49Z",
