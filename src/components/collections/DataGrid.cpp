@@ -1838,33 +1838,28 @@ int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
     if (parsedRows.isEmpty())
         return 0;
 
-    QModelIndex base = anchor;
-    if (!base.isValid() || base.model() != model() || base.parent() != rootIndex())
-        base = currentIndex();
-    if (!base.isValid() || base.model() != model() || base.parent() != rootIndex()) {
-        for (int v = 0; v < horizontalHeader()->count(); ++v) {
-            const int c = horizontalHeader()->logicalIndex(v);
-            if (!isColumnHidden(c)) {
-                base = model()->index(verticalHeader()->logicalIndex(0), c, rootIndex());
-                break;
-            }
-        }
-    }
-    if (!base.isValid())
-        return 0;
-
-    const int startVisualCol = horizontalHeader()->visualIndex(base.column());
-    const int startVisualRow = verticalHeader()->visualIndex(base.row());
+    const auto belongsToView = [this](const QModelIndex& index) {
+        return index.isValid() && index.model() == model() && index.parent() == rootIndex();
+    };
+    const QModelIndex base = belongsToView(anchor) ? anchor : currentIndex();
+    const bool hasAnchor = belongsToView(base);
+    const int startVisualCol = hasAnchor ? horizontalHeader()->visualIndex(base.column()) : 0;
+    const int startVisualRow = hasAnchor ? verticalHeader()->visualIndex(base.row()) : 0;
     if (startVisualCol < 0 || startVisualRow < 0)
         return 0;
+    int cellCount = 0;
+    for (const auto& row : parsedRows)
+        cellCount += static_cast<int>(row.size());
     QVector<int> targetColumns;
     for (int v = startVisualCol; v < horizontalHeader()->count(); ++v) {
         const int logical = horizontalHeader()->logicalIndex(v);
         if (!isColumnHidden(logical))
             targetColumns.append(logical);
     }
-    if (targetColumns.isEmpty())
+    if (targetColumns.isEmpty()) {
+        emit pasteCompleted(0, cellCount, 0);
         return 0;
+    }
 
     QPointer<DataGrid> selfGuard(this);
     QPointer<QAbstractItemModel> modelGuard(model());
@@ -1904,16 +1899,13 @@ int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
     }
 
     int appliedCells = 0;
-    int skippedCells = 0;
     int rejectedCells = 0;
     QVector<QPersistentModelIndex> appliedIndices;
     for (const Cell& target : targets) {
         const auto& index = target.index;
         const auto flags = index.flags();
-        if (!flags.testFlag(Qt::ItemIsEnabled) || !flags.testFlag(Qt::ItemIsEditable)) {
-            ++skippedCells;
+        if (!flags.testFlag(Qt::ItemIsEnabled) || !flags.testFlag(Qt::ItemIsEditable))
             continue;
-        }
         bool ok = true;
         const QVariant value = coerceClipboardCellValue(index.data(Qt::EditRole), target.text, &ok);
         if (ok && modelGuard->setData(index, value, Qt::EditRole)) {
@@ -1941,7 +1933,7 @@ int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
     }
 
     if (selfGuard)
-        emit pasteCompleted(appliedCells, skippedCells, rejectedCells);
+        emit pasteCompleted(appliedCells, cellCount - appliedCells - rejectedCells, rejectedCells);
     return appliedCells;
 }
 

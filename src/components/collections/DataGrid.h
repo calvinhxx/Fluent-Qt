@@ -243,8 +243,8 @@ signals:
     void columnWidthBoundsChanged(int column);
     void clipboardPasteEnabledChanged(bool enabled);
     /**
-     * @brief Emitted during paste when pasted rows exceed rowCount(), giving the caller a chance to append rows before clipping.
-     * zh_CN: 粘贴行数超出模型当前行数时发出，供调用方按需同步追加行，未追加部分将被裁剪。
+     * @brief Requests enough rows to finish a paste, including into a zero-row model. The caller may append them synchronously.
+     * zh_CN: 粘贴所需行数不足时发出，零行模型也会收到此信号。调用方可同步追加所需行。
      */
     void pasteRowsAppendRequested(int requiredRows, int currentRowCount);
     /**
