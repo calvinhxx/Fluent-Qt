@@ -448,7 +448,9 @@ emit a completion signal for the cancelled direction. For asynchronously
 constructed targets, `openWhenTargetReady()` polls a target resolver up to
 `targetTimeout` milliseconds (cancelled via `cancelPendingTarget()`, `open()`,
 `close()`, or destruction) and emits `targetTimedOut()` if no visible non-empty
-target appears before the deadline.
+target appears before the deadline. Each request keeps its resolver's state
+between polls. A resolver can cancel its request or start a new one; the
+superseded result no longer opens the coach mark.
 
 ### Reentrancy
 

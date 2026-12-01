@@ -1545,7 +1545,7 @@
 "91c64d99":"Efface les bornes de largeur explicites de @p column, ou de toutes les colonnes lorsque @p column < 0.",
 "9b25b289":"Titre d'en-tête identifiant le volet d'origine.",
 "4c822ada":"Sens de progression sur l’axe principal. Les lignes suivent le sens de lecture du widget parent.",
-"a0374007":"Interroge @p resolver jusqu'à obtenir un widget cible visible ou expiration du délai, puis s'ouvre.",
+"94653f5d":"Ouvre la carte lorsque @p resolver renvoie un widget visible. Une nouvelle demande remplace la recherche en cours.",
 "a2ddf17a":"Définit uniformément rowGap et columnGap.",
 "a82c5eaf":"Fait défiler jusqu'au bloc de modifications suivant et l'active (en boucle).",
 "81ba621a":"Langage de coloration syntaxique. Changer de langage conserve le bloc de différences actif et la position de défilement.",

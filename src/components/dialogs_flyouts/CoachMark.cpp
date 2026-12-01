@@ -163,52 +163,39 @@ void CoachMark::openWhenTargetReady(std::function<QWidget*()> resolver, int time
         return;
     }
 
-    auto isTargetReady = [](QWidget* candidate) {
-        return candidate && !candidate->rect().isEmpty() && ::fluent::overlay::isAnchorVisibleInTopLevel(candidate);
-    };
-
-    QPointer<CoachMark> guard(this);
-    QWidget* immediate = resolver();
-    if (!guard)
-        return;
-    if (isTargetReady(immediate)) {
-        setTarget(immediate);
-        open();
-        return;
-    }
-
-    m_pendingTargetResolver = std::move(resolver);
+    m_pendingTargetResolver = std::make_shared<std::function<QWidget*()>>(std::move(resolver));
     m_pendingTimeoutMs = effectiveTimeout;
     m_pendingElapsed.start();
-    if (!m_pendingTargetTimer) {
-        m_pendingTargetTimer = new QTimer(this);
-        m_pendingTargetTimer->setInterval(25);
-        connect(m_pendingTargetTimer, &QTimer::timeout, this, &CoachMark::pollPendingTarget);
-    }
-    m_pendingTargetTimer->start();
+    pollPendingTarget();
 }
 
 void CoachMark::pollPendingTarget()
 {
-    if (!m_pendingTargetResolver) {
-        cancelPendingTarget();
-        return;
-    }
     const auto resolver = m_pendingTargetResolver;
+    if (!resolver)
+        return;
     QPointer<CoachMark> guard(this);
-    QWidget* candidate = resolver();
-    if (!guard)
+    // A resolver can cancel or replace its own request while it is running.
+    QWidget* candidate = (*resolver)();
+    if (!guard || m_pendingTargetResolver != resolver)
         return;
     if (candidate && !candidate->rect().isEmpty() && ::fluent::overlay::isAnchorVisibleInTopLevel(candidate)) {
-        cancelPendingTarget();
         setTarget(candidate);
-        open();
+        if (guard && m_pendingTargetResolver == resolver)
+            open();
         return;
     }
     if (m_pendingTimeoutMs > 0 && m_pendingElapsed.elapsed() >= m_pendingTimeoutMs) {
         cancelPendingTarget();
         emit targetTimedOut();
+        return;
     }
+    if (!m_pendingTargetTimer) {
+        m_pendingTargetTimer = new QTimer(this);
+        m_pendingTargetTimer->setSingleShot(true);
+        connect(m_pendingTargetTimer, &QTimer::timeout, this, &CoachMark::pollPendingTarget);
+    }
+    m_pendingTargetTimer->start(25);
 }
 
 void CoachMark::open()
