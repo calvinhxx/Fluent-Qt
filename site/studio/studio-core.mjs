@@ -1179,7 +1179,7 @@ export const STUDIO_TEMPLATES = {
               { id: 'chart_bar', type: 'BarChart', props: { title: 'Daily Builds', seriesName: 'CI Jobs', values: [42, 55, 48, 71, 86, 94], minHeight: 200 } },
             ],
           },
-          { id: 'list_events', type: 'ListView', props: { items: ['v1.12.1 · Qt 6.9.3 macOS arm64 verified', 'v1.12.1 · QtQuick / QmlBridge smoke passed', 'Gallery · 99 controls active'], minHeight: 132 } },
+          { id: 'list_events', type: 'ListView', props: { items: ['Build queued for the main branch', 'Build completed', 'Latency report refreshed'], minHeight: 132 } },
         ],
       },
     },
