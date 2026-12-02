@@ -48,8 +48,8 @@
 Fluent-Qt (FluentQt) brings Fluent UI to Qt Widgets across C++17, PySide6, and WebAssembly from one native codebase:
 
 - **MIT-licensed for commercial and open-source apps** — the C++17 library, PySide6 bindings, Qt Designer plugin, and application starters all use the MIT license.
-- **One native C++17 implementation** — Gallery entries including `DataGrid`, [charts](docs/architecture/charts.md), navigation, overlays, dialogs, and windows run the same C++17 widgets in C++ (`Qt 5.15+` / `6.2+`), `PySide6`, and `WebAssembly`, rather than stylesheet-only skins.
-- **Visual design and shared `.ui` forms** — arrange controls in browser **Page Studio** (exporting C++, PySide6, or `.ui`) or design directly in **Qt Creator** and `pyside6-designer`.
+- **One native C++17 implementation** — Gallery entries including editable `DataGrid`, `DiffView`, `FlexLayout`, [charts](docs/architecture/charts.md), navigation, overlays, dialogs, and windows run the same C++17 widgets in C++ (`Qt 5.15+` / `6.2+`), `PySide6`, and `WebAssembly`, rather than stylesheet-only skins.
+- **Visual design and shared `.ui` forms** — Build pages in browser-based **Page Studio**, or use the widget palette and form templates in **Qt Creator** and `pyside6-designer`.
 - **Application starters and AI GUI skill** — scaffold layered `monitor`, `workbench`, and `existing-qt` apps via `python3 tools/onboarding/fluentqt`, or build interfaces with [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md).
 - **Opt-in extension modules** — core apps depend only on `Qt Widgets`; enable CPU particle backgrounds ([Particles](docs/architecture/particles.md)), 3D perspective views ([Spatial](docs/architecture/spatial-view.md)), or embedded QML pages ([QmlBridge](docs/architecture/qml-bridge.md)) only when needed.
 
@@ -85,7 +85,7 @@ The [online documentation](https://calvinhxx.github.io/Fluent-Qt/api/) includes 
   </a>
 </p>
 
-Quick try: [Button](https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/api/data-grid/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/api/qml-view/?playground=1)
+Quick try: [Button](https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/api/qml-view/?playground=1)
 
 ### Python Gallery
 
@@ -98,7 +98,7 @@ python -m fluentqt_gallery
 
 ## 🎨 Visual design
 
-- **Page Studio (Web)**: Arrange Fluent-Qt controls in the browser with [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=en), start from templates or AI-assisted layouts, preview interactions live, and export C++, PySide6, or Qt Designer `.ui` files.
+Start from a template or an AI-assisted layout in [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=en). Edit several controls at once, rotate the 3D view to inspect their hierarchy, and preview interactions. Export the page as C++, PySide6, or a Qt Designer `.ui` form. In C++ and PySide6 exports, connect the trigger button to open overlays such as `Flyout`.
 
 ### Qt Designer
 

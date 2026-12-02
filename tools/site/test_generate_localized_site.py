@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Keep cached homepage assets consistent with the generated page."""
 
+import html
 import json
 import re
 import tempfile
@@ -8,6 +9,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 
 import generate_localized_site as site
 
@@ -22,13 +24,20 @@ class HomepageAssetTest(unittest.TestCase):
         for locale in site.LOCALES:
             with self.subTest(language=locale.key):
                 readme = (site.ROOT / locale.readme_file).read_text(encoding='utf-8')
-                links = set(destinations.findall(readme))
+                links = {html.unescape(link) for link in destinations.findall(readme)}
+                has_studio_link = False
                 for path in links:
-                    if 'api' in path.split('/'):
-                        self.assertTrue(path.startswith(locale.url_prefix + 'api/'), path)
-                    elif path.partition('#')[0] in home_paths:
-                        self.assertEqual(path.partition('#')[0], locale.url_prefix)
+                    target = urlsplit(path)
+                    if 'api' in target.path.split('/'):
+                        self.assertTrue(target.path.startswith(locale.url_prefix + 'api/'), path)
+                    elif target.path.split('/', 1)[0] == 'studio':
+                        self.assertIn(target.path, ('studio', 'studio/'), path)
+                        self.assertEqual(parse_qs(target.query, keep_blank_values=True).get('lang'), [locale.key], path)
+                        has_studio_link = True
+                    elif target.path in home_paths:
+                        self.assertEqual(target.path, locale.url_prefix, path)
                 self.assertTrue({locale.url_prefix + path for path in expected} <= links)
+                self.assertTrue(has_studio_link, 'Missing README link to Studio')
 
     def test_changed_controller_gets_a_new_url_in_all_locales(self):
         with tempfile.TemporaryDirectory() as directory:
