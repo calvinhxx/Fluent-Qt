@@ -26,8 +26,9 @@ No separate `.exe`, `.dmg`, or `.deb` is required for the Python application.
 ## What it includes
 
 - The same component categories and ordered routes as the native C++ Gallery.
-- Live Python examples for input, collections, date and time, overlays,
-  navigation, scrolling, status, text fields, and windowing.
+- Live Python examples for input, layout, collections, charts, date and time,
+  overlays, navigation, scrolling, status, text fields, windowing, and optional
+  Plugins modules (Particles, Spatial, QmlBridge).
 - Fluent Light and Dark themes, accent customization, responsive navigation,
   search, isolated settings, and native window integration.
 - Packaged artwork and source snippets without adding Gallery assets to the
