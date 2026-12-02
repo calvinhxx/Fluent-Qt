@@ -38,7 +38,7 @@
   "support.imageError": "哎呀，收款码在路上迷路了，刷新页面或换个档位再试试？",
   "support.footer": "投喂支持",
   "meta.title": "FluentQt (Fluent-Qt) — 面向 C++17 与 PySide6 的原生 Qt Widgets Fluent 组件库",
-  "meta.description": "FluentQt（Fluent-Qt）采用 MIT 协议开源，以同一套原生 C++17 实现支持 C++、PySide6 与 WebAssembly，Gallery 收录 101 项，配套 Page Studio 与 Qt Designer。",
+  "meta.description": "FluentQt（Fluent-Qt）采用 MIT 协议开源，以同一套原生 C++17 实现支持 C++、PySide6 与 WebAssembly，Gallery 收录 {gallery} 项，配套 Page Studio 与 Qt Designer。",
   "a11y.skip": "跳到主要内容",
   "a11y.primaryNav": "主导航",
   "a11y.home": "Fluent-Qt 首页",
@@ -62,7 +62,7 @@
   "nav.aiBuild": "GUI Skill",
   "nav.downloads": "下载",
   "hero.tagline": "面向 C++17 与 PySide6 的原生 Qt Widgets Fluent 组件库",
-  "hero.detail": "MIT 开源商用 · 一套原生 C++17 内核驱动 C++、PySide6 与 WebAssembly，Gallery 收录 101 项（含 DataGrid、图表与 3D 视图），支持 Page Studio 与 Qt Designer 可视化设计。",
+  "hero.detail": "MIT 开源商用 · 一套原生 C++17 内核驱动 C++、PySide6 与 WebAssembly，Gallery 收录 {gallery} 项（含 DataGrid、DiffView、FlexLayout、图表与 3D 视图），支持 Page Studio 与 Qt Designer 可视化设计。",
   "hero.tryGallery": "在线打开 Gallery",
   "hero.playground": "属性动态预览",
   "hero.download": "下载 Gallery",
@@ -210,6 +210,6 @@
   "nav.studio": "Studio",
   "hero.studio": "拖拽构建页面",
   "path.studioTitle": "Page Studio",
-  "path.studioCopy": "拖拽编排 101 种真实 C++ Fluent-Qt 控件与容器，即时试玩并导出 C++、PySide6 与 Qt Designer 页面代码。",
+  "path.studioCopy": "从工具箱的 {studio} 个控件与布局条目中选择，批量编辑控件属性，旋转 3D 视图查看层级。页面可导出为 C++、PySide6 或 .ui。",
   "path.studioAction": "打开构建器"
 }

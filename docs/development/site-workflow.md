@@ -34,7 +34,9 @@ the Pages layout so links from older posts and bookmarks continue to work.
    key for each filename, including `zh.json` for Simplified Chinese and
    `zh-TW.json` for Traditional Chinese. Keep keys and named placeholders
    such as `{platform}` aligned with `en.json`. The generator embeds the
-   runtime messages that `site/site.js` reads.
+   runtime messages that `site/site.js` reads. For the homepage description,
+   hero text, and Studio card, the generator fills `{gallery}` from the Gallery
+   catalog and uses Node.js once to read `{studio}` from Studio’s palette.
 3. Edit English and Simplified Chinese foundation and module guides, shared
    code examples and header references in
    [`documentation_guides.py`](../../tools/site/documentation_guides.py).
