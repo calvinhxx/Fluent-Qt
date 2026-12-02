@@ -38,7 +38,7 @@
   "support.imageError": "QR コードを読み込めませんでした。ページを再読み込みするか別の金額をお試しください。",
   "support.footer": "プロジェクトを支援",
   "meta.title": "FluentQt (Fluent-Qt) — C++17 & PySide6 対応 Qt Widgets 向け Fluent UI ライブラリ",
-  "meta.description": "FluentQt（Fluent-Qt）は MIT ライセンスのネイティブ C++17 実装により、C++・PySide6・WebAssembly を統一支援し、Gallery に 101 項目を収録、Page Studio と Qt Designer に対応しています。",
+  "meta.description": "FluentQt（Fluent-Qt）は MIT ライセンスのネイティブ C++17 実装により、C++・PySide6・WebAssembly を統一支援し、Gallery に {gallery} 項目を収録、Page Studio と Qt Designer に対応しています。",
   "a11y.skip": "メインコンテンツへスキップ",
   "a11y.primaryNav": "メインナビゲーション",
   "a11y.home": "Fluent-Qt ホーム",
@@ -62,7 +62,7 @@
   "nav.aiBuild": "GUI Skill",
   "nav.downloads": "ダウンロード",
   "hero.tagline": "Qt Widgets 向けネイティブ Fluent UI — C++17 & PySide6",
-  "hero.detail": "MIT ライセンス · 単一のネイティブ C++17 実装を C++、PySide6、WebAssembly で共有し、Gallery には DataGrid・チャート・3D ビューなど 101 項目を収録。Page Studio や Qt Designer で設計できます。",
+  "hero.detail": "MIT ライセンス · 単一のネイティブ C++17 実装を C++、PySide6、WebAssembly で共有し、Gallery には DataGrid・DiffView・FlexLayout・チャート・3D ビューなど {gallery} 項目を収録。Page Studio や Qt Designer で設計できます。",
   "hero.tryGallery": "オンライン Gallery を開く",
   "hero.playground": "プロパティプレビュー",
   "hero.download": "Gallery をダウンロード",
@@ -210,6 +210,6 @@
   "nav.studio": "Studio",
   "hero.studio": "Page Studio",
   "path.studioTitle": "Page Studio",
-  "path.studioCopy": "101 種類の実 C++ Fluent-Qt コントロールをドラッグ＆ドロップで配置し、C++・PySide6・Qt Designer コードを出力します。",
+  "path.studioCopy": "パレットにはコントロールとレイアウトが計 {studio} 種類あります。プロパティを一括編集し、3D ビューを回転して階層を確認できます。C++、PySide6、.ui 形式に書き出せます。",
   "path.studioAction": "Studio を開く"
 }

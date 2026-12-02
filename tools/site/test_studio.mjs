@@ -51,11 +51,10 @@ import {
   sanitizeAiDocument,
 } from '../../site/studio/studio-ai.mjs';
 
-test('catalog covers all 105 types across 13 official categories', () => {
+test('catalog types can be created in their registered categories', () => {
   const categoryIds = new Set(STUDIO_CATEGORIES.map((c) => c.id));
   const types = Object.keys(STUDIO_CATALOG);
   assert.equal(categoryIds.size, 13);
-  assert.equal(types.length, 105);
   for (const type of types) {
     const meta = STUDIO_CATALOG[type];
     assert.ok(categoryIds.has(meta.category), `Unknown category for ${type}`);
@@ -1343,6 +1342,7 @@ test('generated Studio locale bundles cover all 7 extra languages cleanly', () =
     const bundlePath = path.resolve(process.cwd(), 'site/studio/locales', `${lang}.json`);
     assert.ok(fs.existsSync(bundlePath), `Missing generated Studio locale bundle: ${bundlePath}`);
     const bundle = JSON.parse(fs.readFileSync(bundlePath, 'utf8'));
+    assert.deepEqual(Object.keys(bundle.components).sort(), Object.keys(STUDIO_CATALOG).sort(), lang);
 
     for (const cat of STUDIO_CATEGORIES) {
       assert.equal(typeof bundle.categories?.[cat.id], 'string', `${lang} missing category ${cat.id}`);
