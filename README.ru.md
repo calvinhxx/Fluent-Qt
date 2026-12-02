@@ -32,7 +32,7 @@
 <p align="center">
   <strong><a href="https://calvinhxx.github.io/Fluent-Qt/ru/#gallery">Открыть живую C++ Web Gallery</a></strong>
   ·
-  <strong><a href="https://calvinhxx.github.io/Fluent-Qt/studio/?lang=en">Page Studio</a></strong>
+  <strong><a href="https://calvinhxx.github.io/Fluent-Qt/studio/?lang=ru">Page Studio</a></strong>
   ·
   <strong><a href="https://calvinhxx.github.io/Fluent-Qt/ru/api/checkbox/?playground=1">Предпросмотр свойств</a></strong>
   ·
@@ -48,8 +48,8 @@
 Fluent-Qt (FluentQt) добавляет Fluent UI в Qt Widgets из единой нативной кодовой базы на C++17 для C++, PySide6 и WebAssembly:
 
 - **Лицензия MIT для коммерческих и открытых проектов** — библиотека на C++17, привязки PySide6, плагин Qt Designer и стартовые шаблоны распространяются по лицензии MIT.
-- **Единая нативная реализация на C++17** — Gallery включает компоненты (в том числе `DataGrid`, [графики](docs/architecture/charts.md), навигацию, всплывающие слои, диалоги и окна) с общими виджетами C++17 в C++ (`Qt 5.15+` / `6.2+`), `PySide6` и `WebAssembly`, а не просто таблицы стилей QSS.
-- **Визуальное проектирование и общие `.ui`-формы** — собирайте экраны в браузерном **Page Studio** (экспорт в C++, PySide6 или `.ui`) или в **Qt Creator** и `pyside6-designer`.
+- **Единая нативная реализация на C++17** — Gallery включает редактируемую `DataGrid`, `DiffView`, `FlexLayout`, [графики](docs/architecture/charts.md), навигацию, всплывающие слои, диалоги и окна с общими виджетами C++17 в C++ (`Qt 5.15+` / `6.2+`), `PySide6` и `WebAssembly`, а не просто таблицы стилей QSS.
+- **Визуальное проектирование и общие `.ui`-формы** — Создавайте страницы в браузере с помощью **Page Studio** или используйте палитру виджетов и шаблоны форм в **Qt Creator** и `pyside6-designer`.
 - **Стартовые шаблоны приложений и ИИ-навык** — создавайте многослойные проекты `monitor`, `workbench` и `existing-qt` через `python3 tools/onboarding/fluentqt` или проектируйте интерфейсы с [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md).
 - **Подключаемые модули расширения** — базовым 2D-приложениям нужен только `Qt Widgets`; фоны с частицами на CPU ([Particles](docs/architecture/particles.md)), виды с 3D-перспективой ([Spatial](docs/architecture/spatial-view.md)) и встроенный QML ([QmlBridge](docs/architecture/qml-bridge.md)) подключаются по требованию.
 
@@ -85,7 +85,7 @@ Fluent-Qt (FluentQt) добавляет Fluent UI в Qt Widgets из едино�
   </a>
 </p>
 
-Быстрый переход: [Button](https://calvinhxx.github.io/Fluent-Qt/ru/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/ru/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/ru/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/ru/api/data-grid/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/ru/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/ru/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/ru/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/ru/api/qml-view/?playground=1)
+Быстрый переход: [Button](https://calvinhxx.github.io/Fluent-Qt/ru/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/ru/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/ru/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/ru/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/ru/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/ru/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/ru/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/ru/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/ru/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/ru/api/qml-view/?playground=1)
 
 ### Python Gallery
 
@@ -98,7 +98,7 @@ python -m fluentqt_gallery
 
 ## 🎨 Визуальное проектирование
 
-- **Page Studio (Веб)**: размещайте компоненты Fluent-Qt в браузере в [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=en), начинайте с шаблонов или раскладок с помощью ИИ, проверяйте интерактивность в реальном времени и экспортируйте файлы C++, PySide6 или Qt Designer `.ui`.
+Начните с шаблона или макета, созданного с помощью ИИ, в [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=ru). Редактируйте свойства нескольких элементов сразу, вращайте 3D-вид, чтобы изучить их иерархию, и проверяйте взаимодействия. Экспортируйте страницу в C++, PySide6 или форму `.ui` для Qt Designer. При экспорте в C++ и PySide6 свяжите кнопку с действием, открывающим всплывающую панель, например `Flyout`.
 
 ### Qt Designer
 

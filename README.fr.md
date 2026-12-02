@@ -32,7 +32,7 @@
 <p align="center">
   <strong><a href="https://calvinhxx.github.io/Fluent-Qt/fr/#gallery">Tester la Web Gallery C++ en direct</a></strong>
   ·
-  <strong><a href="https://calvinhxx.github.io/Fluent-Qt/studio/?lang=en">Page Studio</a></strong>
+  <strong><a href="https://calvinhxx.github.io/Fluent-Qt/studio/?lang=fr">Page Studio</a></strong>
   ·
   <strong><a href="https://calvinhxx.github.io/Fluent-Qt/fr/api/checkbox/?playground=1">Aperçu des propriétés</a></strong>
   ·
@@ -48,8 +48,8 @@
 Fluent-Qt (FluentQt) apporte Fluent UI à Qt Widgets en C++, PySide6 et WebAssembly à partir d’une base native unique en C++17 :
 
 - **Licence MIT pour applications commerciales et open source** — la bibliothèque C++17, les liaisons PySide6, le greffon Qt Designer et les modèles de démarrage sont tous sous licence MIT.
-- **Une seule implémentation native en C++17** — Les entrées de la Gallery dont `DataGrid`, des [graphiques](docs/architecture/charts.md), la navigation, les overlays, les boîtes de dialogue et les fenêtres exécutent les mêmes widgets C++17 en C++ (`Qt 5.15+` / `6.2+`), `PySide6` et `WebAssembly`, et non de simples feuilles de style.
-- **Conception visuelle et formulaires `.ui` partagés** — composez vos pages dans le navigateur avec **Page Studio** (export C++, PySide6 ou `.ui`) ou dans **Qt Creator** et `pyside6-designer` avec des composants et des modèles de formulaire.
+- **Une seule implémentation native en C++17** — Les entrées de la Gallery dont `DataGrid` éditable, `DiffView`, `FlexLayout`, des [graphiques](docs/architecture/charts.md), la navigation, les overlays, les boîtes de dialogue et les fenêtres exécutent les mêmes widgets C++17 en C++ (`Qt 5.15+` / `6.2+`), `PySide6` et `WebAssembly`, et non de simples feuilles de style.
+- **Conception visuelle et formulaires `.ui` partagés** — Concevez des pages dans le navigateur avec **Page Studio**, ou utilisez la palette de contrôles et les modèles de formulaires de **Qt Creator** et de `pyside6-designer`.
 - **Modèles de démarrage et Skill IA** — générez des applications structurées en couches (`monitor`, `workbench`, `existing-qt`) via `python3 tools/onboarding/fluentqt` ou créez vos interfaces avec [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md).
 - **Modules d’extension optionnels** — les applications 2D classiques ne dépendent que de `Qt Widgets` ; activez les arrière-plans de particules sur CPU ([Particles](docs/architecture/particles.md)), les vues 3D en perspective ([Spatial](docs/architecture/spatial-view.md)) ou les pages QML intégrées ([QmlBridge](docs/architecture/qml-bridge.md)) uniquement selon vos besoins.
 
@@ -85,7 +85,7 @@ La [documentation en ligne](https://calvinhxx.github.io/Fluent-Qt/fr/api/) propo
   </a>
 </p>
 
-Accès rapide : [Button](https://calvinhxx.github.io/Fluent-Qt/fr/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/fr/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/fr/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/fr/api/data-grid/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/fr/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/fr/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/fr/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/fr/api/qml-view/?playground=1)
+Accès rapide : [Button](https://calvinhxx.github.io/Fluent-Qt/fr/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/fr/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/fr/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/fr/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/fr/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/fr/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/fr/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/fr/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/fr/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/fr/api/qml-view/?playground=1)
 
 ### Python Gallery
 
@@ -98,7 +98,7 @@ python -m fluentqt_gallery
 
 ## 🎨 Conception visuelle
 
-- **Page Studio (Web)** : disposez des contrôles Fluent-Qt dans le navigateur avec [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=en), démarrez depuis des modèles ou des mises en page assistées par IA, testez les interactions en direct et exportez du code C++, PySide6 ou des fichiers `.ui` Qt Designer.
+Partez d’un modèle ou d’une mise en page assistée par IA dans [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=fr). Modifiez plusieurs contrôles à la fois, faites pivoter la vue 3D pour explorer leur hiérarchie et testez les interactions. Exportez la page en C++, en PySide6 ou au format `.ui` de Qt Designer. En C++ et en PySide6, reliez le bouton qui doit ouvrir un panneau tel que `Flyout`.
 
 ### Qt Designer
 

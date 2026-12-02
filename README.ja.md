@@ -32,7 +32,7 @@
 <p align="center">
   <strong><a href="https://calvinhxx.github.io/Fluent-Qt/ja/#gallery">C++ Web Gallery をライブ体験</a></strong>
   ·
-  <strong><a href="https://calvinhxx.github.io/Fluent-Qt/studio/?lang=en">Page Studio</a></strong>
+  <strong><a href="https://calvinhxx.github.io/Fluent-Qt/studio/?lang=ja">Page Studio</a></strong>
   ·
   <strong><a href="https://calvinhxx.github.io/Fluent-Qt/ja/api/checkbox/?playground=1">プロパティプレビュー</a></strong>
   ·
@@ -48,8 +48,8 @@
 Fluent-Qt（FluentQt）は、単一のネイティブ C++17 コードベースから C++、PySide6、WebAssembly に Fluent UI を提供するライブラリです：
 
 - **商用・OSS ともに安心の MIT ライセンス** — C++17 ライブラリ、PySide6 バインディング、Qt Designer プラグイン、スターターテンプレートすべてに MIT ライセンスを適用しています。
-- **C++ / Python / WASM で共通のネイティブ C++17 実装** — QSS のみのテーマではなく、Gallery に収録された `DataGrid`、[チャート](docs/architecture/charts.md)、ナビゲーション、オーバーレイ、ダイアログ、ウィンドウなどが `Qt 5.15+`/`6.2+`、`PySide6`、`WebAssembly` で同一の C++17 ウィジェットとして動作します。
-- **Page Studio と Qt Designer のビジュアル設計** — ブラウザ上の **Page Studio** から C++・PySide6・`.ui` へ書き出せるほか、**Qt Creator** や `pyside6-designer` で ウィジェットとフォームテンプレートを利用できます。
+- **C++ / Python / WASM で共通のネイティブ C++17 実装** — QSS のみのテーマではなく、編集可能な `DataGrid`、`DiffView`、`FlexLayout`、[チャート](docs/architecture/charts.md)、ナビゲーション、オーバーレイ、ダイアログ、ウィンドウなど Gallery 収録ウィジェットが `Qt 5.15+`/`6.2+`、`PySide6`、`WebAssembly` で同一の C++17 実装として動作します。
+- **Page Studio と Qt Designer のビジュアル設計** — ブラウザの **Page Studio** でページを作成できます。**Qt Creator** と `pyside6-designer` ではウィジェットパレットやフォームテンプレートを利用できます。
 - **アプリスターター CLI と AI GUI スキル** — `python3 tools/onboarding/fluentqt` でレイヤー設計済みの `monitor`・`workbench`・`existing-qt` プロジェクトを生成でき、[`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) スキルによる AI UI 構築にも対応しています。
 - **必要な拡張機能だけを有効化** — 通常の 2D アプリは `Qt Widgets` のみに依存し、CPU パーティクル背景（[Particles](docs/architecture/particles.md)）、3D パース表示（[Spatial](docs/architecture/spatial-view.md)）、QML 埋め込み（[QmlBridge](docs/architecture/qml-bridge.md)）は必要なときだけリンクできます。
 
@@ -85,7 +85,7 @@ Gallery を使ってコントロール一覧を閲覧し、インタラクショ
   </a>
 </p>
 
-クイック起動：[Button](https://calvinhxx.github.io/Fluent-Qt/ja/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/ja/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/ja/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/ja/api/data-grid/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/ja/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/ja/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/ja/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/ja/api/qml-view/?playground=1)
+クイック起動：[Button](https://calvinhxx.github.io/Fluent-Qt/ja/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/ja/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/ja/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/ja/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/ja/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/ja/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/ja/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/ja/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/ja/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/ja/api/qml-view/?playground=1)
 
 ### Python Gallery
 
@@ -98,7 +98,7 @@ python -m fluentqt_gallery
 
 ## 🎨 ビジュアル設計
 
-- **Page Studio（Web）**：ブラウザ上の [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=en) で Fluent-Qt のコントロールを配置し、テンプレートや AI レイアウト生成からライブプレビューして C++、PySide6、Qt Designer `.ui` ファイルに出力できます。
+[Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=ja) ではテンプレートや AI によるレイアウトから始めて、複数のコントロールのプロパティを一括編集できます。3D ビューを回転して階層を確認し、動作をプレビューしてから C++、PySide6、Qt Designer の `.ui` 形式に書き出せます。C++ と PySide6 では、`Flyout` などを開く処理をボタンに接続してください。
 
 ### Qt Designer
 
