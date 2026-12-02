@@ -39,6 +39,21 @@ class HomepageAssetTest(unittest.TestCase):
                 self.assertTrue({locale.url_prefix + path for path in expected} <= links)
                 self.assertTrue(has_studio_link, 'Missing README link to Studio')
 
+    def test_homepage_counts_follow_catalog_changes_in_all_languages(self):
+        # Gallery and Studio can add entries independently.
+        gallery, studio = 109, 126
+        with patch.object(site, 'catalog_counts', return_value={'gallery': gallery, 'studio': studio}):
+            translations = site.translations()
+        template = site.TEMPLATE_PATH.read_text(encoding='utf-8')
+        version = site.project_version()
+        for locale in site.LOCALES:
+            with self.subTest(language=locale.key):
+                values = translations[locale.key]
+                page = site.render_page(template, locale, values, version)
+                for key, count in (('meta.description', gallery), ('hero.detail', gallery), ('path.studioCopy', studio)):
+                    self.assertRegex(values[key], rf'(?<!\d){count}(?!\d)')
+                    self.assertIn(html.escape(values[key]), page)
+
     def test_changed_controller_gets_a_new_url_in_all_locales(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -147,7 +162,6 @@ class HomepageAssetTest(unittest.TestCase):
                     {'ui', 'categories', 'components', 'templates', 'options', 'strings', 'aiErrors'},
                 )
                 self.assertEqual(len(payload['categories']), 13)
-                self.assertEqual(len(payload['components']), 105)
                 self.assertEqual(len(payload['templates']), 8)
 
 

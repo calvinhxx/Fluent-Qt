@@ -8,11 +8,13 @@ import hashlib
 import html
 import json
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
+from component_inventory import catalog
 from docs_i18n import EXTRA_LOCALE_KEYS
 from site_assets import source_path
 from site_locales import LOCALES, Locale, relative_locale_url
@@ -112,6 +114,16 @@ def documentation_entry(language: str) -> str:
     return guide_path("foundation", language).removesuffix("index.html")
 
 
+def catalog_counts() -> dict[str, int]:
+    palette_size = subprocess.check_output(
+        ["node", "--input-type=module", "-e",
+         "import { STUDIO_CATALOG } from './site/studio/studio-core.mjs'; "
+         "console.log(Object.keys(STUDIO_CATALOG).length);"],
+        cwd=ROOT, text=True,
+    )
+    return {"gallery": len(catalog()["components"]), "studio": int(palette_size)}
+
+
 def translations() -> dict[str, dict[str, str]]:
     parsed: dict[str, dict[str, str]] = {}
     for locale in LOCALES:
@@ -148,6 +160,11 @@ def translations() -> dict[str, dict[str, str]]:
                 fail(f"{locale.key} translation for {key} must stay empty")
             if set(PLACEHOLDER_PATTERN.findall(value)) != set(PLACEHOLDER_PATTERN.findall(en_value)):
                 fail(f"placeholder mismatch in {locale.key} for {key}")
+
+    counts = catalog_counts()
+    for values in parsed.values():
+        for key in ("meta.description", "hero.detail", "path.studioCopy"):
+            values[key] = values[key].format(**counts)
     return parsed
 
 

@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import re
 from contextlib import ExitStack
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -30,7 +31,17 @@ def ensure_palette_category_open(page, category_id: str) -> None:
         summary.click()
 
 
-def verify_homepage_entry_points(page, base_url: str, output_dir: Path) -> None:
+def verify_palette_size(page) -> int:
+    page.wait_for_selector(".palette-item", state="attached")
+    expected = page.evaluate("async () => Object.keys((await import('./studio-core.mjs')).STUDIO_CATALOG).length")
+    count = page.locator(".palette-item").count()
+    badge = page.locator("#catalog-count").inner_text().strip()
+    if count != expected or badge != str(count):
+        raise RuntimeError(f"Studio catalog has {expected} entries, palette shows {count}, badge reads {badge!r}")
+    return count
+
+
+def verify_homepage_entry_points(page, base_url: str, output_dir: Path) -> int:
     page.goto(base_url + "zh-CN/", wait_until="domcontentloaded")
     page.wait_for_selector("html[data-i18n-ready]", timeout=10000)
     page.evaluate("() => localStorage.setItem('fluent-qt-theme', 'light')")
@@ -41,12 +52,14 @@ def verify_homepage_entry_points(page, base_url: str, output_dir: Path) -> None:
         if not loc.is_visible():
             raise RuntimeError(f"Expected Studio homepage entry point visible: {sel}")
     path_copy = page.locator('[data-i18n="path.studioCopy"]').inner_text()
-    if "101" not in path_copy or "99" in path_copy:
-        raise RuntimeError(f"Expected homepage Studio card to mention 101 widgets, got: {path_copy}")
     output_dir.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(output_dir / "homepage-studio-entry.png"))
     page.locator('.hero-studio-action').click()
     page.wait_for_url("**/studio/?lang=zh", timeout=10000)
+    count = verify_palette_size(page)
+    if str(count) not in re.findall(r"[0-9]+", path_copy):
+        raise RuntimeError(f"Expected homepage Studio card to mention {count} palette entries, got: {path_copy}")
+    return count
 
 
 def wait_wasm_settled(page) -> None:
@@ -70,7 +83,7 @@ def wait_wasm_settled(page) -> None:
 
 
 def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
-    verify_homepage_entry_points(page, base_url, output_dir)
+    palette_size = verify_homepage_entry_points(page, base_url, output_dir)
     wait_wasm_settled(page)
     page.wait_for_selector('#canvas-shell.is-wasm-ready [data-canvas-node="button_1"]', timeout=15000)
 
@@ -101,10 +114,6 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
         raise RuntimeError(
             f"Expected root inspector hint to advertise AnchorLayout, got {page.locator('#selected-api-hint').inner_text()!r}"
         )
-    if page.locator("#catalog-count").inner_text().strip() != "105":
-        raise RuntimeError(f"Expected catalog count badge '105', got {page.locator('#catalog-count').inner_text()!r}")
-    if page.locator(".palette-item").count() != 105:
-        raise RuntimeError(f"Expected 105 palette items by default across categories, got {page.locator('.palette-item').count()}")
     if page.locator(".palette-cat").count() != 13:
         raise RuntimeError(f"Expected 13 category groups by default, got {page.locator('.palette-cat').count()}")
     if page.locator(".palette-cat[open]").count() != 1 or page.locator('.palette-cat[open][data-category-id="layout"]').count() != 1:
@@ -222,7 +231,8 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     )
     page.locator("#btn-clear-search").click()
     page.wait_for_function(
-        "() => document.querySelector('#catalog-count').textContent.trim() === '105' && document.querySelectorAll('.palette-cat[open]').length === 1",
+        "count => document.querySelector('#catalog-count').textContent.trim() === String(count) && document.querySelectorAll('.palette-cat[open]').length === 1",
+        arg=palette_size,
         timeout=5000,
     )
 
@@ -993,8 +1003,7 @@ def run_schematic_checks(page, base_url: str, output_dir: Path) -> None:
     page.wait_for_selector('#schematic-stage > .sch-anchor-box [data-sch-id="button_1"]', timeout=10000)
     if not page.locator("#wasm-loader").is_hidden():
         raise RuntimeError("#wasm-loader should stay hidden in schematic mode")
-    if page.locator(".palette-item").count() != 105:
-        raise RuntimeError(f"Expected 105 palette items in schematic mode, got {page.locator('.palette-item').count()}")
+    verify_palette_size(page)
 
     shell_box = page.locator("#canvas-shell").bounding_box()
     sch_btn_box = page.locator('[data-sch-id="button_1"]').bounding_box()

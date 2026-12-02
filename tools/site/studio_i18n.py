@@ -10,6 +10,7 @@ import re
 
 from docs_i18n import EXTRA_LOCALE_KEYS, component_locale, playground_runtime_payload
 from documentation_guides import guide_ui
+from generate_playgrounds import descriptors
 
 STUDIO_LOCALES_ROOT = Path(__file__).with_name("locales") / "studio"
 PLACEHOLDER_RE = re.compile(r"\{[a-zA-Z0-9_]+\}")
@@ -461,9 +462,9 @@ def validate_studio_locales() -> None:
         if missing_cats:
             raise ValueError(f"Missing guide category translations for Studio in {language}: {missing_cats}")
 
-        comp_map = component_locale(language)
-        if len(comp_map) < 101:
-            raise ValueError(f"Incomplete component locale dictionary for Studio in {language}")
+        missing_labels = descriptors().keys() - component_locale(language).keys()
+        if missing_labels:
+            raise ValueError(f"Missing Studio component labels in {language}: {sorted(missing_labels)}")
 
 
 @lru_cache(maxsize=len(EXTRA_LOCALE_KEYS))
