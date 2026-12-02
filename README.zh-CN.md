@@ -48,8 +48,8 @@
 Fluent-Qt（FluentQt）用同一套原生 C++17 实现为 C++、PySide6 与 WebAssembly 提供 Fluent UI 桌面与浏览器控件：
 
 - **MIT 协议免费商用** — C++17 基础库、PySide6 绑定、Qt Designer 插件与项目模板均采用 MIT 许可证，个人与商业闭源项目可放心集成。
-- **C++ / Python / WASM 同源原生内核** — Gallery 收录的控件包括 `DataGrid`、[图表](docs/architecture/charts.md)、导航、浮层、对话框与窗口，并非单纯 QSS 换肤，同一份 C++17 控件代码支持 `Qt 5.15+`/`6.2+`、`PySide6` 与 `WebAssembly`。
-- **Page Studio + Qt Designer 可视化设计** — 可在浏览器 **Page Studio** 中实时预览并导出 C++、PySide6 或 `.ui` 文件，也支持在 **Qt Creator** 与 `pyside6-designer` 中拖放控件、使用表单模板。
+- **C++ / Python / WASM 同源原生内核** — Gallery 收录的控件包括可编辑 `DataGrid`、`DiffView`、`FlexLayout`、[图表](docs/architecture/charts.md)、导航、浮层、对话框与窗口，并非单纯 QSS 换肤，同一份 C++17 控件代码支持 `Qt 5.15+`/`6.2+`、`PySide6` 与 `WebAssembly`。
+- **Page Studio + Qt Designer 可视化设计** — 用浏览器里的 **Page Studio** 编排页面，或在 **Qt Creator** 和 `pyside6-designer` 中使用控件面板与表单模板。
 - **开箱即用的应用脚手架与 AI Skill** — 通过 `python3 tools/onboarding/fluentqt` 一键生成分层清晰的 `monitor`、`workbench` 或 `existing-qt` 工程，并配套 [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) Skill 辅助界面开发。
 - **按需启用扩展能力** — 普通 2D 应用仅依赖 `Qt Widgets`；可按需链接 CPU 粒子背景（[Particles](docs/architecture/particles.md)）、3D 透视视图（[Spatial](docs/architecture/spatial-view.md)）或 QML 混排宿主（[QmlBridge](docs/architecture/qml-bridge.md)）。
 
@@ -85,7 +85,7 @@ C++ 直接链接上述目标，Python 使用对应的 PySide6 模块，WebAssemb
   </a>
 </p>
 
-快速体验：[Button](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/data-grid/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/qml-view/?playground=1)
+快速体验：[Button](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/zh-CN/api/qml-view/?playground=1)
 
 ### Python Gallery
 
@@ -98,7 +98,7 @@ python -m fluentqt_gallery
 
 ## 🎨 可视化设计
 
-- **Page Studio（网页端）**：在浏览器中使用 [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=zh) 拖拽编排 Fluent-Qt 控件，支持从模板或 AI 辅助布局起步、实时预览交互，并导出 C++、PySide6 或 Qt Designer `.ui` 文件。
+在 [Page Studio](https://calvinhxx.github.io/Fluent-Qt/studio/?lang=zh) 中从模板或 AI 辅助布局开始，多选控件批量修改属性，旋转 3D 视图查看控件层级。预览交互后，可导出 C++、PySide6 或 Qt Designer `.ui` 表单。导出 C++ 或 PySide6 时，需在应用中连接触发按钮来打开 `Flyout` 等浮层。
 
 ### Qt Designer
 
