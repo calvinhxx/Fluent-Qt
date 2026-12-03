@@ -351,7 +351,7 @@ python3 tools/dev/fluent_qt_build.py build/fluentqt --target fluent_qt_source_pa
 | 参与项目开发 | [开发指南](docs/development/README.md) · [架构约定](docs/architecture/README.md) · [Fluent 设计规范](docs/design-languages/README.md) |
 | 打包与发布 | [打包流程](docs/development/packaging-workflow.md) · [发布规范](docs/development/release-governance.md) · [更新日志](docs/releases/README.md) |
 | 反馈问题或交流 | [社区入口](docs/community/README.md) · [支持说明](SUPPORT.md) · [安全报告](SECURITY.md) |
-| 中文交流群 | QQ 群 `1109997685` |
+| 与社区成员交流 | Fluent-Qt QQ 群 `1109997685` |
 
 QQ 群适合日常答疑、效果交流与协作；需要长期跟踪的问题或建议请提交到 GitHub Discussions 或 Issues。
 

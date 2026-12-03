@@ -351,6 +351,13 @@ python3 tools/dev/fluent_qt_build.py build/fluentqt --target fluent_qt_source_pa
 | 參與 FluentQt 開發 | [開發指南](docs/development/README.md) · [架構說明](docs/architecture/README.md) · [Fluent 設計規範](docs/design-languages/README.md) |
 | 打包與發布 | [打包流程](docs/development/packaging-workflow.md) · [發布規範](docs/development/release-governance.md) · [版本紀錄](docs/releases/README.md) |
 | 尋求協助或回報問題 | [社群入口](docs/community/README.md) · [支持說明](SUPPORT.md) · [安全性政策](SECURITY.md) |
+| 與社群成員交流 | Fluent-Qt QQ 群 `1109997685` |
+
+歡迎在 QQ 群提問、分享作品或討論協作。需要持續追蹤的問題或建議，請提交至 GitHub Discussions 或 Issues。
+
+<p align="center">
+  <img src="docs/assets/community/qq-group-1109997685.png" width="280" alt="加入 Fluent-Qt QQ 群的 QR Code">
+</p>
 
 送出 Pull Request 前，請先閱讀[參與貢獻](CONTRIBUTING.md)與[行為準則](CODE_OF_CONDUCT.md)。
 

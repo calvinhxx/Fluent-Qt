@@ -351,6 +351,13 @@ Commencez par la [carte de documentation](docs/README.md) ou allez directement �
 | Contribuer à FluentQt | [Guides de développement](docs/development/README.md) · [Architecture](docs/architecture/README.md) · [Design Fluent](docs/design-languages/README.md) |
 | Empaqueter ou publier | [Empaquetage](docs/development/packaging-workflow.md) · [Gouvernance des versions](docs/development/release-governance.md) · [Notes de version](docs/releases/README.md) |
 | Obtenir de l’aide ou signaler un bug | [Communauté](docs/community/README.md) · [Support](SUPPORT.md) · [Sécurité](SECURITY.md) |
+| Discuter avec la communauté | Groupe QQ de Fluent-Qt `1109997685` |
+
+Dans le groupe QQ, vous pouvez poser vos questions, présenter vos projets et travailler ensemble. Pour les questions ou suggestions qui nécessitent un suivi, utilisez GitHub Discussions ou Issues.
+
+<p align="center">
+  <img src="docs/assets/community/qq-group-1109997685.png" width="280" alt="Code QR pour rejoindre le groupe QQ de Fluent-Qt">
+</p>
 
 Avant d’ouvrir une pull request, lisez [Contributing](CONTRIBUTING.md) et le [Code de conduite](CODE_OF_CONDUCT.md).
 

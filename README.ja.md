@@ -351,6 +351,13 @@ python3 tools/dev/fluent_qt_build.py build/fluentqt --target fluent_qt_source_pa
 | FluentQt への貢献 | [開発ガイド](docs/development/README.md) · [アーキテクチャ](docs/architecture/README.md) · [Fluent デザイン](docs/design-languages/README.md) |
 | パッケージングとリリース | [パッケージング](docs/development/packaging-workflow.md) · [リリース運用](docs/development/release-governance.md) · [リリースノート](docs/releases/README.md) |
 | 質問・バグ報告 | [コミュニティ](docs/community/README.md) · [サポート](SUPPORT.md) · [セキュリティ](SECURITY.md) |
+| コミュニティで交流する | Fluent-Qt の QQ グループ `1109997685` |
+
+QQ グループでは、気軽に質問したり、作ったものを紹介したり、共同開発の相談をしたりできます。継続的に検討したい質問や提案は GitHub Discussions または Issues に投稿してください。
+
+<p align="center">
+  <img src="docs/assets/community/qq-group-1109997685.png" width="280" alt="Fluent-Qt の QQ グループに参加するための QR コード">
+</p>
 
 Pull Request を作成する前に、[貢献ガイド](CONTRIBUTING.md)と[行動規範](CODE_OF_CONDUCT.md)をお読みください。
 
