@@ -351,6 +351,13 @@ python3 tools/dev/fluent_qt_build.py build/fluentqt --target fluent_qt_source_pa
 | Вклад в FluentQt | [Руководства для разработчиков](docs/development/README.md) · [Архитектура](docs/architecture/README.md) · [Дизайн Fluent](docs/design-languages/README.md) |
 | Упаковка и релизы | [Упаковка](docs/development/packaging-workflow.md) · [Правила релизов](docs/development/release-governance.md) · [Заметки о релизах](docs/releases/README.md) |
 | Помощь и сообщения об ошибках | [Сообщество](docs/community/README.md) · [Поддержка](SUPPORT.md) · [Безопасность](SECURITY.md) |
+| Пообщаться с участниками сообщества | Группа Fluent-Qt в QQ `1109997685` |
+
+В группе QQ можно задавать вопросы, показывать свои проекты и обсуждать совместную работу. Вопросы и предложения, которые требуют дальнейшего обсуждения, публикуйте в GitHub Discussions или Issues.
+
+<p align="center">
+  <img src="docs/assets/community/qq-group-1109997685.png" width="280" alt="QR-код для вступления в группу Fluent-Qt в QQ">
+</p>
 
 Перед отправкой pull request ознакомьтесь с [правилами участия](CONTRIBUTING.md) и [кодексом поведения](CODE_OF_CONDUCT.md).
 
