@@ -1,0 +1,101 @@
+name: Arch Linux Gallery
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'packaging/arch/**'
+      - '.github/workflows/arch-gallery.yml'
+      - '.github/scripts/verify-arch-gallery.sh'
+      - '.github/scripts/verify-packaged-gallery.py'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    container: archlinux:base-devel
+    timeout-minutes: 90
+    steps:
+      - name: Prepare Arch build environment
+        run: pacman -Syu --noconfirm --needed git sudo
+
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Build the Arch package from the tested commit
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: 3
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          version=$(sed -nE 's/^project\(FluentQt VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CMakeLists.txt)
+          test -n "$version"
+          useradd --create-home builder
+          echo 'builder ALL=(root) NOPASSWD: /usr/bin/pacman' > /etc/sudoers.d/makepkg
+          chmod 440 /etc/sudoers.d/makepkg
+          recipe=/home/builder/package
+          install -d -o builder -g builder "$recipe"
+          archive="$recipe/fluent-qt-$version.tar.gz"
+          git archive --format=tar.gz --prefix="fluent-qt-$version/" --output="$archive" HEAD
+          digest=$(sha256sum "$archive" | cut -d' ' -f1)
+          sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$digest/g" \
+              packaging/arch/PKGBUILD.in > "$recipe/PKGBUILD"
+          cd "$recipe"
+          runuser -u builder -- makepkg --syncdeps --noconfirm
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp "fluent-qt-gallery-$version-1-x86_64.pkg.tar.zst" "$GITHUB_WORKSPACE/dist/"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: arch-gallery-x86_64
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+  install-and-preview:
+    needs: package
+    runs-on: ubuntu-24.04
+    container: archlinux:base
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: arch-gallery-x86_64
+          path: dist
+
+      - name: Install in a fresh Arch system
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          pacman -Syu --noconfirm
+          pacman -U --noconfirm dist/*.pkg.tar.zst 2>&1 | tee evidence/install.log
+          pacman -Qkk fluent-qt-gallery
+          pacman -Qo /usr/bin/fluent_qt_gallery /usr/share/applications/com.fluentqt.gallery.desktop
+          pacman -Q > evidence/installed-packages.txt
+
+      - name: Open the installed Gallery and exercise QML on X11
+        run: |
+          set -euo pipefail
+          pacman -S --needed --noconfirm python xorg-server-xvfb xorg-xauth xdotool imagemagick ttf-dejavu
+          useradd --create-home viewer
+          chown viewer:viewer evidence
+          runuser -u viewer -- xvfb-run -a -s '-screen 0 1440x1000x24' \
+              bash .github/scripts/verify-arch-gallery.sh "$GITHUB_WORKSPACE/evidence" 2>&1 | tee evidence/preview.log
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: arch-gallery-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7

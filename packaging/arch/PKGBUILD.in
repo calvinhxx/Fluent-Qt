@@ -1,0 +1,29 @@
+pkgname=fluent-qt-gallery
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Interactive Gallery for the Fluent-Qt Widgets library'
+arch=('x86_64')
+url='https://github.com/calvinhxx/Fluent-Qt'
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'spdlog')
+makedepends=('cmake' 'ninja' 'python' 'vulkan-headers')
+options=('!debug' '!lto')
+source=("fluent-qt-${pkgver}.tar.gz")
+sha256sums=('@SHA256@')
+
+build() {
+    cmake -S "fluent-qt-${pkgver}" -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DFLUENT_QT_BUILD_GALLERY=ON \
+        -DFLUENT_QT_BUILD_SPATIAL=ON \
+        -DFLUENT_QT_BUILD_QML_BRIDGE=ON \
+        -DFLUENT_QT_BUILD_EXAMPLES=OFF \
+        -DFLUENT_QT_ENABLE_GALLERY_PACKAGING=ON
+    cmake --build build --target fluent_qt_gallery
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install build --component GalleryRuntime
+    install -Dm644 "fluent-qt-${pkgver}/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
