@@ -53,8 +53,10 @@ coordinate conversion; components contain no Windows-version or message logic.
 The hit target follows the live button geometry and is unavailable while the
 button is hidden, disabled, covered by another widget, or chrome is locked. A
 full-screen or fixed-size window does not advertise the target. Native resize
-edges retain precedence. Losing capture, hiding/deactivating the window or
-destroying it clears the pressed state without invoking a second action.
+edges retain precedence on resizable normal windows; maximized and full-screen
+windows zero the resize border so the top edge stays draggable (`HTCAPTION`) and
+caption controls reach the screen edge. Losing capture, hiding/deactivating the
+window or destroying it clears the pressed state without invoking a second action.
 
 Windows 10 and other platforms retain ordinary Qt button handling. Windows
 chooses the available layouts and controls whether the hover flyout is enabled;
