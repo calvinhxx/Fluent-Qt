@@ -68,7 +68,12 @@ if [[ $mode == sdk ]]; then
     for path in /usr/include/FluentQt/FluentQt.h "$libdir/libFluentQt.a" "$libdir/cmake/FluentQt/FluentQtConfig.cmake"; do
         test "$(rpm -qf --qf '%{NAME}' "$path")" = fluent-qt-devel
     done
-    "${install[@]}" cmake gcc-c++ "$ninja"
+    "${install[@]}" binutils cmake gcc-c++ "$ninja"
+    readelf --wide --section-headers "$libdir"/libFluentQt*.a > /tmp/sdk-sections
+    if grep -Eq '[[:space:]]\.z?debug_info(\.dwo)?[[:space:]]' /tmp/sdk-sections; then
+        echo "Installed release archives contain compiler debug information." >&2
+        exit 1
+    fi
     cmake -S .github/integration -B /tmp/consumer -G Ninja \
         -DFLUENT_QT_INTEGRATION_MODE=INSTALLED -DCMAKE_BUILD_TYPE=Release
     cmake --build /tmp/consumer --parallel 2

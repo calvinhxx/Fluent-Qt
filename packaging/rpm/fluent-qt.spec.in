@@ -6,6 +6,7 @@ License:        MIT AND OFL-1.1
 URL:            https://github.com/calvinhxx/Fluent-Qt
 Source0:        %{name}-%{version}.tar.gz
 
+BuildRequires:  binutils
 BuildRequires:  cmake
 BuildRequires:  gcc-c++
 BuildRequires:  desktop-file-utils
@@ -68,6 +69,10 @@ cmake --build build --target fluent_qt_gallery
 %install
 DESTDIR=%{buildroot} cmake --install build --component Development
 DESTDIR=%{buildroot} cmake --install build --component GalleryRuntime
+# Keep the symbols needed for static linking, while omitting compiler debug data.
+for archive in "%{buildroot}%{_libdir}"/libFluentQt*.a; do
+    %{__strip} --strip-debug "$archive"
+done
 
 %check
 desktop-file-validate %{buildroot}%{_datadir}/applications/com.fluentqt.gallery.desktop
