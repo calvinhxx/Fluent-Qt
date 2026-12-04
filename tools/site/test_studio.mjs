@@ -15,6 +15,7 @@ import {
   canAcceptChild,
   cloneDoc,
   collectSharedProperties,
+  computeLocalViewFraming,
   countNodes,
   createHistory,
   createNode,
@@ -28,6 +29,7 @@ import {
   generateDesignerUi,
   generatePython,
   insertNode,
+  isStudioContainerNode,
   mapInteractionEventToProps,
   moveNode,
   removeMultipleNodes,
@@ -35,6 +37,7 @@ import {
   resetNodeProps,
   resolveAnchorPlacement,
   resolveDropTarget,
+  resolveLocalViewContainerId,
   updateMultipleNodesProps,
   updateNodeProps,
   validateDocument,
@@ -1474,4 +1477,46 @@ test('batch edits keep checkbox states and numeric ranges consistent for each se
   const configured = collectSharedProperties(sliders, ['a', 'b'], loaded).fields.find(field => field.id === 'value');
   assert.deepEqual([configured.minimum, configured.maximum], [500, 800]);
   assert.equal(updateMultipleNodesProps(sliders, ['a', 'b'], { value: 700 }, loaded).ok, true);
+});
+
+test('local view container isolation resolves containers and viewport framing', () => {
+  const doc = {
+    schemaVersion: 1,
+    root: {
+      id: 'root',
+      type: 'AnchorBox',
+      children: [
+        {
+          id: 'outer_card',
+          type: 'Card',
+          children: [
+            {
+              id: 'inner_row',
+              type: 'HBox',
+              children: [
+                { id: 'save_btn', type: 'Button', props: { text: 'Save' } },
+              ],
+            },
+          ],
+        },
+        { id: 'loose_label', type: 'Label', props: { text: 'Root child' } },
+      ],
+    },
+  };
+
+  assert.equal(isStudioContainerNode(findNode(doc.root, 'outer_card')), true);
+  assert.equal(isStudioContainerNode(findNode(doc.root, 'save_btn')), false);
+
+  assert.equal(resolveLocalViewContainerId(doc.root, 'root'), null);
+  assert.equal(resolveLocalViewContainerId(doc.root, 'loose_label'), null);
+  assert.equal(resolveLocalViewContainerId(doc.root, 'outer_card'), 'outer_card');
+  assert.equal(resolveLocalViewContainerId(doc.root, 'inner_row'), 'inner_row');
+  assert.equal(resolveLocalViewContainerId(doc.root, 'save_btn'), 'inner_row');
+
+  const framing = computeLocalViewFraming({ x: 120, y: 80, w: 300, h: 160 }, 900, 600);
+  assert.equal(framing.originX, 120);
+  assert.equal(framing.originY, 80);
+  assert.equal(framing.sceneW, 300);
+  assert.equal(framing.sceneH, 160);
+  assert.ok(framing.zoom > 1.0 && framing.zoom <= 2.2);
 });

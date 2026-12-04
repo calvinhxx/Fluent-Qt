@@ -19,11 +19,12 @@ using fluent::date_time::TimePicker;
 namespace {
 QDateTime at(int day, int hour = 0, int minute = 0)
 {
-    return QDateTime::fromString(QStringLiteral("2025-10-%1T%2:%3:00Z")
-                                     .arg(day, 2, 10, QLatin1Char('0'))
-                                     .arg(hour, 2, 10, QLatin1Char('0'))
-                                     .arg(minute, 2, 10, QLatin1Char('0')),
-                                 Qt::ISODate);
+    return QDateTime::fromString(
+        QStringLiteral("2025-10-%1T%2:%3:00Z")
+            .arg(day, 2, 10, QLatin1Char('0'))
+            .arg(hour, 2, 10, QLatin1Char('0'))
+            .arg(minute, 2, 10, QLatin1Char('0')),
+        Qt::ISODate);
 }
 
 void settle()
@@ -64,9 +65,8 @@ qreal dateContentCenterY(QWidget* input)
     for (int y = 8; y < image.height() - 8; ++y) {
         for (int x = 16; x < image.width() - 72; ++x) {
             const QColor pixel = image.pixelColor(x, y);
-            const int weight = qAbs(pixel.red() - background.red()) +
-                               qAbs(pixel.green() - background.green()) +
-                               qAbs(pixel.blue() - background.blue());
+            const int weight = qAbs(pixel.red() - background.red()) + qAbs(pixel.green() - background.green())
+                + qAbs(pixel.blue() - background.blue());
             weightedY += y * weight;
             totalWeight += weight;
         }
@@ -103,8 +103,9 @@ TEST(DateTimeRangePickerTest, Contract_AtomicMinutePrecisionAndNoOpSignals)
     QSignalSpy start(&picker, &DateTimeRangePicker::startDateTimeChanged);
     QSignalSpy end(&picker, &DateTimeRangePicker::endDateTimeChanged);
     QSignalSpy range(&picker, &DateTimeRangePicker::rangeChanged);
-    QObject::connect(&picker, &DateTimeRangePicker::startDateTimeChanged, &picker,
-                     [&](const QDateTime&) { EXPECT_EQ(picker.endDateTime(), at(3, 15, 10)); });
+    QObject::connect(&picker, &DateTimeRangePicker::startDateTimeChanged, &picker, [&](const QDateTime&) {
+        EXPECT_EQ(picker.endDateTime(), at(3, 15, 10));
+    });
     auto beginning = at(1, 10, 10);
     beginning.setTime(QTime(10, 10, 58, 900));
     picker.setRange(beginning, at(3, 15, 10));
@@ -224,8 +225,9 @@ TEST(DateTimeRangePickerTest, Contract_ReentrantChangeAndDeletion)
     ASSERT_EQ(ranges.count(), 1);
     EXPECT_FALSE(ranges.at(0).at(0).toDateTime().isValid());
     auto* disposable = new DateTimeRangePicker;
-    QObject::connect(disposable, &DateTimeRangePicker::startDateTimeChanged, disposable,
-                     [disposable] { delete disposable; });
+    QObject::connect(disposable, &DateTimeRangePicker::startDateTimeChanged, disposable, [disposable] {
+        delete disposable;
+    });
     disposable->setRange(at(1), at(3));
 }
 
@@ -241,12 +243,10 @@ TEST(DateTimeRangePickerTest, Contract_ResponsiveAndRtlLayout)
     host.show();
     picker.openPicker();
     settle();
-    auto* popup = host.findChild<fluent::dialogs_flyouts::Flyout*>(
-        QStringLiteral("DateTimeRangePickerPopup"));
+    auto* popup = host.findChild<fluent::dialogs_flyouts::Flyout*>(QStringLiteral("DateTimeRangePickerPopup"));
     ASSERT_NE(popup, nullptr);
     EXPECT_TRUE(picker.isPickerOpen());
-    const QRect card(popup->mapTo(&host, popup->contentsRect().topLeft()),
-                     popup->contentsRect().size());
+    const QRect card(popup->mapTo(&host, popup->contentsRect().topLeft()), popup->contentsRect().size());
     EXPECT_TRUE(host.rect().contains(card));
     picker.setTimeEnabled(false);
     picker.setRange(at(20), at(5));
@@ -263,11 +263,10 @@ TEST(DateTimeRangePickerTest, Contract_ResponsiveAndRtlLayout)
     picker.resize(300, picker.sizeHint().height());
     picker.openPicker();
     settle();
-    const QRect narrowCard(popup->mapTo(&host, popup->contentsRect().topLeft()),
-                           popup->contentsRect().size());
+    const QRect narrowCard(popup->mapTo(&host, popup->contentsRect().topLeft()), popup->contentsRect().size());
     EXPECT_TRUE(host.rect().contains(narrowCard))
-        << narrowCard.x() << "," << narrowCard.y() << " " << narrowCard.width() << "x"
-        << narrowCard.height() << " host " << host.width() << "x" << host.height();
+        << narrowCard.x() << "," << narrowCard.y() << " " << narrowCard.width() << "x" << narrowCard.height()
+        << " host " << host.width() << "x" << host.height();
     EXPECT_EQ(picker.calendarView()->layoutDirection(), Qt::RightToLeft);
     EXPECT_TRUE(picker.calendarView()->isVisible());
     host.resize(320, 600);
@@ -275,8 +274,8 @@ TEST(DateTimeRangePickerTest, Contract_ResponsiveAndRtlLayout)
     EXPECT_TRUE(host.rect().contains(
         QRect(popup->mapTo(&host, popup->contentsRect().topLeft()), popup->contentsRect().size())));
     EXPECT_LT(picker.height(), 100);
-    EXPECT_TRUE(picker.rect().contains(
-        QRect(picker.entryButton()->mapTo(&picker, QPoint()), picker.entryButton()->size())));
+    EXPECT_TRUE(
+        picker.rect().contains(QRect(picker.entryButton()->mapTo(&picker, QPoint()), picker.entryButton()->size())));
 }
 
 TEST(DateTimeRangePickerTest, Contract_EndpointAlignmentAndSharedValidation)
@@ -294,9 +293,7 @@ TEST(DateTimeRangePickerTest, Contract_EndpointAlignmentAndSharedValidation)
     auto* field = host.findChild<fluent::layout::Field*>(QStringLiteral("rangeEndpointField"));
     ASSERT_NE(inputs, nullptr);
     ASSERT_NE(field, nullptr);
-    const auto rectInInputs = [inputs](QWidget* child) {
-        return QRect(child->mapTo(inputs, QPoint()), child->size());
-    };
+    const auto rectInInputs = [inputs](QWidget* child) { return QRect(child->mapTo(inputs, QPoint()), child->size()); };
     for (bool withTime : {true, false}) {
         SCOPED_TRACE(withTime);
         picker.setTimeEnabled(withTime);
@@ -319,20 +316,18 @@ TEST(DateTimeRangePickerTest, Contract_EndpointAlignmentAndSharedValidation)
         auto* status = field->findChild<QWidget*>(QStringLiteral("fluentFieldStatusRow"));
         ASSERT_NE(status, nullptr);
         EXPECT_TRUE(status->isVisible());
-        EXPECT_GT(status->mapTo(field, QPoint()).y(),
-                  inputs->mapTo(field, inputs->rect().bottomLeft()).y());
+        EXPECT_GT(status->mapTo(field, QPoint()).y(), inputs->mapTo(field, inputs->rect().bottomLeft()).y());
         EXPECT_EQ(status->width(), inputs->width());
         picker.setEndDateTime(at(16));
         settle();
         EXPECT_FALSE(status->isVisible());
         EXPECT_EQ(rectInInputs(picker.startDatePicker()), start);
     }
-    picker.setInvalidRangeText(QStringLiteral(
-        "Choose an end date on or after the start date. You can also clear either bound."));
+    picker.setInvalidRangeText(
+        QStringLiteral("Choose an end date on or after the start date. You can also clear either bound."));
     picker.setEndDateTime(at(5));
     settle();
-    auto* message =
-        field->findChild<fluent::textfields::Label*>(QStringLiteral("fluentFieldStatus"));
+    auto* message = field->findChild<fluent::textfields::Label*>(QStringLiteral("fluentFieldStatus"));
     ASSERT_NE(message, nullptr);
     EXPECT_GE(message->height(), message->heightForWidth(message->width()));
     EXPECT_TRUE(field->rect().contains(QRect(message->mapTo(field, QPoint()), message->size())));
@@ -403,11 +398,10 @@ TEST(DateTimeRangePickerTest, Contract_PopupExclusivityAndCloseOnHideDisable)
     EXPECT_FALSE(picker.endDatePicker()->isOpen());
     EXPECT_TRUE(picker.endTimePicker()->isOpen());
     settle();
-    auto* timeFlyout =
-        host.findChild<fluent::dialogs_flyouts::Flyout*>(QStringLiteral("TimePickerFlyout"));
+    auto* timeFlyout = host.findChild<fluent::dialogs_flyouts::Flyout*>(QStringLiteral("TimePickerFlyout"));
     ASSERT_NE(timeFlyout, nullptr);
     QTest::mouseClick(timeFlyout, Qt::LeftButton, Qt::NoModifier,
-                      timeFlyout->contentsRect().bottomRight() - QPoint(2, 2));
+        timeFlyout->contentsRect().bottomRight() - QPoint(2, 2));
     EXPECT_TRUE(picker.isPickerOpen());
     EXPECT_TRUE(picker.endTimePicker()->isOpen());
     picker.setTimeEnabled(false);
@@ -450,8 +444,7 @@ TEST(DateTimeRangePickerTest, Contract_DefaultTextFollowsLocaleWithoutTranslator
     QLocale::setDefault(previousDefault);
     EXPECT_EQ(standalone.locale(), chinese);
     EXPECT_EQ(standalone.placeholderText(), QString::fromUtf8(u8"选择日期范围"));
-    EXPECT_EQ(standalone.findChild<fluent::basicinput::Button*>("rangePreset0")->text(),
-              QString::fromUtf8(u8"今天"));
+    EXPECT_EQ(standalone.findChild<fluent::basicinput::Button*>("rangePreset0")->text(), QString::fromUtf8(u8"今天"));
 
     QWidget host;
     host.setLocale(QLocale(QLocale::English, QLocale::UnitedStates));
@@ -475,21 +468,19 @@ TEST(DateTimeRangePickerTest, Contract_DefaultTextFollowsLocaleWithoutTranslator
     };
     const Row rows[] = {
         {chinese,
-         {QString::fromUtf8(u8"今天"), QString::fromUtf8(u8"昨天"), QString::fromUtf8(u8"过去一周"),
-          QString::fromUtf8(u8"过去一个月"), QString::fromUtf8(u8"过去六个月"),
-          QString::fromUtf8(u8"过去一年")},
-         QString::fromUtf8(u8"完成"),
-         QString::fromUtf8(u8"选择日期范围")},
+            {QString::fromUtf8(u8"今天"), QString::fromUtf8(u8"昨天"), QString::fromUtf8(u8"过去一周"),
+                QString::fromUtf8(u8"过去一个月"), QString::fromUtf8(u8"过去六个月"), QString::fromUtf8(u8"过去一年"),
+                QString::fromUtf8(u8"本周"), QString::fromUtf8(u8"上周"), QString::fromUtf8(u8"本季度")},
+            QString::fromUtf8(u8"完成"), QString::fromUtf8(u8"选择日期范围")},
         {QLocale(QLocale::English, QLocale::UnitedStates),
-         {"Today", "Yesterday", "Past week", "Past month", "Past six months", "Past year"},
-         "Done",
-         "Select date range"},
+            {"Today", "Yesterday", "Past week", "Past month", "Past six months", "Past year", "This week", "Last week",
+                "This quarter"},
+            "Done", "Select date range"},
         {QLocale(QLocale::Chinese, QLocale::Taiwan),
-         {QString::fromUtf8(u8"今天"), QString::fromUtf8(u8"昨天"), QString::fromUtf8(u8"過去一週"),
-          QString::fromUtf8(u8"過去一個月"), QString::fromUtf8(u8"過去六個月"),
-          QString::fromUtf8(u8"過去一年")},
-         QString::fromUtf8(u8"完成"),
-         QString::fromUtf8(u8"選擇日期範圍")},
+            {QString::fromUtf8(u8"今天"), QString::fromUtf8(u8"昨天"), QString::fromUtf8(u8"過去一週"),
+                QString::fromUtf8(u8"過去一個月"), QString::fromUtf8(u8"過去六個月"), QString::fromUtf8(u8"過去一年"),
+                QString::fromUtf8(u8"本週"), QString::fromUtf8(u8"上週"), QString::fromUtf8(u8"本季")},
+            QString::fromUtf8(u8"完成"), QString::fromUtf8(u8"選擇日期範圍")},
     };
     for (const auto& row : rows) {
         SCOPED_TRACE(row.locale.name().toStdString());
@@ -498,8 +489,7 @@ TEST(DateTimeRangePickerTest, Contract_DefaultTextFollowsLocaleWithoutTranslator
         EXPECT_EQ(picker.locale(), row.locale);
         EXPECT_TRUE(picker.isPickerOpen());
         for (int index = 0; index < row.presets.size(); ++index) {
-            auto* button = host.findChild<fluent::basicinput::Button*>(
-                QStringLiteral("rangePreset%1").arg(index));
+            auto* button = host.findChild<fluent::basicinput::Button*>(QStringLiteral("rangePreset%1").arg(index));
             ASSERT_NE(button, nullptr);
             EXPECT_EQ(button->text(), row.presets.at(index));
 #if QT_CONFIG(accessibility)
@@ -515,8 +505,9 @@ TEST(DateTimeRangePickerTest, Contract_DefaultTextFollowsLocaleWithoutTranslator
     EXPECT_EQ(locales.count(), 2);
     EXPECT_EQ(ranges.count(), 0);
     QList<DateTimeRangePicker::Preset> requested;
-    QObject::connect(&picker, &DateTimeRangePicker::presetRequested, &picker,
-                     [&](DateTimeRangePicker::Preset preset) { requested.append(preset); });
+    QObject::connect(&picker, &DateTimeRangePicker::presetRequested, &picker, [&](DateTimeRangePicker::Preset preset) {
+        requested.append(preset);
+    });
     auto* pastWeek = host.findChild<fluent::basicinput::Button*>("rangePreset2");
     clickVisible(&host, pastWeek, pastWeek->rect().center());
     ASSERT_EQ(requested.count(), 1);
@@ -565,8 +556,7 @@ TEST(DateTimeRangePickerTest, Contract_ApplicationTranslationsRefreshOpenPopupAn
     auto* done = host.findChild<fluent::basicinput::Button*>("rangeDone");
     ASSERT_NE(today, nullptr);
     ASSERT_NE(done, nullptr);
-    auto* edit =
-        picker.startTimePicker()->findChild<QLineEdit*>(QStringLiteral("rangeStartTimeEdit"));
+    auto* edit = picker.startTimePicker()->findChild<QLineEdit*>(QStringLiteral("rangeStartTimeEdit"));
     ASSERT_NE(edit, nullptr);
     // XCB can clear a selection set on an unfocused editor. Begin a real edit first.
     // zh_CN: XCB 可能清除未聚焦编辑框的选区，先建立实际编辑焦点。
@@ -665,8 +655,7 @@ TEST(DateTimeRangePickerTest, Contract_PopupRetainsLocaleAcrossHostChanges)
     const QLocale german(QLocale::German, QLocale::Germany);
     picker.setLocale(german);
     checkLocale(german);
-    auto* edit =
-        picker.startTimePicker()->findChild<QLineEdit*>(QStringLiteral("rangeStartTimeEdit"));
+    auto* edit = picker.startTimePicker()->findChild<QLineEdit*>(QStringLiteral("rangeStartTimeEdit"));
     ASSERT_NE(edit, nullptr);
     edit->setText(german.toString(QTime(13, 25), QStringLiteral("h:mm AP")));
     QTest::keyClick(edit, Qt::Key_Return);
@@ -691,8 +680,7 @@ TEST(DateTimeRangePickerTest, Contract_AccessibilityRangeValuesAndActions)
     EXPECT_EQ(root->role(), QAccessible::ComboBox);
     EXPECT_TRUE(root->state().hasPopup);
     EXPECT_TRUE(root->state().collapsed);
-    EXPECT_TRUE(root->actionInterface()->actionNames().contains(
-        QAccessibleActionInterface::showMenuAction()));
+    EXPECT_TRUE(root->actionInterface()->actionNames().contains(QAccessibleActionInterface::showMenuAction()));
     EXPECT_EQ(root->text(QAccessible::Name), QStringLiteral("Order time filter"));
     EXPECT_TRUE(root->text(QAccessible::Value).contains(QStringLiteral("Unbounded")));
     EXPECT_GT(root->childCount(), 0);
@@ -728,20 +716,17 @@ TEST(DateTimeRangePickerTest, Contract_TwoClickRangeAndAccessibleCalendar)
     picker.clear();
     auto* calendar = picker.calendarView();
     settle();
-    QTest::mouseClick(calendar, Qt::LeftButton, Qt::NoModifier,
-                      calendar->dateCellRect(QDate(2025, 10, 16)).center());
+    QTest::mouseClick(calendar, Qt::LeftButton, Qt::NoModifier, calendar->dateCellRect(QDate(2025, 10, 16)).center());
     EXPECT_EQ(picker.startDateTime().date(), QDate(2025, 10, 16));
     EXPECT_FALSE(picker.endDateTime().isValid());
     EXPECT_TRUE(picker.isPickerOpen());
-    QTest::mouseClick(calendar, Qt::LeftButton, Qt::NoModifier,
-                      calendar->dateCellRect(QDate(2025, 10, 12)).center());
+    QTest::mouseClick(calendar, Qt::LeftButton, Qt::NoModifier, calendar->dateCellRect(QDate(2025, 10, 12)).center());
     EXPECT_EQ(picker.startDateTime().date(), QDate(2025, 10, 12));
     EXPECT_EQ(picker.endDateTime().date(), QDate(2025, 10, 16));
     EXPECT_TRUE(picker.isPickerOpen());
     const auto states = calendar->property("dateVisualStates").toMap();
     EXPECT_EQ(states.value(QStringLiteral("2025-10-12")).toString(), QStringLiteral("range-start"));
-    EXPECT_EQ(states.value(QStringLiteral("2025-10-14")).toString(),
-              QStringLiteral("range-interior"));
+    EXPECT_EQ(states.value(QStringLiteral("2025-10-14")).toString(), QStringLiteral("range-interior"));
     EXPECT_EQ(states.value(QStringLiteral("2025-10-16")).toString(), QStringLiteral("range-end"));
 #if QT_CONFIG(accessibility)
     auto* accessible = QAccessible::queryAccessibleInterface(calendar);
@@ -826,8 +811,7 @@ TEST(DateTimeRangePickerTest, Contract_DateTriggerPressAndPopupStatesStayStable)
             static_cast<fluent::FluentElement*>(input)->onThemeUpdated();
             QSignalSpy styles(input, &fluent::basicinput::Button::fluentStyleChanged);
             QSignalSpy toggles(input, &QAbstractButton::toggled);
-            QSignalSpy openStates(input,
-                                  &fluent::date_time::CalendarDatePicker::calendarOpenChanged);
+            QSignalSpy openStates(input, &fluent::date_time::CalendarDatePicker::calendarOpenChanged);
             const QRect geometry = input->geometry();
             QTest::mouseMove(input, input->rect().center());
             settle();
@@ -903,8 +887,7 @@ TEST(DateTimeRangePickerTest, Contract_InlineTimeAndDismissal)
     host.show();
     picker.openPicker();
     settle();
-    auto* edit =
-        picker.startTimePicker()->findChild<QLineEdit*>(QStringLiteral("rangeStartTimeEdit"));
+    auto* edit = picker.startTimePicker()->findChild<QLineEdit*>(QStringLiteral("rangeStartTimeEdit"));
     ASSERT_NE(edit, nullptr);
 #if QT_CONFIG(accessibility)
     auto* timeAccessible = QAccessible::queryAccessibleInterface(picker.startTimePicker());
@@ -986,15 +969,13 @@ TEST(DateTimeRangePickerTest, Contract_InlinePresetsAndNarrowHost)
 TEST(DateTimeRangePickerTest, Contract_WholeDayPresetsAndReferenceTimeZone)
 {
     DateTimeRangePicker picker;
-    const QDateTime reference =
-        QDateTime::fromString(QStringLiteral("2024-03-31T13:45:19+05:30"), Qt::ISODate);
-    const QList<QDate> starts{QDate(2024, 3, 31), QDate(2024, 3, 30), QDate(2024, 3, 25),
-                              QDate(2024, 3, 1),  QDate(2023, 10, 1), QDate(2023, 4, 1)};
+    const QDateTime reference = QDateTime::fromString(QStringLiteral("2024-03-31T13:45:19+05:30"), Qt::ISODate);
+    const QList<QDate> starts{QDate(2024, 3, 31), QDate(2024, 3, 30), QDate(2024, 3, 25), QDate(2024, 3, 1),
+        QDate(2023, 10, 1), QDate(2023, 4, 1)};
     for (int index = 0; index < starts.size(); ++index) {
         picker.applyPreset(static_cast<DateTimeRangePicker::Preset>(index), reference);
         EXPECT_EQ(picker.startDateTime().date(), starts.at(index));
-        EXPECT_EQ(picker.endDateTime().date(),
-                  index == 1 ? QDate(2024, 3, 30) : QDate(2024, 3, 31));
+        EXPECT_EQ(picker.endDateTime().date(), index == 1 ? QDate(2024, 3, 30) : QDate(2024, 3, 31));
         EXPECT_EQ(picker.startDateTime().time(), QTime(0, 0));
         EXPECT_EQ(picker.endDateTime().time(), QTime(23, 59));
         EXPECT_EQ(picker.endDateTime().offsetFromUtc(), reference.offsetFromUtc());
@@ -1011,8 +992,7 @@ TEST(DateTimeRangePickerTest, Contract_WholeDayPresetsAndReferenceTimeZone)
 
 TEST(DateTimeRangePickerTest, Contract_ReverseCompletionPreservesTimeAndZone)
 {
-    QList<QDateTime> starts{
-        at(20, 10, 30),
+    QList<QDateTime> starts{at(20, 10, 30),
         QDateTime::fromString(QStringLiteral("2025-10-20T10:30:00+05:30"), Qt::ISODate)};
     const QTimeZone zone("America/New_York");
     if (zone.isValid())
@@ -1047,13 +1027,12 @@ TEST(DateTimeRangePickerTest, Contract_WholeDayPresetsRemainWholeAtCoarseMinuteS
     host.resize(900, 740);
     DateTimeRangePicker picker(&host);
     picker.setGeometry(40, 40, 500, picker.sizeHint().height());
-    const auto reference =
-        QDateTime::fromString(QStringLiteral("2025-10-20T10:30:00+05:30"), Qt::ISODate);
+    const auto reference = QDateTime::fromString(QStringLiteral("2025-10-20T10:30:00+05:30"), Qt::ISODate);
     host.show();
     for (int step : {5, 15, 30, 59}) {
         picker.startTimePicker()->setMinuteIncrement(step);
         picker.endTimePicker()->setMinuteIncrement(step);
-        for (int preset = 0; preset < 6; ++preset) {
+        for (int preset = 0; preset < 9; ++preset) {
             picker.applyPreset(static_cast<DateTimeRangePicker::Preset>(preset), reference);
             EXPECT_EQ(picker.startDateTime().time(), QTime(0, 0));
             EXPECT_EQ(picker.endDateTime().time(), QTime(23, 59));
@@ -1062,8 +1041,7 @@ TEST(DateTimeRangePickerTest, Contract_WholeDayPresetsRemainWholeAtCoarseMinuteS
             EXPECT_EQ(picker.endTimePicker()->minuteIncrement(), step);
             picker.openPicker();
             settle();
-            auto* edit =
-                picker.endTimePicker()->findChild<QLineEdit*>(QStringLiteral("rangeEndTimeEdit"));
+            auto* edit = picker.endTimePicker()->findChild<QLineEdit*>(QStringLiteral("rangeEndTimeEdit"));
             ASSERT_NE(edit, nullptr);
             EXPECT_EQ(edit->text(), QStringLiteral("23:59"));
             picker.closePicker();
@@ -1093,12 +1071,11 @@ TEST(DateTimeRangePickerTest, Contract_CustomPresetAndOpenPropertyNoOps)
     EXPECT_EQ(open.count(), 1);
     picker.setAutoApplyPresetsEnabled(false);
     int requests = 0;
-    QObject::connect(&picker, &DateTimeRangePicker::presetRequested, &picker,
-                     [&](DateTimeRangePicker::Preset preset) {
-                         EXPECT_EQ(preset, DateTimeRangePicker::Preset::Today);
-                         ++requests;
-                         picker.setRange(at(1, 10), at(3, 15));
-                     });
+    QObject::connect(&picker, &DateTimeRangePicker::presetRequested, &picker, [&](DateTimeRangePicker::Preset preset) {
+        EXPECT_EQ(preset, DateTimeRangePicker::Preset::Today);
+        ++requests;
+        picker.setRange(at(1, 10), at(3, 15));
+    });
     auto* button = host.findChild<fluent::basicinput::Button*>(QStringLiteral("rangePreset0"));
     ASSERT_NE(button, nullptr);
     button->click();
@@ -1131,11 +1108,96 @@ TEST(DateTimeRangePickerTest, Contract_PopupTeardownAfterReparenting)
     auto* disposable = new DateTimeRangePicker(&host);
     disposable->show();
     QPointer<DateTimeRangePicker> guard = disposable;
-    QObject::connect(disposable, &DateTimeRangePicker::pickerOpenChanged, disposable,
-                     [disposable](bool open) {
-                         if (open)
-                             delete disposable;
-                     });
+    QObject::connect(disposable, &DateTimeRangePicker::pickerOpenChanged, disposable, [disposable](bool open) {
+        if (open)
+            delete disposable;
+    });
     disposable->openPicker();
     EXPECT_TRUE(guard.isNull());
+}
+
+TEST(DateTimeRangePickerTest, Contract_CalendarWeekAndQuarterPresetsRespectLocaleAndCrossYear)
+{
+    DateTimeRangePicker picker;
+    picker.setTimeEnabled(false);
+
+    const QDateTime wedOct15 = QDateTime::fromString(QStringLiteral("2025-10-15T14:20:00+05:30"), Qt::ISODate);
+    picker.setLocale(QLocale(QLocale::Chinese, QLocale::China));
+    picker.applyPreset(DateTimeRangePicker::Preset::ThisWeek, wedOct15);
+    const QDate weekStart = picker.startDateTime().date();
+    EXPECT_EQ(weekStart.dayOfWeek(), picker.locale().firstDayOfWeek());
+    EXPECT_LE(weekStart, wedOct15.date());
+    EXPECT_GE(weekStart.addDays(6), wedOct15.date());
+    EXPECT_EQ(picker.endDateTime().date(), weekStart.addDays(6));
+    EXPECT_EQ(picker.endDateTime().time(), QTime(0, 0));
+    EXPECT_EQ(picker.startDateTime().offsetFromUtc(), wedOct15.offsetFromUtc());
+
+    picker.applyPreset(DateTimeRangePicker::Preset::LastWeek, wedOct15);
+    EXPECT_EQ(picker.startDateTime().date(), weekStart.addDays(-7));
+    EXPECT_EQ(picker.endDateTime().date(), weekStart.addDays(-1));
+
+    picker.setLocale(QLocale(QLocale::English, QLocale::UnitedStates));
+    picker.applyPreset(DateTimeRangePicker::Preset::ThisWeek, wedOct15);
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2025, 10, 12));
+    EXPECT_EQ(picker.endDateTime().date(), QDate(2025, 10, 18));
+
+    picker.calendarView()->setFirstDayOfWeek(Qt::Saturday);
+    picker.applyPreset(DateTimeRangePicker::Preset::ThisWeek, wedOct15);
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2025, 10, 11));
+    EXPECT_EQ(picker.endDateTime().date(), QDate(2025, 10, 17));
+    picker.calendarView()->resetFirstDayOfWeek();
+
+    // Cross-year week boundaries: Jan 1, 2025 (Mon-first) and Dec 31, 2025 (Sun-first).
+    picker.setLocale(QLocale(QLocale::German, QLocale::Germany));
+    picker.setCalendarWeek(QDate(2025, 1, 1));
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2024, 12, 30));
+    EXPECT_EQ(picker.endDateTime().date(), QDate(2025, 1, 5));
+
+    picker.setLocale(QLocale(QLocale::English, QLocale::UnitedStates));
+    picker.setCalendarWeek(QDate(2025, 12, 31));
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2025, 12, 28));
+    EXPECT_EQ(picker.endDateTime().date(), QDate(2026, 1, 3));
+
+    // Calendar quarters and invalid input no-ops.
+    picker.setTimeEnabled(true);
+    picker.applyPreset(DateTimeRangePicker::Preset::ThisQuarter, wedOct15);
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2025, 10, 1));
+    EXPECT_EQ(picker.endDateTime().date(), QDate(2025, 12, 31));
+    EXPECT_EQ(picker.startDateTime().time(), QTime(0, 0));
+    EXPECT_EQ(picker.endDateTime().time(), QTime(23, 59));
+
+    picker.setCalendarQuarter(2025, 2);
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2025, 4, 1));
+    EXPECT_EQ(picker.endDateTime().date(), QDate(2025, 6, 30));
+
+    picker.setCalendarQuarter(2024, 1);
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2024, 1, 1));
+    EXPECT_EQ(picker.endDateTime().date(), QDate(2024, 3, 31));
+
+    QSignalSpy changed(&picker, &DateTimeRangePicker::rangeChanged);
+    picker.setCalendarWeek(QDate());
+    picker.setCalendarQuarter(2025, 0);
+    picker.setCalendarQuarter(2025, 5);
+    EXPECT_EQ(changed.count(), 0);
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2024, 1, 1));
+}
+
+TEST(DateTimeRangePickerTest, Contract_ReentrantCalendarRangeKeepsLatestPopupMonth)
+{
+    QWidget host;
+    host.resize(640, 700);
+    DateTimeRangePicker picker(&host);
+    host.show();
+    picker.openPicker();
+    ASSERT_TRUE(picker.isPickerOpen());
+    QObject::connect(&picker, &DateTimeRangePicker::rangeChanged, &picker, [&](const QDateTime& start) {
+        if (start.date() == QDate(2025, 1, 1))
+            picker.setCalendarQuarter(2025, 3);
+    });
+    picker.setCalendarQuarter(2025, 1);
+    EXPECT_EQ(picker.startDateTime().date(), QDate(2025, 7, 1));
+    EXPECT_EQ(picker.calendarView()->visibleMonth(), QDate(2025, 7, 1));
+    picker.startDatePicker()->setMinDate(QDate(2025, 8, 8));
+    picker.setCalendarQuarter(2025, 3);
+    EXPECT_EQ(picker.calendarView()->visibleMonth(), QDate(2025, 8, 1));
 }

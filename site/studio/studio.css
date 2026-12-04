@@ -3749,8 +3749,13 @@ dialog.ai-modal-backdrop::backdrop { background: transparent; }
   margin-right: auto;
 }
 .layer3d-depth-field[hidden],
-#btn-layer3d-focus[hidden] {
+#btn-layer3d-focus[hidden],
+#btn-layer3d-isolate[hidden] {
   display: none;
+}
+#btn-layer3d-isolate:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .layer3d-depth-field {
   display: inline-flex;
@@ -3818,6 +3823,9 @@ body.is-play-3d-orbiting .schematic-stage {
   --layer3d-root-veil: rgba(0, 0, 0, 0.66);
 }
 .layer3d-stage[hidden] { display: none; }
+.layer3d-stage.is-local-view {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 42%, transparent);
+}
 .layer3d-stage.is-orbiting { cursor: grabbing; }
 .layer3d-scene {
   position: relative;
@@ -3841,9 +3849,14 @@ body.is-play-3d-orbiting .schematic-stage {
   padding: 0;
   overflow: visible;
 }
-.layer3d-card.is-root {
+.layer3d-card.is-root,
+.layer3d-card.is-local-root {
   border-color: color-mix(in srgb, var(--line-strong) 92%, var(--text));
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18);
+}
+.layer3d-card.is-local-root {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 68%, var(--line-strong));
 }
 .layer3d-card.is-container {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
@@ -3856,7 +3869,8 @@ body.is-play-3d-orbiting .schematic-stage {
   background-repeat: no-repeat;
   background-origin: border-box;
 }
-.layer3d-card.is-root.has-snapshot {
+.layer3d-card.is-root.has-snapshot,
+.layer3d-card.is-local-root.has-snapshot {
   background-image: linear-gradient(var(--layer3d-root-veil), var(--layer3d-root-veil)), var(--layer3d-image);
   background-size: 100% 100%, var(--layer3d-image-size);
 }
@@ -3914,11 +3928,13 @@ body.is-play-3d-orbiting .schematic-stage {
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
 }
-.layer3d-card.is-root > .layer3d-card-head {
+.layer3d-card.is-root > .layer3d-card-head,
+.layer3d-card.is-local-root > .layer3d-card-head {
   top: 6px;
   left: 8px;
 }
 .layer3d-card.is-root > .layer3d-card-head,
+.layer3d-card.is-local-root > .layer3d-card-head,
 .layer3d-card.is-obscured > .layer3d-card-head,
 .layer3d-card:focus-visible > .layer3d-card-head,
 .layer3d-card.is-selected > .layer3d-card-head,

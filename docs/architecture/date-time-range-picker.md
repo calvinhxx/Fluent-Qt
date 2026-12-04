@@ -11,9 +11,8 @@
 `fluent::date_time::DateTimeRangePicker` shows one compact range entry. Its
 same-window flyout composes a range calendar, `CalendarDatePicker`, `TimePicker`,
 independent clear actions, and quick presets. C++ and PySide6 expose the same
-native component. Gallery's **Date & time →
-DateTimeRangePicker** route shows date-only, minute-precision, and open-ended
-examples.
+native component. Gallery's **Date & time → DateTimeRangePicker** route shows date-only, minute-precision,
+open-ended, and natural week/quarter reporting filter examples.
 
 ## Compact entry and range calendar
 
@@ -68,14 +67,19 @@ range validation. `entryButton()` returns the picker-owned entry action.
 ## Quick presets
 
 The flyout includes **Today**, **Yesterday**, **Past week**, **Past month**,
-**Past six months**, and **Past year**. These are compact text actions above the
-endpoint controls, without a heading or an expansion step. The actions wrap
-into more rows in a narrow host. Selecting one keeps the range panel open.
+**Past six months**, **Past year**, **This week**, **Last week**, and
+**This quarter**. These are compact text actions above the endpoint controls,
+without a heading or an expansion step. The actions wrap into more rows in a
+narrow host. Selecting one keeps the range panel open.
 A short host scrolls the content while retaining the footer.
 `setPresetsVisible(false)` hides these actions.
 
 Built-in presets use whole calendar days. The past week includes the reference
-day and six earlier dates. Month/year ranges begin one day after
+day and six earlier dates. **This week** and **Last week** align to the active
+`calendarView()->firstDayOfWeek()` (which follows `locale().firstDayOfWeek()` by
+default) and span seven calendar days across month and year boundaries.
+**This quarter** spans the complete calendar quarter containing the reference
+date. Month/year ranges begin one day after
 `reference.date().addMonths(-1/-6)` or `addYears(-1)`, with Qt's ordinary
 end-of-month clamping. Today/Yesterday each select one date. Time-enabled values
 use 00:00 and 23:59. The end input includes 23:59 as an additional valid terminal
@@ -86,7 +90,15 @@ Applications still own inclusive/exclusive query rules, including treatment of
 the final minute.
 
 `applyPreset(Preset)` uses local today. Its `QDateTime` overload accepts a
-reference for deterministic or application-clock calculations. To provide
+reference for deterministic or application-clock calculations. Call
+`setCalendarWeek(date)` or `setCalendarQuarter(year, quarter)` to apply any
+natural week (across year boundaries using the active first weekday) or calendar
+quarter (`1`–`4`) programmatically. Weeks follow the calendar's effective
+first weekday, including locale defaults supplied by the installed Qt version.
+With the flyout open, calendar commands show the bounded start month and
+presets show the bounded end month. A range change made by a signal handler
+takes precedence. The reporting example also displays open-ended filters and
+refreshes its weekday caption when the locale changes. To provide
 business-specific ranges, call `setAutoApplyPresetsEnabled(false)` and handle
 `presetRequested(Preset)` by calling `setRange()`:
 

@@ -1,4 +1,7 @@
 {
+"b09e0d20":"Préréglages intégrés de plages glissantes et alignées sur le calendrier.",
+"276552a7":"Sélectionne la semaine calendaire complète contenant la date donnée selon le premier jour de semaine actif.",
+"7546d2d9":"Sélectionne le trimestre calendaire complet (1 à 4) pour l’année indiquée.",
 "a2f327c6":"Remplace la couleur de fond des en-têtes. Une couleur non valide rétablit la couleur de fond de la couche du thème.",
 "c719e008":"Définit un fond opaque pour les en-têtes de lignes, de colonnes et de colonnes épinglées. Le canal alpha est ignoré.",
 "15203301":"Rétablit la couleur de fond des en-têtes du thème.",
@@ -123,7 +126,6 @@
 "449ec092":"Branded est l'animation d'apparition lumineuse par défaut ; Simple conserve l'anneau de chargement centré.",
 "042cf9c6":"Modèle d'élément intégré utilisé lorsqu'aucun élément personnalisé n'est fourni.",
 "e782d1ef":"Préréglages de particules intégrés.",
-"cff4df51":"Plages de calendrier glissantes intégrées incluant le jour de référence.",
 "bdbd4ee1":"Préréglages de densité des boutons pour le remplissage et la hauteur préférée.",
 "be6bc57b":"Bouton divisé en une zone d'action principale et un déclencheur de menu déroulant secondaire.",
 "36f12a1a":"Bouton qui émet des signaux de clic répétés tant qu'il est maintenu enfoncé.",

@@ -737,6 +737,224 @@ _USAGE_BY_ID["spatial-view-annotations"] = _source("""
     # Clicking any projected hotspot pin updates the callout card below.
 """)
 
+_SCRIPTS["spatial-item-pivot-door"] = _panel(360, camera=1300) + _source("""
+    from math import atan2, degrees, hypot
+    from PySide6.QtCore import QLineF
+    from PySide6.QtGui import QMatrix4x4
+
+    view.setZoom(0.92)
+    view.setPointerTrackingEnabled(False)
+    frame = fluentqt.Card()
+    frame.setObjectName("spatialCabinetFrame")
+    frame.setFixedSize(220, 260)
+    frame_layout = QVBoxLayout(frame)
+    frame_layout.setContentsMargins(18, 16, 18, 16)
+    frame_layout.setSpacing(6)
+    frame_title = fluentqt.Label("Cabinet Frame", frame)
+    frame_title.setFluentTypography(fluentqt.FontRole.Subtitle)
+    frame_layout.addWidget(frame_title)
+    frame_layout.addWidget(fluentqt.Label("Bay A1 · 48V Rail OK", frame))
+    frame_layout.addWidget(fluentqt.Label("Bay A2 · 24 C Nominal", frame))
+    frame_layout.addStretch(1)
+    frame_item = view.addOwnedWidget(frame)
+    frame_item.setPosition(QVector3D(0, 0, -24))
+    frame_item.setSurfaceIntensity(0.55)
+
+    door = fluentqt.Card()
+    door.setObjectName("spatialCabinetDoor")
+    door.setFixedSize(220, 260)
+    door_layout = QVBoxLayout(door)
+    door_layout.setContentsMargins(18, 16, 18, 16)
+    door_layout.setSpacing(6)
+    door_title = fluentqt.Label("Access Door", door)
+    door_title.setFluentTypography(fluentqt.FontRole.Subtitle)
+    hinge_badge = fluentqt.Label("Left hinge", door)
+    hinge_badge.setObjectName("spatialDoorHingeBadge")
+    hinge_badge.setFluentTypography(fluentqt.FontRole.BodyStrong)
+    angle_badge = fluentqt.Label("Yaw -32 deg · Pitch 0 deg", door)
+    angle_badge.setObjectName("spatialDoorAngleLabel")
+    angle_badge.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+    door_layout.addWidget(door_title)
+    door_layout.addWidget(hinge_badge)
+    door_layout.addWidget(angle_badge)
+    door_layout.addStretch(1)
+    door_item = view.addOwnedWidget(door)
+    door_item.setPivot(QPointF(0.0, 0.5))
+    door_item.setPosition(QVector3D(-110, 0, 0))
+    door_item.setRotation(QVector3D(0, -32, 0))
+    door_item.setSurfaceIntensity(0.75)
+
+    controls = fluentqt.Card(panel)
+    controls.setObjectName("spatialDoorControlsCard")
+    controls_layout = QVBoxLayout(controls)
+    controls_layout.setContentsMargins(16, 14, 16, 14)
+    controls_layout.setSpacing(10)
+    hinge_row = QHBoxLayout()
+    hinge_row.setSpacing(6)
+    hinge_left = fluentqt.Button("Left", controls)
+    hinge_left.setObjectName("spatialHingeLeft")
+    hinge_right = fluentqt.Button("Right", controls)
+    hinge_right.setObjectName("spatialHingeRight")
+    hinge_top = fluentqt.Button("Top", controls)
+    hinge_top.setObjectName("spatialHingeTop")
+    hinge_bottom = fluentqt.Button("Bottom", controls)
+    hinge_bottom.setObjectName("spatialHingeBottom")
+    reset_door = fluentqt.Button("Close & align", controls)
+    reset_door.setObjectName("spatialDoorReset")
+    for btn in (hinge_left, hinge_right, hinge_top, hinge_bottom):
+        hinge_row.addWidget(btn)
+    hinge_row.addStretch(1)
+    hinge_row.addWidget(reset_door)
+    controls_layout.addLayout(hinge_row)
+
+    sliders_row = QHBoxLayout()
+    sliders_row.setSpacing(16)
+
+    def make_angle_slider(name, label, minimum, maximum, initial):
+        group = QVBoxLayout()
+        group.setSpacing(4)
+        text = fluentqt.Label(f"{label}: {initial} deg", controls)
+        text.setObjectName(name + "Label")
+        slider = fluentqt.Slider(controls)
+        slider.setObjectName(name)
+        slider.setAccessibleName(label)
+        slider.setRange(minimum, maximum)
+        slider.setValue(initial)
+        slider.valueChanged.connect(lambda v: text.setText(f"{label}: {v} deg"))
+        group.addWidget(text)
+        group.addWidget(slider)
+        sliders_row.addLayout(group, 1)
+        return slider
+
+    yaw_slider = make_angle_slider("spatialDoorYaw", "Yaw (Y)", -65, 65, -32)
+    pitch_slider = make_angle_slider("spatialDoorPitch", "Pitch (X)", -55, 55, 0)
+    controls_layout.addLayout(sliders_row)
+
+    readout = fluentqt.Label(controls)
+    readout.setObjectName("spatialPivotReadout")
+    readout.setFluentTypography(fluentqt.FontRole.Caption)
+    readout.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+    readout.setWordWrap(True)
+    controls_layout.addWidget(readout)
+    column.addWidget(controls)
+
+    hinge_buttons = (hinge_left, hinge_right, hinge_top, hinge_bottom)
+    hinge_specs = (
+        (QPointF(0.0, 0.5), "Left hinge"),
+        (QPointF(1.0, 0.5), "Right hinge"),
+        (QPointF(0.5, 0.0), "Top hinge"),
+        (QPointF(0.5, 1.0), "Bottom hinge"),
+    )
+
+    def update_readout(drift_px):
+        piv = door_item.pivot()
+        pos = door_item.position()
+        angle_badge.setText(f"Yaw {yaw_slider.value()} deg · Pitch {pitch_slider.value()} deg")
+        readout.setText(
+            f"Pivot ({piv.x():.2f}, {piv.y():.2f}) · "
+            f"Pos ({pos.x():.1f}, {pos.y():.1f}, {pos.z():.1f}) · "
+            f"Corner drift {drift_px:.2f} px"
+        )
+
+    def door_rotation():
+        angles = door_item.rotation()
+        matrix = QMatrix4x4()
+        matrix.rotate(angles.z(), 0, 0, 1)
+        matrix.rotate(angles.y(), 0, 1, 0)
+        matrix.rotate(angles.x(), 1, 0, 0)
+        return matrix
+
+    def select_hinge(index):
+        before = door_item.projectedPolygon()
+        next_pivot, label = hinge_specs[index]
+        old_pivot = door_item.pivot()
+        if old_pivot != next_pivot:
+            size = door_item.widget().size()
+            delta = QVector3D(
+                (next_pivot.x() - old_pivot.x()) * size.width(),
+                (next_pivot.y() - old_pivot.y()) * size.height(),
+                0.0,
+            )
+            linear = door_rotation()
+            linear.scale(door_item.scale())
+            door_item.setPosition(door_item.position() + linear.map(delta))
+            door_item.setPivot(next_pivot)
+        after = door_item.projectedPolygon()
+        drift = (
+            max(QLineF(before[i], after[i]).length() for i in range(4))
+            if len(before) >= 4 and len(after) >= 4
+            else 0.0
+        )
+        hinge_badge.setText(label)
+        for i, btn in enumerate(hinge_buttons):
+            btn.setFluentStyle(fluentqt.Button.Accent if i == index else fluentqt.Button.Standard)
+        update_readout(drift)
+
+    for i, btn in enumerate(hinge_buttons):
+        btn.clicked.connect(lambda _checked=False, idx=i: select_hinge(idx))
+
+    def connect_angle(slider, axis):
+        previous = slider.value()
+
+        def rotate(value):
+            nonlocal previous
+            vertical = door_item.pivot().y() == 0.5
+            hinge_axis = QVector3D(0, 1, 0) if vertical else QVector3D(1, 0, 0)
+            swing = 0 if axis == hinge_axis else (yaw_slider if vertical else pitch_slider).value()
+            pose = door_rotation()
+            # Apply tilt before swing so both slider positions can be retraced.
+            pose.rotate(-swing, hinge_axis)
+            pose.rotate(value - previous, axis)
+            pose.rotate(swing, hinge_axis)
+            previous = value
+            a, b, c = (pose.row(i) for i in range(3))
+            horizontal = hypot(a.x(), b.x())
+            pole = horizontal < 1e-6
+            x = atan2(-b.z(), b.y()) if pole else atan2(c.y(), c.z())
+            y = atan2(-c.x(), horizontal)
+            z = 0.0 if pole else atan2(b.x(), a.x())
+            door_item.setRotation(QVector3D(degrees(x), degrees(y), degrees(z)))
+            update_readout(0.0)
+
+        slider.valueChanged.connect(rotate)
+
+    connect_angle(yaw_slider, QVector3D(0, 1, 0))
+    connect_angle(pitch_slider, QVector3D(1, 0, 0))
+
+    def close_and_align():
+        yaw_slider.setValue(0)
+        pitch_slider.setValue(0)
+        piv = door_item.pivot()
+        size = door_item.widget().size()
+        door_item.setRotation(QVector3D(0.0, 0.0, 0.0))
+        door_item.setPosition(
+            QVector3D((piv.x() - 0.5) * size.width(), (piv.y() - 0.5) * size.height(), 0.0)
+        )
+        update_readout(0.0)
+
+    reset_door.clicked.connect(close_and_align)
+    select_hinge(0)
+""")
+_USAGE_BY_ID["spatial-item-pivot-door"] = _source("""
+    from PySide6.QtGui import QMatrix4x4, QVector3D
+
+    def switch_hinge(item, next_pivot):
+        old_pivot = item.pivot()
+        size = item.widget().size()
+        delta = QVector3D(
+            (next_pivot.x() - old_pivot.x()) * size.width(),
+            (next_pivot.y() - old_pivot.y()) * size.height(),
+            0.0,
+        )
+        linear = QMatrix4x4()
+        linear.rotate(item.rotation().z(), 0, 0, 1)
+        linear.rotate(item.rotation().y(), 0, 1, 0)
+        linear.rotate(item.rotation().x(), 1, 0, 0)
+        linear.scale(item.scale())
+        item.setPosition(item.position() + linear.map(delta))
+        item.setPivot(next_pivot)
+""")
+
 
 def full_example_source(sample_id):
     """Standalone source for the Python page and the native teaching catalog."""

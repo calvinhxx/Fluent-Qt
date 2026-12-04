@@ -28,6 +28,11 @@ def data_grid_options_source_files(result):
     return complete_sample_source_files(result, "data_grid_options.py")
 
 
+def data_grid_order_totals_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "data_grid_order_totals.py")
+
+
 def _script(body: str, imports: str = "") -> str:
     prefix = "import fluentqt\n"
     if imports:
@@ -195,6 +200,12 @@ _DATA_GRID_TEMPLATE_IMPORTS = (
 )
 _DATA_GRID_ADVANCED_IMPORTS = (
     "from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt\n"
+    "from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget"
+)
+_DATA_GRID_ORDER_TOTALS_IMPORTS = (
+    "from math import isfinite\n"
+    "from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyModel, Qt\n"
+    "from PySide6.QtGui import QFontDatabase\n"
     "from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget"
 )
 
@@ -616,6 +627,145 @@ _DATA_GRID_ADVANCED_MODEL_HELPER = _SourceHelper(dedent(
             self.beginResetModel()
             self._empty = empty
             self.endResetModel()
+    """
+))
+
+_DATA_GRID_ORDER_TOTALS_HELPER = _SourceHelper(dedent(
+    """
+    class OrderLinesModel(QAbstractTableModel):
+        SORT_ROLE = int(Qt.ItemDataRole.UserRole) + 1
+        MAX_CENTS = (1 << 63) - 1
+        _HEADERS = ("Item", "Unit Price", "Quantity", "Amount")
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self._rows = []
+            self.reset_defaults()
+
+        def rowCount(self, parent=QModelIndex()):
+            return 0 if parent.isValid() else len(self._rows)
+
+        def columnCount(self, parent=QModelIndex()):
+            return 0 if parent.isValid() else 4
+
+        def flags(self, index):
+            if not index.isValid():
+                return Qt.ItemFlag.NoItemFlags
+            base = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+            if index.column() < 3:
+                base |= Qt.ItemFlag.ItemIsEditable
+            return base
+
+        def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+            if not index.isValid() or not (0 <= index.row() < len(self._rows)):
+                return None
+            item, cents, quantity = self._rows[index.row()]
+            amount = self.amount_cents(cents, quantity)
+            col = index.column()
+            if role == Qt.ItemDataRole.TextAlignmentRole and col >= 1:
+                return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            if role == Qt.ItemDataRole.FontRole and col >= 1:
+                return QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+            if role == self.SORT_ROLE:
+                return (item, cents, quantity, amount)[col]
+            if role == Qt.ItemDataRole.EditRole:
+                return (item, cents / 100, quantity)[col] if col < 3 else None
+            if role == Qt.ItemDataRole.DisplayRole:
+                if col == 0:
+                    return item
+                if col == 1:
+                    return self._dollars(cents)
+                if col == 2:
+                    return quantity
+                if col == 3:
+                    return self._dollars(amount)
+            return None
+
+        def setData(self, index, value, role=Qt.ItemDataRole.EditRole):
+            if not index.isValid() or role != Qt.ItemDataRole.EditRole:
+                return False
+            row = index.row()
+            col = index.column()
+            if not (0 <= row < len(self._rows)):
+                return False
+            item, cents, quantity = self._rows[row]
+            if col == 0:
+                text = str(value).strip()
+                if not text or text == item:
+                    return False
+                self._rows[row][0] = text
+                self.dataChanged.emit(index, index, [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole, self.SORT_ROLE])
+                return True
+            try:
+                number = float(value)
+            except (TypeError, ValueError, OverflowError):
+                return False
+            if not isfinite(number) or number < 0:
+                return False
+            other_lines = self._total_cents - self.amount_cents(cents, quantity)
+            if col == 1:
+                price = f"{number:.2f}"
+                if float(price) != number:
+                    return False
+                next_cents = int(price.replace(".", ""))
+                if next_cents > self.MAX_CENTS or next_cents == cents:
+                    return False
+                cents = next_cents
+            elif col == 2:
+                if not number.is_integer() or number > (1 << 31) - 1 or number == quantity:
+                    return False
+                quantity = int(number)
+            else:
+                return False
+            total = other_lines + self.amount_cents(cents, quantity)
+            if total > self.MAX_CENTS:
+                return False
+            self._rows[row] = [item, cents, quantity]
+            self._total_cents = total
+            self.dataChanged.emit(index, self.index(row, 3), [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole, self.SORT_ROLE])
+            return True
+
+        def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+            if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.TextAlignmentRole and section >= 1:
+                return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            if role != Qt.ItemDataRole.DisplayRole:
+                return None
+            if orientation == Qt.Orientation.Horizontal:
+                return self._HEADERS[section] if 0 <= section < 4 else None
+            return str(section + 1)
+
+        def ensure_row_count(self, required_rows):
+            if required_rows <= len(self._rows):
+                return
+            first = len(self._rows)
+            last = required_rows - 1
+            self.beginInsertRows(QModelIndex(), first, last)
+            for row in range(first, last + 1):
+                self._rows.append([f"Item {row + 1}", 0, 0])
+            self.endInsertRows()
+
+        def reset_defaults(self):
+            self.beginResetModel()
+            self._rows = [
+                ["USB-C Dock", 14900, 1],
+                ["Mechanical Keyboard", 12900, 2],
+                ["Monitor Stand", 8900, 2],
+                ["Braided Cable Kit", 1950, 4],
+                ["Webcam Privacy Shield", 950, 5],
+            ]
+            self._total_cents = sum(self.amount_cents(cents, qty) for _, cents, qty in self._rows)
+            self.endResetModel()
+
+        @staticmethod
+        def amount_cents(unit_cents, quantity):
+            return unit_cents * quantity
+
+        @staticmethod
+        def _dollars(cents):
+            return f"${cents // 100}.{cents % 100:02d}"
+
+        def formatted_total(self):
+            return self._dollars(self._total_cents)
     """
 ))
 
@@ -2254,6 +2404,81 @@ register_source_samples(
                 row.addWidget(controls, 0, Qt.AlignmentFlag.AlignTop)
                 """,
                 _DATA_GRID_ADVANCED_IMPORTS,
+            ),
+        ),
+        "data-grid-order-totals": (
+            "panel",
+            _script(
+                _DATA_GRID_ORDER_TOTALS_HELPER
+                + """
+                panel = QWidget(globals().get("gallery_parent"))
+                panel.setObjectName("orderTotalsSample")
+                panel.setMaximumWidth(760)
+                layout = QVBoxLayout(panel)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(10)
+                model = OrderLinesModel(panel)
+                proxy = QSortFilterProxyModel(panel)
+                proxy.setSortRole(OrderLinesModel.SORT_ROLE)
+                proxy.setDynamicSortFilter(True)
+                proxy.setSourceModel(model)
+                grid = fluentqt.DataGrid(panel)
+                grid.setObjectName("orderTotalsGrid")
+                grid.setAccessibleName("Order line items")
+                grid.setFixedHeight(264)
+                grid.setModel(proxy)
+                grid.setSortingEnabled(True)
+                grid.sortByColumn(3, Qt.SortOrder.DescendingOrder)
+                grid.setClipboardPasteEnabled(True)
+                grid.setAlternatingRowColors(True)
+                grid.setGridLinesVisibility(fluentqt.DataGrid.GridLinesVisibility.Horizontal)
+                grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+                grid.setSelectionMode(fluentqt.SelectionMode.Extended)
+                ET = QAbstractItemView.EditTrigger
+                grid.setEditTriggers(ET.DoubleClicked | ET.EditKeyPressed | ET.AnyKeyPressed)
+                grid.horizontalHeader().setStretchLastSection(True)
+                grid.setColumnWidth(0, 240)
+                grid.setColumnWidth(1, 130)
+                grid.setColumnWidth(2, 110)
+                layout.addWidget(grid)
+                footer = QHBoxLayout()
+                footer.setSpacing(8)
+                summary = fluentqt.Label(panel)
+                summary.setObjectName("orderTotalsSummary")
+                summary.setFluentTypography(fluentqt.FontRole.Caption)
+                summary.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+                summary.setWordWrap(True)
+                footer.addWidget(summary, 1)
+                paste_sample = fluentqt.Button("Paste 3 quantities", panel)
+                paste_sample.setObjectName("orderPasteSampleButton")
+                reset = fluentqt.Button("Reset", panel)
+                reset.setObjectName("orderResetButton")
+                footer.addWidget(paste_sample)
+                footer.addWidget(reset)
+                layout.addLayout(footer)
+
+                def update_summary(*_):
+                    summary.setText(f"{model.rowCount()} line items · Total: {model.formatted_total()}")
+
+                def amounts_changed(_first, last, *_):
+                    if last.column() == 3:
+                        update_summary()
+
+                grid.pasteRowsAppendRequested.connect(lambda required, _current: model.ensure_row_count(required))
+                model.dataChanged.connect(amounts_changed)
+                model.rowsInserted.connect(update_summary)
+                model.modelReset.connect(update_summary)
+
+                def apply_sample_paste():
+                    top_qty = grid.model().index(0, 2)
+                    grid.setCurrentIndex(top_qty)
+                    grid.pasteText("4\\n6\\n2", top_qty)
+
+                paste_sample.clicked.connect(apply_sample_paste)
+                reset.clicked.connect(model.reset_defaults)
+                update_summary()
+                """,
+                _DATA_GRID_ORDER_TOTALS_IMPORTS,
             ),
         ),
     },
