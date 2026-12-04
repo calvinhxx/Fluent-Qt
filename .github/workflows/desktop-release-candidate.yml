@@ -344,6 +344,13 @@ jobs:
     with:
       source_commit: ${{ inputs.source_commit }}
 
+  linux_rpms:
+    needs: plan
+    if: ${{ inputs.package_set == 'standard' }}
+    uses: ./.github/workflows/linux-rpms.yml
+    with:
+      source_commit: ${{ inputs.source_commit }}
+
   arch:
     needs: plan
     if: ${{ inputs.package_set == 'standard' }}
@@ -398,12 +405,12 @@ jobs:
 
   assemble:
     name: Assemble immutable desktop candidate
-    needs: [plan, package, windows_arm64_install, linux_debs, arch]
+    needs: [plan, package, windows_arm64_install, linux_debs, linux_rpms, arch]
     if: >-
       ${{ always() && needs.plan.result == 'success' && needs.package.result == 'success' &&
           (needs.windows_arm64_install.result == 'success' || (needs.plan.outputs.windows_arm64 == 'false' && needs.windows_arm64_install.result == 'skipped')) &&
-          ((inputs.package_set == 'standard' && needs.linux_debs.result == 'success' && needs.arch.result == 'success') ||
-           (inputs.package_set == 'smoke' && needs.linux_debs.result == 'skipped' && needs.arch.result == 'skipped')) }}
+          ((inputs.package_set == 'standard' && needs.linux_debs.result == 'success' && needs.linux_rpms.result == 'success' && needs.arch.result == 'success') ||
+           (inputs.package_set == 'smoke' && needs.linux_debs.result == 'skipped' && needs.linux_rpms.result == 'skipped' && needs.arch.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

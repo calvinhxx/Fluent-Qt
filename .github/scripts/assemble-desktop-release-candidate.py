@@ -126,6 +126,11 @@ def expected_layout(catalog: dict[str, Any], package_set: str, version: str) -> 
             files.append(gallery.replace("Fluent-Qt-Gallery-", "Fluent-Qt-UILib-", 1))
         layout[scenario["id"]] = files
     if package_set == "standard":
+        for target in catalog["rpms"]:
+            layout[target["id"]] = [
+                f"fluent-qt-{kind}-{version}-{target['release']}.x86_64.rpm"
+                for kind in ("devel", "gallery")
+            ]
         recipe = (ROOT / "packaging/arch/PKGBUILD.in").read_text(encoding="utf-8")
         release = re.search(r"^pkgrel=([1-9][0-9]*(?:\.[0-9]+)?)$", recipe, re.MULTILINE)
         if not release:

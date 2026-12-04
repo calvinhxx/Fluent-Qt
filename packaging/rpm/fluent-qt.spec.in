@@ -1,0 +1,86 @@
+Name:           fluent-qt
+Version:        @VERSION@
+Release:        @RELEASE@
+Summary:        Fluent UI components for Qt Widgets
+License:        MIT AND OFL-1.1
+URL:            https://github.com/calvinhxx/Fluent-Qt
+Source0:        %{name}-%{version}.tar.gz
+
+BuildRequires:  cmake
+BuildRequires:  gcc-c++
+BuildRequires:  desktop-file-utils
+BuildRequires:  cmake(Qt6Widgets)
+BuildRequires:  cmake(Qt6OpenGLWidgets)
+BuildRequires:  cmake(Qt6QuickWidgets)
+BuildRequires:  cmake(Qt6Svg)
+BuildRequires:  cmake(spdlog)
+BuildRequires:  pkgconfig(xkbcommon)
+BuildRequires:  vulkan-headers
+%if 0%{?fedora}
+BuildRequires:  ninja-build
+BuildRequires:  qt6-qtbase-private-devel
+%else
+BuildRequires:  ninja
+BuildRequires:  qt6-base-private-devel
+%endif
+
+%global debug_package %{nil}
+
+%description
+C++17 components, styling and application tools for native Qt Widgets.
+
+%package devel
+Summary:        FluentQt C++ headers, static libraries and CMake targets
+Requires:       cmake(Qt6Widgets) >= %{fluentqt_qt_version}
+Requires:       pkgconfig(gl)
+Provides:       %{name}-static = %{version}-%{release}
+
+%description devel
+Build Qt Widgets applications using the installed FluentQt::FluentQt target.
+The SDK includes the optional extension libraries and their CMake exports.
+
+%package gallery
+Summary:        Interactive desktop Gallery for FluentQt
+Requires:       %{name}-devel%{?_isa} = %{version}-%{release}
+%if 0%{?fedora}
+Requires:       qt6-qtbase-gui
+Requires:       qt6-qtdeclarative
+%else
+Requires:       libQt6Gui6
+Requires:       qt6-declarative-imports
+%endif
+
+%description gallery
+Browse and run the FluentQt component samples, including the QML lifecycle example.
+
+%prep
+%setup -q
+
+%build
+cmake -S . -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=%{_prefix} \
+    -DCMAKE_INSTALL_LIBDIR=%{_lib} -DCMAKE_INSTALL_DOCDIR=%{_docdir}/%{name}-gallery \
+    -DFLUENT_QT_BUILD_GALLERY=ON -DFLUENT_QT_BUILD_EXAMPLES=OFF \
+    -DFLUENT_QT_BUILD_SPATIAL=ON -DFLUENT_QT_BUILD_QML_BRIDGE=ON \
+    -DFLUENT_QT_INSTALL=ON -DFLUENT_QT_ENABLE_GALLERY_PACKAGING=ON
+cmake --build build --target fluent_qt_gallery
+
+%install
+DESTDIR=%{buildroot} cmake --install build --component Development
+DESTDIR=%{buildroot} cmake --install build --component GalleryRuntime
+
+%check
+desktop-file-validate %{buildroot}%{_datadir}/applications/com.fluentqt.gallery.desktop
+
+%files devel
+%{_includedir}/FluentQt/
+%{_libdir}/libFluentQt*.a
+%{_libdir}/cmake/FluentQt/
+%doc %{_datadir}/doc/FluentQt/
+%license %{_datadir}/licenses/FluentQt/
+
+%files gallery
+%{_bindir}/fluent_qt_gallery
+%{_datadir}/applications/com.fluentqt.gallery.desktop
+%{_datadir}/icons/hicolor/1024x1024/apps/com.fluentqt.gallery.png
+%doc %{_docdir}/%{name}-gallery/

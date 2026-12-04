@@ -442,13 +442,15 @@ items before marking them complete. See the
 
 ## Release Package Sets
 
-- `standard` publishes 18 desktop assets:
+- `standard` publishes 22 desktop assets:
   - Windows installers for x64 (Qt 5.15 and 6.2) and ARM64 (Qt 6.9.3).
   - macOS DMGs for x64 (Qt 5.15 and 6.9.3) and arm64 (Qt 6.9.3).
   - Five UILib/Gallery DEB pairs: Ubuntu 22.04 x64 (Qt 5.15 and 6.2),
     Ubuntu 22.04 ARM64 (Qt 6.2), Ubuntu 26.04 x64 and Debian 13 x64 (distribution Qt 6).
   - An Arch Linux x86_64 UILib/Gallery pair. The candidate verifies the
     package release against the Arch recipe and includes both files in the checksums.
+  - Two x86_64 RPM pairs for Fedora 45 and openSUSE Leap 16.1. Each distribution
+    verifies the SDK on its own and Gallery with its matching SDK before promotion.
 - `smoke` runs only the Qt 6.9.3 macOS x64 and Qt 6.2 Windows x64 package
   lanes without publishing and is intended for manual release workflow
   validation.
