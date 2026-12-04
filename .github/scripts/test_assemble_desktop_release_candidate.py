@@ -75,12 +75,16 @@ class DesktopReleaseCandidateTest(unittest.TestCase):
     def test_standard_candidate_includes_all_desktop_installers_and_linux_pairs(self):
         manifest = self.assemble()
 
-        self.assertEqual(len(manifest["packages"]), 18)
+        self.assertEqual(len(manifest["packages"]), 22)
         self.assertEqual(self.verify(), manifest)
         files = self.output_dir / "dist"
         self.assertEqual(len(list(files.glob("*.pkg.tar.zst"))), 2)
         self.assertEqual(len(list(files.glob("Fluent-Qt-UILib-*.deb"))), 5)
         self.assertEqual(len(list(files.glob("Fluent-Qt-Gallery-*.deb"))), 5)
+        self.assertEqual({path.name for path in files.glob("*.rpm")}, {
+            f"fluent-qt-{kind}-{self.version}-1.{dist}.x86_64.rpm"
+            for kind in ("devel", "gallery") for dist in ("fc45", "lp161")
+        })
 
     def test_smoke_candidate_contains_two_packages(self):
         shutil.rmtree(self.input_dir)
@@ -118,6 +122,14 @@ class DesktopReleaseCandidateTest(unittest.TestCase):
 
     def test_missing_debian_sdk_is_rejected(self):
         next(self.input_dir.glob("*debian13*/Fluent-Qt-UILib-*.deb")).unlink()
+        with self.assertRaisesRegex(ASSEMBLER.CandidateError, "must contain only"):
+            self.assemble()
+
+    def test_rpm_pair_must_match_its_distribution(self):
+        fedora = next(self.input_dir.glob("*fedora*/fluent-qt-devel-*.rpm"))
+        opensuse = next(self.input_dir.glob("*opensuse*/fluent-qt-devel-*.rpm"))
+        fedora.unlink()
+        shutil.copy2(opensuse, fedora.parent / opensuse.name)
         with self.assertRaisesRegex(ASSEMBLER.CandidateError, "must contain only"):
             self.assemble()
 

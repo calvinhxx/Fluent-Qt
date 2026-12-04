@@ -18,8 +18,8 @@ on WSL paths, environment variables, or Windows-installed resources.
   (`xcb`) or Wayland platform plugin and a standards-compliant window
   manager/compositor.
 - Source CI uses Ubuntu 22.04 x64 and ARM64. Binary release targets also
-  cover Ubuntu 26.04 LTS, Debian 13 and Arch Linux on x86_64. Each target uses
-  its distribution's Qt packages.
+  cover Ubuntu 26.04 LTS, Debian 13, Arch Linux, Fedora 45 and openSUSE Leap
+  16.1 on x86_64. Each target uses its distribution's Qt packages.
 - Qt 6 baseline: distro packages from Ubuntu 22.04, currently Qt 6.2.x, on x64
   and ARM64.
 - Qt 5 baseline: official Qt 5.15.2 `gcc_64` on x64. The ARM64 contract starts
@@ -355,6 +355,39 @@ installs Gallery by package name from a temporary APT repository and verifies
 the home screen, catalog and QML view under X11. On all three Ubuntu 22.04
 targets an upgrade test installs the published v1.13.0 Gallery first, then
 checks that the header changes ownership from Gallery to the SDK.
+
+### Fedora and openSUSE UILib and Gallery
+
+Choose the x86_64 RPM pair matching your distribution. Fedora 45 filenames end
+in `.fc45.x86_64.rpm` and openSUSE Leap 16.1 filenames end in `.lp161.x86_64.rpm`.
+`fluent-qt-devel` installs the C++ SDK. `fluent-qt-gallery` requires the exact
+matching SDK. Both use the distribution's Qt 6.
+
+Download the desired files from the same standard GitHub Release into an empty
+directory. Before the first release with RPMs, use the **Linux RPM packages**
+Actions artifacts. Verify the files against the release's `SHA256SUMS.txt`
+(or `RPM_SHA256SUMS.txt` in the corresponding CI diagnostics).
+The local-file options below accept these unsigned project RPMs for this
+transaction. The distribution repositories retain their signature settings.
+
+```bash
+# Fedora 45, SDK only
+sudo dnf --setopt=localpkg_gpgcheck=False install ./fluent-qt-devel-*.fc45.x86_64.rpm
+# Fedora 45, Gallery with its SDK
+sudo dnf --setopt=localpkg_gpgcheck=False install ./fluent-qt-{devel,gallery}-*.fc45.x86_64.rpm
+
+# openSUSE Leap 16.1, SDK only
+sudo zypper install --allow-unsigned-rpm ./fluent-qt-devel-*.lp161.x86_64.rpm
+# openSUSE Leap 16.1, Gallery with its SDK
+sudo zypper install --allow-unsigned-rpm ./fluent-qt-{devel,gallery}-*.lp161.x86_64.rpm
+```
+
+After installing the SDK, use `find_package(FluentQt CONFIG REQUIRED)` and
+link `FluentQt::FluentQt`. Launch the installed Gallery with `fluent_qt_gallery`.
+CI compiles and runs an external Widgets app with only the SDK installed.
+A second clean container requests Gallery by name from a temporary local
+repository and verifies the home screen, full route list and QML lifecycle
+under X11 with software rendering.
 
 ### Arch Linux UILib and Gallery
 
