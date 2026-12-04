@@ -51,7 +51,34 @@ QStringList presetLabels(const QLocale& locale)
         detail::dateTimeRangeText(locale, QT_TRANSLATE_NOOP("fluent::date_time::DateTimeRangePicker", "Past month")),
         detail::dateTimeRangeText(locale,
             QT_TRANSLATE_NOOP("fluent::date_time::DateTimeRangePicker", "Past six months")),
-        detail::dateTimeRangeText(locale, QT_TRANSLATE_NOOP("fluent::date_time::DateTimeRangePicker", "Past year"))};
+        detail::dateTimeRangeText(locale, QT_TRANSLATE_NOOP("fluent::date_time::DateTimeRangePicker", "Past year")),
+        detail::dateTimeRangeText(locale, QT_TRANSLATE_NOOP("fluent::date_time::DateTimeRangePicker", "This week")),
+        detail::dateTimeRangeText(locale, QT_TRANSLATE_NOOP("fluent::date_time::DateTimeRangePicker", "Last week")),
+        detail::dateTimeRangeText(locale, QT_TRANSLATE_NOOP("fluent::date_time::DateTimeRangePicker", "This quarter"))};
+}
+
+QPair<QDate, QDate> calendarWeekRange(const QDate& date, Qt::DayOfWeek firstDay)
+{
+    if (!date.isValid())
+        return {};
+    const int offset = (date.dayOfWeek() - static_cast<int>(firstDay) + 7) % 7;
+    const QDate start = date.addDays(-offset);
+    const QDate end = start.addDays(6);
+    if (!start.isValid() || !end.isValid())
+        return {};
+    return {start, end};
+}
+
+QPair<QDate, QDate> calendarQuarterRange(int year, int quarter)
+{
+    if (quarter < 1 || quarter > 4)
+        return {};
+    const int firstMonth = (quarter - 1) * 3 + 1;
+    const QDate start(year, firstMonth, 1);
+    const QDate endMonth(year, firstMonth + 2, 1);
+    if (!start.isValid() || !endMonth.isValid())
+        return {};
+    return {start, QDate(year, firstMonth + 2, endMonth.daysInMonth())};
 }
 
 // Reserve space inside the Fluent button for the trailing clear action.
@@ -679,6 +706,7 @@ DateTimeRangePicker::DateTimeRangePicker(QWidget* parent) : QWidget(parent), m_o
     QWidget::setTabOrder(m_startTimePicker, m_endDatePicker);
     QWidget::setTabOrder(m_endDatePicker, m_endClearButton);
     QWidget::setTabOrder(m_endClearButton, m_endTimePicker);
+    calendarView()->setLocale(m_observedLocale);
     m_popup->refreshLanguage();
     synchronizeInputs();
 }
@@ -726,22 +754,34 @@ QDateTime DateTimeRangePicker::normalizedDateTime(const QDateTime& value, bool s
 
 void DateTimeRangePicker::setRange(const QDateTime& start, const QDateTime& end)
 {
+    commitRange(start, end, CalendarPage::Keep);
+}
+
+void DateTimeRangePicker::commitRange(const QDateTime& start, const QDateTime& end, CalendarPage page)
+{
     const QDateTime nextStart = normalizedDateTime(start, true);
     const QDateTime nextEnd = normalizedDateTime(end, false);
     const bool startChanged = !sameDateTime(m_startDateTime, nextStart);
     const bool endChanged = !sameDateTime(m_endDateTime, nextEnd);
-    if (!startChanged && !endChanged) {
-        synchronizeInputs();
-        return;
-    }
     const bool previousValidity = isRangeValid();
     m_startDateTime = nextStart;
     m_endDateTime = nextEnd;
-    synchronizeInputs();
     const QPointer<DateTimeRangePicker> guard(this);
     const auto current = [&] {
         return guard && sameDateTime(m_startDateTime, nextStart) && sameDateTime(m_endDateTime, nextEnd);
     };
+    synchronizeInputs();
+    if (!current())
+        return;
+    if (page != CalendarPage::Keep && isPickerOpen()) {
+        const QDate date = (page == CalendarPage::Start ? nextStart : nextEnd).date();
+        if (date.isValid())
+            calendarView()->setVisibleMonth(QDate(date.year(), date.month(), 1));
+        if (!current())
+            return;
+    }
+    if (!startChanged && !endChanged)
+        return;
     if (startChanged) {
         emit startDateTimeChanged(nextStart);
         if (!current())
@@ -1100,21 +1140,44 @@ void DateTimeRangePicker::applyPreset(Preset preset, const QDateTime& reference)
     case Preset::PastYear:
         start = end.addYears(-1).addDays(1);
         break;
+    case Preset::ThisWeek:
+    case Preset::LastWeek:
+        applyCalendarRange(
+            calendarWeekRange(preset == Preset::LastWeek ? end.addDays(-7) : end, calendarView()->firstDayOfWeek()),
+            reference);
+        return;
+    case Preset::ThisQuarter:
+        applyCalendarRange(calendarQuarterRange(end.year(), (end.month() - 1) / 3 + 1), reference);
+        return;
     default:
         return;
     }
+    applyCalendarRange({start, end}, reference);
+}
+
+void DateTimeRangePicker::applyCalendarRange(const QPair<QDate, QDate>& dates, const QDateTime& reference)
+{
+    if (!dates.first.isValid() || !dates.second.isValid())
+        return;
     QDateTime beginning = reference;
     QDateTime ending = reference;
-    beginning.setDate(start);
+    beginning.setDate(dates.first);
     beginning.setTime(QTime(0, 0));
-    ending.setDate(end);
+    ending.setDate(dates.second);
     ending.setTime(m_timeEnabled ? QTime(23, 59) : QTime(0, 0));
     m_editingStart = true;
     m_completingRange = false;
-    const QPointer<DateTimeRangePicker> guard(this);
-    setRange(beginning, ending);
-    if (guard && isPickerOpen())
-        calendarView()->setVisibleMonth(QDate(end.year(), end.month(), 1));
+    commitRange(beginning, ending, reference.isValid() ? CalendarPage::End : CalendarPage::Start);
+}
+
+void DateTimeRangePicker::setCalendarWeek(const QDate& date)
+{
+    applyCalendarRange(calendarWeekRange(date, calendarView()->firstDayOfWeek()));
+}
+
+void DateTimeRangePicker::setCalendarQuarter(int year, int quarter)
+{
+    applyCalendarRange(calendarQuarterRange(year, quarter));
 }
 
 void DateTimeRangePicker::activateEndpoint(bool start)

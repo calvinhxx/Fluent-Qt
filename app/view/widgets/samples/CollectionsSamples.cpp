@@ -58,6 +58,7 @@
 #include "CollectionSampleDelegates.h"
 #include "DataGridCustomCellsSample.h"
 #include "DataGridOptionsSample.h"
+#include "DataGridOrderTotalsSample.h"
 #include "CollectionsSampleSupport.h"
 #include "view/shell/GalleryWindowMetrics.h"
 #include "SampleBuilders.h"
@@ -1615,6 +1616,22 @@ QVector<GallerySample> dataGridSamples()
     options.sourceFiles = {
         {QStringLiteral("DataGridOptionsSample.h"), QStringLiteral("cpp"), options.codeSnippet, options.usageSnippet}};
     samples.append(options);
+
+    QFile orderSource(QStringLiteral(":/app/samples/DataGridOrderTotalsSample.h"));
+    orderSource.open(QIODevice::ReadOnly);
+    auto orderTotals = makeSample(
+        QStringLiteral("data-grid-order-totals"), QStringLiteral("Computed order totals with paste and sort"),
+        QStringLiteral(
+            "Enter unit prices to the cent and whole quantities. Paste multiple rows or sort by amount. "
+            "The total updates with each accepted edit."),
+        QString::fromUtf8(orderSource.readAll()), [](QWidget* parent) { return createOrderTotalsSample(parent); },
+        true);
+    orderTotals.usageSnippet = QStringLiteral(
+        "#include \"DataGridOrderTotalsSample.h\"\n\n"
+        "auto* panel = fluent::gallery::createOrderTotalsSample(this);");
+    orderTotals.sourceFiles = {{QStringLiteral("DataGridOrderTotalsSample.h"), QStringLiteral("cpp"),
+        orderTotals.codeSnippet, orderTotals.usageSnippet}};
+    samples.append(orderTotals);
     return samples;
 }
 

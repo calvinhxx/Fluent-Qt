@@ -212,6 +212,12 @@ Start with the main examples:
   sliders for surface intensity, Y rotation and Z position. The
   preview uses a real Sparkline. Settings keep their own pose while dragging;
   narrow boards stack the cards vertically.
+- **SpatialItem / Pivot hinge and cabinet door**: switch hinges cleanly while
+  the door is swung open by compensating `position()` for the new `pivot()`,
+  keeping all four door corners stationary. Yaw swings around the local left
+  or right edge. Pitch swings around the local top or bottom edge. The other
+  slider tilts the door and its hinge together. **Close & align** resets both
+  angle readouts and places the closed door over the frame.
 
 **More component combinations** is collapsed by default. It contains Slider/CheckBox,
 ListView/InfoBadge, CalendarView, SelectorBar with a text preview, RadioButton/Rating,

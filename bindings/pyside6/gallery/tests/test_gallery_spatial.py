@@ -186,7 +186,7 @@ class GallerySpatialTest(unittest.TestCase):
         from fluentqt.spatial import SpatialSession, SpatialView
         samples = [(entry.route_id, sample.id) for entry in ENTRIES
                    if entry.category_id == "spatial" for sample in entry.samples]
-        self.assertEqual(len(samples), 12)
+        self.assertEqual(len(samples), 13)
         custom = {"spatial-view-scene", "spatial-item-pose"}
         for failure, method in (("activation", "activate"), ("factory", "createView"),
                                 ("attachment", "attachView")):
@@ -221,6 +221,90 @@ class GallerySpatialTest(unittest.TestCase):
                         self.assertEqual(view.renderMode(), SpatialView.RenderMode.Raster)
                     finally:
                         delete(panel)
+
+    @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
+    def test_spatial_item_pivot_door_keeps_corners_fixed_on_hinge_switch(self):
+        import math
+        self.settings.set_spatial_availability(True)
+        self.settings.set_spatial_mode_enabled(True)
+        result = build_native_sample("spatial-item", "spatial-item-pivot-door", None)
+        panel = result.widget
+        try:
+            panel.resize(720, 560)
+            panel.show()
+            QApplication.processEvents()
+            view = panel.findChild(fluentqt.spatial.SpatialView, "spatialPreviewView")
+            hinge_left = panel.findChild(fluentqt.Button, "spatialHingeLeft")
+            hinge_right = panel.findChild(fluentqt.Button, "spatialHingeRight")
+            hinge_top = panel.findChild(fluentqt.Button, "spatialHingeTop")
+            hinge_bottom = panel.findChild(fluentqt.Button, "spatialHingeBottom")
+            reset_btn = panel.findChild(fluentqt.Button, "spatialDoorReset")
+            yaw_slider = panel.findChild(fluentqt.Slider, "spatialDoorYaw")
+            pitch_slider = panel.findChild(fluentqt.Slider, "spatialDoorPitch")
+            readout = panel.findChild(fluentqt.Label, "spatialPivotReadout")
+            view.setSpatialEnabled(True)
+            QApplication.processEvents()
+            door_item = view.items()[-1]
+            hinge_badge = door_item.widget().findChild(fluentqt.Label, "spatialDoorHingeBadge")
+            self.assertIsNotNone(hinge_badge)
+            pitch_slider.setValue(24)
+            before = door_item.projectedPolygon()
+            self.assertGreaterEqual(len(before), 4)
+
+            hinge_right.click()
+            QApplication.processEvents()
+            self.assertEqual(door_item.pivot(), QPointF(1.0, 0.5))
+            self.assertEqual(hinge_badge.text(), "Right hinge")
+            after = door_item.projectedPolygon()
+            self.assertGreaterEqual(len(after), 4)
+            dist = lambda a, b: math.hypot(a.x() - b.x(), a.y() - b.y())
+            for i in range(4):
+                self.assertLess(dist(before[i], after[i]), 0.1)
+            self.assertIn("0.00 px", readout.text())
+
+            yaw_slider.setValue(18)
+            QApplication.processEvents()
+            rotated = door_item.projectedPolygon()
+            self.assertLess(dist(after[1], rotated[1]), 0.1)
+            self.assertLess(dist(after[2], rotated[2]), 0.1)
+            self.assertGreater(dist(after[0], rotated[0]), 10.0)
+
+            reset_btn.click()
+            self.assertEqual(panel.findChild(fluentqt.Label, "spatialDoorYawLabel").text(), "Yaw (Y): 0 deg")
+            self.assertEqual(panel.findChild(fluentqt.Label, "spatialDoorPitchLabel").text(), "Pitch (X): 0 deg")
+            yaw_slider.setValue(18)
+            hinge_top.click()
+            QApplication.processEvents()
+            closed_top = door_item.projectedPolygon()
+            pitch_slider.setValue(24)
+            QApplication.processEvents()
+            pitched_top = door_item.projectedPolygon()
+            self.assertLess(dist(closed_top[0], pitched_top[0]), 0.1)
+            self.assertLess(dist(closed_top[1], pitched_top[1]), 0.1)
+            self.assertGreater(dist(closed_top[2], pitched_top[2]), 5.0)
+
+            hinge_bottom.click()
+            bottom = door_item.projectedPolygon()
+            pitch_slider.setValue(-17)
+            for i in (2, 3):
+                self.assertLess(dist(bottom[i], door_item.projectedPolygon()[i]), 0.1)
+            hinge_left.click()
+            left = door_item.projectedPolygon()
+            yaw_slider.setValue(-26)
+            for i in (0, 3):
+                self.assertLess(dist(left[i], door_item.projectedPolygon()[i]), 0.1)
+            pitch_slider.setValue(12)
+            yaw_slider.setValue(18)
+            pitch_slider.setValue(-17)
+            for i in range(4):
+                self.assertLess(dist(left[i], door_item.projectedPolygon()[i]), 0.1)
+
+            view.setSpatialEnabled(False)
+            QApplication.processEvents()
+            hinge_left.click()
+            self.assertEqual(hinge_badge.text(), "Left hinge")
+        finally:
+            delete(panel)
 
     @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
     def test_inactive_or_destroyed_session_never_reenters_gallery_renderer(self):
@@ -1734,7 +1818,7 @@ print("2D-only Gallery: no OpenGL imports")
                     result = build_native_sample(entry.route_id, sample.id, host)
                     results.append(result)
                     self.assertFalse(result.widget._spatial_binding.view.isSpatialEnabled())
-            self.assertEqual(len(results), 12)
+            self.assertEqual(len(results), 13)
             level = host.findChild(fluentqt.Slider, "spatialLevelSlider")
             level.setValue(73)
             self.settings.set_spatial_mode_enabled(True)

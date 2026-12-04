@@ -6,6 +6,8 @@
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QGridLayout>
+#include "CabinetDoorSample.h"
+#include <QFile>
 #include <QStringListModel>
 #include <QStandardItemModel>
 #include <QPointer>
@@ -88,6 +90,10 @@ QString spatialUsage(const QString& id)
             "    position.setZ(value);\n"
             "    item->setPosition(position);\n"
             "});\n");
+    if (id == QStringLiteral("spatial-item-pivot-door"))
+        return QStringLiteral(
+            "// Given a preview panel and its SpatialView:\n"
+            "fluent::gallery::populateCabinetDoor(panel, view);");
     if (id == QStringLiteral("spatial-view-tree"))
         return QStringLiteral(
             "using namespace fluent;\n"
@@ -1788,250 +1794,290 @@ QVector<GallerySample> spatialViewSamples()
 
 QVector<GallerySample> spatialItemSamples()
 {
-    QVector<GallerySample> samples = {makeSample(
-        QStringLiteral("spatial-item-pose"), QStringLiteral("Card finish and pose"),
-        QStringLiteral("Adjust one card while the controls keep their own position."),
-        QStringLiteral(
-            "using namespace fluent;\n"
-            "// Keep the control card independent of the card it adjusts.\n"
-            "class WorkbenchView final : public spatial::SpatialView {\n"
-            "public:\n"
-            "    using SpatialView::SpatialView;\n"
-            "    void arrange()\n"
-            "    {\n"
-            "        if (itemCount() != 2)\n"
-            "            return;\n"
-            "        const bool stacked = width() < 720;\n"
-            "        setFixedHeight(!isSpatialEnabled() ? 520 : (stacked ? 560 : 360));\n"
-            "        auto* preview = items().first();\n"
-            "        preview->setPosition(QVector3D(stacked ? 0 : -164, stacked ? -140 : 0,\n"
-            "                                      preview->position().z()));\n"
-            "        items().last()->setPosition(QVector3D(stacked ? 0 : 164, stacked ? 110 : 0, "
-            "-50));\n"
-            "    }\n"
-            "protected:\n"
-            "    void resizeEvent(QResizeEvent* event) override\n"
-            "    {\n"
-            "        SpatialView::resizeEvent(event);\n"
-            "        // Update the responsive height after the current layout pass.\n"
-            "        QTimer::singleShot(0, this, [this] { arrange(); });\n"
-            "    }\n"
-            "};\n"
-            "auto* panel = new SpatialPreviewPanel(parent);\n"
-            "auto* column = new QVBoxLayout(panel);\n"
-            "column->setContentsMargins(0, 0, 0, 0);\n"
-            "column->setSpacing(12);\n"
-            "auto* session = new spatial::SpatialSession(panel, panel);\n"
-            "const bool active = session->activate();\n"
-            "auto* view = new WorkbenchView(panel);\n"
-            "if (!active || !session->attachView(view)) {\n"
-            "    view->setSpatialEnabled(false);\n"
-            "    view->setRenderMode(spatial::SpatialView::RenderMode::Raster);\n"
-            "}\n"
-            "view->setObjectName(\"spatialPreviewView\");\n"
-            "view->setCameraDistance(1400);\n"
-            "view->setZoom(0.92);\n"
-            "view->setMaximumTilt(QPointF(4, 6));\n"
-            "column->addWidget(view);\n"
-            "auto* card = new layout::Card;\n"
-            "card->setObjectName(\"spatialDemoCard\");\n"
-            "card->setFixedSize(280, 180);\n"
-            "auto* content = new QVBoxLayout(card);\n"
-            "content->setContentsMargins(20, 16, 20, 16);\n"
-            "content->setSpacing(8);\n"
-            "auto* title = new textfields::Label(\"Activity\", card);\n"
-            "title->setFluentTypography(Typography::FontRole::Subtitle);\n"
-            "title->setTextColorRole(textfields::Label::TextColorRole::Primary);\n"
-            "content->addWidget(title);\n"
-            "auto* chart = new charts::Sparkline(card);\n"
-            "chart->setAccessibleName(\"Activity trend, demo data\");\n"
-            "auto* model = new charts::ChartModel(card);\n"
-            "model->setPoints({{0, 12}, {1, 24}, {2, 18}, {3, 38}, {4, 32}, {5, 54}});\n"
-            "chart->setModel(model);\n"
-            "content->addWidget(chart, 1);\n"
-            "auto* caption = new textfields::Label(\"Last 6 days · demo data\", card);\n"
-            "caption->setTextColorRole(textfields::Label::TextColorRole::Secondary);\n"
-            "content->addWidget(caption);\n"
-            "spatial::SpatialItem* item = view->addWidget(card, WidgetOwnership::Owned);\n"
-            "item->setSurfaceIntensity(0.75);\n"
-            "item->setHoverLift(5);\n"
-            "item->setRotation(QVector3D(0, -18, 0));\n"
-            "// Scale, pivot and visibility retain their defaults; see SpatialItem.h.\n"
-            "auto* settings = new layout::Card;\n"
-            "settings->setObjectName(\"spatialParameterCard\");\n"
-            "settings->setFixedSize(280, 260);\n"
-            "auto* controls = new QVBoxLayout(settings);\n"
-            "controls->setContentsMargins(20, 16, 20, 16);\n"
-            "controls->setSpacing(8);\n"
-            "auto* heading = new textfields::Label(\"Card\", settings);\n"
-            "heading->setFluentTypography(Typography::FontRole::Subtitle);\n"
-            "heading->setTextColorRole(textfields::Label::TextColorRole::Primary);\n"
-            "controls->addWidget(heading);\n"
-            "const auto addSlider = [settings, controls](const QString& name, const QString& "
-            "label,\n"
-            "                                           const QString& unit, int minimum, int "
-            "maximum,\n"
-            "                                           int initial) {\n"
-            "    auto* group = new QVBoxLayout;\n"
-            "    group->setSpacing(4);\n"
-            "    auto* text = new textfields::Label(settings);\n"
-            "    text->setTextColorRole(textfields::Label::TextColorRole::Primary);\n"
-            "    auto* slider = new basicinput::Slider(settings);\n"
-            "    slider->setObjectName(name);\n"
-            "    slider->setAccessibleName(label);\n"
-            "    slider->setRange(minimum, maximum);\n"
-            "    slider->setValue(initial);\n"
-            "    const auto updateText = [text, label, unit](int value) {\n"
-            "        text->setText(QString(\"%1: %2%3\").arg(label).arg(value).arg(unit));\n"
-            "    };\n"
-            "    updateText(initial);\n"
-            "    QObject::connect(slider, &basicinput::Slider::valueChanged, text, updateText);\n"
-            "    group->addWidget(text);\n"
-            "    group->addWidget(slider);\n"
-            "    controls->addLayout(group);\n"
-            "    return slider;\n"
-            "};\n"
-            "auto* finish = addSlider(\"spatialItemSurfaceIntensity\", \"Surface\", \"%\", 0, 100, "
-            "75);\n"
-            "auto* angle = addSlider(\"spatialItemRotation\", \"Rotation\", \"°\", -35, 35, -18);\n"
-            "auto* depth = addSlider(\"spatialItemDepth\", \"Depth\", \" px\", -120, 120, 0);\n"
-            "QObject::connect(finish, &basicinput::Slider::valueChanged, item,\n"
-            "                 [item](int value) { item->setSurfaceIntensity(value / 100.0); });\n"
-            "QObject::connect(angle, &basicinput::Slider::valueChanged, item,\n"
-            "                 [item](int value) { item->setRotation(QVector3D(0, value, 0)); });\n"
-            "QObject::connect(depth, &basicinput::Slider::valueChanged, item, [item](int value) {\n"
-            "    auto position = item->position();\n"
-            "    position.setZ(value);\n"
-            "    item->setPosition(position);\n"
-            "});\n"
-            "auto* controlItem = view->addWidget(settings, WidgetOwnership::Owned);\n"
-            "controlItem->setSurfaceIntensity(0.75);\n"
-            "controlItem->setRotation(QVector3D(0, -6, 0));\n"
-            "// No hover lift for the parameter card: keep its drag targets steady.\n"
-            "QObject::connect(view, &spatial::SpatialView::spatialEnabledChanged,\n"
-            "                 view, [view] { view->arrange(); });\n"
-            "view->arrange();\n"),
-        [](QWidget* parent) {
-            // Keep the control card independent of the card it adjusts.
-            class WorkbenchView final : public spatial::SpatialView {
-            public:
-                using SpatialView::SpatialView;
-                void arrange()
-                {
-                    if (itemCount() != 2)
-                        return;
-                    const bool stacked = width() < 720;
-                    setFixedHeight(!isSpatialEnabled() ? 520 : (stacked ? 560 : 360));
-                    auto* preview = items().first();
-                    preview->setPosition(QVector3D(stacked ? 0 : -164, stacked ? -140 : 0, preview->position().z()));
-                    items().last()->setPosition(QVector3D(stacked ? 0 : 164, stacked ? 110 : 0, -50));
-                }
+    QFile doorSource(QStringLiteral(":/app/samples/CabinetDoorSample.h"));
+    doorSource.open(QIODevice::ReadOnly);
+    QVector<GallerySample> samples = {
+        makeSample(
+            QStringLiteral("spatial-item-pose"), QStringLiteral("Card finish and pose"),
+            QStringLiteral("Adjust one card while the controls keep their own position."),
+            QStringLiteral(
+                "using namespace fluent;\n"
+                "// Keep the control card independent of the card it adjusts.\n"
+                "class WorkbenchView final : public spatial::SpatialView {\n"
+                "public:\n"
+                "    using SpatialView::SpatialView;\n"
+                "    void arrange()\n"
+                "    {\n"
+                "        if (itemCount() != 2)\n"
+                "            return;\n"
+                "        const bool stacked = width() < 720;\n"
+                "        setFixedHeight(!isSpatialEnabled() ? 520 : (stacked ? 560 : 360));\n"
+                "        auto* preview = items().first();\n"
+                "        preview->setPosition(QVector3D(stacked ? 0 : -164, stacked ? -140 : 0,\n"
+                "                                      preview->position().z()));\n"
+                "        items().last()->setPosition(QVector3D(stacked ? 0 : 164, stacked ? 110 : 0, "
+                "-50));\n"
+                "    }\n"
+                "protected:\n"
+                "    void resizeEvent(QResizeEvent* event) override\n"
+                "    {\n"
+                "        SpatialView::resizeEvent(event);\n"
+                "        // Update the responsive height after the current layout pass.\n"
+                "        QTimer::singleShot(0, this, [this] { arrange(); });\n"
+                "    }\n"
+                "};\n"
+                "auto* panel = new SpatialPreviewPanel(parent);\n"
+                "auto* column = new QVBoxLayout(panel);\n"
+                "column->setContentsMargins(0, 0, 0, 0);\n"
+                "column->setSpacing(12);\n"
+                "auto* session = new spatial::SpatialSession(panel, panel);\n"
+                "const bool active = session->activate();\n"
+                "auto* view = new WorkbenchView(panel);\n"
+                "if (!active || !session->attachView(view)) {\n"
+                "    view->setSpatialEnabled(false);\n"
+                "    view->setRenderMode(spatial::SpatialView::RenderMode::Raster);\n"
+                "}\n"
+                "view->setObjectName(\"spatialPreviewView\");\n"
+                "view->setCameraDistance(1400);\n"
+                "view->setZoom(0.92);\n"
+                "view->setMaximumTilt(QPointF(4, 6));\n"
+                "column->addWidget(view);\n"
+                "auto* card = new layout::Card;\n"
+                "card->setObjectName(\"spatialDemoCard\");\n"
+                "card->setFixedSize(280, 180);\n"
+                "auto* content = new QVBoxLayout(card);\n"
+                "content->setContentsMargins(20, 16, 20, 16);\n"
+                "content->setSpacing(8);\n"
+                "auto* title = new textfields::Label(\"Activity\", card);\n"
+                "title->setFluentTypography(Typography::FontRole::Subtitle);\n"
+                "title->setTextColorRole(textfields::Label::TextColorRole::Primary);\n"
+                "content->addWidget(title);\n"
+                "auto* chart = new charts::Sparkline(card);\n"
+                "chart->setAccessibleName(\"Activity trend, demo data\");\n"
+                "auto* model = new charts::ChartModel(card);\n"
+                "model->setPoints({{0, 12}, {1, 24}, {2, 18}, {3, 38}, {4, 32}, {5, 54}});\n"
+                "chart->setModel(model);\n"
+                "content->addWidget(chart, 1);\n"
+                "auto* caption = new textfields::Label(\"Last 6 days · demo data\", card);\n"
+                "caption->setTextColorRole(textfields::Label::TextColorRole::Secondary);\n"
+                "content->addWidget(caption);\n"
+                "spatial::SpatialItem* item = view->addWidget(card, WidgetOwnership::Owned);\n"
+                "item->setSurfaceIntensity(0.75);\n"
+                "item->setHoverLift(5);\n"
+                "item->setRotation(QVector3D(0, -18, 0));\n"
+                "// Scale, pivot and visibility retain their defaults; see SpatialItem.h.\n"
+                "auto* settings = new layout::Card;\n"
+                "settings->setObjectName(\"spatialParameterCard\");\n"
+                "settings->setFixedSize(280, 260);\n"
+                "auto* controls = new QVBoxLayout(settings);\n"
+                "controls->setContentsMargins(20, 16, 20, 16);\n"
+                "controls->setSpacing(8);\n"
+                "auto* heading = new textfields::Label(\"Card\", settings);\n"
+                "heading->setFluentTypography(Typography::FontRole::Subtitle);\n"
+                "heading->setTextColorRole(textfields::Label::TextColorRole::Primary);\n"
+                "controls->addWidget(heading);\n"
+                "const auto addSlider = [settings, controls](const QString& name, const QString& "
+                "label,\n"
+                "                                           const QString& unit, int minimum, int "
+                "maximum,\n"
+                "                                           int initial) {\n"
+                "    auto* group = new QVBoxLayout;\n"
+                "    group->setSpacing(4);\n"
+                "    auto* text = new textfields::Label(settings);\n"
+                "    text->setTextColorRole(textfields::Label::TextColorRole::Primary);\n"
+                "    auto* slider = new basicinput::Slider(settings);\n"
+                "    slider->setObjectName(name);\n"
+                "    slider->setAccessibleName(label);\n"
+                "    slider->setRange(minimum, maximum);\n"
+                "    slider->setValue(initial);\n"
+                "    const auto updateText = [text, label, unit](int value) {\n"
+                "        text->setText(QString(\"%1: %2%3\").arg(label).arg(value).arg(unit));\n"
+                "    };\n"
+                "    updateText(initial);\n"
+                "    QObject::connect(slider, &basicinput::Slider::valueChanged, text, updateText);\n"
+                "    group->addWidget(text);\n"
+                "    group->addWidget(slider);\n"
+                "    controls->addLayout(group);\n"
+                "    return slider;\n"
+                "};\n"
+                "auto* finish = addSlider(\"spatialItemSurfaceIntensity\", \"Surface\", \"%\", 0, 100, "
+                "75);\n"
+                "auto* angle = addSlider(\"spatialItemRotation\", \"Rotation\", \"°\", -35, 35, -18);\n"
+                "auto* depth = addSlider(\"spatialItemDepth\", \"Depth\", \" px\", -120, 120, 0);\n"
+                "QObject::connect(finish, &basicinput::Slider::valueChanged, item,\n"
+                "                 [item](int value) { item->setSurfaceIntensity(value / 100.0); });\n"
+                "QObject::connect(angle, &basicinput::Slider::valueChanged, item,\n"
+                "                 [item](int value) { item->setRotation(QVector3D(0, value, 0)); });\n"
+                "QObject::connect(depth, &basicinput::Slider::valueChanged, item, [item](int value) {\n"
+                "    auto position = item->position();\n"
+                "    position.setZ(value);\n"
+                "    item->setPosition(position);\n"
+                "});\n"
+                "auto* controlItem = view->addWidget(settings, WidgetOwnership::Owned);\n"
+                "controlItem->setSurfaceIntensity(0.75);\n"
+                "controlItem->setRotation(QVector3D(0, -6, 0));\n"
+                "// No hover lift for the parameter card: keep its drag targets steady.\n"
+                "QObject::connect(view, &spatial::SpatialView::spatialEnabledChanged,\n"
+                "                 view, [view] { view->arrange(); });\n"
+                "view->arrange();\n"),
+            [](QWidget* parent) {
+                // Keep the control card independent of the card it adjusts.
+                class WorkbenchView final : public spatial::SpatialView {
+                public:
+                    using SpatialView::SpatialView;
+                    void arrange()
+                    {
+                        if (itemCount() != 2)
+                            return;
+                        const bool stacked = width() < 720;
+                        setFixedHeight(!isSpatialEnabled() ? 520 : (stacked ? 560 : 360));
+                        auto* preview = items().first();
+                        preview->setPosition(
+                            QVector3D(stacked ? 0 : -164, stacked ? -140 : 0, preview->position().z()));
+                        items().last()->setPosition(QVector3D(stacked ? 0 : 164, stacked ? 110 : 0, -50));
+                    }
 
-            protected:
-                void resizeEvent(QResizeEvent* event) override
-                {
-                    SpatialView::resizeEvent(event);
-                    // Changing height during resize leaves the inner canvas at the old size.
-                    // zh_CN: resize 期间修改高度会让内部画布保留旧尺寸，等待本轮布局结束。
-                    QTimer::singleShot(0, this, [this] { arrange(); });
-                }
-            };
-            auto* panel = new SpatialPreviewPanel(parent);
-            auto* column = new QVBoxLayout(panel);
-            column->setContentsMargins(0, 0, 0, 0);
-            column->setSpacing(12);
-            auto* session = new spatial::SpatialSession(panel, panel);
-            const auto preview = samples::createAttachedSpatialPreview<WorkbenchView>(session, panel);
-            auto* view = preview.view;
-            view->setObjectName("spatialPreviewView");
-            view->setCameraDistance(1400);
-            view->setZoom(0.92);
-            view->setMaximumTilt(QPointF(4, 6));
-            column->addWidget(view);
-            auto* card = new layout::Card;
-            card->setObjectName("spatialDemoCard");
-            card->setFixedSize(280, 180);
-            auto* content = new QVBoxLayout(card);
-            content->setContentsMargins(20, 16, 20, 16);
-            content->setSpacing(8);
-            auto* title = new textfields::Label("Activity", card);
-            title->setFluentTypography(Typography::FontRole::Subtitle);
-            title->setTextColorRole(textfields::Label::TextColorRole::Primary);
-            content->addWidget(title);
-            auto* chart = new charts::Sparkline(card);
-            chart->setAccessibleName("Activity trend, demo data");
-            auto* model = new charts::ChartModel(card);
-            model->setPoints({{0, 12}, {1, 24}, {2, 18}, {3, 38}, {4, 32}, {5, 54}});
-            chart->setModel(model);
-            content->addWidget(chart, 1);
-            auto* caption = new textfields::Label("Last 6 days · demo data", card);
-            caption->setTextColorRole(textfields::Label::TextColorRole::Secondary);
-            content->addWidget(caption);
-            spatial::SpatialItem* item = view->addWidget(card, WidgetOwnership::Owned);
-            item->setSurfaceIntensity(0.75);
-            item->setHoverLift(5);
-            item->setRotation(QVector3D(0, -18, 0));
-            // Scale, pivot and visibility retain their defaults; see SpatialItem.h.
-            auto* settings = new layout::Card;
-            settings->setObjectName("spatialParameterCard");
-            settings->setFixedSize(280, 260);
-            auto* controls = new QVBoxLayout(settings);
-            controls->setContentsMargins(20, 16, 20, 16);
-            controls->setSpacing(8);
-            auto* heading = new textfields::Label("Card", settings);
-            heading->setFluentTypography(Typography::FontRole::Subtitle);
-            heading->setTextColorRole(textfields::Label::TextColorRole::Primary);
-            controls->addWidget(heading);
-            const auto addSlider =
-                [settings, controls](const QString& name, const QString& label, const QString& unit, int minimum,
-                    int maximum, int initial) {
-                    auto* group = new QVBoxLayout;
-                    group->setSpacing(4);
-                    auto* text = new textfields::Label(settings);
-                    text->setTextColorRole(textfields::Label::TextColorRole::Primary);
-                    auto* slider = new basicinput::Slider(settings);
-                    slider->setObjectName(name);
-                    slider->setAccessibleName(label);
-                    slider->setRange(minimum, maximum);
-                    slider->setValue(initial);
-                    const auto updateText = [text, label, unit](int value) {
-                        text->setText(QString("%1: %2%3").arg(label).arg(value).arg(unit));
-                    };
-                    updateText(initial);
-                    QObject::connect(slider, &basicinput::Slider::valueChanged, text, updateText);
-                    group->addWidget(text);
-                    group->addWidget(slider);
-                    controls->addLayout(group);
-                    return slider;
+                protected:
+                    void resizeEvent(QResizeEvent* event) override
+                    {
+                        SpatialView::resizeEvent(event);
+                        // Changing height during resize leaves the inner canvas at the old size.
+                        // zh_CN: resize 期间修改高度会让内部画布保留旧尺寸，等待本轮布局结束。
+                        QTimer::singleShot(0, this, [this] { arrange(); });
+                    }
                 };
-            auto* finish = addSlider("spatialItemSurfaceIntensity", "Surface", "%", 0, 100, 75);
-            auto* angle = addSlider("spatialItemRotation", "Rotation", "°", -35, 35, -18);
-            auto* depth = addSlider("spatialItemDepth", "Depth", " px", -120, 120, 0);
-            QObject::connect(finish, &basicinput::Slider::valueChanged, item, [item](int value) {
-                item->setSurfaceIntensity(value / 100.0);
-            });
-            QObject::connect(angle, &basicinput::Slider::valueChanged, item, [item](int value) {
-                item->setRotation(QVector3D(0, value, 0));
-            });
-            QObject::connect(depth, &basicinput::Slider::valueChanged, item, [item](int value) {
-                auto position = item->position();
-                position.setZ(value);
-                item->setPosition(position);
-            });
-            auto* controlItem = view->addWidget(settings, WidgetOwnership::Owned);
-            controlItem->setSurfaceIntensity(0.75);
-            controlItem->setRotation(QVector3D(0, -6, 0));
-            // No hover lift for the parameter card: keep its drag targets steady.
-            QObject::connect(view, &spatial::SpatialView::spatialEnabledChanged, view, [view] { view->arrange(); });
-            view->arrange();
+                auto* panel = new SpatialPreviewPanel(parent);
+                auto* column = new QVBoxLayout(panel);
+                column->setContentsMargins(0, 0, 0, 0);
+                column->setSpacing(12);
+                auto* session = new spatial::SpatialSession(panel, panel);
+                const auto preview = samples::createAttachedSpatialPreview<WorkbenchView>(session, panel);
+                auto* view = preview.view;
+                view->setObjectName("spatialPreviewView");
+                view->setCameraDistance(1400);
+                view->setZoom(0.92);
+                view->setMaximumTilt(QPointF(4, 6));
+                column->addWidget(view);
+                auto* card = new layout::Card;
+                card->setObjectName("spatialDemoCard");
+                card->setFixedSize(280, 180);
+                auto* content = new QVBoxLayout(card);
+                content->setContentsMargins(20, 16, 20, 16);
+                content->setSpacing(8);
+                auto* title = new textfields::Label("Activity", card);
+                title->setFluentTypography(Typography::FontRole::Subtitle);
+                title->setTextColorRole(textfields::Label::TextColorRole::Primary);
+                content->addWidget(title);
+                auto* chart = new charts::Sparkline(card);
+                chart->setAccessibleName("Activity trend, demo data");
+                auto* model = new charts::ChartModel(card);
+                model->setPoints({{0, 12}, {1, 24}, {2, 18}, {3, 38}, {4, 32}, {5, 54}});
+                chart->setModel(model);
+                content->addWidget(chart, 1);
+                auto* caption = new textfields::Label("Last 6 days · demo data", card);
+                caption->setTextColorRole(textfields::Label::TextColorRole::Secondary);
+                content->addWidget(caption);
+                spatial::SpatialItem* item = view->addWidget(card, WidgetOwnership::Owned);
+                item->setSurfaceIntensity(0.75);
+                item->setHoverLift(5);
+                item->setRotation(QVector3D(0, -18, 0));
+                // Scale, pivot and visibility retain their defaults; see SpatialItem.h.
+                auto* settings = new layout::Card;
+                settings->setObjectName("spatialParameterCard");
+                settings->setFixedSize(280, 260);
+                auto* controls = new QVBoxLayout(settings);
+                controls->setContentsMargins(20, 16, 20, 16);
+                controls->setSpacing(8);
+                auto* heading = new textfields::Label("Card", settings);
+                heading->setFluentTypography(Typography::FontRole::Subtitle);
+                heading->setTextColorRole(textfields::Label::TextColorRole::Primary);
+                controls->addWidget(heading);
+                const auto addSlider =
+                    [settings, controls](const QString& name, const QString& label, const QString& unit, int minimum,
+                        int maximum, int initial) {
+                        auto* group = new QVBoxLayout;
+                        group->setSpacing(4);
+                        auto* text = new textfields::Label(settings);
+                        text->setTextColorRole(textfields::Label::TextColorRole::Primary);
+                        auto* slider = new basicinput::Slider(settings);
+                        slider->setObjectName(name);
+                        slider->setAccessibleName(label);
+                        slider->setRange(minimum, maximum);
+                        slider->setValue(initial);
+                        const auto updateText = [text, label, unit](int value) {
+                            text->setText(QString("%1: %2%3").arg(label).arg(value).arg(unit));
+                        };
+                        updateText(initial);
+                        QObject::connect(slider, &basicinput::Slider::valueChanged, text, updateText);
+                        group->addWidget(text);
+                        group->addWidget(slider);
+                        controls->addLayout(group);
+                        return slider;
+                    };
+                auto* finish = addSlider("spatialItemSurfaceIntensity", "Surface", "%", 0, 100, 75);
+                auto* angle = addSlider("spatialItemRotation", "Rotation", "°", -35, 35, -18);
+                auto* depth = addSlider("spatialItemDepth", "Depth", " px", -120, 120, 0);
+                QObject::connect(finish, &basicinput::Slider::valueChanged, item, [item](int value) {
+                    item->setSurfaceIntensity(value / 100.0);
+                });
+                QObject::connect(angle, &basicinput::Slider::valueChanged, item, [item](int value) {
+                    item->setRotation(QVector3D(0, value, 0));
+                });
+                QObject::connect(depth, &basicinput::Slider::valueChanged, item, [item](int value) {
+                    auto position = item->position();
+                    position.setZ(value);
+                    item->setPosition(position);
+                });
+                auto* controlItem = view->addWidget(settings, WidgetOwnership::Owned);
+                controlItem->setSurfaceIntensity(0.75);
+                controlItem->setRotation(QVector3D(0, -6, 0));
+                // No hover lift for the parameter card: keep its drag targets steady.
+                QObject::connect(view, &spatial::SpatialView::spatialEnabledChanged, view, [view] { view->arrange(); });
+                view->arrange();
 
-            new SpatialPreviewBinding(panel, preview.attached);
-            return panel;
-        },
-        true)};
+                new SpatialPreviewBinding(panel, preview.attached);
+                return panel;
+            },
+            true),
+        makeSample(QStringLiteral("spatial-item-pivot-door"), QStringLiteral("Pivot hinge and cabinet door"),
+            QStringLiteral("Switch hinge edges while the cabinet door is open; its corners remain fixed "
+                           "and further rotation pivots around the newly selected hinge."),
+            QString::fromUtf8(doorSource.readAll()), [](QWidget* parent) {
+                auto* panel = new SpatialPreviewPanel(parent);
+                auto* session = new spatial::SpatialSession(panel, panel);
+                const auto preview = samples::createSpatialPreview(session, panel);
+                populateCabinetDoor(panel, preview.view);
+                new SpatialPreviewBinding(panel, preview.attached);
+                return panel;
+            })};
     for (auto& sample : samples) {
-        sample.codeSnippet.prepend(spatialPanelLifetimeSource());
         sample.usageSnippet = spatialUsage(sample.id);
+        if (sample.id == QStringLiteral("spatial-item-pivot-door")) {
+            const QString header = sample.codeSnippet;
+            const QString factory = spatialPanelLifetimeSource()
+                + QStringLiteral(
+                    "QWidget* createCabinetDoor(QWidget* parent)\n"
+                    "{\n"
+                    "    auto* panel = new SpatialPreviewPanel(parent);\n"
+                    "    auto* session = new spatial::SpatialSession(panel, panel);\n"
+                    "    spatial::SpatialView* view = nullptr;\n"
+                    "    if (session->activate())\n"
+                    "        view = session->createView(panel);\n"
+                    "    if (!view) {\n"
+                    "        view = new spatial::SpatialView(panel);\n"
+                    "        view->setSpatialEnabled(false);\n"
+                    "        view->setRenderMode(spatial::SpatialView::RenderMode::Raster);\n"
+                    "    }\n"
+                    "    fluent::gallery::populateCabinetDoor(panel, view);\n"
+                    "    return panel;\n"
+                    "}\n");
+            sample.sourceFiles = {{QStringLiteral("CabinetDoorSample.h"), QStringLiteral("cpp"), header, {}},
+                {QStringLiteral("CreateCabinetDoor.cpp"), QStringLiteral("cpp"),
+                    QStringLiteral("#include \"CabinetDoorSample.h\"\n\n") + factory, {}}};
+            sample.codeSnippet = header + QLatin1Char('\n') + factory;
+        } else {
+            sample.codeSnippet.prepend(spatialPanelLifetimeSource());
+        }
     }
     return samples;
 }

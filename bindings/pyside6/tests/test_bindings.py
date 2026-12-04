@@ -794,6 +794,38 @@ class FluentQtBindingTest(unittest.TestCase):
         picker.setPlaceholderText("Any order date")
         picker.clear()
         self.assertEqual(picker.displayText(), "Any order date")
+
+        # Natural calendar weeks & quarters respect locale firstDayOfWeek and cross year boundaries.
+        picker.setTimeEnabled(False)
+        wednesday = QDateTime(QDate(2025, 10, 15), QTime(12, 0))
+        picker.setLocale(QLocale(QLocale.Language.Chinese, QLocale.Country.China))
+        picker.applyPreset(fluentqt.DateTimeRangePicker.Preset.ThisWeek, wednesday)
+        week_start = picker.startDateTime().date()
+        self.assertEqual(Qt.DayOfWeek(week_start.dayOfWeek()), picker.locale().firstDayOfWeek())
+        self.assertLessEqual(week_start, wednesday.date())
+        self.assertGreaterEqual(week_start.addDays(6), wednesday.date())
+        self.assertEqual(picker.endDateTime().date(), week_start.addDays(6))
+        picker.applyPreset(fluentqt.DateTimeRangePicker.Preset.LastWeek, wednesday)
+        self.assertEqual(picker.startDateTime().date(), week_start.addDays(-7))
+        self.assertEqual(picker.endDateTime().date(), week_start.addDays(-1))
+
+        picker.setLocale(QLocale(QLocale.Language.English, QLocale.Country.UnitedStates))
+        picker.applyPreset(fluentqt.DateTimeRangePicker.Preset.ThisWeek, wednesday)
+        self.assertEqual(picker.startDateTime().date(), QDate(2025, 10, 12))
+        self.assertEqual(picker.endDateTime().date(), QDate(2025, 10, 18))
+
+        picker.setLocale(QLocale(QLocale.Language.German, QLocale.Country.Germany))
+        picker.setCalendarWeek(QDate(2025, 1, 1))
+        self.assertEqual(picker.startDateTime().date(), QDate(2024, 12, 30))
+        self.assertEqual(picker.endDateTime().date(), QDate(2025, 1, 5))
+
+        picker.applyPreset(fluentqt.DateTimeRangePicker.Preset.ThisQuarter, wednesday)
+        self.assertEqual(picker.startDateTime().date(), QDate(2025, 10, 1))
+        self.assertEqual(picker.endDateTime().date(), QDate(2025, 12, 31))
+        picker.setCalendarQuarter(2025, 2)
+        self.assertEqual(picker.startDateTime().date(), QDate(2025, 4, 1))
+        self.assertEqual(picker.endDateTime().date(), QDate(2025, 6, 30))
+
         calendar = picker.calendarView()
         entry = picker.entryButton()
         picker.deleteLater()
