@@ -335,7 +335,7 @@ the target distribution. Pick the pair that matches your system and architecture
 | Debian 13 | x86_64 Qt 6 | `Linux-x86_64-Debian13.deb` |
 
 Download the files from the same standard [GitHub Release](https://github.com/calvinhxx/Fluent-Qt/releases)
-into an empty directory. The first release with split packages follows v1.13.0.
+into an empty directory. Separate SDK and Gallery packages are available from v1.13.1.
 For builds under review, download the matching `fluentqt-desktop-package-*`
 artifact from Actions and extract it first.
 
@@ -364,7 +364,7 @@ in `.fc45.x86_64.rpm` and openSUSE Leap 16.1 filenames end in `.lp161.x86_64.rpm
 matching SDK. Both use the distribution's Qt 6.
 
 Download the desired files from the same standard GitHub Release into an empty
-directory. Before the first release with RPMs, use the **Linux RPM packages**
+directory. For builds under review, use the **Linux RPM packages**
 Actions artifacts. Verify the files against the release's `SHA256SUMS.txt`
 (or `RPM_SHA256SUMS.txt` in the corresponding CI diagnostics).
 The local-file options below accept these unsigned project RPMs for this
@@ -393,7 +393,7 @@ under X11 with software rendering.
 
 The **Arch Linux UILib and Gallery** workflow builds two x86_64 packages from
 the same commit using Arch's Qt 6. Pull requests changing the recipe or its
-verification run it automatically. Once the workflow is on the default branch,
+verification run it automatically. To test another commit,
 use **Actions → Arch Linux UILib and Gallery → Run workflow** to test a branch.
 
 | Package | Actions artifact | Use |
@@ -421,8 +421,8 @@ Gallery job creates a temporary file-based pacman repository from the two
 artifacts and requests only `fluent-qt-gallery`, so pacman must resolve the
 matching SDK. **arch-gallery-evidence** contains the installation log, system
 package versions, home and QmlView screenshots, and the QML lifecycle report.
-The desktop check uses X11 with Xvfb and software rendering. The next standard release after v1.13.0 promotes these verified binaries and
-includes them in its public SHA256SUMS.txt. Installing by name with `pacman -S`
+The desktop check uses X11 with Xvfb and software rendering. Starting with v1.13.1, the standard release includes these packages and their
+checksums in the public SHA256SUMS.txt. Installing by name with `pacman -S`
 requires a configured package repository.
 
 <!-- docs-nav:bottom:start -->
