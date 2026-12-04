@@ -1851,6 +1851,25 @@ TEST_F(WindowTest, WindowChromeCompatClassifiesHitTestAreas)
         WindowChromeCompat::HitTest::Right);
 }
 
+TEST_F(WindowTest, WindowChromeCompatZeroResizeBorderKeepsTopEdgeDraggable)
+{
+    compatibility::WindowChromeOptions options;
+    options.titleBarRect = QRect(0, 0, 500, 48);
+    options.resizeBorderWidth = 0;
+    options.dragExclusionRects << QRect(362, 0, 138, 32);
+
+    EXPECT_EQ(WindowChromeCompat::classifyHitTest(options, QSize(500, 400), QPoint(250, 0)),
+        WindowChromeCompat::HitTest::Caption);
+    EXPECT_EQ(WindowChromeCompat::classifyHitTest(options, QSize(500, 400), QPoint(0, 0)),
+        WindowChromeCompat::HitTest::Caption);
+    EXPECT_EQ(WindowChromeCompat::classifyHitTest(options, QSize(500, 400), QPoint(499, 0)),
+        WindowChromeCompat::HitTest::Client);
+    EXPECT_EQ(WindowChromeCompat::classifyHitTest(options, QSize(500, 400), QPoint(0, 200)),
+        WindowChromeCompat::HitTest::Client);
+    EXPECT_EQ(WindowChromeCompat::classifyHitTest(options, QSize(500, 400), QPoint(250, 399)),
+        WindowChromeCompat::HitTest::Client);
+}
+
 TEST_F(WindowTest, WindowChromeCompatFallbackIsSafe)
 {
     QWidget widget;
