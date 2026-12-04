@@ -30,13 +30,17 @@ def extracted_package(package, dest):
         raise ValueError(f"Unsupported desktop installer: {package}")
 
 
-def verify(package_root, work):
+def packaged_executable(package_root):
     executable_name = {"win32": "fluent_qt_gallery.exe", "darwin": "Fluent-Qt Gallery"}.get(
         sys.platform, "fluent_qt_gallery")
     binaries = [p for p in package_root.rglob(executable_name)
                 if p.is_file() and p.parent.name in ("bin", "MacOS")]
     if len(binaries) != 1:
         raise ValueError(f"Expected one packaged Gallery executable, found {binaries}")
+    return binaries[0]
+
+
+def verify(executable, work, *, x11=False, snapshot=False):
     catalog = Path(__file__).resolve().parents[2] / "docs/ai/generated/fluentqt-ai-catalog.json"
     expected = sorted(c["id"] for c in json.loads(catalog.read_text(encoding="utf-8"))["components"])
 
@@ -58,9 +62,15 @@ def verify(package_root, work):
     if sys.platform == "win32":
         env["PATH"] = str(Path(os.environ["SystemRoot"]) / "System32")
     elif sys.platform.startswith("linux"):
-        env["QT_QPA_PLATFORM"] = "offscreen"
-    subprocess.run([str(binaries[0]), "--preview", "--route", "qml-view", "--sample", "qml-view-lifecycle",
-                    "--actions", str(actions), "--report", str(report)], cwd=work, env=env, timeout=60, check=True)
+        env["QT_QPA_PLATFORM"] = "xcb" if x11 else "offscreen"
+    command = [str(executable), "--preview", "--route", "qml-view", "--sample", "qml-view-lifecycle",
+               "--actions", str(actions), "--report", str(report)]
+    image = work / "qml-view.png"
+    if snapshot:
+        command.extend(["--snapshot", str(image)])
+    subprocess.run(command, cwd=work, env=env, timeout=60, check=True)
+    if snapshot and not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+        raise RuntimeError("QmlView preview did not produce a PNG screenshot")
     result = json.loads(report.read_text(encoding="utf-8"))
     actual = sorted(result["component_routes"])
     if result["status"] != "ok" or actual != expected:
@@ -70,14 +80,21 @@ def verify(package_root, work):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("package", type=Path, help="Gallery DMG, DEB or NSIS installer")
+    parser.add_argument("package", type=Path, help="Gallery installer or installed executable")
+    parser.add_argument("--installed", action="store_true", help="Verify the installed Linux binary on X11")
+    parser.add_argument("--evidence-dir", type=Path, help="Retain the report, actions and QML screenshot")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="fluentqt-package-smoke-") as temporary:
         work = Path(temporary)
         dest = work / "package"
         dest.mkdir()
-        with extracted_package(args.package.resolve(), dest) as package_root:
-            verify(package_root, work)
+        output = args.evidence_dir.resolve() if args.evidence_dir else work
+        output.mkdir(exist_ok=True, parents=True)
+        if args.installed:
+            verify(args.package.resolve(), output, x11=True, snapshot=bool(args.evidence_dir))
+        else:
+            with extracted_package(args.package.resolve(), dest) as package_root:
+                verify(packaged_executable(package_root), output, snapshot=bool(args.evidence_dir))
 
 
 if __name__ == "__main__":

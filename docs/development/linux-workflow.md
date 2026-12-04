@@ -329,6 +329,25 @@ The standard release matrix publishes an Ubuntu 22.04 x64 Qt 5 Gallery DEB plus
 Ubuntu 22.04 x64 and ARM64 Qt 6 Gallery DEBs through `vcpkg-linux-deb` and
 `vcpkg-linux-arm64-deb`. See [Packaging Workflow](packaging-workflow.md).
 
+### Arch Linux Gallery
+
+Open **Actions → Arch Linux Gallery → Run workflow** to test a branch on
+x86_64. Pull requests that change the Arch recipe or its verification also run
+the workflow. The build job packages the selected commit with Arch's system
+Qt 6. A second job starts from the official Arch base image and installs the
+package with `pacman -U`, including its declared runtime dependencies.
+
+Download **arch-gallery-x86_64** for the prebuilt Gallery package. On an
+up-to-date Arch system, install the downloaded file with
+`sudo pacman -U ./fluent-qt-gallery-<version>-1-x86_64.pkg.tar.zst`.
+Open **Fluent-Qt Gallery** from the desktop menu or run `fluent_qt_gallery`.
+
+**arch-gallery-evidence** contains the package install log, system package
+versions, Gallery home and QmlView screenshots, and the QML lifecycle report.
+The visual check uses X11 with Xvfb and software rendering. Native Wayland
+interaction and GPU performance require a desktop session. The workflow
+produces CI artifacts for testing. AUR submission is a separate publication step.
+
 <!-- docs-nav:bottom:start -->
 ---
 [← High-DPI Workflow](high-dpi-workflow.md) · [Contents](../SUMMARY.md) · [Development index](README.md) · [WebAssembly Workflow →](webassembly-workflow.md)
