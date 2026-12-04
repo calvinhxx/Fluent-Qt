@@ -78,7 +78,7 @@ jobs:
           package_matrix="$(
             jq -c \
               --arg package_set "$PACKAGE_SET" \
-              '{include: [.scenarios[] | select(.[$package_set] == true)]}' \
+              '{include: [.scenarios[] | select(.[$package_set] == true and .platform != "linux")]}' \
               .github/package-matrix.json
           )"
           echo "package_matrix=$package_matrix" >> "$GITHUB_OUTPUT"
@@ -127,11 +127,6 @@ jobs:
         shell: pwsh
         run: choco install nsis -y --no-progress
 
-      - name: Install Linux build and packaging dependencies
-        if: ${{ matrix.platform == 'linux' }}
-        shell: bash
-        run: bash .github/scripts/install-linux-dependencies.sh "${{ matrix.qt_source }}" qml
-
       - name: Install host Qt ${{ matrix.qt_version }}
         if: ${{ matrix.windows_arm64_cross == true }}
         uses: jurplel/install-qt-action@48d3ad6db93f3627c8ee7a0454bc6f3744f7e730 # v4.3.1
@@ -164,15 +159,8 @@ jobs:
           "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" >> $env:GITHUB_ENV
 
       - name: Configure
-        if: ${{ matrix.windows_arm64_cross != true && matrix.platform != 'linux' }}
+        if: ${{ matrix.windows_arm64_cross != true }}
         run: cmake --preset ${{ matrix.preset }}
-
-      - name: Configure Linux package
-        if: ${{ matrix.platform == 'linux' }}
-        shell: bash
-        run: |
-          cmake --preset "${{ matrix.preset }}" \
-            -DCMAKE_DISABLE_FIND_PACKAGE_${{ matrix.disable_qt }}=TRUE
 
       - name: Configure Windows ARM64 cross-build
         if: ${{ matrix.windows_arm64_cross == true }}
@@ -181,11 +169,6 @@ jobs:
           $qtRoot = $env:QT_ROOT_DIR -replace '\\', '/'
           $qtHost = $env:QT_HOST_PATH -replace '\\', '/'
           cmake --preset ${{ matrix.preset }} -D "CMAKE_PREFIX_PATH=$qtRoot" -D "QT_HOST_PATH=$qtHost" -DFLUENT_QT_REQUIRE_INTERFACE_ZOOM=ON
-
-      - name: Validate generated Linux desktop entry
-        if: ${{ runner.os == 'Linux' }}
-        shell: bash
-        run: desktop-file-validate build/${{ matrix.preset }}/app/*.desktop
 
       - name: Build
         shell: pwsh
@@ -276,38 +259,6 @@ jobs:
 
           exit $exitCode
 
-      - name: Verify Linux package metadata
-        if: ${{ runner.os == 'Linux' }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          packages=(build/${{ matrix.preset }}/*.deb)
-          if (( ${#packages[@]} != 1 )); then
-            echo "::error::Expected exactly one DEB package, found ${#packages[@]}."
-            exit 1
-          fi
-
-          dpkg-deb --field "${packages[0]}" Architecture Depends Recommends
-          depends="$(dpkg-deb --field "${packages[0]}" Depends)"
-          expected="${{ matrix.linux_qt_dependency }}"
-          if [[ -n "$expected" && "$depends" != *"$expected"* ]]; then
-            echo "::error::The DEB package does not depend on $expected."
-            exit 1
-          fi
-
-          if [[ "${{ matrix.qt_source }}" == "apt5" ]]; then
-            required_imports=(qml-module-qtquick2)
-          else
-            required_imports=(qml6-module-qtquick qml6-module-qtqml qml6-module-qtqml-models qml6-module-qtqml-workerscript)
-          fi
-          for module in "${required_imports[@]}"; do
-            if ! grep -Eq "(^|, )${module}( |,|$)" <<< "$depends"; then
-              echo "::error::DEB is missing the QML import dependency $module."
-              exit 1
-            fi
-          done
-
       - name: Collect package artifact
         shell: pwsh
         run: |
@@ -320,7 +271,7 @@ jobs:
 
           $packages = @(
             Get-ChildItem -LiteralPath $source -File |
-              Where-Object { $_.Extension -in @(".dmg", ".exe", ".deb") }
+              Where-Object { $_.Extension -in @(".dmg", ".exe") }
           )
           if ($packages.Count -ne 1) {
             throw "Expected exactly one release package in $source, found $($packages.Count)."
@@ -386,6 +337,20 @@ jobs:
             ${{ runner.temp }}/fq-win-arm64/_CPack_Packages/**/*.log
             build/${{ matrix.preset }}/vcpkg_installed/vcpkg/issue_body.md
 
+  linux_debs:
+    needs: plan
+    if: ${{ inputs.package_set == 'standard' }}
+    uses: ./.github/workflows/linux-debs.yml
+    with:
+      source_commit: ${{ inputs.source_commit }}
+
+  arch:
+    needs: plan
+    if: ${{ inputs.package_set == 'standard' }}
+    uses: ./.github/workflows/arch-gallery.yml
+    with:
+      source_commit: ${{ inputs.source_commit }}
+
   windows_arm64_install:
     name: Install and launch Windows ARM64 candidate
     needs: [plan, package]
@@ -433,8 +398,12 @@ jobs:
 
   assemble:
     name: Assemble immutable desktop candidate
-    needs: [plan, package, windows_arm64_install]
-    if: ${{ always() && needs.plan.result == 'success' && needs.package.result == 'success' && (needs.windows_arm64_install.result == 'success' || (needs.plan.outputs.windows_arm64 == 'false' && needs.windows_arm64_install.result == 'skipped')) }}
+    needs: [plan, package, windows_arm64_install, linux_debs, arch]
+    if: >-
+      ${{ always() && needs.plan.result == 'success' && needs.package.result == 'success' &&
+          (needs.windows_arm64_install.result == 'success' || (needs.plan.outputs.windows_arm64 == 'false' && needs.windows_arm64_install.result == 'skipped')) &&
+          ((inputs.package_set == 'standard' && needs.linux_debs.result == 'success' && needs.arch.result == 'success') ||
+           (inputs.package_set == 'smoke' && needs.linux_debs.result == 'skipped' && needs.arch.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -449,6 +418,14 @@ jobs:
           pattern: fluentqt-desktop-package-*
           merge-multiple: false
           path: ${{ runner.temp }}/fluentqt-desktop-release-input
+
+      - name: Download the verified Arch SDK and Gallery
+        if: ${{ inputs.package_set == 'standard' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: arch-*-x86_64
+          merge-multiple: true
+          path: ${{ runner.temp }}/fluentqt-desktop-release-input/fluentqt-desktop-package-arch-x64
 
       - name: Assemble and verify desktop candidate
         shell: bash

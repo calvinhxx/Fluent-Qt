@@ -1,0 +1,113 @@
+name: Linux DEB packages
+
+on:
+  workflow_call:
+    inputs:
+      source_commit:
+        description: Exact candidate commit to build and verify.
+        type: string
+        required: true
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/linux-debs.yml'
+      - '.github/workflows/desktop-release-candidate.yml'
+      - '.github/package-matrix.json'
+      - '.github/scripts/*linux-deb*'
+      - '.github/scripts/test-installed-debs.sh'
+      - '.github/scripts/install-linux-dependencies.sh'
+      - '.github/scripts/verify-linux-gallery.sh'
+      - '.github/scripts/verify-packaged-gallery.py'
+      - '.github/integration/**'
+      - 'CMakeLists.txt'
+      - 'app/CMakeLists.txt'
+      - 'uilib/CMakeLists.txt'
+      - 'cmake/FluentQTPackaging.cmake'
+      - 'cmake/FluentQtInstallHeaders.cmake'
+      - 'cmake/FluentQtConfig.cmake.in'
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.source_commit || github.sha }}
+          persist-credentials: false
+      - id: plan
+        run: |
+          python3 .github/scripts/validate-package-matrix.py
+          matrix=$(jq -c '{include: ([.scenarios[] | select(.platform == "linux" and .standard)] + .additional_debs)}' .github/package-matrix.json)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  packages:
+    name: Build and install ${{ matrix.id }}
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 95
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      IMAGE: ${{ matrix.image }}
+      QT_SOURCE: ${{ matrix.qt_source }}
+      SUFFIX: ${{ matrix.asset_suffix }}
+      LEGACY_SHA256: ${{ matrix.legacy_sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.source_commit || github.sha }}
+          persist-credentials: false
+      - name: Build distribution packages
+        env:
+          SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          mkdir -p "$RUNNER_TEMP"/{debs,legacy,evidence}
+          docker pull "$IMAGE"
+          docker run --rm -e DEBIAN_FRONTEND=noninteractive -w /src \
+            -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/debs:/out" \
+            "$IMAGE" bash .github/scripts/build-linux-debs.sh "$QT_SOURCE" "$SUFFIX"
+      - name: Fetch the matching published 1.13.0 Gallery
+        if: ${{ matrix.legacy_sha256 != '' }}
+        run: |
+          arch=$(uname -m)
+          if [[ $arch == aarch64 ]]; then arch=arm64; fi
+          filename="Fluent-Qt-Gallery-1.13.0-Linux-${arch}${SUFFIX:+-$SUFFIX}.deb"
+          cd "$RUNNER_TEMP/legacy"
+          curl -fLsS --retry 3 -O "https://github.com/calvinhxx/Fluent-Qt/releases/download/v1.13.0/$filename"
+          echo "$LEGACY_SHA256  $filename" | sha256sum --check -
+      - name: Verify each install path in a fresh container
+        shell: bash
+        run: |
+          set -euo pipefail
+          modes=(sdk gallery)
+          if [[ -n $LEGACY_SHA256 ]]; then modes+=(upgrade); fi
+          for mode in "${modes[@]}"; do
+            docker run --rm -e DEBIAN_FRONTEND=noninteractive -w /src \
+              -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/debs:/packages:ro" \
+              -v "$RUNNER_TEMP/legacy:/legacy:ro" -v "$RUNNER_TEMP/evidence:/evidence" \
+              "$IMAGE" bash .github/scripts/test-installed-debs.sh "$mode" |& tee "$RUNNER_TEMP/evidence/$mode.log"
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fluentqt-desktop-package-${{ matrix.id }}
+          path: ${{ runner.temp }}/debs/*.deb
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+          overwrite: true
+      - name: Upload installation and GUI evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: diagnostics-linux-debs-${{ matrix.id }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true

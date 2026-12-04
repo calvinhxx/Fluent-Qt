@@ -1,12 +1,19 @@
 name: Arch Linux UILib and Gallery
 
 on:
+  workflow_call:
+    inputs:
+      source_commit:
+        description: Exact candidate commit to build and verify.
+        required: true
+        type: string
   workflow_dispatch:
   pull_request:
     paths:
       - 'packaging/arch/**'
       - '.github/workflows/arch-gallery.yml'
-      - '.github/scripts/verify-arch-gallery.sh'
+      - '.github/scripts/verify-linux-gallery.sh'
+      - '.github/workflows/desktop-release-candidate.yml'
       - '.github/scripts/verify-packaged-gallery.py'
       - '.github/integration/**'
       - 'CMakeLists.txt'
@@ -33,13 +40,16 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          ref: ${{ inputs.source_commit || github.sha }}
 
       - name: Build the Arch split packages from the tested commit
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: 3
+          SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
         run: |
           set -euo pipefail
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
           version=$(sed -nE 's/^project\(FluentQt VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CMakeLists.txt)
           test -n "$version"
           useradd --create-home builder
@@ -80,6 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          ref: ${{ inputs.source_commit || github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -122,6 +133,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          ref: ${{ inputs.source_commit || github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
@@ -159,7 +171,7 @@ jobs:
           useradd --create-home viewer
           chown viewer:viewer evidence
           runuser -u viewer -- xvfb-run -a -s '-screen 0 1440x1000x24' \
-              bash .github/scripts/verify-arch-gallery.sh "$GITHUB_WORKSPACE/evidence" 2>&1 | tee evidence/preview.log
+              bash .github/scripts/verify-linux-gallery.sh "$GITHUB_WORKSPACE/evidence" 2>&1 | tee evidence/preview.log
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ !cancelled() }}

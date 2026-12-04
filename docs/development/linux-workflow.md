@@ -17,12 +17,9 @@ on WSL paths, environment variables, or Windows-installed resources.
 - Runtime target: general glibc-based x64 and ARM64 desktop Linux with Qt's X11
   (`xcb`) or Wayland platform plugin and a standards-compliant window
   manager/compositor.
-- CI/reference distribution: Ubuntu 22.04 x64 and ARM64. Other distributions
-  are expected to build from source with equivalent Qt, compiler, OpenGL,
-  fontconfig, and XKB dependencies.
-- Binary package target: Debian/Ubuntu-compatible x64 and ARM64 systems through
-  per-architecture DEBs; other distributions use the CMake install/export
-  interface.
+- Source CI uses Ubuntu 22.04 x64 and ARM64. Binary release targets also
+  cover Ubuntu 26.04 LTS, Debian 13 and Arch Linux on x86_64. Each target uses
+  its distribution's Qt packages.
 - Qt 6 baseline: distro packages from Ubuntu 22.04, currently Qt 6.2.x, on x64
   and ARM64.
 - Qt 5 baseline: official Qt 5.15.2 `gcc_64` on x64. The ARM64 contract starts
@@ -325,9 +322,39 @@ validation runs in the scheduled/manual full matrix, which builds the curated
 tests, Gallery, and a DEB smoke package for both architectures, plus the Ubuntu
 22.04 x64 / official Qt 5.15.2 `gcc_64` compatibility lane.
 
-The standard release matrix publishes an Ubuntu 22.04 x64 Qt 5 Gallery DEB plus
-Ubuntu 22.04 x64 and ARM64 Qt 6 Gallery DEBs through `vcpkg-linux-deb` and
-`vcpkg-linux-arm64-deb`. See [Packaging Workflow](packaging-workflow.md).
+### Ubuntu and Debian UILib and Gallery
+
+The **Linux DEB packages** workflow builds and installs both packages inside
+the target distribution. Pick the pair that matches your system and architecture.
+
+| Distribution | Architecture and Qt | Release filename suffix |
+| --- | --- | --- |
+| Ubuntu 22.04 LTS | x86_64 Qt 6 or arm64 Qt 6 | `Linux-x86_64.deb` or `Linux-arm64.deb` |
+| Ubuntu 22.04 LTS | x86_64 Qt 5.15 | `Linux-x86_64-Qt5.15.deb` |
+| Ubuntu 26.04 LTS | x86_64 Qt 6 | `Linux-x86_64-Ubuntu26.04.deb` |
+| Debian 13 | x86_64 Qt 6 | `Linux-x86_64-Debian13.deb` |
+
+Download the files from the same standard [GitHub Release](https://github.com/calvinhxx/Fluent-Qt/releases)
+into an empty directory. The first release with split packages follows v1.13.0.
+For builds under review, download the matching `fluentqt-desktop-package-*`
+artifact from Actions and extract it first.
+
+```bash
+# Develop an application with the C++ SDK
+sudo apt install ./Fluent-Qt-UILib-*.deb
+
+# Run Gallery; give APT both local files so it can satisfy the exact dependency
+sudo apt install ./Fluent-Qt-UILib-*.deb ./Fluent-Qt-Gallery-*.deb
+fluent_qt_gallery
+```
+
+`fluent-qt-dev` supplies the headers, static libraries and CMake exports.
+Use `find_package(FluentQt CONFIG REQUIRED)` and link `FluentQt::FluentQt`.
+The SDK-only job builds and runs an external Widgets app. Another clean image
+installs Gallery by package name from a temporary APT repository and verifies
+the home screen, catalog and QML view under X11. On all three Ubuntu 22.04
+targets an upgrade test installs the published v1.13.0 Gallery first, then
+checks that the header changes ownership from Gallery to the SDK.
 
 ### Arch Linux UILib and Gallery
 
@@ -341,8 +368,8 @@ use **Actions → Arch Linux UILib and Gallery → Run workflow** to test a bran
 | `fluent-qt` | `arch-uilib-x86_64` | C++ SDK with public headers, static libraries and CMake targets. A Widgets application uses `find_package(FluentQt CONFIG REQUIRED)` and links `FluentQt::FluentQt`. |
 | `fluent-qt-gallery` | `arch-gallery-x86_64` | Desktop Gallery. It requires the exact matching UILib package version and Arch package release. |
 
-On an up-to-date Arch system, extract the desired Actions artifacts into an
-empty directory. Install just the SDK, or install both local files in one
+On an up-to-date Arch system, download the two matching files from the
+standard GitHub Release into an empty directory, or extract the Actions artifacts there. Install just the SDK, or install both local files in one
 transaction to use Gallery:
 
 ```bash
@@ -361,8 +388,9 @@ Gallery job creates a temporary file-based pacman repository from the two
 artifacts and requests only `fluent-qt-gallery`, so pacman must resolve the
 matching SDK. **arch-gallery-evidence** contains the installation log, system
 package versions, home and QmlView screenshots, and the QML lifecycle report.
-The desktop check uses X11 with Xvfb and software rendering. These workflows
-produce CI artifacts for testing. AUR submission is a separate publication step.
+The desktop check uses X11 with Xvfb and software rendering. The next standard release after v1.13.0 promotes these verified binaries and
+includes them in its public SHA256SUMS.txt. Installing by name with `pacman -S`
+requires a configured package repository.
 
 <!-- docs-nav:bottom:start -->
 ---

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -39,13 +40,12 @@ class DesktopReleaseCandidateTest(unittest.TestCase):
 
     def create_input(self, package_set):
         self.input_dir.mkdir(parents=True, exist_ok=True)
-        for scenario in ASSEMBLER.selected_scenarios(self.catalog, package_set):
-            artifact = self.input_dir / ASSEMBLER.expected_artifact_name(scenario)
+        layout = ASSEMBLER.expected_layout(self.catalog, package_set, self.version)
+        for scenario_id, filenames in layout.items():
+            artifact = self.input_dir / f"fluentqt-desktop-package-{scenario_id}"
             artifact.mkdir(parents=True)
-            package = artifact / ASSEMBLER.expected_package_filename(
-                scenario, self.version
-            )
-            package.write_bytes(f"package:{scenario['id']}".encode("utf-8"))
+            for name in filenames:
+                (artifact / name).write_bytes(f"package:{name}".encode())
 
     def assemble(self, package_set="standard"):
         return ASSEMBLER.assemble_candidate(
@@ -72,12 +72,15 @@ class DesktopReleaseCandidateTest(unittest.TestCase):
             ci_run_attempt=self.run_attempt,
         )
 
-    def test_standard_candidate_contains_nine_verified_packages(self):
+    def test_standard_candidate_includes_all_desktop_installers_and_linux_pairs(self):
         manifest = self.assemble()
 
-        self.assertEqual(len(manifest["packages"]), 9)
+        self.assertEqual(len(manifest["packages"]), 18)
         self.assertEqual(self.verify(), manifest)
-        self.assertEqual(len(list((self.output_dir / "dist").iterdir())), 9)
+        files = self.output_dir / "dist"
+        self.assertEqual(len(list(files.glob("*.pkg.tar.zst"))), 2)
+        self.assertEqual(len(list(files.glob("Fluent-Qt-UILib-*.deb"))), 5)
+        self.assertEqual(len(list(files.glob("Fluent-Qt-Gallery-*.deb"))), 5)
 
     def test_smoke_candidate_contains_two_packages(self):
         shutil.rmtree(self.input_dir)
@@ -111,6 +114,26 @@ class DesktopReleaseCandidateTest(unittest.TestCase):
         package.write_bytes(b"tampered")
 
         with self.assertRaisesRegex(ASSEMBLER.CandidateError, "mismatch"):
+            self.verify()
+
+    def test_missing_debian_sdk_is_rejected(self):
+        next(self.input_dir.glob("*debian13*/Fluent-Qt-UILib-*.deb")).unlink()
+        with self.assertRaisesRegex(ASSEMBLER.CandidateError, "must contain only"):
+            self.assemble()
+
+    def test_wrong_package_owner_is_rejected(self):
+        manifest = self.assemble()
+        next(record for record in manifest["packages"]
+             if record["filename"].endswith(".pkg.tar.zst"))["scenario_id"] = "debian13-x64"
+        (self.output_dir / "desktop-release-manifest.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(ASSEMBLER.CandidateError, "scenario mismatch"):
+            self.verify()
+
+    def test_arch_checksum_is_checked_even_when_size_matches(self):
+        self.assemble()
+        archive = next((self.output_dir / "dist").glob("*.pkg.tar.zst"))
+        archive.write_bytes(b"x" * archive.stat().st_size)
+        with self.assertRaisesRegex(ASSEMBLER.CandidateError, "checksum mismatch"):
             self.verify()
 
     def test_wrong_source_run_is_rejected(self):

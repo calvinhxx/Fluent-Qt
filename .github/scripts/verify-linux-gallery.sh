@@ -10,8 +10,10 @@ trap 'kill "$gallery_pid" 2>/dev/null || true' EXIT
 window=$(timeout 45 xdotool search --sync --onlyvisible --all --pid "$gallery_pid" --name '^Fluent-Qt Gallery$')
 # The splash uses the same top-level window as Home. Check the captured frame.
 deadline=$((SECONDS + 45))
+capture=(import)
+if command -v magick >/dev/null; then capture=(magick import); fi
 while true; do
-    magick import -window "$window" "$evidence/home.png"
+    "${capture[@]}" -window "$window" "$evidence/home.png"
     tesseract "$evidence/home.png" stdout -l eng --psm 11 > "$evidence/home.txt"
     if grep -Eiq 'Featured[[:space:]]+components' "$evidence/home.txt"; then
         break
@@ -23,5 +25,5 @@ while true; do
     sleep 1
 done
 
-python .github/scripts/verify-packaged-gallery.py /usr/bin/fluent_qt_gallery \
+python3 .github/scripts/verify-packaged-gallery.py /usr/bin/fluent_qt_gallery \
     --installed --evidence-dir "$evidence"
