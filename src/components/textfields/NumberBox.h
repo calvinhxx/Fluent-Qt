@@ -11,7 +11,7 @@ class QKeyEvent;
 class QMouseEvent;
 class QPaintEvent;
 class QPainter;
-class QResizeEvent;
+class QValidator;
 
 #include <memory>
 
@@ -66,8 +66,8 @@ class NumberBox : public LineEdit {
      */
     Q_PROPERTY(double largeChange READ largeChange WRITE setLargeChange NOTIFY largeChangeChanged)
     /**
-     * @brief Optional label text displayed above the numeric input row.
-     * zh_CN: 显示在数值输入行上方的可选标签文本。
+     * @brief Optional label above the numeric input row. It remains the fallback accessible name when height constraints hide it.
+     * zh_CN: 数值输入行上方的可选标签。高度不足时收起，仍用作无障碍名称的后备值。
      */
     Q_PROPERTY(QString header READ header WRITE setHeader NOTIFY headerChanged)
     /**
@@ -77,6 +77,11 @@ class NumberBox : public LineEdit {
      * zh_CN: 括号和幂运算的合计嵌套深度最多为 128 层。
      */
     Q_PROPERTY(bool acceptsExpression READ acceptsExpression WRITE setAcceptsExpression NOTIFY acceptsExpressionChanged)
+    /**
+     * @brief Restricts interactive text entry to numeric syntax (or arithmetic expression characters when acceptsExpression is enabled), unless a custom QValidator is installed.
+     * zh_CN: 在未安装自定义 QValidator 时，将交互输入限制为数值语法（启用 acceptsExpression 时放行算术表达式字符）。
+     */
+    Q_PROPERTY(bool numericInputOnly READ isNumericInputOnly WRITE setNumericInputOnly NOTIFY numericInputOnlyChanged)
     /**
      * @brief Placement of spin buttons. Split places minus and plus on opposite sides of the value.
      * zh_CN: 步进按钮布局。Split 将减号和加号放在数值两侧。
@@ -183,6 +188,12 @@ public:
     bool acceptsExpression() const { return m_acceptsExpression; }
     void setAcceptsExpression(bool accepts);
 
+    bool isNumericInputOnly() const { return m_numericInputOnly; }
+    void setNumericInputOnly(bool numericOnly);
+    /** @brief Sets a caller-owned validator. Passing nullptr restores numeric input filtering when enabled.
+     * zh_CN: 设置由调用方持有的校验器。传入 nullptr 时，若已启用数值输入过滤，将恢复内置校验。 */
+    void setValidator(const QValidator* validator);
+
     SpinButtonPlacementMode spinButtonPlacementMode() const { return m_spinButtonPlacementMode; }
     void setSpinButtonPlacementMode(SpinButtonPlacementMode mode);
 
@@ -244,6 +255,7 @@ signals:
     void largeChangeChanged(double change);
     void headerChanged();
     void acceptsExpressionChanged(bool accepts);
+    void numericInputOnlyChanged(bool numericOnly);
     void spinButtonPlacementModeChanged(SpinButtonPlacementMode mode);
     void spinButtonSizeChanged(const QSize& size);
     void inlineSpinButtonSizeChanged(const QSize& size);
@@ -269,7 +281,6 @@ protected:
     void trailingContentGeometryChanged() override;
     bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
-    void resizeEvent(QResizeEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void enterEvent(FluentEnterEvent* event) override;
@@ -288,13 +299,14 @@ private:
     QRect inputRect() const;
     int inputTop() const;
     int totalPreferredHeight() const;
+    QMargins effectiveContentMargins(const QRect& bounds) const override;
+    void syncAutoHeight();
 
     void initializeSpinnerButtons();
     void updateSpinButtonIcons();
     void updateChildGeometry();
     void updateSpinnerState();
     void updateTextMarginsForChrome();
-    void updateHeaderTextMargins();
     void setInvalidValueFromText();
     void stepBy(double delta);
     double normalizedStepStart() const;
@@ -328,6 +340,11 @@ private:
     double m_largeChange = 10.0;
     bool m_emptyAllowed = true;
     bool m_acceptsExpression = false;
+    bool m_numericInputOnly = false;
+    std::unique_ptr<QValidator> m_numericValidator;
+    QMetaObject::Connection m_validatorDestroyed;
+    int m_preferredHeight = 0;
+    QMargins m_spinAndScrubMargins;
     Qt::Alignment m_alignmentBeforeSplit = Qt::AlignLeading | Qt::AlignVCenter;
     SpinButtonPlacementMode m_spinButtonPlacementMode = SpinButtonPlacementMode::Hidden;
     int m_displayPrecision = -1;

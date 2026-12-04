@@ -66,6 +66,7 @@ from PySide6.QtGui import (
     QColor,
     QIcon,
     QImage,
+    QIntValidator,
     QKeySequence,
     QMouseEvent,
     QPalette,
@@ -522,6 +523,48 @@ class FluentQtBindingTest(unittest.TestCase):
         box.clear()
         box.commitInput()
         self.assertTrue(math.isnan(box.value()))
+
+    def test_number_box_compact_height_and_numeric_input_only(self):
+        box = fluentqt.NumberBox()
+        box.resize(220, 32)
+        box.setFixedHeight(26)
+        self.assertEqual(box.height(), 26)
+        box.show()
+        self.addCleanup(box.close)
+        QApplication.processEvents()
+        self.assertEqual(box.height(), 26)
+        box.setFixedHeight(24)
+        QApplication.processEvents()
+        self.assertEqual(box.height(), 24)
+
+        self.assertFalse(box.isNumericInputOnly())
+        changes = QSignalSpy(box.numericInputOnlyChanged)
+        box.setNumericInputOnly(True)
+        box.setNumericInputOnly(True)
+        self.assertEqual(changes.count(), 1)
+        self.assertTrue(box.isNumericInputOnly())
+
+        QApplication.setActiveWindow(box)
+        box.setFocus()
+        QApplication.processEvents()
+        QTest.keyClicks(box, "abc-12.5x")
+        self.assertEqual(box.text(), "-12.5")
+        QTest.keyClick(box, Qt.Key_Return)
+        self.assertEqual(box.value(), -12.5)
+
+        validator = QIntValidator(0, 100)
+        box.setValidator(validator)
+        self.assertIs(box.validator(), validator)
+        box.setValidator(None)
+        self.assertIsNotNone(box.validator())
+        box.clear()
+        box.insert("abc")
+        self.assertEqual(box.text(), "")
+        box.insert("1.5")
+        self.assertEqual(box.text(), "1.5")
+        box.setValidator(validator)
+        box.setNumericInputOnly(False)
+        self.assertIs(box.validator(), validator)
 
     def test_number_box_step_buttons_and_python_cursor_override(self):
         from PySide6.QtGui import QCursor

@@ -54,8 +54,8 @@ class LineEdit : public QLineEdit, public FluentElement, public QMLPlus {
         WRITE setClearButtonEnabled
         NOTIFY clearButtonEnabledChanged)
     /**
-     * @brief Size of the clear button, defaulting to 24 logical pixels.
-     * zh_CN: 清除按钮尺寸，默认为 24 个逻辑像素。
+     * @brief Requested clear button size in logical pixels (default 24). The button shrinks to fit the input row.
+     * zh_CN: 清除按钮的请求尺寸，默认为 24 个逻辑像素。输入行较矮时，按钮随之缩小。
      */
     Q_PROPERTY(int clearButtonSize READ clearButtonSize WRITE setClearButtonSize NOTIFY clearButtonSizeChanged)
     /**
@@ -204,7 +204,9 @@ private:
     void applyThemePalette();
     void updateClearButtonVisibility();
     void updateClearButtonGeometry();
-    QMargins chromeContentMargins() const;
+    int effectiveClearButtonSize() const;
+    virtual QMargins effectiveContentMargins(const QRect&) const { return m_contentMargins; }
+    QMargins chromeContentMargins(const QRect& bounds) const;
 
     QMargins m_contentMargins = QMargins(::Spacing::Padding::TextFieldHorizontal,
         ::Spacing::Padding::TextFieldVertical,

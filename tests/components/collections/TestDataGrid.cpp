@@ -2161,6 +2161,33 @@ TEST_F(DataGridTest, Contract_NumberEditorFocusOutAndUnchangedPrecision)
     EXPECT_DOUBLE_EQ(index.data(Qt::EditRole).toDouble(), 32.75);
 }
 
+TEST_F(DataGridTest, Contract_NumberEditorKeepsCellInsetsWhenColumnResizes)
+{
+    QStandardItemModel model(1, 1);
+    const auto index = model.index(0, 0);
+    model.setData(index, 42, Qt::EditRole);
+    DataGrid view;
+    view.setModel(&model);
+    showOffscreen(&view, QSize(360, 150));
+    view.setCurrentIndex(index);
+    view.edit(index);
+    processEvents();
+    auto* editor = view.findChild<fluent::textfields::NumberBox*>();
+    ASSERT_NE(editor, nullptr);
+    const auto margins = editor->contentMargins();
+    EXPECT_EQ(margins.left(), 8);
+    EXPECT_EQ(margins.top(), 0);
+    EXPECT_EQ(margins.bottom(), 0);
+    EXPECT_GT(margins.right(), margins.left());
+    const int width = editor->width();
+    QSignalSpy changed(editor, &fluent::textfields::LineEdit::contentMarginsChanged);
+    view.setColumnWidth(0, view.columnWidth(0) + 20);
+    processEvents();
+    EXPECT_GT(editor->width(), width);
+    EXPECT_EQ(editor->contentMargins(), margins);
+    EXPECT_EQ(changed.count(), 0);
+}
+
 TEST_F(DataGridTest, Contract_NumberEditorSuppressesOldTextAndSelectionFill)
 {
     QStandardItemModel model(20, 1);

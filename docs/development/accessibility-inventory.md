@@ -640,6 +640,9 @@ NumberBox exposes increase and decrease actions in each button layout. In
 Split mode the minus and plus buttons keep their accessible names when the
 layout direction changes. With empty values disabled, a blank edit can be
 typed and replaced; committing it restores the previous numeric value.
+If a fixed height leaves too little space for the header and an editable line,
+the value and its actions use the available row. The header still supplies the
+fallback accessible name. Growing the control restores the visible label.
 
 ## Component contracts
 
