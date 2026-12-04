@@ -170,6 +170,8 @@ The [RPM recipe](../../packaging/rpm/fluent-qt.spec.in) installs the same CMake
 `fluent-qt-gallery`. The package catalog selects each native image and RPM
 release. Qt private headers are build dependencies of Gallery. The base SDK
 consumer uses public Widgets development files. Both RPMs use system Qt.
+The SDK keeps the symbols required for static linking and omits compiler debug
+information from the installed archives.
 
 The [RPM workflow](../../.github/workflows/linux-rpms.yml) builds the selected
 Git commit and verifies the exact archives before uploading them. The standard
