@@ -5,7 +5,7 @@ qt_source=${1:?expected apt5 or apt6}
 suffix=${2:-}
 bash .github/scripts/install-linux-dependencies.sh "$qt_source" qml
 apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
-    cmake dpkg-dev libspdlog-dev ninja-build python3
+    cmake dpkg-dev file libspdlog-dev ninja-build python3
 qt_selection=()
 if [[ $qt_source == apt5 ]]; then qt_selection=(-DCMAKE_DISABLE_FIND_PACKAGE_Qt6=ON); fi
 cmake -S . -B /tmp/build -G Ninja "${qt_selection[@]}" \
