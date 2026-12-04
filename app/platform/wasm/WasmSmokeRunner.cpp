@@ -92,6 +92,7 @@
 #include "components/windowing/Window.h"
 #include "compatibility/FontCompat.h"
 #include "support/logging/Log.h"
+#include "view/pages/GalleryComponentPage.h"
 #include "view/pages/GalleryContentPage.h"
 #include "view/pages/SettingsPage.h"
 #include "view/shell/GallerySpatialController.h"
@@ -450,32 +451,31 @@ private:
                 *failure = reason;
             return false;
         };
-        GalleryContentPage* page = m_window ? m_window->currentContentPage() : nullptr;
+        auto* page = qobject_cast<GalleryComponentPage*>(m_window ? m_window->currentContentPage() : nullptr);
         if (!page)
             return reject(QStringLiteral("DataGrid Gallery page is unavailable"));
-
-        const auto grids = page->findChildren<fluent::collections::DataGrid*>();
-        if (grids.size() < 3)
-            return reject(QStringLiteral("DataGrid Gallery samples are incomplete"));
 
         fluent::collections::DataGrid* largeGrid = nullptr;
         fluent::collections::DataGrid* selectionGrid = nullptr;
         fluent::collections::DataGrid* editingGrid = nullptr;
-        for (auto* grid : grids) {
+        for (const auto* card : page->sampleCards()) {
+            auto* grid = qobject_cast<fluent::collections::DataGrid*>(card->previewWidget());
             if (!grid || !grid->model())
                 continue;
-            if (grid->model()->rowCount() >= 100000)
+            const QString id = card->sampleId();
+            if (id == QStringLiteral("data-grid-large-read-only") && grid->model()->rowCount() >= 100000)
                 largeGrid = grid;
-            if (grid->selectionMode() == fluent::collections::DataGrid::SelectionMode::Extended) {
+            else if (id == QStringLiteral("data-grid-column-selection")
+                && grid->selectionMode() == fluent::collections::DataGrid::SelectionMode::Extended)
                 selectionGrid = grid;
-            }
-            if (grid->editTriggers() != QAbstractItemView::NoEditTriggers)
+            else if (id == QStringLiteral("data-grid-edit-validation")
+                && grid->editTriggers() != QAbstractItemView::NoEditTriggers)
                 editingGrid = grid;
         }
         if (!largeGrid || !selectionGrid || !editingGrid)
             return reject(
                 QStringLiteral("DataGrid Gallery scenarios did not expose scale, selection, and editing views"));
-        for (const auto* grid : grids) {
+        for (const auto* grid : page->findChildren<fluent::collections::DataGrid*>()) {
             if (grid->isScrollChainingEnabled())
                 return reject(QStringLiteral("DataGrid Gallery samples must retain default wheel containment"));
         }

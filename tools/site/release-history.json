@@ -2,6 +2,91 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.13.1",
+      "status": "published",
+      "published_at": "2026-12-04T15:01:19Z",
+      "source_sha256": "7dbab63ab1a505289752a0e58dc71f43680ed45595990daabe3a4d9b0d88c4ea",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "Linux packages let you install the C++ SDK separately or together with Gallery on Ubuntu, Debian, Arch Linux, Fedora and openSUSE.",
+            "zh": "Ubuntu、Debian、Arch Linux、Fedora 和 openSUSE 均可单独安装 C++ SDK，也可同时安装 Gallery 和配套 SDK。"
+          },
+          "changes": [
+            {
+              "en": "`DateTimeRangePicker` selects whole calendar weeks and quarters. Weeks follow the configured first weekday.",
+              "zh": "`DateTimeRangePicker` 可选择完整的自然周或季度，周范围按设置的每周首日计算。"
+            },
+            {
+              "en": "`NumberBox` can filter interactive input with `setNumericInputOnly(true)`. A custom validator takes precedence.",
+              "zh": "`NumberBox` 可用 `setNumericInputOnly(true)` 过滤输入，设置了自定义校验器时优先使用该校验器。"
+            },
+            {
+              "en": "`LineEdit` and `NumberBox` use the editor's text margins and font. Clear and step buttons fit the input row.",
+              "zh": "`LineEdit` 和 `NumberBox` 会采用编辑器设置的文本边距和字体。清除按钮和步进按钮随输入行高度调整。"
+            },
+            {
+              "en": "On Windows, title-bar clicks reach the top edge of a maximized window. Edge resizing resumes when the window is restored.",
+              "zh": "Windows 窗口最大化后，点击顶部边缘可操作标题栏。还原窗口后可继续拖动边缘调整大小。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "date-time-range-picker",
+            "number-box",
+            "line-edit",
+            "window"
+          ],
+          "headers": []
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "The C++ and PySide6 galleries demonstrate reporting periods, order totals that update as you edit, and a cabinet door with a movable hinge.",
+            "zh": "C++ 和 PySide6 Gallery 新增报表周期筛选、订单金额联动计算和机柜门转轴切换示例。"
+          },
+          "changes": [],
+          "migrations": [
+            {
+              "id": "split-ubuntu-gallery-debs",
+              "title": {
+                "en": "Installing the split Ubuntu Gallery packages",
+                "zh": "安装拆分后的 Ubuntu Gallery 软件包"
+              },
+              "impact": {
+                "en": "The Ubuntu Gallery DEB previously included the C++ headers and libraries. These files now belong to `fluent-qt-dev`.",
+                "zh": "旧版 Ubuntu Gallery 的 DEB 内含 C++ 头文件和库，现在由 `fluent-qt-dev` 提供。"
+              },
+              "action": {
+                "en": "Download the UILib and Gallery DEBs for the same architecture and Qt version. Pass both files to APT in one installation command.",
+                "zh": "下载架构和 Qt 版本匹配的 UILib、Gallery 两个 DEB 文件，在同一条 APT 安装命令中传入这两个文件。"
+              },
+              "before": "sudo apt install ./Fluent-Qt-Gallery-*.deb",
+              "after": "sudo apt install ./Fluent-Qt-UILib-*.deb ./Fluent-Qt-Gallery-*.deb"
+            }
+          ],
+          "related": [
+            "date-time-range-picker",
+            "data-grid",
+            "spatial-view"
+          ],
+          "headers": []
+        },
+        {
+          "scope": "project",
+          "summary": {
+            "en": "In Page Studio's 3D view, isolate a container to inspect its children. Press Esc to restore the previous selection and camera position.",
+            "zh": "在 Page Studio 的 3D 视图中，可选择「只看此容器」查看子控件。按 Esc 即可恢复之前的选择和视角。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.13.0",
       "status": "published",
       "published_at": "2026-12-01T15:00:40Z",
@@ -1753,7 +1838,7 @@
     }
   ],
   "unreleased": {
-    "after": "1.13.0",
+    "after": "1.13.1",
     "groups": []
   }
 }
