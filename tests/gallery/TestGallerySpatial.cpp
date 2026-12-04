@@ -6812,3 +6812,108 @@ TEST_F(GallerySpatialTest, SpatialAnnotationsHotspotsUpdateCalloutAndSurviveFall
     EXPECT_TRUE(title->text().contains(QStringLiteral("I/O")));
     EXPECT_EQ(pinIo->fluentStyle(), basicinput::Button::Accent);
 }
+
+TEST_F(GallerySpatialTest, SpatialItemPivotDoorKeepsCornersFixedAcrossHingeSwitch)
+{
+    const auto samples = gallerySamplesForRoute(QStringLiteral("spatial-item"));
+    const auto sample = std::find_if(samples.cbegin(), samples.cend(), [](const auto& value) {
+        return value.id == QStringLiteral("spatial-item-pivot-door");
+    });
+    ASSERT_NE(sample, samples.cend());
+    EXPECT_FALSE(sample->supplementary);
+
+    std::unique_ptr<QWidget> panel(sample->createPreview(nullptr));
+    panel->resize(720, 560);
+    panel->show();
+    QApplication::processEvents();
+
+    auto* view = panel->findChild<spatial::SpatialView*>(QStringLiteral("spatialPreviewView"));
+    auto* hingeLeft = panel->findChild<basicinput::Button*>(QStringLiteral("spatialHingeLeft"));
+    auto* hingeRight = panel->findChild<basicinput::Button*>(QStringLiteral("spatialHingeRight"));
+    auto* hingeTop = panel->findChild<basicinput::Button*>(QStringLiteral("spatialHingeTop"));
+    auto* hingeBottom = panel->findChild<basicinput::Button*>(QStringLiteral("spatialHingeBottom"));
+    auto* resetBtn = panel->findChild<basicinput::Button*>(QStringLiteral("spatialDoorReset"));
+    auto* yawSlider = panel->findChild<basicinput::Slider*>(QStringLiteral("spatialDoorYaw"));
+    auto* pitchSlider = panel->findChild<basicinput::Slider*>(QStringLiteral("spatialDoorPitch"));
+    auto* hingeBadge = panel->findChild<textfields::Label*>(QStringLiteral("spatialDoorHingeBadge"));
+    auto* readout = panel->findChild<textfields::Label*>(QStringLiteral("spatialPivotReadout"));
+    auto* yawText = panel->findChild<textfields::Label*>(QStringLiteral("spatialDoorYawLabel"));
+    auto* pitchText = panel->findChild<textfields::Label*>(QStringLiteral("spatialDoorPitchLabel"));
+    ASSERT_TRUE(
+        view && hingeLeft && hingeRight && hingeTop && resetBtn && yawSlider && pitchSlider && hingeBadge && readout);
+    ASSERT_EQ(view->itemCount(), 2);
+    ASSERT_TRUE(hingeBottom && yawText && pitchText);
+
+    view->setSpatialEnabled(true);
+    QApplication::processEvents();
+    ASSERT_TRUE(view->isSpatialEnabled());
+    auto* doorItem = view->items().last();
+    ASSERT_NE(doorItem, nullptr);
+    EXPECT_EQ(doorItem->pivot(), QPointF(0.0, 0.5));
+    EXPECT_EQ(yawSlider->value(), -32);
+    pitchSlider->setValue(24);
+    const QPolygonF openBefore = doorItem->projectedPolygon();
+    ASSERT_GE(openBefore.size(), 4);
+
+    hingeRight->click();
+    QApplication::processEvents();
+    EXPECT_EQ(doorItem->pivot(), QPointF(1.0, 0.5));
+    EXPECT_EQ(hingeBadge->text(), QStringLiteral("Right hinge"));
+    const QPolygonF openAfter = doorItem->projectedPolygon();
+    ASSERT_GE(openAfter.size(), 4);
+    for (int i = 0; i < 4; ++i)
+        EXPECT_LT(QLineF(openBefore.at(i), openAfter.at(i)).length(), 0.1);
+    EXPECT_TRUE(readout->text().contains(QStringLiteral("0.00 px")));
+
+    yawSlider->setValue(18);
+    QApplication::processEvents();
+    const QPolygonF rotatedRight = doorItem->projectedPolygon();
+    ASSERT_GE(rotatedRight.size(), 4);
+    // Right edge (indices 1 and 2) remains anchored on its hinge line while left edge swings.
+    EXPECT_LT(QLineF(openAfter.at(1), rotatedRight.at(1)).length(), 0.1);
+    EXPECT_LT(QLineF(openAfter.at(2), rotatedRight.at(2)).length(), 0.1);
+    EXPECT_GT(QLineF(openAfter.at(0), rotatedRight.at(0)).length(), 10.0);
+    EXPECT_GT(QLineF(openAfter.at(3), rotatedRight.at(3)).length(), 10.0);
+
+    resetBtn->click();
+    QApplication::processEvents();
+    EXPECT_EQ(yawSlider->value(), 0);
+    EXPECT_EQ(pitchSlider->value(), 0);
+    EXPECT_EQ(yawText->text(), QStringLiteral("Yaw (Y): 0 deg"));
+    EXPECT_EQ(pitchText->text(), QStringLiteral("Pitch (X): 0 deg"));
+    yawSlider->setValue(18);
+    hingeTop->click();
+    QApplication::processEvents();
+    const QPolygonF closedTop = doorItem->projectedPolygon();
+    ASSERT_GE(closedTop.size(), 4);
+    pitchSlider->setValue(24);
+    QApplication::processEvents();
+    const QPolygonF pitchedTop = doorItem->projectedPolygon();
+    ASSERT_GE(pitchedTop.size(), 4);
+    // Top edge (indices 0 and 1) stays pinned while bottom edge tilts.
+    EXPECT_LT(QLineF(closedTop.at(0), pitchedTop.at(0)).length(), 0.1);
+    EXPECT_LT(QLineF(closedTop.at(1), pitchedTop.at(1)).length(), 0.1);
+    EXPECT_GT(QLineF(closedTop.at(2), pitchedTop.at(2)).length(), 5.0);
+
+    hingeBottom->click();
+    const QPolygonF bottom = doorItem->projectedPolygon();
+    pitchSlider->setValue(-17);
+    for (int i : {2, 3})
+        EXPECT_LT(QLineF(bottom.at(i), doorItem->projectedPolygon().at(i)).length(), 0.1);
+    hingeLeft->click();
+    const QPolygonF left = doorItem->projectedPolygon();
+    yawSlider->setValue(-26);
+    for (int i : {0, 3})
+        EXPECT_LT(QLineF(left.at(i), doorItem->projectedPolygon().at(i)).length(), 0.1);
+    pitchSlider->setValue(12);
+    yawSlider->setValue(18);
+    pitchSlider->setValue(-17);
+    for (int i = 0; i < 4; ++i)
+        EXPECT_LT(QLineF(left.at(i), doorItem->projectedPolygon().at(i)).length(), 0.1);
+
+    view->setSpatialEnabled(false);
+    QApplication::processEvents();
+    hingeLeft->click();
+    QApplication::processEvents();
+    EXPECT_EQ(hingeBadge->text(), QStringLiteral("Left hinge"));
+}

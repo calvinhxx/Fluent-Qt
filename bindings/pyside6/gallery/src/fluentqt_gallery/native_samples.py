@@ -2226,6 +2226,18 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
             imports=imports,
         )
 
+    if key == ("date-time-range-picker", "date-time-range-reporting-periods"):
+        return focused(
+            """
+            picker = fluentqt.DateTimeRangePicker()
+            picker.setTimeEnabled(False)
+            picker.setLocale(QLocale("de_DE"))
+            picker.setCalendarWeek(QDate(2025, 1, 1))
+            # For a quarterly report, select the year and quarter.
+            picker.setCalendarQuarter(2025, 2)
+            """,
+            imports="from PySide6.QtCore import QDate, QLocale",
+        )
     if key == ("field", "field-connection-form"):
         return focused(
             """

@@ -383,8 +383,8 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
         raise RuntimeError("Entering 3D in Play mode unexpectedly switched back to Edit mode")
     if page.locator("#layer3d-stage").is_visible():
         raise RuntimeError("Expected exploded #layer3d-stage hidden in Play + 3D mode")
-    if page.locator("#layer3d-depth-field").is_visible() or page.locator("#btn-layer3d-focus").is_visible():
-        raise RuntimeError("Expected Edit-only depth/focus controls hidden in Play + 3D mode")
+    if page.locator("#layer3d-depth-field").is_visible() or page.locator("#btn-layer3d-focus").is_visible() or page.locator("#btn-layer3d-isolate").is_visible():
+        raise RuntimeError("Expected Edit-only depth/focus/isolate controls hidden in Play + 3D mode")
     page.wait_for_function(
         "() => getComputedStyle(document.querySelector('#wasm-stage')).transform.startsWith('matrix3d(')",
         timeout=5000,
@@ -934,6 +934,59 @@ def verify_layer_snapshot_and_keyboard(page, base_url, output_dir):
     assert frame.evaluate("window.captureRequests") == 0
     page.locator("#mode-edit").click()
     front.wait_for()
+
+
+def verify_layer_isolation(page, base_url, wasm):
+    page.add_init_script("localStorage.setItem('fluent-qt-studio-intro-v1', 'seen')")
+    page.goto(base_url + "studio/?lang=en" + ("" if wasm else "&renderer=schematic"))
+    page.locator("#btn-templates").click()
+    page.locator('#templates-grid [data-template-id="serial-console"]').click()
+    if wasm:
+        wait_wasm_settled(page)
+    page.locator("#tab-layers").click()
+    page.locator("#btn-layer-3d").click()
+    stage = page.locator("#layer3d-stage")
+    stage.wait_for()
+    if wasm:
+        page.locator('#layer3d-stage[data-has-snapshot="1"]').wait_for()
+    scene = page.locator(".layer3d-scene")
+    isolate = page.locator("#btn-layer3d-isolate")
+    local = page.locator("#layer3d-stage.is-local-view")
+
+    def select(node):
+        page.locator(f'#outline-tree [data-node-id="{node}"] .tree-type').click()
+
+    select("sc_main")
+    page.locator("#btn-layer3d-focus").click()
+    lit = page.locator(".layer3d-card:not(.is-dimmed)").evaluate_all("cards => cards.map(c => c.dataset.layerNodeId)")
+    assert set(lit) == {"root", "sc_main"}, lit
+    page.locator("#btn-layer3d-focus").click()
+    stage.dispatch_event("wheel", {"deltaY": -6000})
+    full_transform = scene.evaluate("e => e.style.transform")
+    assert full_transform.startswith("scale(1.8)"), full_transform
+    select("sc_wave")
+    isolate.click()
+    local.wait_for()
+    assert isolate.get_attribute("aria-pressed") == "true"
+    assert not page.locator('.layer3d-card[data-layer-node-id="root"]').count()
+    stage.dispatch_event("wheel", {"deltaY": -6000})
+    assert scene.evaluate("e => e.style.transform").startswith("scale(2.4)")
+    select("root")
+    isolate.click()
+    local.wait_for(state="detached")
+    assert page.locator("#selected-id-pill").inner_text() == "#sc_wave"
+    assert scene.evaluate("e => e.style.transform") == full_transform
+    page.keyboard.press("/")
+    local.wait_for()
+    page.keyboard.press("Escape")
+    local.wait_for(state="detached")
+    assert stage.is_visible()
+    isolate.click()
+    local.wait_for()
+    page.locator("#mode-play").click()
+    assert isolate.is_hidden()
+    page.keyboard.press("Escape")
+    assert page.locator("#btn-layer-3d").get_attribute("aria-pressed") == "false"
 
 
 def verify_cancelled_marquee(browser, base_url):
@@ -1641,6 +1694,7 @@ def main() -> int:
             verify_batch_checkbox_exports(page, url, args.output)
             verify_batch_numeric_editor(page, url)
 
+        verify_layer_isolation(page, url, args.wasm)
         browser.close()
 
     if errors:

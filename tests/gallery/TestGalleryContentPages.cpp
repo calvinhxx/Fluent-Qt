@@ -43,6 +43,7 @@
 #include <QSvgRenderer>
 #include <QScrollBar>
 #include <QSignalSpy>
+#include <QSortFilterProxyModel>
 #include <QSet>
 #include <QSizePolicy>
 #include <QStringList>
@@ -457,22 +458,60 @@ TEST_F(GalleryContentPagesTest, Contract_CaretCompletionPreservesFocusInsertionU
 TEST_F(GalleryContentPagesTest, DateTimeRangeSamplesUseNativeNullableValues)
 {
     const auto samples = fluent::gallery::gallerySamplesForRoute(QStringLiteral("date-time-range-picker"));
-    ASSERT_EQ(samples.size(), 3);
+    ASSERT_EQ(samples.size(), 4);
     QWidget host;
     for (const auto& sample : samples) {
         SCOPED_TRACE(sample.id.toStdString());
-        auto* picker = qobject_cast<fluent::date_time::DateTimeRangePicker*>(sample.createPreview(&host));
+        QWidget* preview = sample.createPreview(&host);
+        auto* picker = sample.id == QStringLiteral("date-time-range-reporting-periods")
+            ? preview->findChild<fluent::date_time::DateTimeRangePicker*>(QStringLiteral("reportRangePicker"))
+            : qobject_cast<fluent::date_time::DateTimeRangePicker*>(preview);
         ASSERT_NE(picker, nullptr);
         EXPECT_TRUE(picker->isRangeValid());
         EXPECT_TRUE(picker->startDateTime().isValid());
-        EXPECT_EQ(picker->startDateTime().date(), QDate(2025, 10, 1));
         if (sample.id == QStringLiteral("date-time-range-dates")) {
+            EXPECT_EQ(picker->startDateTime().date(), QDate(2025, 10, 1));
             EXPECT_FALSE(picker->isTimeEnabled());
             EXPECT_EQ(picker->endDateTime().date(), QDate(2025, 11, 1));
         } else if (sample.id == QStringLiteral("date-time-range-time")) {
+            EXPECT_EQ(picker->startDateTime().date(), QDate(2025, 10, 1));
             EXPECT_EQ(picker->startDateTime().time(), QTime(10, 10));
             EXPECT_EQ(picker->endDateTime().time(), QTime(15, 10));
+        } else if (sample.id == QStringLiteral("date-time-range-reporting-periods")) {
+            EXPECT_FALSE(picker->isTimeEnabled());
+            EXPECT_EQ(picker->startDateTime().date(), QDate(2025, 10, 13));
+            EXPECT_EQ(picker->endDateTime().date(), QDate(2025, 10, 19));
+            auto* localeBox = preview->findChild<fluent::basicinput::ComboBox*>(QStringLiteral("reportWeekLocale"));
+            auto* refBox = preview->findChild<fluent::basicinput::ComboBox*>(QStringLiteral("reportReferenceDate"));
+            auto* q2 = preview->findChild<fluent::basicinput::Button*>(QStringLiteral("reportQuarter2"));
+            auto* summary = preview->findChild<fluent::textfields::Label*>(QStringLiteral("reportRangeSummary"));
+            ASSERT_TRUE(localeBox && refBox && q2 && summary);
+            localeBox->setCurrentIndex(1);
+            EXPECT_EQ(picker->startDateTime().date(), QDate(2025, 10, 12));
+            EXPECT_EQ(picker->endDateTime().date(), QDate(2025, 10, 18));
+            localeBox->setCurrentIndex(0);
+            refBox->setCurrentIndex(1);
+            EXPECT_EQ(picker->startDateTime().date(), QDate(2024, 12, 30));
+            EXPECT_EQ(picker->endDateTime().date(), QDate(2025, 1, 5));
+            q2->click();
+            EXPECT_EQ(picker->startDateTime().date(), QDate(2025, 4, 1));
+            EXPECT_EQ(picker->endDateTime().date(), QDate(2025, 6, 30));
+            localeBox->setCurrentIndex(1);
+            EXPECT_EQ(summary->text(),
+                QStringLiteral("Range: 2025-04-01 to 2025-06-30 (91 days) · Week starts Sunday"));
+            const QDateTime day = picker->startDateTime();
+            picker->clearStart();
+            EXPECT_TRUE(summary->text().startsWith(QStringLiteral("Through 2025-06-30")));
+            picker->clear();
+            EXPECT_TRUE(summary->text().startsWith(QStringLiteral("Any date")));
+            picker->setStartDateTime(day);
+            EXPECT_TRUE(summary->text().startsWith(QStringLiteral("From 2025-04-01")));
+            picker->setEndDateTime(day);
+            EXPECT_TRUE(summary->text().contains(QStringLiteral("(1 day)")));
+            picker->setEndDateTime(day.addDays(-1));
+            EXPECT_TRUE(summary->text().startsWith(QStringLiteral("End precedes start")));
         } else {
+            EXPECT_EQ(picker->startDateTime().date(), QDate(2025, 10, 1));
             EXPECT_FALSE(picker->endDateTime().isValid());
         }
     }
@@ -597,7 +636,9 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
     for (const auto& sample : samples) {
         SCOPED_TRACE(sample.id.toStdString());
         std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
-        auto* grid = sample.id == QStringLiteral("data-grid-advanced-options")
+        auto* grid =
+            (sample.id == QStringLiteral("data-grid-advanced-options")
+                || sample.id == QStringLiteral("data-grid-order-totals"))
             ? preview->findChild<fluent::collections::DataGrid*>()
             : qobject_cast<fluent::collections::DataGrid*>(preview.get());
         ASSERT_NE(grid, nullptr);
@@ -639,6 +680,28 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
             EXPECT_FALSE(grid->alternatingRowColors());
             EXPECT_EQ(grid->editTriggers(), QAbstractItemView::NoEditTriggers);
             EXPECT_TRUE(grid->isShowingPlaceholder());
+        } else if (sample.id == QStringLiteral("data-grid-order-totals")) {
+            ASSERT_EQ(sample.sourceFiles.size(), 1);
+            EXPECT_EQ(sample.sourceFiles.first().name, QStringLiteral("DataGridOrderTotalsSample.h"));
+            EXPECT_EQ(sample.sourceFiles.first().code, sample.codeSnippet);
+            auto* summary = preview->findChild<fluent::textfields::Label*>(QStringLiteral("orderTotalsSummary"));
+            auto* pasteButton = preview->findChild<fluent::basicinput::Button*>(
+                QStringLiteral("orderPasteSampleButton"));
+            auto* resetButton = preview->findChild<fluent::basicinput::Button*>(QStringLiteral("orderResetButton"));
+            ASSERT_TRUE(summary && pasteButton && resetButton && grid->model());
+            EXPECT_TRUE(grid->isClipboardPasteEnabled());
+            EXPECT_EQ(grid->model()->index(0, 3).data().toString(), QStringLiteral("$258.00"));
+            EXPECT_TRUE(summary->text().contains(QStringLiteral("$710.50")));
+            pasteButton->click();
+            EXPECT_TRUE(summary->text().contains(QStringLiteral("$1473.50")));
+            EXPECT_EQ(grid->model()->index(0, 3).data().toString(), QStringLiteral("$534.00"));
+            const int appended = grid->pasteText(QStringLiteral("HDMI Adapter\t25.00\t3\nUSB Cable\t10.00\t2"),
+                grid->model()->index(4, 0));
+            EXPECT_EQ(appended, 6);
+            EXPECT_EQ(grid->model()->rowCount(), 6);
+            resetButton->click();
+            EXPECT_EQ(grid->model()->rowCount(), 5);
+            EXPECT_TRUE(summary->text().contains(QStringLiteral("$710.50")));
         }
     }
     fluent::gallery::GallerySample toolbar;
@@ -647,6 +710,43 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
     std::unique_ptr<QWidget> workspace(toolbar.createPreview(nullptr));
     ASSERT_NE(workspace->findChild<fluent::layout::DataGridToolBar*>(), nullptr);
     ASSERT_NE(workspace->findChild<fluent::collections::DataGrid*>(), nullptr);
+}
+
+TEST_F(GalleryContentPagesTest, OrderTotalsRejectUnrepresentableEditsAndUpdateOncePerLine)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("data-grid"), QStringLiteral("data-grid-order-totals"), &sample));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* grid = preview->findChild<fluent::collections::DataGrid*>();
+    auto* summary = preview->findChild<fluent::textfields::Label*>(QStringLiteral("orderTotalsSummary"));
+    ASSERT_TRUE(grid && summary);
+    auto* proxy = qobject_cast<QSortFilterProxyModel*>(grid->model());
+    ASSERT_TRUE(proxy && proxy->sourceModel());
+    auto* model = proxy->sourceModel();
+    for (int row = 0; row < model->rowCount(); ++row)
+        ASSERT_TRUE(model->setData(model->index(row, 2), 0));
+    QSignalSpy changed(model, &QAbstractItemModel::dataChanged);
+    const auto price = model->index(0, 1);
+    const auto quantity = model->index(0, 2);
+    EXPECT_FALSE(model->setData(price, 0.004));
+    EXPECT_FALSE(model->setData(price, 1e308));
+    EXPECT_FALSE(model->setData(quantity, 1.5));
+    EXPECT_EQ(changed.count(), 0);
+    EXPECT_EQ(summary->text(), QStringLiteral("5 line items · Total: $0.00"));
+    ASSERT_TRUE(model->setData(price, 0.29));
+    ASSERT_EQ(grid->pasteText(QStringLiteral("3"), proxy->mapFromSource(quantity)), 1);
+    EXPECT_EQ(model->index(0, 3).data().toString(), QStringLiteral("$0.87"));
+    EXPECT_EQ(summary->text(), QStringLiteral("5 line items · Total: $0.87"));
+    EXPECT_EQ(changed.count(), 2);
+    ASSERT_TRUE(model->setData(model->index(1, 2), 1));
+    ASSERT_TRUE(model->setData(model->index(1, 1), 9e16));
+    ASSERT_TRUE(model->setData(model->index(2, 2), 1));
+    const QString before = summary->text();
+    changed.clear();
+    EXPECT_FALSE(model->setData(model->index(1, 2), 2));
+    EXPECT_FALSE(model->setData(model->index(2, 1), 5e15));
+    EXPECT_EQ(changed.count(), 0);
+    EXPECT_EQ(summary->text(), before);
 }
 
 TEST_F(GalleryContentPagesTest, RadioSelectionKeepsCenteredPreviewGeometryStable)

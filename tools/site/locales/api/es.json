@@ -1,4 +1,7 @@
 {
+"b09e0d20":"Preajustes integrados de rangos móviles y alineados al calendario.",
+"276552a7":"Selecciona la semana natural completa que contiene la fecha indicada según el primer día de la semana activo.",
+"7546d2d9":"Selecciona el trimestre natural completo (del 1 al 4) para el año indicado.",
 "a2f327c6":"Sustituye el color de fondo de las cabeceras. Si el color no es válido, se usa el color de la capa del tema.",
 "c719e008":"Define un fondo opaco para las cabeceras de filas, columnas y columnas fijadas. Se ignora el canal alfa.",
 "15203301":"Restablece el color de fondo de las cabeceras del tema.",
@@ -123,7 +126,6 @@
 "449ec092":"Branded es la revelación luminosa predeterminada; Simple conserva el anillo de carga centrado.",
 "042cf9c6":"Plantilla de elemento integrada usada cuando no se proporcionan elementos personalizados.",
 "e782d1ef":"Preajustes de partículas integrados.",
-"cff4df51":"Rangos de calendario móviles integrados que incluyen el día de referencia.",
 "bdbd4ee1":"Preajustes de densidad de botón para el relleno y la altura preferida.",
 "be6bc57b":"Botón dividido en un área de acción principal y un activador secundario de menú desplegable.",
 "36f12a1a":"Botón que emite señales de clic repetidas mientras se mantiene pulsado.",

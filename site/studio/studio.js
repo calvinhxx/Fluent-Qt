@@ -13,6 +13,7 @@ import {
   cloneDoc,
   checkboxState,
   collectSharedProperties,
+  computeLocalViewFraming,
   countNodes,
   createHistory,
   createNode,
@@ -26,6 +27,7 @@ import {
   generateDesignerUi,
   generatePython,
   insertNode,
+  isStudioContainerNode,
   mapInteractionEventToProps,
   moveNode,
   nodeDepth,
@@ -33,6 +35,7 @@ import {
   removeNode,
   resetNodeProps,
   resolveDropTarget,
+  resolveLocalViewContainerId,
   updateMultipleNodesProps,
   updateNodeProps,
 } from './studio-core.mjs';
@@ -54,6 +57,10 @@ const UI_STRINGS = {
     'layer3d.depth': '层间距',
     'layer3d.outlineOnly': '仅轮廓',
     'layer3d.focusChain': '仅突出选中链',
+    'layer3d.isolateContainer': '只看此容器',
+    'layer3d.localBadge': '只看 · {name}',
+    'layer3d.localHint': '仅显示此容器及其子控件 · 拖拽旋转 · 滚轮缩放 · 按 Esc 恢复原视角与选择',
+    'layer3d.isolateDisabledHint': '请先选中一个容器或其内部控件',
     'layer3d.reset': '重置视角',
     'layer3d.close': '退出 3D',
     'layer3d.hint': '拖拽旋转视角 · 滚轮缩放 · 点击选中层',
@@ -244,6 +251,10 @@ const UI_STRINGS = {
     'layer3d.depth': 'Depth',
     'layer3d.outlineOnly': 'Outline only',
     'layer3d.focusChain': 'Focus chain',
+    'layer3d.isolateContainer': 'Isolate container',
+    'layer3d.localBadge': 'Local · {name}',
+    'layer3d.localHint': 'Showing only this container & children · Drag to orbit · Scroll to zoom · Esc to restore',
+    'layer3d.isolateDisabledHint': 'Select a container or a control inside one',
     'layer3d.reset': 'Reset View',
     'layer3d.close': 'Exit 3D',
     'layer3d.hint': 'Drag to orbit · Scroll to zoom · Click layer to select',
@@ -428,6 +439,7 @@ const els = {
   layer3dDepthField: qs('#layer3d-depth-field'),
   layer3dDepth: qs('#layer3d-depth'),
   btnLayer3dFocus: qs('#btn-layer3d-focus'),
+  btnLayer3dIsolate: qs('#btn-layer3d-isolate'),
   btnLayer3dReset: qs('#btn-layer3d-reset'),
   btnLayer3dClose: qs('#btn-layer3d-close'),
   layer3dStage: qs('#layer3d-stage'),
@@ -590,6 +602,7 @@ const state = {
     rotateY: 26,
     zoom: 0.78,
     focusChain: false,
+    localView: null,
     snapshot: null,
     snapshotReqId: 0,
     snapshotTimerId: null,
@@ -1123,6 +1136,7 @@ function toggleNodeSelection(nodeId, userInitiated = true) {
 function setMode(nextMode) {
   if (state.introCardVisible) dismissIntroCard({ remember: true });
   flushLiveDraft({ syncWasm: true });
+  if (nextMode === 'play' && state.layer3d.localView) exitLayer3dLocalView();
   state.mode = nextMode === 'play' ? 'play' : 'edit';
   const isPlay = state.mode === 'play';
   els.modeEdit.classList.toggle('is-active', !isPlay);
@@ -6227,6 +6241,67 @@ function collectSelectedChainIds(root, selectedIds) {
   return chain;
 }
 
+function getLayer3dLocalNode(doc = currentDoc()) {
+  const nodeId = state.layer3d.localView?.nodeId;
+  return nodeId ? findNode(doc.root, nodeId) : null;
+}
+
+function exitLayer3dLocalView({ restoreSelection = true } = {}) {
+  const active = state.layer3d.localView;
+  if (!active) return false;
+  const saved = active.saved || {};
+  state.layer3d.localView = null;
+  if (typeof saved.rotateX === 'number') state.layer3d.rotateX = saved.rotateX;
+  if (typeof saved.rotateY === 'number') state.layer3d.rotateY = saved.rotateY;
+  if (typeof saved.zoom === 'number') state.layer3d.zoom = saved.zoom;
+  if (typeof saved.focusChain === 'boolean') state.layer3d.focusChain = saved.focusChain;
+  if (saved.depthSpacing !== undefined && els.layer3dDepth && els.layer3dStage) {
+    els.layer3dDepth.value = String(saved.depthSpacing);
+    if (String(saved.depthSpacing) === '26') {
+      els.layer3dStage.style.removeProperty('--layer3d-spacing');
+    } else {
+      els.layer3dStage.style.setProperty('--layer3d-spacing', `${saved.depthSpacing}px`);
+    }
+  }
+  if (restoreSelection && Array.isArray(saved.selectedIds) && saved.selectedIds.length) {
+    setSelection(saved.selectedIds, { userInitiated: true });
+  } else {
+    renderLayer3d();
+  }
+  return true;
+}
+
+function enterLayer3dLocalView(targetId = state.selectedId) {
+  if (!isLayer3dEditing()) return false;
+  const doc = currentDoc();
+  const containerId = resolveLocalViewContainerId(doc.root, targetId);
+  if (!containerId) return false;
+  if (state.layer3d.localView?.nodeId === containerId) {
+    return exitLayer3dLocalView({ restoreSelection: true });
+  }
+  const rects = state.layer3d.snapshot?.layout.nodes ?? getLayoutRects();
+  const containerRect = rects[containerId];
+  if (!containerRect || !containerRect.visible) return false;
+  const saved = state.layer3d.localView?.saved || {
+    rotateX: state.layer3d.rotateX,
+    rotateY: state.layer3d.rotateY,
+    zoom: state.layer3d.zoom,
+    focusChain: state.layer3d.focusChain,
+    selectedIds: [...state.selectedIds],
+    depthSpacing: els.layer3dDepth?.value || '26',
+  };
+  const shellW = Math.max(360, els.canvasShell?.clientWidth || 860);
+  const shellH = Math.max(320, els.canvasShell?.clientHeight || 540);
+  const framing = computeLocalViewFraming(containerRect, shellW, shellH);
+  state.layer3d.localView = { nodeId: containerId, saved };
+  state.layer3d.rotateX = -16;
+  state.layer3d.rotateY = 18;
+  state.layer3d.zoom = framing.zoom;
+  state.layer3d.focusChain = false;
+  renderLayer3d();
+  return true;
+}
+
 function applyLayer3dTransform() {
   const tf =
     `scale(${state.layer3d.zoom}) rotateX(${state.layer3d.rotateX}deg) rotateY(${state.layer3d.rotateY}deg)`;
@@ -6253,11 +6328,17 @@ function clearLayer3dOrbiting() {
 
 function syncLayer3dControlsUi() {
   const isPlay3d = Boolean(state.layer3d.active && state.mode === 'play');
+  const doc = currentDoc();
+  const localNode = !isPlay3d ? getLayer3dLocalNode(doc) : null;
   if (els.layer3dBadge) {
-    els.layer3dBadge.textContent = t(isPlay3d ? 'layer3d.playBadge' : 'toolbar.layer3d');
+    els.layer3dBadge.textContent = localNode
+      ? t('layer3d.localBadge').replace('{name}', nodeHumanLabel(localNode))
+      : t(isPlay3d ? 'layer3d.playBadge' : 'toolbar.layer3d');
   }
   if (els.layer3dHint) {
-    els.layer3dHint.textContent = t(isPlay3d ? 'layer3d.playHint' : 'layer3d.hint');
+    els.layer3dHint.textContent = t(
+      isPlay3d ? 'layer3d.playHint' : (localNode ? 'layer3d.localHint' : 'layer3d.hint'),
+    );
   }
   if (els.layer3dDepthField) els.layer3dDepthField.hidden = isPlay3d;
   if (els.btnLayer3dFocus) {
@@ -6265,6 +6346,19 @@ function syncLayer3dControlsUi() {
     const active = Boolean(state.layer3d.focusChain);
     els.btnLayer3dFocus.setAttribute('aria-pressed', String(active));
     els.btnLayer3dFocus.classList.toggle('is-active', active);
+  }
+  if (els.btnLayer3dIsolate) {
+    els.btnLayer3dIsolate.hidden = isPlay3d;
+    const localActive = Boolean(localNode);
+    const candidateId = localActive ? localNode.id : resolveLocalViewContainerId(doc.root, state.selectedId);
+    els.btnLayer3dIsolate.setAttribute('aria-pressed', String(localActive));
+    els.btnLayer3dIsolate.classList.toggle('is-active', localActive);
+    els.btnLayer3dIsolate.disabled = !localActive && !candidateId;
+    const isolateTip = localActive
+      ? t('layer3d.localHint')
+      : (candidateId ? t('layer3d.isolateContainer') : t('layer3d.isolateDisabledHint'));
+    els.btnLayer3dIsolate.title = isolateTip;
+    els.btnLayer3dIsolate.setAttribute('aria-label', isolateTip);
   }
 }
 
@@ -6278,21 +6372,32 @@ function collectLayerEntries(node, rects, depth = 0, out = []) {
 
 function renderLayer3d() {
   if (!els.layer3dStage) return;
-  syncLayer3dControlsUi();
   const isPlay3d = Boolean(state.layer3d.active && state.mode === 'play');
   els.canvasShell?.classList.toggle('is-play-3d', isPlay3d);
   if (!isLayer3dEditing()) {
+    syncLayer3dControlsUi();
+    els.layer3dStage.classList.remove('is-local-view');
     els.layer3dStage.hidden = true;
     els.layer3dStage.dataset.hasSnapshot = '0';
     if (els.layer3dStage.firstChild) els.layer3dStage.replaceChildren();
     applyLayer3dTransform();
     return;
   }
-  els.layer3dStage.hidden = false;
   const doc = currentDoc();
+  const localNode = getLayer3dLocalNode(doc);
   const snap = state.layer3d.snapshot;
   const rects = snap?.layout.nodes ?? getLayoutRects();
-  const entries = collectLayerEntries(doc.root, rects);
+  const localRect = localNode ? rects[localNode.id] : null;
+  if (state.layer3d.localView && !localRect?.visible) {
+    exitLayer3dLocalView({ restoreSelection: false });
+    return;
+  }
+  syncLayer3dControlsUi();
+  els.layer3dStage.hidden = false;
+  const activeLocal = Boolean(localNode);
+  els.layer3dStage.classList.toggle('is-local-view', activeLocal);
+  const scopeRoot = activeLocal ? localNode : doc.root;
+  const entries = collectLayerEntries(scopeRoot, rects);
   let scene = els.layer3dStage.firstElementChild;
   if (!scene) {
     scene = document.createElement('div');
@@ -6308,8 +6413,19 @@ function renderLayer3d() {
   };
   els.layer3dStage.dataset.hasSnapshot = snap ? '1' : '0';
 
-  const sceneW = Math.max(320, Math.round(snap ? Math.max(rootRect.w || 0, snap.width) : rootRect.w));
-  const sceneH = Math.max(240, Math.round(snap ? Math.max(rootRect.h || 0, snap.height) : rootRect.h));
+  let originX = 0;
+  let originY = 0;
+  let sceneW = Math.max(320, Math.round(snap ? Math.max(rootRect.w || 0, snap.width) : rootRect.w));
+  let sceneH = Math.max(240, Math.round(snap ? Math.max(rootRect.h || 0, snap.height) : rootRect.h));
+  if (activeLocal) {
+    const shellW = Math.max(360, els.canvasShell?.clientWidth || 860);
+    const shellH = Math.max(320, els.canvasShell?.clientHeight || 540);
+    const framing = computeLocalViewFraming(localRect, shellW, shellH);
+    originX = framing.originX;
+    originY = framing.originY;
+    sceneW = framing.sceneW;
+    sceneH = framing.sceneH;
+  }
   scene.style.width = `${sceneW}px`;
   scene.style.height = `${sceneH}px`;
   scene.style.flex = 'none';
@@ -6335,15 +6451,18 @@ function renderLayer3d() {
     cards.delete(node.id);
     if (card !== nextCard) scene.insertBefore(card, nextCard);
     nextCard = card.nextElementSibling;
-    const isRoot = depth === 0 || node.id === doc.root.id;
-    const isContainer = !isRoot && (Boolean(node.children?.length) || Boolean(STUDIO_CATALOG[node.type]?.container));
-    const isLeaf = !isRoot && !isContainer;
+    const isRoot = !activeLocal && (depth === 0 || node.id === doc.root.id);
+    const isLocalRoot = activeLocal && node.id === localNode.id;
+    const isBasePlane = isRoot || isLocalRoot;
+    const isContainer = !isBasePlane && isStudioContainerNode(node, STUDIO_CATALOG);
+    const isLeaf = !isBasePlane && !isContainer;
     const isSelected = state.selectedIds.includes(node.id);
-    const isDimmed = Boolean(focusIds && !isRoot && !focusIds.has(node.id));
-    const hasCardSnap = Boolean(snap && (isRoot || (isLeaf && rect.canCrop)));
+    const isDimmed = Boolean(focusIds && !isBasePlane && !focusIds.has(node.id));
+    const hasCardSnap = Boolean(snap && (isBasePlane || (isLeaf && rect.canCrop)));
 
     const classNames = ['layer3d-card'];
     if (isRoot) classNames.push('is-root');
+    else if (isLocalRoot) classNames.push('is-local-root');
     else if (isContainer) classNames.push('is-container');
     else classNames.push('is-leaf');
     if (isSelected) classNames.push('is-selected');
@@ -6352,17 +6471,19 @@ function renderLayer3d() {
     else if (snap && isLeaf) classNames.push('is-obscured');
     card.className = classNames.join(' ');
 
-    const left = Math.max(0, rect.x);
-    const top = Math.max(0, rect.y);
+    const absLeft = Math.max(0, rect.x);
+    const absTop = Math.max(0, rect.y);
+    const relLeft = activeLocal ? rect.x - originX : absLeft;
+    const relTop = activeLocal ? rect.y - originY : absTop;
     card.tabIndex = node.id === tabId ? 0 : -1;
     card.setAttribute('aria-pressed', String(isSelected));
     card.dataset.depth = String(depth);
-    card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
+    card.style.left = `${relLeft}px`;
+    card.style.top = `${relTop}px`;
     card.style.width = `${Math.max(24, rect.w)}px`;
     card.style.height = `${Math.max(20, rect.h)}px`;
     card.style.transform = `translateZ(calc(${depth} * var(--layer3d-spacing)))`;
-    card.style.backgroundPosition = `${isRoot ? '0 0, ' : ''}${-left}px ${-top}px`;
+    card.style.backgroundPosition = `${isBasePlane ? '0 0, ' : ''}${-absLeft}px ${-absTop}px`;
     const head = card.firstElementChild;
     const label = `${nodeHumanLabel(node)} #${node.id}`;
     head.firstElementChild.textContent = snap && isLeaf && !hasCardSnap ? `${label} · ${t('layer3d.outlineOnly')}` : label;
@@ -6378,6 +6499,14 @@ els.layer3dStage?.addEventListener('click', (event) => {
   const id = card.dataset.layerNodeId;
   if (event.shiftKey || event.metaKey || event.ctrlKey) toggleNodeSelection(id, true);
   else selectNode(id, true);
+});
+els.layer3dStage?.addEventListener('dblclick', (event) => {
+  const card = event.target.closest('.layer3d-card');
+  if (!card || !isLayer3dEditing()) return;
+  event.stopPropagation();
+  const id = card.dataset.layerNodeId;
+  if (!id || id === currentDoc().root.id) return;
+  enterLayer3dLocalView(id);
 });
 els.layer3dStage?.addEventListener('keydown', (event) => {
   const card = event.target.closest('.layer3d-card');
@@ -6404,6 +6533,7 @@ function toggleLayer3d(force) {
     if (state.mode === 'edit') requestWasmSnapshot();
   } else {
     state.layer3d.focusChain = false;
+    state.layer3d.localView = null;
     clearLayer3dOrbiting();
     resetLayer3dSnapshot();
   }
@@ -6422,15 +6552,29 @@ els.btnLayer3dFocus?.addEventListener('click', () => {
   state.layer3d.focusChain = !state.layer3d.focusChain;
   renderLayer3d();
 });
+function toggleLayer3dLocalView() {
+  if (state.layer3d.localView) exitLayer3dLocalView();
+  else enterLayer3dLocalView();
+}
+els.btnLayer3dIsolate?.addEventListener('click', toggleLayer3dLocalView);
 els.btnLayer3dReset?.addEventListener('click', () => {
   const doc = currentDoc();
-  const rects = getLayoutRects();
-  const rootRect = rects[doc.root.id] || { w: els.canvasShell?.clientWidth || 860, h: els.canvasShell?.clientHeight || 540 };
-  state.layer3d.rotateX = -24;
-  state.layer3d.rotateY = 26;
-  state.layer3d.zoom = computeLayer3dDefaultZoom(rootRect);
+  const rects = state.layer3d.snapshot?.layout.nodes ?? getLayoutRects();
+  const localNode = getLayer3dLocalNode(doc);
+  if (localNode && rects[localNode.id]?.visible) {
+    const shellW = Math.max(360, els.canvasShell?.clientWidth || 860);
+    const shellH = Math.max(320, els.canvasShell?.clientHeight || 540);
+    state.layer3d.rotateX = -16;
+    state.layer3d.rotateY = 18;
+    state.layer3d.zoom = computeLocalViewFraming(rects[localNode.id], shellW, shellH).zoom;
+  } else {
+    const rootRect = rects[doc.root.id] || { w: els.canvasShell?.clientWidth || 860, h: els.canvasShell?.clientHeight || 540 };
+    state.layer3d.rotateX = -24;
+    state.layer3d.rotateY = 26;
+    state.layer3d.zoom = computeLayer3dDefaultZoom(rootRect);
+    state.layer3d.focusChain = false;
+  }
   els.layer3dStage.style.removeProperty('--layer3d-spacing');
-  state.layer3d.focusChain = false;
   if (els.layer3dDepth) els.layer3dDepth.value = '26';
   renderLayer3d();
 });
@@ -6453,7 +6597,8 @@ els.layer3dStage?.addEventListener('pointerdown', (e) => {
 els.layer3dStage?.addEventListener('wheel', (e) => {
   if (!state.layer3d.active || state.mode !== 'edit') return;
   e.preventDefault();
-  const nextZoom = Math.max(0.45, Math.min(1.8, state.layer3d.zoom - e.deltaY * 0.0012));
+  const maxZoom = state.layer3d.localView ? 2.4 : 1.8;
+  const nextZoom = Math.max(0.45, Math.min(maxZoom, state.layer3d.zoom - e.deltaY * 0.0012));
   state.layer3d.zoom = Number(nextZoom.toFixed(2));
   applyLayer3dTransform();
 }, { passive: false });
@@ -6840,6 +6985,11 @@ document.addEventListener('keydown', (e) => {
     closeAiModal();
     return;
   }
+  if (e.key === 'Escape' && isLayer3dEditing() && state.layer3d.localView) {
+    e.preventDefault();
+    exitLayer3dLocalView({ restoreSelection: true });
+    return;
+  }
   if (e.key === 'Escape' && state.layer3d.active) {
     e.preventDefault();
     toggleLayer3d(false);
@@ -6863,6 +7013,12 @@ document.addEventListener('keydown', (e) => {
   const tag = e.target?.tagName;
   const isEditingField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
   const mod = e.metaKey || e.ctrlKey;
+
+  if (!isEditingField && !mod && e.key === '/' && isLayer3dEditing()) {
+    e.preventDefault();
+    toggleLayer3dLocalView();
+    return;
+  }
 
   if (mod && e.key.toLowerCase() === 'k') {
     e.preventDefault();

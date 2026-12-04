@@ -4368,3 +4368,29 @@ export function buildDragPreviewDocument(baseDoc, payload, target, previewNode =
 
   return { ok: false, error: 'Unsupported drag kind.' };
 }
+
+export function isStudioContainerNode(node, catalog = STUDIO_CATALOG) {
+  if (!node) return false;
+  return Boolean(node.children?.length) || Boolean(catalog[node.type]?.container);
+}
+
+export function resolveLocalViewContainerId(root, selectedId, catalog = STUDIO_CATALOG) {
+  if (!root || !selectedId || selectedId === root.id) return null;
+  const info = findParent(root, selectedId);
+  if (!info) return null;
+  const { node, parent } = info;
+  if (isStudioContainerNode(node, catalog)) return node.id;
+  return parent && parent !== root ? parent.id : null;
+}
+
+export function computeLocalViewFraming(containerRect, shellW = 860, shellH = 540) {
+  const safeShellW = Math.max(360, Number(shellW) || 860);
+  const safeShellH = Math.max(320, Number(shellH) || 540);
+  const originX = Math.max(0, Number(containerRect?.x) || 0);
+  const originY = Math.max(0, Number(containerRect?.y) || 0);
+  const sceneW = Math.max(120, Math.round(Number(containerRect?.w) || 320));
+  const sceneH = Math.max(80, Math.round(Number(containerRect?.h) || 200));
+  const fit = Math.min((safeShellW * 0.78) / sceneW, (safeShellH * 0.72) / sceneH);
+  const zoom = Number(Math.max(0.55, Math.min(2.2, fit)).toFixed(2));
+  return { originX, originY, sceneW, sceneH, zoom };
+}

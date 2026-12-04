@@ -3,6 +3,7 @@
 
 #include <QDateTime>
 #include <QLocale>
+#include <QPair>
 #include <QPointer>
 #include <QWidget>
 
@@ -64,10 +65,20 @@ class DateTimeRangePicker : public QWidget, public FluentElement, public QMLPlus
 
 public:
     /**
-     * @brief Built-in rolling calendar ranges including the reference day.
-     * zh_CN: 包含参考日的内置滚动日历范围。
+     * @brief Built-in rolling and calendar-aligned date range presets.
+     * zh_CN: 内置的滚动日历范围及自然周、季度预设。
      */
-    enum class Preset { Today, Yesterday, PastWeek, PastMonth, PastSixMonths, PastYear };
+    enum class Preset {
+        Today,
+        Yesterday,
+        PastWeek,
+        PastMonth,
+        PastSixMonths,
+        PastYear,
+        ThisWeek,
+        LastWeek,
+        ThisQuarter
+    };
     Q_ENUM(Preset)
 
     explicit DateTimeRangePicker(QWidget* parent = nullptr);
@@ -150,14 +161,27 @@ public slots:
      * @brief Applies a built-in preset relative to local today or a supplied reference.
      * zh_CN: 按本地今天或指定参考时刻应用内置预设。
      *
-     * Today/Yesterday cover complete calendar days, and PastWeek covers seven days.
-     * Month and year presets start the day after subtracting the corresponding calendar
-     * interval. When time is enabled, endpoints use 00:00 and 23:59.
-     * zh_CN: 今天/昨天覆盖整日，过去一周包含七天；月/年预设从按日历向前推算后的次日开始。
+     * Today/Yesterday cover complete calendar days, PastWeek covers seven trailing
+     * days, ThisWeek/LastWeek span seven days anchored to the active first weekday,
+     * and ThisQuarter spans the reference calendar quarter. Month and year presets
+     * start the day after subtracting the corresponding calendar interval. When time
+     * is enabled, endpoints use 00:00 and 23:59.
+     * zh_CN: 今天/昨天覆盖整日，过去一周包含近七天，本周/上周按当前周起始日取完整七天，
+     * 本季度取参考日所在自然季度；月/年预设从按日历向前推算后的次日开始。
      * 启用时间时端点分别为 00:00 和 23:59，查询边界是否包含由业务决定。
      */
     void applyPreset(Preset preset);
     void applyPreset(Preset preset, const QDateTime& reference);
+    /**
+     * @brief Selects the complete calendar week containing the given date using the active first weekday.
+     * zh_CN: 按当前周起始日选择包含指定日期的完整自然周。
+     */
+    void setCalendarWeek(const QDate& date);
+    /**
+     * @brief Selects the complete calendar quarter (1 to 4) for the given year.
+     * zh_CN: 选择指定年份的完整自然季度（1 至 4）。
+     */
+    void setCalendarQuarter(int year, int quarter);
 
 signals:
     void startDateTimeChanged(const QDateTime& value);
@@ -188,6 +212,9 @@ protected:
 
 private:
     friend class DateTimeRangePickerPopup;
+    enum class CalendarPage { Keep, Start, End };
+    void commitRange(const QDateTime& start, const QDateTime& end, CalendarPage page);
+    void applyCalendarRange(const QPair<QDate, QDate>& dates, const QDateTime& reference = {});
     QDateTime normalizedDateTime(const QDateTime& value, bool start) const;
     void updateDate(const QDate& date, bool start);
     void updateTime(const QTime& time, bool start);

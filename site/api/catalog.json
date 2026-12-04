@@ -1851,7 +1851,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/collections/TestDataGrid.cpp"
         }
       ],
-      "sample_count": 7,
+      "sample_count": 8,
       "documentation": {
         "name": {
           "en": "DataGrid",
@@ -2766,7 +2766,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/date_time/TestDateTimeRangePicker.cpp"
         }
       ],
-      "sample_count": 3,
+      "sample_count": 4,
       "documentation": {
         "name": {
           "en": "DateTimeRangePicker",
@@ -4047,7 +4047,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/spatial/TestSpatialView.cpp"
         }
       ],
-      "sample_count": 1,
+      "sample_count": 2,
       "properties": [
         {
           "name": "position",
@@ -7192,7 +7192,8 @@
       "summary": "Compact date/time range picker with a calendar flyout and independently clearable endpoints.",
       "declarations": [
         "DateTimeRangePicker",
-        "Preset"
+        "Preset",
+        "CalendarPage"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/date_time/DateTimeRangePicker.h"
     },

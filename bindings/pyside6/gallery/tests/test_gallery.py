@@ -33,6 +33,7 @@ fluentqt.prepare_high_dpi_application()
 from PySide6.QtCore import (
     QAbstractAnimation,
     QCoreApplication,
+    QDate,
     QElapsedTimer,
     QEvent,
     QEventLoop,
@@ -368,6 +369,9 @@ def _python_language_member_equivalents(module: ast.AST) -> set[str]:
         elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
               and node.func.id == "float" and len(node.args) == 1):
             equivalents.add("toDouble")
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+              and node.func.id == "int" and len(node.args) == 1):
+            equivalents.add("toLongLong")
         elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
               and node.func.id == "bool" and len(node.args) == 1):
             equivalents.add("toBool")
@@ -1123,7 +1127,11 @@ class PythonGalleryTest(unittest.TestCase):
         from fluentqt_gallery.native_samples import build_native_sample
         from fluentqt_gallery.native_source_files import source_files_for_sample
 
-        for sample_id, root in (("data-grid-custom-cells", "grid"), ("data-grid-advanced-options", "panel")):
+        for sample_id, root in (
+            ("data-grid-custom-cells", "grid"),
+            ("data-grid-advanced-options", "panel"),
+            ("data-grid-order-totals", "panel"),
+        ):
             with self.subTest(sample=sample_id):
                 example = build_native_sample("data-grid", sample_id, None)
                 namespace = {"__name__": "copied_example"}
@@ -1144,6 +1152,14 @@ class PythonGalleryTest(unittest.TestCase):
                             })
                             image = widget.viewport().grab().toImage()
                             self.assertEqual(image.pixelColor(point * image.devicePixelRatio()), QColor(accent))
+                    elif sample_id == "data-grid-order-totals":
+                        grid = widget.findChild(fluentqt.DataGrid, "orderTotalsGrid")
+                        summary = widget.findChild(fluentqt.Label, "orderTotalsSummary")
+                        paste_btn = widget.findChild(fluentqt.Button, "orderPasteSampleButton")
+                        self.assertIn("$710.50", summary.text())
+                        paste_btn.click()
+                        self.assertIn("$1473.50", summary.text())
+                        self.assertEqual(grid.model().index(0, 3).data(), "$534.00")
                     else:
                         switch = next(s for s in widget.findChildren(fluentqt.ToggleSwitch)
                                       if s.accessibleName() == "1,000 items")
@@ -1253,6 +1269,92 @@ class PythonGalleryTest(unittest.TestCase):
             self.assertTrue(grid.isShowingPlaceholder())
         finally:
             delete_qobject(advanced.widget)
+
+        order_totals = build_native_sample("data-grid", "data-grid-order-totals", None)
+        try:
+            grid = order_totals.widget.findChild(fluentqt.DataGrid, "orderTotalsGrid")
+            summary = order_totals.widget.findChild(fluentqt.Label, "orderTotalsSummary")
+            paste_btn = order_totals.widget.findChild(fluentqt.Button, "orderPasteSampleButton")
+            reset_btn = order_totals.widget.findChild(fluentqt.Button, "orderResetButton")
+            self.assertIsNotNone(grid)
+            self.assertTrue(grid.isClipboardPasteEnabled())
+            self.assertIn("$710.50", summary.text())
+            paste_btn.click()
+            self.assertIn("$1473.50", summary.text())
+            self.assertEqual(grid.model().index(0, 3).data(), "$534.00")
+            appended = grid.pasteText("HDMI Adapter\t25.00\t3\nUSB Cable\t10.00\t2", grid.model().index(4, 0))
+            self.assertEqual(appended, 6)
+            self.assertEqual(grid.model().rowCount(), 6)
+            reset_btn.click()
+            self.assertEqual(grid.model().rowCount(), 5)
+            self.assertIn("$710.50", summary.text())
+            proxy = grid.model()
+            model = proxy.sourceModel()
+            for row in range(model.rowCount()):
+                self.assertTrue(model.setData(model.index(row, 2), 0))
+            changes = []
+            model.dataChanged.connect(lambda first, last, *_: changes.append((first.column(), last.column())))
+            price, quantity = model.index(0, 1), model.index(0, 2)
+            self.assertFalse(model.setData(price, 0.004))
+            self.assertFalse(model.setData(price, 1e308))
+            self.assertFalse(model.setData(quantity, 1.5))
+            self.assertEqual(changes, [])
+            self.assertEqual(summary.text(), "5 line items · Total: $0.00")
+            self.assertTrue(model.setData(price, 0.29))
+            self.assertEqual(grid.pasteText("3", proxy.mapFromSource(quantity)), 1)
+            self.assertEqual(model.index(0, 3).data(), "$0.87")
+            self.assertEqual(summary.text(), "5 line items · Total: $0.87")
+            self.assertEqual(changes, [(1, 3), (2, 3)])
+            self.assertTrue(model.setData(model.index(1, 2), 1))
+            self.assertTrue(model.setData(model.index(1, 1), 9e16))
+            self.assertTrue(model.setData(model.index(2, 2), 1))
+            before = summary.text()
+            changes.clear()
+            self.assertFalse(model.setData(model.index(1, 2), 2))
+            self.assertFalse(model.setData(model.index(2, 1), 5e15))
+            self.assertEqual(changes, [])
+            self.assertEqual(summary.text(), before)
+        finally:
+            delete_qobject(order_totals.widget)
+
+        result = build_native_sample("date-time-range-picker", "date-time-range-reporting-periods", None)
+        try:
+            panel = result.widget
+            picker = panel.findChild(fluentqt.DateTimeRangePicker, "reportRangePicker")
+            locale_box = panel.findChild(fluentqt.ComboBox, "reportWeekLocale")
+            ref_box = panel.findChild(fluentqt.ComboBox, "reportReferenceDate")
+            q2_btn = panel.findChild(fluentqt.Button, "reportQuarter2")
+            self.assertIsNotNone(picker)
+            self.assertEqual(picker.startDateTime().date(), QDate(2025, 10, 13))
+            self.assertEqual(picker.endDateTime().date(), QDate(2025, 10, 19))
+            locale_box.setCurrentIndex(1)
+            self.assertEqual(picker.startDateTime().date(), QDate(2025, 10, 12))
+            self.assertEqual(picker.endDateTime().date(), QDate(2025, 10, 18))
+            locale_box.setCurrentIndex(0)
+            ref_box.setCurrentIndex(1)
+            self.assertEqual(picker.startDateTime().date(), QDate(2024, 12, 30))
+            self.assertEqual(picker.endDateTime().date(), QDate(2025, 1, 5))
+            q2_btn.click()
+            self.assertEqual(picker.startDateTime().date(), QDate(2025, 4, 1))
+            self.assertEqual(picker.endDateTime().date(), QDate(2025, 6, 30))
+            summary = panel.findChild(fluentqt.Label, "reportRangeSummary")
+            locale_box.setCurrentIndex(1)
+            self.assertEqual(summary.text(), "Range: 2025-04-01 to 2025-06-30 (91 days) · Week starts Sunday")
+            day = picker.startDateTime()
+            picker.clearStart()
+            self.assertTrue(summary.text().startswith("Through 2025-06-30"))
+            picker.clear()
+            self.assertTrue(summary.text().startswith("Any date"))
+            picker.setStartDateTime(day)
+            self.assertTrue(summary.text().startswith("From 2025-04-01"))
+            picker.setEndDateTime(day)
+            self.assertIn("(1 day)", summary.text())
+            picker.setEndDateTime(day.addDays(-1))
+            self.assertTrue(summary.text().startswith("End precedes start"))
+        finally:
+            with patch.object(sys, "excepthook") as teardown_error:
+                delete_qobject(result.widget)
+            teardown_error.assert_not_called()
 
         result = build_native_sample("tree-select", "tree-select-basic", None)
         try:
@@ -3800,13 +3902,14 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
             finally:
                 dispose(result)
 
-        result = build_sample("data-grid", "data-grid-advanced-options")
-        try:
-            grid = result.widget.findChild(fluentqt.DataGrid)
-            self.assertIsNotNone(grid)
-            self.assertFalse(grid.isScrollChainingEnabled())
-        finally:
-            dispose(result)
+        for sample_id in ("data-grid-advanced-options", "data-grid-order-totals"):
+            result = build_sample("data-grid", sample_id)
+            try:
+                grid = result.widget.findChild(fluentqt.DataGrid)
+                self.assertIsNotNone(grid)
+                self.assertFalse(grid.isScrollChainingEnabled())
+            finally:
+                dispose(result)
 
         result = build_sample("scroll-view", "scroll-view-content-zoom")
         try:
@@ -5202,6 +5305,7 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
             )),
             {"clear", "toBool"},
         )
+        self.assertEqual(_python_language_member_equivalents(ast.parse("cents = int(digits)")), {"toLongLong"})
         self.assertEqual(
             _python_language_member_equivalents(ast.parse(
                 'saved = text.split("Next:")[0]\n'

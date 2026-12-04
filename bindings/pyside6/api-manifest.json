@@ -1787,6 +1787,8 @@
       "openPicker",
       "placeholderText",
       "setAutoApplyPresetsEnabled",
+      "setCalendarQuarter",
+      "setCalendarWeek",
       "setEndDateTime",
       "setEndLabelText",
       "setInvalidRangeText",
