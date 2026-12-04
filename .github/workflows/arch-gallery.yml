@@ -92,7 +92,8 @@ jobs:
       - name: Open the installed Gallery and exercise QML on X11
         run: |
           set -euo pipefail
-          pacman -S --needed --noconfirm python xorg-server-xvfb xorg-xauth xdotool imagemagick ttf-dejavu
+          pacman -S --needed --noconfirm python xorg-server-xvfb xorg-xauth xdotool imagemagick \
+              ttf-dejavu tesseract tesseract-data-eng
           useradd --create-home viewer
           chown viewer:viewer evidence
           runuser -u viewer -- xvfb-run -a -s '-screen 0 1440x1000x24' \

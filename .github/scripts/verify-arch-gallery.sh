@@ -8,8 +8,20 @@ export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1
 gallery_pid=$!
 trap 'kill "$gallery_pid" 2>/dev/null || true' EXIT
 window=$(timeout 45 xdotool search --sync --onlyvisible --all --pid "$gallery_pid" --name '^Fluent-Qt Gallery$')
-magick import -window "$window" "$evidence/home.png"
-test -s "$evidence/home.png"
+# The splash uses the same top-level window as Home. Check the captured frame.
+deadline=$((SECONDS + 45))
+while true; do
+    magick import -window "$window" "$evidence/home.png"
+    tesseract "$evidence/home.png" stdout -l eng --psm 11 > "$evidence/home.txt"
+    if grep -Eiq 'Featured[[:space:]]+components' "$evidence/home.txt"; then
+        break
+    fi
+    if (( SECONDS >= deadline )); then
+        echo 'Timed out waiting for the Featured components heading in the Gallery home screenshot.' >&2
+        exit 1
+    fi
+    sleep 1
+done
 
 python .github/scripts/verify-packaged-gallery.py /usr/bin/fluent_qt_gallery \
     --installed --evidence-dir "$evidence"
