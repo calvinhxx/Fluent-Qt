@@ -142,7 +142,8 @@ class ValidateCiWorkflowBoundariesTest(unittest.TestCase):
         for requirement in (
             "smoke-installed-windows-gallery.ps1",
             "-RequireQt6SpatialRuntime",
-            "needs: [plan, package, windows_arm64_install]",
+            "needs: [plan, package, windows_arm64_install, linux_debs, arch]",
+            "needs.linux_debs.result == 'success' && needs.arch.result == 'success'",
             "needs.windows_arm64_install.result == 'success'",
             "needs.plan.outputs.windows_arm64 == 'false' && needs.windows_arm64_install.result == 'skipped'",
         ):
