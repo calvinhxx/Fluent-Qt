@@ -79,8 +79,14 @@ jobs:
           mkdir evidence
           pacman -Syu --noconfirm
           pacman -U --noconfirm dist/*.pkg.tar.zst 2>&1 | tee evidence/install.log
-          pacman -Qkk fluent-qt-gallery
-          pacman -Qo /usr/bin/fluent_qt_gallery /usr/share/applications/com.fluentqt.gallery.desktop
+          icon=/usr/share/icons/hicolor/1024x1024/apps/com.fluentqt.gallery.png
+          launcher=/usr/share/applications/com.fluentqt.gallery.desktop
+          license=/usr/share/licenses/fluent-qt-gallery/LICENSE
+          pacman -Qo /usr/bin/fluent_qt_gallery "$launcher" "$icon" "$license"
+          test -x /usr/bin/fluent_qt_gallery
+          grep -Fx 'Exec=fluent_qt_gallery' "$launcher"
+          test -s "$icon"
+          test -s "$license"
           pacman -Q > evidence/installed-packages.txt
 
       - name: Open the installed Gallery and exercise QML on X11
