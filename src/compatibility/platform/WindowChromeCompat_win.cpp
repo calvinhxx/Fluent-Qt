@@ -266,6 +266,20 @@ int toNativeHitTest(WindowChromeCompat::HitTest hitTest)
     }
 }
 
+WindowChromeCompat::HitTest
+classifyWinHitTest(const WindowChromeOptions& options, const QWidget* window, HWND hwnd, const QPoint& localPos)
+{
+    const QSize size = window ? window->size() : QSize();
+    if (options.resizeBorderWidth > 0
+        && ((window && (window->isMaximized() || window->isFullScreen()))
+            || (hwnd && IsZoomed(hwnd) && !IsIconic(hwnd)))) {
+        WindowChromeOptions effective = options;
+        effective.resizeBorderWidth = 0;
+        return WindowChromeCompat::classifyHitTest(effective, size, localPos);
+    }
+    return WindowChromeCompat::classifyHitTest(options, size, localPos);
+}
+
 QPoint logicalClientPointForNativeScreenPoint(QWidget* window, HWND hwnd, const QPoint& nativeScreenPoint)
 {
     if (!window || !hwnd)
@@ -810,7 +824,7 @@ bool handlePlatformNativeEvent(QWidget* window,
     if (msg->message == WM_NCRBUTTONUP) {
         const QPoint globalPos(GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam));
         const QPoint localPos = logicalClientPointForNativeScreenPoint(window, msg->hwnd, globalPos);
-        const auto hit = WindowChromeCompat::classifyHitTest(options, window->size(), localPos);
+        const auto hit = classifyWinHitTest(options, window, msg->hwnd, localPos);
         if (hit == WindowChromeCompat::HitTest::Caption) {
             showPlatformSystemMenu(window, globalPos);
             *result = 0;
@@ -840,7 +854,7 @@ bool handlePlatformNativeEvent(QWidget* window,
 
     const QPoint globalPos(GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam));
     const QPoint localPos = logicalClientPointForNativeScreenPoint(window, msg->hwnd, globalPos);
-    const auto hitTest = WindowChromeCompat::classifyHitTest(options, window->size(), localPos);
+    const auto hitTest = classifyWinHitTest(options, window, msg->hwnd, localPos);
 
     if (hitTest == WindowChromeCompat::HitTest::Client) {
         if (auto* caption = WindowsCaptionButtonState::find(window); caption && caption->contains(localPos)) {

@@ -960,15 +960,14 @@ void Window::updateChromeOptions()
             options.dragExclusionRects << QRect(m_titleBar->mapTo(this, rect.topLeft()), rect.size());
         }
     }
-    options.resizeBorderWidth = ResizeBorderWidth;
+    const bool resizableState = !isEffectivelyMaximized() && !isFullScreen();
+    options.resizeBorderWidth = resizableState ? ResizeBorderWidth : 0;
     options.chromeInteractive = m_chromeInteractive;
     options.maximizeButton = m_maximizeButton;
     m_chrome.configure(options);
 
     const int reservedResizeBorder =
-        m_chrome.usesCustomWindowChrome() && m_chromeInteractive && !isEffectivelyMaximized() && !isFullScreen()
-        ? ResizeBorderWidth
-        : 0;
+        m_chrome.usesCustomWindowChrome() && m_chromeInteractive && resizableState ? ResizeBorderWidth : 0;
     const char* resizeBorderProperty = ::fluent::overlay::windowResizeBorderWidthPropertyName();
     if (property(resizeBorderProperty).toInt() != reservedResizeBorder)
         setProperty(resizeBorderProperty, reservedResizeBorder);

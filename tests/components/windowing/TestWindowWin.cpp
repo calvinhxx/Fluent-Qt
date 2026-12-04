@@ -504,6 +504,57 @@ TEST(WindowsWindowOverlayTest, ModalDialogFollowsCaptionMaximizeRestore)
     window.close();
 }
 
+TEST(WindowsWindowOverlayTest, MaximizedTopEdgeHitTestsAsCaptionAndCaptionButtons)
+{
+    if (QGuiApplication::platformName() != QLatin1String("windows"))
+        GTEST_SKIP() << "Native hit-test regression requires the Windows desktop platform";
+
+    Window window;
+    window.resize(720, 520);
+    window.setCustomWindowChromeEnabled(true);
+    window.showMaximized();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&window, 2000));
+    const HWND hwnd = reinterpret_cast<HWND>(window.winId());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return window.isMaximized() && IsZoomed(hwnd) != FALSE; }, 2000));
+    QApplication::processEvents();
+
+    auto* maximize = window.findChild<fluent::basicinput::Button*>(QStringLiteral("fluentWindowMaximizeButton"));
+    ASSERT_NE(maximize, nullptr);
+    const auto hit = [&](const QPoint& point) {
+        return SendMessageW(hwnd, WM_NCHITTEST, 0, nativeCaptionPoint(window, point));
+    };
+
+    EXPECT_EQ(hit(QPoint(window.width() / 2, 0)), HTCAPTION);
+    EXPECT_EQ(hit(QPoint(window.width() / 2, 3)), HTCAPTION);
+    EXPECT_EQ(hit(QPoint(0, 0)), HTCAPTION);
+    EXPECT_EQ(hit(QPoint(window.width() - 1, 0)), HTCLIENT);
+    EXPECT_EQ(hit(QPoint(captionCenter(window, maximize).x(), 0)), hasNativeSnapLayouts() ? HTMAXBUTTON : HTCLIENT);
+    EXPECT_EQ(hit(QPoint(0, window.height() / 2)), HTCLIENT);
+    EXPECT_EQ(hit(QPoint(window.width() - 1, window.height() / 2)), HTCLIENT);
+    EXPECT_EQ(hit(QPoint(window.width() / 2, window.height() - 1)), HTCLIENT);
+
+    window.showNormal();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !window.isMaximized() && IsZoomed(hwnd) == FALSE; }, 2000));
+    QApplication::processEvents();
+
+    EXPECT_EQ(hit(QPoint(window.width() / 2, 0)), HTTOP);
+    EXPECT_EQ(hit(QPoint(window.width() - 1, 1)), HTTOPRIGHT);
+    window.close();
+
+    CaptionAdapterWindow adapter;
+    auto* adapterMaximize = new fluent::basicinput::Button(&adapter);
+    adapterMaximize->setGeometry(250, 0, 46, 36);
+    adapter.setMaximizeButton(adapterMaximize);
+    adapter.showMaximized();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&adapter, 2000));
+    const HWND adapterHwnd = reinterpret_cast<HWND>(adapter.winId());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return adapter.isMaximized() && IsZoomed(adapterHwnd) != FALSE; }, 2000));
+    QApplication::processEvents();
+
+    EXPECT_EQ(SendMessageW(adapterHwnd, WM_NCHITTEST, 0, nativeCaptionPoint(adapter, QPoint(20, 0))), HTCAPTION);
+    adapter.close();
+}
+
 TEST(WindowsWindowBackdropTest, HiddenPreparedWindowKeepsRequestedGeometryDuringChromeConfiguration)
 {
 #ifdef FLUENT_QT_HAS_SPATIAL
