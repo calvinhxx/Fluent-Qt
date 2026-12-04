@@ -32,8 +32,11 @@ def verify(directory, qt_major):
     if required - depends or not any(dep.startswith(widget_package) for dep in depends):
         raise ValueError(f"Invalid Gallery dependencies: {sorted(depends)}")
     dev_package = "qt6-base-dev" if qt_major == 6 else "qtbase5-dev"
-    if not field(sdk, "Depends").startswith(f"{dev_package} (") or "fluent-qt-gallery" in field(sdk, "Depends"):
-        raise ValueError(f"Unexpected SDK dependencies: {field(sdk, 'Depends')}")
+    sdk_depends = {part.strip() for part in field(sdk, "Depends").split(",")}
+    if (not any(dep.startswith(f"{dev_package} (") for dep in sdk_depends)
+            or (qt_major == 6 and "libgl-dev" not in sdk_depends)
+            or any(dep.startswith("fluent-qt-gallery") for dep in sdk_depends)):
+        raise ValueError(f"Unexpected SDK dependencies: {sorted(sdk_depends)}")
     print(f"Verified {sdk.name} and {gallery.name}: {version}, {arch}, Qt {qt_major}")
 
 

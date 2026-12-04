@@ -147,6 +147,8 @@ cpack --preset vcpkg-linux-arm64-deb
 
 The Development component produces `fluent-qt-dev`. Gallery depends on the
 exact SDK version, including the Debian revision identifying its Qt build.
+Qt 6 SDKs also depend on `libgl-dev` because QtGui's CMake configuration
+looks for the system OpenGL headers when a consumer loads Qt Widgets.
 The GalleryRuntime component produces `fluent-qt-gallery` and installs the executable under `/usr/bin`, a freedesktop
 entry under `/usr/share/applications`, and the application icon in the hicolor
 icon theme. CPack runs `dpkg-shlibdeps` so the package declares the Qt and system

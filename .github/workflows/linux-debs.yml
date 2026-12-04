@@ -88,12 +88,17 @@ jobs:
           set -euo pipefail
           modes=(sdk gallery)
           if [[ -n $LEGACY_SHA256 ]]; then modes+=(upgrade); fi
+          result=0
           for mode in "${modes[@]}"; do
-            docker run --rm -e DEBIAN_FRONTEND=noninteractive -w /src \
+            if ! docker run --rm -e DEBIAN_FRONTEND=noninteractive -w /src \
               -v "$GITHUB_WORKSPACE:/src:ro" -v "$RUNNER_TEMP/debs:/packages:ro" \
               -v "$RUNNER_TEMP/legacy:/legacy:ro" -v "$RUNNER_TEMP/evidence:/evidence" \
-              "$IMAGE" bash .github/scripts/test-installed-debs.sh "$mode" |& tee "$RUNNER_TEMP/evidence/$mode.log"
+              "$IMAGE" bash .github/scripts/test-installed-debs.sh "$mode" |& tee "$RUNNER_TEMP/evidence/$mode.log"; then
+              echo "::error::$mode installation check failed"
+              result=1
+            fi
           done
+          exit "$result"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: fluentqt-desktop-package-${{ matrix.id }}
