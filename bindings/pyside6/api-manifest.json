@@ -2084,6 +2084,9 @@
     "NumberBox": [
       "isEmptyAllowed",
       "setEmptyAllowed",
+      "isNumericInputOnly",
+      "setNumericInputOnly",
+      "setValidator",
       "setScrubbingEnabled",
       "isScrubbingEnabled",
       "setScrubSensitivity",

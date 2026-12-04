@@ -191,6 +191,23 @@ uses `inlineSpinButtonSize` for both buttons and applies `spinButtonRightMargin`
 at both ends. Button names, keyboard steps and press-and-hold repeat are shared
 with Inline and Compact.
 
+NumberBox includes its header, font and trailing content in its preferred height.
+Qt minimum and maximum height constraints apply, including an explicit fixed
+height equal to the default. When the header and a line of text cannot fit
+together, the input row uses the available height. The header remains its
+accessible name fallback and becomes visible again when space permits.
+Resizing can reduce the rendered vertical padding and button size. The caller's
+content margins and font survive layout changes.
+
+`numericInputOnly` defaults to `false`. Enable it to filter interactive input
+to ungrouped decimal or scientific notation, or to arithmetic expression
+characters when `acceptsExpression` is enabled. A caller-installed validator
+takes precedence. `NumberBox::setValidator(nullptr)` restores the numeric
+filter immediately. When legacy code clears the validator through a
+`QLineEdit*`, the next input event restores it. Call
+`setNumericInputOnly(true)` to restore it before a direct `insert()` or `paste()`
+through that base pointer. `commitInput()` applies the normal value and range rules.
+
 - Public components derived from an interactive Qt control must preserve the
   base class's observable input signals with the same meaning and exact-once
   delivery. An event override may call the Qt base implementation or reproduce

@@ -11,7 +11,6 @@
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPointer>
-#include <QResizeEvent>
 #include <QSignalBlocker>
 #include <QStyle>
 #include <QValidator>
@@ -227,9 +226,80 @@ private:
     int m_pos = 0;
 };
 
+class NumberBoxInputValidator final : public QValidator {
+public:
+    explicit NumberBoxInputValidator(const NumberBox* owner) : m_owner(owner) {}
+
+    State validate(QString& input, int& pos) const override
+    {
+        Q_UNUSED(pos);
+        if (input.isEmpty())
+            return Acceptable;
+
+        const auto isAsciiDigit = [](QChar c) { return c >= QLatin1Char('0') && c <= QLatin1Char('9'); };
+        if (m_owner && m_owner->acceptsExpression()) {
+            for (const QChar c : input) {
+                const bool allowed = isAsciiDigit(c) || c == QLatin1Char('.') || c == QLatin1Char('e')
+                    || c == QLatin1Char('E') || c == QLatin1Char('+') || c == QLatin1Char('-') || c == QLatin1Char('*')
+                    || c == QLatin1Char('/') || c == QLatin1Char('^') || c == QLatin1Char('(') || c == QLatin1Char(')')
+                    || c == QLatin1Char(' ');
+                if (!allowed)
+                    return Invalid;
+            }
+            return Acceptable;
+        }
+
+        int i = 0;
+        const int n = input.size();
+        if (i < n && (input.at(i) == QLatin1Char('+') || input.at(i) == QLatin1Char('-')))
+            ++i;
+
+        bool sawDigit = false;
+        while (i < n && isAsciiDigit(input.at(i))) {
+            sawDigit = true;
+            ++i;
+        }
+        if (i < n && input.at(i) == QLatin1Char('.')) {
+            ++i;
+            while (i < n && isAsciiDigit(input.at(i))) {
+                sawDigit = true;
+                ++i;
+            }
+        }
+
+        if (i < n) {
+            if (!sawDigit || (input.at(i) != QLatin1Char('e') && input.at(i) != QLatin1Char('E')))
+                return Invalid;
+            ++i;
+            if (i < n && (input.at(i) == QLatin1Char('+') || input.at(i) == QLatin1Char('-')))
+                ++i;
+            const int exponentStart = i;
+            while (i < n && isAsciiDigit(input.at(i)))
+                ++i;
+            if (i != n)
+                return Invalid;
+            if (i == exponentStart)
+                return Intermediate;
+        }
+        if (!sawDigit)
+            return Intermediate;
+        bool ok = false;
+        const double parsed = QLocale::c().toDouble(input, &ok);
+        return ok && isFiniteNumber(parsed) ? Acceptable : Intermediate;
+    }
+
+private:
+    const NumberBox* m_owner = nullptr;
+};
+
 } // namespace
 
-NumberBox::~NumberBox() = default;
+NumberBox::~NumberBox()
+{
+    disconnect(m_validatorDestroyed);
+    if (m_numericValidator && validator() == m_numericValidator.get())
+        QLineEdit::setValidator(nullptr);
+}
 
 NumberBox::NumberBox(QWidget* parent)
     : LineEdit(parent), m_value(std::numeric_limits<double>::quiet_NaN()),
@@ -237,10 +307,9 @@ NumberBox::NumberBox(QWidget* parent)
 {
     detail::ensureNumberBoxAccessibilityFactory();
     setAttribute(Qt::WA_Hover);
-    setFixedHeight(totalPreferredHeight());
+    syncAutoHeight();
 
     initializeSpinnerButtons();
-    updateHeaderTextMargins();
     updateTextMarginsForChrome();
     updateSpinnerState();
 
@@ -348,10 +417,8 @@ void NumberBox::setHeader(const QString& header)
     if (m_header == header)
         return;
     m_header = header;
-    setFixedHeight(totalPreferredHeight());
-    updateHeaderTextMargins();
-    updateChildGeometry();
-    updateGeometry();
+    syncAutoHeight();
+    updateTrailingContentGeometry();
     update();
     const QPointer<NumberBox> guard(this);
     accessibility::detail::notifyValueAccessibilityText(this, QAccessible::NameChanged);
@@ -365,6 +432,32 @@ void NumberBox::setAcceptsExpression(bool accepts)
         return;
     m_acceptsExpression = accepts;
     emit acceptsExpressionChanged(m_acceptsExpression);
+}
+
+void NumberBox::setNumericInputOnly(bool numericOnly)
+{
+    const bool changed = m_numericInputOnly != numericOnly;
+    m_numericInputOnly = numericOnly;
+    const QValidator* current = validator();
+    setValidator(current == m_numericValidator.get() ? nullptr : current);
+    if (changed)
+        emit numericInputOnlyChanged(numericOnly);
+}
+
+void NumberBox::setValidator(const QValidator* custom)
+{
+    disconnect(m_validatorDestroyed);
+    if (m_numericInputOnly && !custom) {
+        if (!m_numericValidator)
+            m_numericValidator = std::make_unique<NumberBoxInputValidator>(this);
+        custom = m_numericValidator.get();
+    } else if (m_numericInputOnly && custom != m_numericValidator.get()) {
+        m_validatorDestroyed = connect(custom, &QObject::destroyed, this, [this]() {
+            if (!validator())
+                setValidator(nullptr);
+        });
+    }
+    QLineEdit::setValidator(custom);
 }
 
 void NumberBox::setSpinButtonPlacementMode(SpinButtonPlacementMode mode)
@@ -521,10 +614,12 @@ QRect NumberBox::scrubHandleRect() const
 {
     if (!m_scrubbingEnabled)
         return {};
-    QRect handle(4, inputTop() + 4, 24, inputRect().height() - 8);
+    const QRect input = inputRect();
+    const int margin = qMin(4, qMax(0, (input.height() - 1) / 2));
+    QRect handle(4, input.top() + margin, 24, qMax(0, input.height() - 2 * margin));
     if (m_spinButtonPlacementMode == SpinButtonPlacementMode::Split) {
         handle.translate(m_spinButtonRightMargin + m_inlineSpinButtonSize.width(), 0);
-        return QStyle::visualRect(layoutDirection(), inputRect(), handle);
+        return QStyle::visualRect(layoutDirection(), input, handle);
     }
     return handle;
 }
@@ -582,6 +677,10 @@ void NumberBox::updatePointerCursor(const QPoint& position)
 
 bool NumberBox::event(QEvent* event)
 {
+    // QLineEdit's nonvirtual setter can also be called through a base pointer.
+    // zh_CN: 通过基类指针也可调用 QLineEdit 的非虚 setter，在处理下一次输入前恢复过滤。
+    if (m_numericInputOnly && !validator())
+        setValidator(nullptr);
     if (event && ::compatibility::detail::interruptsPointerGesture(event->type())) {
         const QPointer<NumberBox> guard(this);
         cancelScrub();
@@ -624,18 +723,20 @@ void NumberBox::paintEvent(QPaintEvent* event)
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
-        if (!m_header.isEmpty())
+        if (inputTop() > 0)
             paintHeader(painter);
     }
     LineEdit::paintEvent(event);
-    if (m_scrubbingEnabled) {
+    const QRect handle = scrubHandleRect();
+    if (!handle.isEmpty()) {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         const auto& colors = themeColorsRef();
         painter.setPen(QPen(isEnabled() && !isReadOnly() ? colors.textSecondary : colors.textDisabled, 1.5));
         // Center on the full extent; QRect's integer center biases even-sized handles up/left.
         // zh_CN: 按完整尺寸居中，避免 QRect 整数中心使偶数尺寸的手柄偏向左上。
-        const QPointF center = QRectF(scrubHandleRect()).center();
+        painter.setClipRect(handle);
+        const QPointF center = QRectF(handle).center();
         painter.drawLine(center + QPointF(-6, 0), center + QPointF(6, 0));
         painter.drawLine(center + QPointF(-6, 0), center + QPointF(-3, -3));
         painter.drawLine(center + QPointF(-6, 0), center + QPointF(-3, 3));
@@ -648,12 +749,6 @@ void NumberBox::paintFrame(QPainter& painter)
 {
     LineEdit::paintInputFrame(painter, QRectF(inputRect()), m_focused, m_hovered || m_spinnerHovered,
         m_pressed || m_spinnerPressed);
-}
-
-void NumberBox::resizeEvent(QResizeEvent* event)
-{
-    LineEdit::resizeEvent(event);
-    updateChildGeometry();
 }
 
 void NumberBox::focusInEvent(QFocusEvent* event)
@@ -820,12 +915,8 @@ void NumberBox::changeEvent(QEvent* event)
     LineEdit::changeEvent(event);
     if (!event)
         return;
-    if (event->type() == QEvent::FontChange || event->type() == QEvent::LayoutDirectionChange) {
-        setFixedHeight(totalPreferredHeight());
-        updateChildGeometry();
+    if (event->type() == QEvent::LayoutDirectionChange)
         updateTextMarginsForChrome();
-        updateGeometry();
-    }
     if (event->type() == QEvent::EnabledChange || event->type() == QEvent::ReadOnlyChange) {
         const QPointer<NumberBox> guard(this);
         if (!isEnabled() || isReadOnly())
@@ -833,7 +924,6 @@ void NumberBox::changeEvent(QEvent* event)
         if (!guard)
             return;
         updateSpinnerState();
-        updateTextMarginsForChrome();
         update();
         QAccessible::State changed;
         changed.disabled = true;
@@ -871,7 +961,8 @@ bool NumberBox::eventFilter(QObject* watched, QEvent* event)
 
 QRect NumberBox::inputRect() const
 {
-    return QRect(0, inputTop(), width(), totalPreferredHeight() - inputTop());
+    const int top = inputTop();
+    return QRect(0, top, width(), height() - top);
 }
 
 QRect NumberBox::trailingContentBounds() const
@@ -881,19 +972,58 @@ QRect NumberBox::trailingContentBounds() const
 
 void NumberBox::trailingContentGeometryChanged()
 {
-    if (height() != totalPreferredHeight())
-        setFixedHeight(totalPreferredHeight());
+    syncAutoHeight();
     updateChildGeometry();
+}
+
+void NumberBox::syncAutoHeight()
+{
+    const int preferred = totalPreferredHeight();
+    if (m_preferredHeight == preferred)
+        return;
+    const bool followedHint = !m_preferredHeight
+        || height() == qBound(minimumHeight(), m_preferredHeight, maximumHeight());
+    m_preferredHeight = preferred;
+    const int target = qBound(minimumHeight(), preferred, maximumHeight());
+    if (followedHint && height() != target) {
+        // Keep Qt's first-show width calculation when only the preferred height changed.
+        // zh_CN: 仅调整首选高度时，保留 Qt 首次显示时的自动宽度计算。
+        const bool explicitlyResized = testAttribute(Qt::WA_Resized);
+        resize(width(), target);
+        if (!explicitlyResized)
+            setAttribute(Qt::WA_Resized, false);
+    }
+}
+
+QMargins NumberBox::effectiveContentMargins(const QRect& bounds) const
+{
+    const QRect input = inputRect();
+    QMargins margins = contentMargins();
+    const int available = qMax(0,
+        input.height() - ::compatibility::detail::singleLineEditMinimumTextHeight(fontMetrics()));
+    const qint64 requested = qint64(margins.top()) + margins.bottom();
+    if (requested > available) {
+        margins.setTop(int(qint64(margins.top()) * available / requested));
+        margins.setBottom(available - margins.top());
+    }
+    // The editor spans the widget; the suffix is laid out inside the input row.
+    // zh_CN: 编辑器覆盖整个控件，后缀仅在输入行内布局。
+    margins.setTop(margins.top() + input.top() - bounds.top());
+    return margins;
 }
 
 int NumberBox::inputTop() const
 {
-    return m_header.isEmpty() ? 0 : kHeaderHeight + kHeaderGap;
+    const int header = kHeaderHeight + kHeaderGap;
+    return !m_header.isEmpty()
+            && height() - header >= ::compatibility::detail::singleLineEditMinimumTextHeight(fontMetrics())
+        ? header
+        : 0;
 }
 
 int NumberBox::totalPreferredHeight() const
 {
-    return inputTop()
+    return (m_header.isEmpty() ? 0 : kHeaderHeight + kHeaderGap)
         + qMax(::fluent::detail::standardControlHeight(fontMetrics()),
             trailingContentSizeHint().height() + 2 * ::Spacing::Padding::TextFieldVertical);
 }
@@ -955,27 +1085,30 @@ void NumberBox::updateChildGeometry()
 
     const bool split = m_spinButtonPlacementMode == SpinButtonPlacementMode::Split;
     if (split || m_spinButtonPlacementMode == SpinButtonPlacementMode::Inline) {
-        const int y = input.top() + qMax(0, (input.height() - m_inlineSpinButtonSize.height()) / 2);
-        const int upX = input.right() - m_spinButtonRightMargin - m_inlineSpinButtonSize.width() + 1;
+        const QSize buttonSize(m_inlineSpinButtonSize.width(),
+            qMin(m_inlineSpinButtonSize.height(), qMax(0, input.height() - 2)));
+        const int y = input.top() + qMax(0, (input.height() - buttonSize.height()) / 2);
+        const int upX = input.right() - m_spinButtonRightMargin - buttonSize.width() + 1;
         const int downX =
-            split ? input.left() + m_spinButtonRightMargin : upX - m_spinButtonSpacing - m_inlineSpinButtonSize.width();
-        const QRect up(QPoint(upX, y), m_inlineSpinButtonSize);
-        const QRect down(QPoint(downX, y), m_inlineSpinButtonSize);
+            split ? input.left() + m_spinButtonRightMargin : upX - m_spinButtonSpacing - buttonSize.width();
+        const QRect up(QPoint(upX, y), buttonSize);
+        const QRect down(QPoint(downX, y), buttonSize);
         m_spinUpButton->setFixedSize(up.size());
         m_spinDownButton->setFixedSize(down.size());
         m_spinUpButton->move(split ? QStyle::visualRect(layoutDirection(), input, up).topLeft() : up.topLeft());
         m_spinDownButton->move(split ? QStyle::visualRect(layoutDirection(), input, down).topLeft() : down.topLeft());
     } else {
-        m_spinUpButton->setFixedSize(m_spinButtonSize);
-        m_spinDownButton->setFixedSize(m_spinButtonSize);
-        const int stackHeight = m_spinButtonSize.height() * 2;
+        const QSize buttonSize(m_spinButtonSize.width(),
+            qMin(m_spinButtonSize.height(), qMax(0, (input.height() - 2) / 2)));
+        m_spinUpButton->setFixedSize(buttonSize);
+        m_spinDownButton->setFixedSize(buttonSize);
+        const int stackHeight = buttonSize.height() * 2;
         const int y = input.top() + qMax(0, (input.height() - stackHeight) / 2);
         const int x = input.right() - m_spinButtonRightMargin - compactExpandedSpinnerWidth() + 1;
         m_spinUpButton->move(x, y);
-        m_spinDownButton->move(x, y + m_spinButtonSize.height());
+        m_spinDownButton->move(x, y + buttonSize.height());
     }
 
-    setClearButtonOffset(QPoint(::Spacing::XSmall, inputTop() / 2));
     if (underMouse())
         updatePointerCursor(mapFromGlobal(QCursor::pos()));
 }
@@ -1002,8 +1135,8 @@ void NumberBox::updateSpinnerState()
 
 void NumberBox::updateTextMarginsForChrome()
 {
-    int leftMargin = ::Spacing::Padding::TextFieldHorizontal + (m_scrubbingEnabled ? 24 : 0);
-    int rightMargin = ::Spacing::Padding::TextFieldHorizontal;
+    int leftMargin = m_scrubbingEnabled ? 24 : 0;
+    int rightMargin = 0;
     const bool split = m_spinButtonPlacementMode == SpinButtonPlacementMode::Split;
     if (split) {
         const int reserved = m_spinButtonRightMargin + m_inlineSpinButtonSize.width() + m_spinButtonTextGap;
@@ -1015,22 +1148,12 @@ void NumberBox::updateTextMarginsForChrome()
         rightMargin += m_spinButtonRightMargin + compactExpandedSpinnerWidth() + m_spinButtonTextGap;
     }
 
-    QMargins margins = contentMargins();
-    margins.setLeft(leftMargin);
-    margins.setRight(rightMargin);
-    if (!split && layoutDirection() == Qt::RightToLeft) {
-        const int left = margins.left();
-        margins.setLeft(margins.right());
-        margins.setRight(left);
-    }
-    margins.setTop(::Spacing::Padding::TextFieldVertical);
-    margins.setBottom(::Spacing::Padding::TextFieldVertical);
+    if (!split && layoutDirection() == Qt::RightToLeft)
+        qSwap(leftMargin, rightMargin);
+    const QMargins reserved(leftMargin, 0, rightMargin, 0);
+    const QMargins margins = contentMargins() + (reserved - m_spinAndScrubMargins);
+    m_spinAndScrubMargins = reserved;
     setContentMargins(margins);
-}
-
-void NumberBox::updateHeaderTextMargins()
-{
-    setTextMargins(0, inputTop(), 0, 0);
 }
 
 void NumberBox::commitInput()
@@ -1199,8 +1322,6 @@ bool NumberBox::setValueInternal(double value, bool updateText, bool keepUserTex
 
 void NumberBox::paintHeader(QPainter& painter)
 {
-    if (m_header.isEmpty())
-        return;
     painter.setFont(themeFont(Typography::FontRole::Body).toQFont());
     const auto& colors = themeColorsRef();
     painter.setPen(isEnabled() ? colors.textPrimary : colors.textDisabled);

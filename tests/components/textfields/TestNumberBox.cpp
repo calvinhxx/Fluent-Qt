@@ -3,12 +3,14 @@
 
 #include <QApplication>
 #include <QImage>
+#include <QInputMethodEvent>
 #include <QIntValidator>
 #include <QPalette>
 #include <QPainter>
 #include <QPointer>
 #include <QSignalBlocker>
 #include <QTimer>
+#include <QVBoxLayout>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 #include <QtMath>
@@ -1050,4 +1052,331 @@ TEST_F(NumberBoxTest, Contract_TinyAndLargeRepresentableChangesNotify)
     box.setValue(1e18 + 128);
     EXPECT_EQ(box.value(), 1e18 + 128);
     EXPECT_EQ(changed.count(), 1);
+}
+
+TEST_F(NumberBoxTest, Contract_ExplicitCompactHeightSurvivesShowResizeAndUpdates)
+{
+    NumberBox box;
+    box.resize(220, 32);
+    box.setFixedHeight(26);
+    EXPECT_EQ(box.height(), 26);
+
+    box.show();
+    QApplication::processEvents();
+    EXPECT_EQ(box.height(), 26);
+
+    box.setFixedHeight(24);
+    QApplication::processEvents();
+    EXPECT_EQ(box.height(), 24);
+
+    box.setTrailingText(QStringLiteral("px"));
+    QFont customFont = box.font();
+    customFont.setPointSize(9);
+    box.setFont(customFont);
+    box.setLayoutDirection(Qt::RightToLeft);
+    box.onThemeUpdated();
+    QApplication::processEvents();
+    EXPECT_EQ(box.height(), 24);
+    box.setLayoutDirection(Qt::LeftToRight);
+    box.setTrailingText(QString());
+
+    box.setValue(42);
+    box.setFocus();
+    QApplication::processEvents();
+    auto* clearButton = box.findChild<Button*>(QStringLiteral("fluentLineEditClearButton"));
+    ASSERT_NE(clearButton, nullptr);
+    EXPECT_TRUE(clearButton->isVisible());
+    EXPECT_LE(clearButton->height(), 22);
+    EXPECT_GE(clearButton->geometry().top(), 1);
+    EXPECT_LE(clearButton->geometry().bottom(), box.height() - 2);
+    EXPECT_TRUE(box.rect().contains(clearButton->geometry()));
+
+    auto* upButton = box.findChild<RepeatButton*>(QStringLiteral("NumberBoxSpinUpButton"));
+    auto* downButton = box.findChild<RepeatButton*>(QStringLiteral("NumberBoxSpinDownButton"));
+    ASSERT_NE(upButton, nullptr);
+    ASSERT_NE(downButton, nullptr);
+    for (const auto mode : {NumberBox::SpinButtonPlacementMode::Inline, NumberBox::SpinButtonPlacementMode::Split,
+             NumberBox::SpinButtonPlacementMode::Compact}) {
+        SCOPED_TRACE(static_cast<int>(mode));
+        box.setSpinButtonPlacementMode(mode);
+        QApplication::processEvents();
+        EXPECT_EQ(box.height(), 24);
+        EXPECT_GE(upButton->geometry().top(), 1);
+        EXPECT_LE(upButton->geometry().bottom(), box.height() - 2);
+        EXPECT_GE(downButton->geometry().top(), 1);
+        EXPECT_LE(downButton->geometry().bottom(), box.height() - 2);
+    }
+
+    box.setSpinButtonPlacementMode(NumberBox::SpinButtonPlacementMode::Hidden);
+    box.setScrubbingEnabled(true);
+    QApplication::processEvents();
+    const QRect handle = box.scrubHandleRect();
+    EXPECT_TRUE(box.rect().contains(handle));
+    EXPECT_NEAR(QRectF(handle).center().y(), QRectF(box.rect()).center().y(), 1.0);
+
+    box.setScrubbingEnabled(false);
+    QImage focused(box.size(), QImage::Format_ARGB32_Premultiplied);
+    focused.fill(Qt::transparent);
+    box.render(&focused);
+    const QColor accent = box.themeColors().accentDefault;
+    bool sawFocusAccentOnBottomEdge = false;
+    for (int x = 16; x < box.width() - 16; ++x) {
+        const QColor pixel = focused.pixelColor(x, box.height() - 2);
+        if (qAbs(pixel.red() - accent.red()) <= 25 && qAbs(pixel.green() - accent.green()) <= 25
+            && qAbs(pixel.blue() - accent.blue()) <= 25) {
+            sawFocusAccentOnBottomEdge = true;
+            break;
+        }
+    }
+    EXPECT_TRUE(sawFocusAccentOnBottomEdge);
+    box.close();
+
+    QWidget host;
+    auto* vLayout = new QVBoxLayout(&host);
+    vLayout->setContentsMargins(0, 0, 0, 0);
+    auto* layoutBox = new NumberBox(&host);
+    layoutBox->setFixedHeight(24);
+    vLayout->addWidget(layoutBox);
+    host.resize(260, 80);
+    host.show();
+    QApplication::processEvents();
+    EXPECT_EQ(layoutBox->height(), 24);
+    host.close();
+
+    NumberBox autoBox;
+    EXPECT_EQ(autoBox.height(), 32);
+    autoBox.setHeader(QStringLiteral("Amount"));
+    EXPECT_EQ(autoBox.height(), 60);
+    autoBox.setHeader(QString());
+    EXPECT_EQ(autoBox.height(), 32);
+
+    NumberBox unconstrainedBox;
+    unconstrainedBox.setMinimumHeight(0);
+    unconstrainedBox.setMaximumHeight(QWIDGETSIZE_MAX);
+    unconstrainedBox.resize(220, 24);
+    unconstrainedBox.show();
+    QApplication::processEvents();
+    EXPECT_EQ(unconstrainedBox.height(), 24);
+    unconstrainedBox.close();
+}
+
+TEST_F(NumberBoxTest, Contract_NumericInputOnlyFiltersTypingAndPreservesCustomValidator)
+{
+    NumberBox box(window);
+    EXPECT_FALSE(box.isNumericInputOnly());
+
+    QSignalSpy modeSpy(&box, &NumberBox::numericInputOnlyChanged);
+    QSignalSpy rejectedSpy(&box, &QLineEdit::inputRejected);
+    box.setNumericInputOnly(true);
+    box.setNumericInputOnly(true);
+    EXPECT_TRUE(box.isNumericInputOnly());
+    EXPECT_EQ(modeSpy.count(), 1);
+    EXPECT_NE(box.validator(), nullptr);
+
+    ASSERT_TRUE(showAndFocus(&box));
+    QTest::keyClicks(&box, QStringLiteral("abc"));
+    EXPECT_TRUE(box.text().isEmpty());
+    EXPECT_GT(rejectedSpy.count(), 0);
+
+    rejectedSpy.clear();
+    QTest::keyClicks(&box, QStringLiteral("-12.5"));
+    EXPECT_EQ(box.text(), QStringLiteral("-12.5"));
+    EXPECT_EQ(rejectedSpy.count(), 0);
+
+    QTest::keyClicks(&box, QStringLiteral(".a "));
+    EXPECT_EQ(box.text(), QStringLiteral("-12.5"));
+    EXPECT_EQ(rejectedSpy.count(), 3);
+
+    QTest::keyClick(&box, Qt::Key_Return);
+    EXPECT_DOUBLE_EQ(box.value(), -12.5);
+
+    box.selectAll();
+    QTest::keyClicks(&box, QStringLiteral("1.25e-3"));
+    EXPECT_EQ(box.text(), QStringLiteral("1.25e-3"));
+    box.selectAll();
+    QTest::keyClicks(&box, QStringLiteral("1e2"));
+    rejectedSpy.clear();
+    QTest::keyClicks(&box, QStringLiteral(".5"));
+    EXPECT_EQ(box.text(), QStringLiteral("1e25"));
+    EXPECT_EQ(rejectedSpy.count(), 1);
+
+    box.selectAll();
+    QTest::keyClicks(&box, QStringLiteral("1.25e-3"));
+    QTest::keyClick(&box, Qt::Key_Return);
+    EXPECT_DOUBLE_EQ(box.value(), 0.00125);
+
+    box.setEmptyAllowed(false);
+    box.selectAll();
+    QTest::keyClick(&box, Qt::Key_Backspace);
+    EXPECT_TRUE(box.text().isEmpty());
+    box.setEmptyAllowed(true);
+
+    rejectedSpy.clear();
+    box.setValue(1e-20);
+    box.setValue(std::numeric_limits<double>::quiet_NaN());
+    EXPECT_EQ(rejectedSpy.count(), 0);
+
+    box.setAcceptsExpression(true);
+    box.clear();
+    rejectedSpy.clear();
+    QTest::keyClicks(&box, QStringLiteral("(1 + 2^2) * 3"));
+    EXPECT_EQ(box.text(), QStringLiteral("(1 + 2^2) * 3"));
+    EXPECT_EQ(rejectedSpy.count(), 0);
+    QTest::keyClicks(&box, QStringLiteral("x"));
+    EXPECT_EQ(box.text(), QStringLiteral("(1 + 2^2) * 3"));
+    EXPECT_EQ(rejectedSpy.count(), 1);
+    QTest::keyClick(&box, Qt::Key_Return);
+    EXPECT_DOUBLE_EQ(box.value(), 15.0);
+
+    box.setNumericInputOnly(false);
+    EXPECT_EQ(modeSpy.count(), 2);
+    EXPECT_EQ(box.validator(), nullptr);
+    box.clear();
+    QTest::keyClicks(&box, QStringLiteral("abc"));
+    EXPECT_EQ(box.text(), QStringLiteral("abc"));
+
+    QIntValidator custom(0, 100);
+    box.setValidator(&custom);
+    box.setNumericInputOnly(true);
+    EXPECT_EQ(box.validator(), &custom);
+    box.setNumericInputOnly(false);
+    EXPECT_EQ(box.validator(), &custom);
+}
+
+TEST_F(NumberBoxTest, Contract_CompactLayoutKeepsCallerMarginsAndFont)
+{
+    NumberBox box;
+    box.setFixedSize(240, 24);
+    ASSERT_TRUE(showAndFocus(&box));
+    const QMargins customMargins(19, 2, 31, 3);
+    box.setContentMargins(customMargins);
+    QSignalSpy marginsChanged(&box, &LineEdit::contentMarginsChanged);
+    QFont font = box.font();
+    font.setPixelSize(28);
+    box.setFont(font);
+    box.setFixedWidth(241);
+    box.setTrailingText(QStringLiteral("kg"));
+    box.setReadOnly(true);
+    box.setReadOnly(false);
+    EXPECT_EQ(box.height(), 24);
+    EXPECT_EQ(box.font().pixelSize(), 28);
+    EXPECT_EQ(box.contentMargins(), customMargins);
+    EXPECT_EQ(marginsChanged.count(), 0);
+    box.setSpinButtonPlacementMode(NumberBox::SpinButtonPlacementMode::Compact);
+    EXPECT_EQ(box.contentMargins().top(), 2);
+    EXPECT_EQ(box.contentMargins().left(), 19);
+    box.setSpinButtonPlacementMode(NumberBox::SpinButtonPlacementMode::Hidden);
+    EXPECT_EQ(box.contentMargins(), customMargins);
+    EXPECT_EQ(box.font().pixelSize(), 28);
+}
+
+TEST_F(NumberBoxTest, Contract_HeaderYieldsToEditableRowWithinExplicitHeightBounds)
+{
+    NumberBox automatic;
+    automatic.setHeader(QStringLiteral("Amount"));
+    EXPECT_FALSE(automatic.testAttribute(Qt::WA_Resized));
+    automatic.show();
+    QApplication::processEvents();
+    const QSize firstShowSize = automatic.size();
+    automatic.adjustSize();
+    EXPECT_EQ(firstShowSize, automatic.size());
+    automatic.close();
+
+    NumberBox explicitWidth;
+    explicitWidth.resize(317, explicitWidth.height());
+    explicitWidth.setHeader(QStringLiteral("Amount"));
+    explicitWidth.show();
+    QApplication::processEvents();
+    EXPECT_EQ(explicitWidth.width(), 317);
+    explicitWidth.close();
+
+    NumberBox box;
+    const int preferred = box.sizeHint().height();
+    box.setFixedHeight(preferred);
+    box.setHeader(QStringLiteral("Amount"));
+    EXPECT_EQ(box.height(), preferred);
+    EXPECT_GT(box.sizeHint().height(), preferred);
+    box.setValue(42);
+    box.setClearButtonFocusPolicy(Qt::TabFocus);
+    ASSERT_TRUE(showAndFocus(&box));
+    auto* clear = box.findChild<Button*>(QStringLiteral("fluentLineEditClearButton"));
+    auto* up = box.findChild<RepeatButton*>(QStringLiteral("NumberBoxSpinUpButton"));
+    auto* down = box.findChild<RepeatButton*>(QStringLiteral("NumberBoxSpinDownButton"));
+    ASSERT_TRUE(clear && up && down);
+    box.setTextMargins(2, 1, 3, 4);
+    for (const int compact : {24, 26, 32}) {
+        box.setFixedHeight(compact);
+        EXPECT_EQ(box.header(), QStringLiteral("Amount"));
+        EXPECT_EQ(box.text(), QStringLiteral("42"));
+        EXPECT_EQ(box.textMargins(), QMargins(2, 1, 3, 4));
+        EXPECT_TRUE(clear->isVisible());
+        EXPECT_TRUE(box.rect().contains(clear->geometry()));
+        EXPECT_EQ(box.childAt(clear->geometry().center()), clear);
+        for (const auto mode : {NumberBox::SpinButtonPlacementMode::Inline, NumberBox::SpinButtonPlacementMode::Split,
+                 NumberBox::SpinButtonPlacementMode::Compact}) {
+            box.setSpinButtonPlacementMode(mode);
+            EXPECT_TRUE(box.rect().contains(up->geometry()));
+            EXPECT_TRUE(box.rect().contains(down->geometry()));
+            EXPECT_FALSE(clear->isVisible());
+        }
+        box.setSpinButtonPlacementMode(NumberBox::SpinButtonPlacementMode::Hidden);
+        box.setFixedHeight(box.sizeHint().height());
+        EXPECT_EQ(box.textMargins(), QMargins(2, 1, 3, 4));
+        EXPECT_GE(clear->geometry().top(), box.height() - preferred);
+        EXPECT_EQ(box.childAt(QPoint(clear->geometry().center().x(), 12)), nullptr);
+    }
+
+    NumberBox bounded;
+    bounded.setMaximumHeight(48);
+    bounded.setHeader(QStringLiteral("Amount"));
+    EXPECT_EQ(bounded.height(), 48);
+    bounded.setHeader({});
+    EXPECT_EQ(bounded.height(), preferred);
+    bounded.setMinimumHeight(25);
+    bounded.setMaximumHeight(QWIDGETSIZE_MAX);
+    bounded.setHeader(QStringLiteral("Amount"));
+    EXPECT_EQ(bounded.height(), bounded.sizeHint().height());
+}
+
+TEST_F(NumberBoxTest, Contract_NumericFilterResumesAfterRemovingOrDestroyingBorrowedValidator)
+{
+    NumberBox box;
+    ASSERT_TRUE(showAndFocus(&box));
+    QSignalSpy mode(&box, &NumberBox::numericInputOnlyChanged);
+    QSignalSpy rejected(&box, &QLineEdit::inputRejected);
+    QIntValidator first(0, 9);
+    box.setValidator(&first);
+    box.setNumericInputOnly(true);
+    EXPECT_EQ(box.validator(), &first);
+    box.setValidator(nullptr);
+    const auto* builtin = box.validator();
+    ASSERT_NE(builtin, nullptr);
+    box.insert(QStringLiteral("abc"));
+    EXPECT_TRUE(box.text().isEmpty());
+    {
+        QIntValidator replacement(0, 20);
+        box.setValidator(&replacement);
+        ASSERT_EQ(box.validator(), &replacement);
+    }
+    EXPECT_EQ(box.validator(), builtin);
+    QInputMethodEvent ime;
+    ime.setCommitString(QStringLiteral("abc"));
+    QApplication::sendEvent(&box, &ime);
+    EXPECT_TRUE(box.text().isEmpty());
+
+    QLineEdit* base = &box;
+    base->setValidator(nullptr);
+    QTest::keyClicks(&box, QStringLiteral("x3"));
+    EXPECT_EQ(box.text(), QStringLiteral("3"));
+    EXPECT_EQ(box.validator(), builtin);
+    base->setValidator(nullptr);
+    box.setNumericInputOnly(true);
+    EXPECT_EQ(box.validator(), builtin);
+    EXPECT_EQ(mode.count(), 1);
+    EXPECT_EQ(rejected.count(), 3);
+    box.setValidator(&first);
+    box.setNumericInputOnly(false);
+    EXPECT_EQ(box.validator(), &first);
+    box.setValidator(nullptr);
+    EXPECT_EQ(box.validator(), nullptr);
 }

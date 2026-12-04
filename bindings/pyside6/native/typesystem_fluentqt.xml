@@ -1816,6 +1816,11 @@ if (resolvedOwner) {
             </object-type>
             <object-type name="NumberBox">
                 <enum-type name="SpinButtonPlacementMode"/>
+                <modify-function signature="setValidator(const QValidator*)">
+                    <modify-argument index="1" pyi-type="Optional[PySide6.QtGui.QValidator]">
+                        <reference-count action="set"/>
+                    </modify-argument>
+                </modify-function>
             </object-type>
             <object-type name="PasswordBox">
                 <enum-type name="PasswordRevealMode"/>
