@@ -37,8 +37,7 @@ surface; the reusable component library is installed through the separate
   For an install-free local toolchain, extract the official ZIP under
   `build/nsis-toolchain/nsis-<version>`; the project wrapper discovers its
   top-level `makensis.exe` automatically. The `build` directory remains ignored.
-- Linux DEB packaging requires `dpkg-shlibdeps` (provided by `dpkg-dev`; it is
-  installed transitively by Ubuntu's `build-essential`).
+- Linux DEB packaging requires `file` and `dpkg-shlibdeps` (provided by `dpkg-dev`).
 
 The packaging install step runs the Qt deployment tool by default. Set
 `FLUENT_QT_PACKAGE_DEPLOY_QT_RUNTIME=OFF` only for local smoke packages that are
@@ -305,7 +304,7 @@ reported reason and native 2D fallback. A skipped GPU test is not a 3D pass.
 The `Desktop Compat Packages` workflow is manual-only. Its `packages` input
 accepts one or more comma-, space-, or newline-separated package IDs, so a
 compatibility check starts only the requested runners. Use `standard` to select
-all nine release packages. The supported IDs are:
+all nine compatibility scenarios. The supported IDs are:
 
 - `windows-x64-qt515`, `macos-x64-qt515`, `linux-x64-qt515`.
 - `windows-x64-qt62`, `linux-x64-qt62`, `linux-arm64-qt62`.
@@ -313,7 +312,7 @@ all nine release packages. The supported IDs are:
 
 Set `run_tests=true` to build and run the `ci_fast` test set before CPack; leave
 it false for the fastest package-only path. Each selected lane uploads its
-installer as an independent 14-day artifact. These temporary artifacts do not
+installer or DEB pair as an independent 14-day artifact. These temporary artifacts do not
 duplicate per-package checksum files; a published tagged release contains one
 `SHA256SUMS.txt` covering all of its installers. Tagged release assets continue
 to be produced by `release.yml`. The Windows ARM64 package is
