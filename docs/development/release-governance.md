@@ -374,7 +374,7 @@ Before creating a stable tag:
    component input/windowing behavior, include the Ubuntu 22.04 Linux validation
    covered in [Linux Workflow](linux-workflow.md).
 6. Wait for `Release Candidate ready` on the same `main` SHA. It must contain
-   the nine desktop packages, the complete Python wheel bundle, and a receipt binding
+   the verified desktop packages, the complete Python wheel bundle, and a receipt binding
    both candidates to that repository and commit. Together with `Release ready`,
    this covers the macOS ARM64 Python representative and the installed Windows
    ARM64 Gallery on the release commit. For a post-tag recovery, run
@@ -442,17 +442,13 @@ items before marking them complete. See the
 
 ## Release Package Sets
 
-- `standard` is the default stable release package set. It publishes the
-  nine supported release package lanes:
-  - Qt 5.15 Windows x64 installer.
-  - Qt 5.15 macOS x64 DMG.
-  - Qt 5.15 Ubuntu 22.04 x64 DEB.
-  - Qt 6.2 Windows x64 installer.
-  - Qt 6.2 Ubuntu 22.04 x64 DEB.
-  - Qt 6.2 Ubuntu 22.04 arm64 DEB.
-  - Qt 6.9.3 macOS x64 DMG.
-  - Qt 6.9.3 macOS arm64 DMG.
-  - Qt 6.9.3 Windows arm64 installer.
+- `standard` publishes 18 desktop assets:
+  - Windows installers for x64 (Qt 5.15 and 6.2) and ARM64 (Qt 6.9.3).
+  - macOS DMGs for x64 (Qt 5.15 and 6.9.3) and arm64 (Qt 6.9.3).
+  - Five UILib/Gallery DEB pairs: Ubuntu 22.04 x64 (Qt 5.15 and 6.2),
+    Ubuntu 22.04 ARM64 (Qt 6.2), Ubuntu 26.04 x64 and Debian 13 x64 (distribution Qt 6).
+  - An Arch Linux x86_64 UILib/Gallery pair. The candidate verifies the
+    package release against the Arch recipe and includes both files in the checksums.
 - `smoke` runs only the Qt 6.9.3 macOS x64 and Qt 6.2 Windows x64 package
   lanes without publishing and is intended for manual release workflow
   validation.

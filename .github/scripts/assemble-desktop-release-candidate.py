@@ -87,11 +87,9 @@ def selected_scenarios(
             f"{package_set} package set must contain {expected_count} scenarios, "
             f"found {len(selected)}"
         )
+    if package_set == "standard":
+        selected.extend(catalog["additional_debs"])
     return sorted(selected, key=lambda scenario: str(scenario.get("id", "")))
-
-
-def expected_artifact_name(scenario: dict[str, Any]) -> str:
-    return f"fluentqt-desktop-package-{scenario['id']}"
 
 
 def expected_package_filename(scenario: dict[str, Any], version: str) -> str:
@@ -118,6 +116,30 @@ def expected_checksum_text(records: list[dict[str, Any]]) -> str:
     )
 
 
+def expected_layout(catalog: dict[str, Any], package_set: str, version: str) -> dict[str, list[str]]:
+    """Map each release artifact to the exact files its verification job produced."""
+    layout = {}
+    for scenario in selected_scenarios(catalog, package_set):
+        gallery = expected_package_filename(scenario, version)
+        files = [gallery]
+        if scenario["platform"] == "linux":
+            files.append(gallery.replace("Fluent-Qt-Gallery-", "Fluent-Qt-UILib-", 1))
+        layout[scenario["id"]] = files
+    if package_set == "standard":
+        recipe = (ROOT / "packaging/arch/PKGBUILD.in").read_text(encoding="utf-8")
+        release = re.search(r"^pkgrel=([1-9][0-9]*(?:\.[0-9]+)?)$", recipe, re.MULTILINE)
+        if not release:
+            raise CandidateError("missing numeric package release in the Arch recipe")
+        layout["arch-x64"] = [
+            f"{name}-{version}-{release[1]}-x86_64.pkg.tar.zst"
+            for name in ("fluent-qt", "fluent-qt-gallery")
+        ]
+    filenames = [name for names in layout.values() for name in names]
+    if len(filenames) != len(set(filenames)):
+        raise CandidateError("package scenarios must use distinct release filenames")
+    return layout
+
+
 def assemble_candidate(
     *,
     input_dir: Path,
@@ -138,12 +160,12 @@ def assemble_candidate(
     if output_dir.exists():
         raise CandidateError(f"output candidate directory already exists: {output_dir}")
 
-    scenarios = selected_scenarios(load_json(catalog_path), package_set)
+    layout = expected_layout(load_json(catalog_path), package_set, version)
     expected_artifacts = {
-        expected_artifact_name(scenario): scenario for scenario in scenarios
+        f"fluentqt-desktop-package-{scenario_id}": scenario_id for scenario_id in layout
     }
     actual_entries = sorted(input_dir.iterdir(), key=lambda path: path.name)
-    root_files = [path.name for path in actual_entries if not path.is_dir()]
+    root_files = [path.name for path in actual_entries if not path.is_dir() or path.is_symlink()]
     if root_files:
         raise CandidateError(
             "desktop artifact root must contain directories only: "
@@ -166,29 +188,24 @@ def assemble_candidate(
         dist = staging / "dist"
         dist.mkdir(parents=True)
         records: list[dict[str, Any]] = []
-        for artifact_name, scenario in sorted(expected_artifacts.items()):
+        for artifact_name, scenario_id in sorted(expected_artifacts.items()):
             artifact_dir = actual_artifacts[artifact_name]
-            files = sorted(
-                path
-                for path in artifact_dir.rglob("*")
-                if path.is_file() and not path.is_symlink()
-            )
-            expected_filename = expected_package_filename(scenario, version)
-            if len(files) != 1 or files[0].name != expected_filename:
+            files = sorted(artifact_dir.iterdir())
+            if ([path.name for path in files] != sorted(layout[scenario_id])
+                    or any(not path.is_file() or path.is_symlink() for path in files)):
                 raise CandidateError(
                     f"artifact {artifact_name} must contain only "
-                    f"{expected_filename}, found {[path.name for path in files]}"
+                    f"{layout[scenario_id]}, found {[path.name for path in files]}"
                 )
-            destination = dist / expected_filename
-            shutil.copy2(files[0], destination)
-            records.append(
-                {
-                    "scenario_id": scenario["id"],
-                    "filename": expected_filename,
+            for file in files:
+                destination = dist / file.name
+                shutil.copy2(file, destination)
+                records.append({
+                    "scenario_id": scenario_id,
+                    "filename": file.name,
                     "sha256": sha256_file(destination),
                     "size": destination.stat().st_size,
-                }
-            )
+                })
 
         manifest = {
             "schema_version": 1,
@@ -242,33 +259,31 @@ def verify_candidate(
     if manifest.get("source") != expected_source:
         raise CandidateError("desktop candidate source identity does not match the run")
 
-    scenarios = selected_scenarios(load_json(catalog_path), package_set)
-    expected_names = {
-        str(scenario["id"]): expected_package_filename(scenario, version)
-        for scenario in scenarios
-    }
+    layout = expected_layout(load_json(catalog_path), package_set, version)
+    owners = {name: scenario_id for scenario_id, names in layout.items() for name in names}
     packages = manifest.get("packages")
     if not isinstance(packages, list):
         raise CandidateError("desktop candidate packages must be an array")
     records = {
-        str(record.get("scenario_id")): record
+        str(record.get("filename")): record
         for record in packages
         if isinstance(record, dict)
     }
-    if set(records) != set(expected_names) or len(records) != len(packages):
-        raise CandidateError("desktop candidate manifest has an unexpected scenario set")
+    if set(records) != set(owners) or len(records) != len(packages):
+        raise CandidateError("desktop candidate manifest has an unexpected package set")
 
     dist = candidate_dir / "dist"
     if not dist.is_dir():
         raise CandidateError("desktop candidate has no dist directory")
-    actual_files = sorted(path.name for path in dist.iterdir() if path.is_file())
-    if actual_files != sorted(expected_names.values()):
+    actual_files = sorted(dist.iterdir())
+    if ([path.name for path in actual_files] != sorted(owners)
+            or any(not path.is_file() or path.is_symlink() for path in actual_files)):
         raise CandidateError("desktop candidate dist file set does not match the catalog")
-    for scenario_id, filename in expected_names.items():
-        record = records[scenario_id]
+    for filename, scenario_id in owners.items():
+        record = records[filename]
         package = dist / filename
-        if record.get("filename") != filename:
-            raise CandidateError(f"desktop candidate filename mismatch for {scenario_id}")
+        if record.get("scenario_id") != scenario_id:
+            raise CandidateError(f"desktop candidate scenario mismatch for {filename}")
         if record.get("size") != package.stat().st_size:
             raise CandidateError(f"desktop candidate size mismatch for {filename}")
         if record.get("sha256") != sha256_file(package):

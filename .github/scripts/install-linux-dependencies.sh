@@ -46,5 +46,9 @@ elif [[ "$qt_source" == "apt" || "$qt_source" == "apt6" ]]; then
     fi
 fi
 
-sudo apt-get update
-sudo apt-get install -y --no-install-recommends "${packages[@]}"
+apt=(apt-get -o Acquire::Retries=3)
+if (( EUID != 0 )); then
+    apt=(sudo "${apt[@]}")
+fi
+"${apt[@]}" update
+"${apt[@]}" install -y --no-install-recommends "${packages[@]}"

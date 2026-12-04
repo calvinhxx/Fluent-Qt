@@ -65,7 +65,9 @@
       "asset_suffix": "Qt5.15",
       "build_parallel": "4",
       "windows_arm64_cross": false,
-      "needs_nsis": false
+      "needs_nsis": false,
+      "image": "ubuntu:22.04",
+      "legacy_sha256": "7e43acfbed0b161e281dd31fc5668ef179b0151ce9b20092adbe791bebfab705"
     },
     {
       "id": "windows-x64-qt62",
@@ -175,7 +177,9 @@
       "asset_suffix": "",
       "build_parallel": "4",
       "windows_arm64_cross": false,
-      "needs_nsis": false
+      "needs_nsis": false,
+      "image": "ubuntu:22.04",
+      "legacy_sha256": "5ebfcef52688450f69989284168150bd58ec57ed153a7d64c7431bf023567e9a"
     },
     {
       "id": "linux-arm64-qt62",
@@ -197,7 +201,29 @@
       "asset_suffix": "",
       "build_parallel": "4",
       "windows_arm64_cross": false,
-      "needs_nsis": false
+      "needs_nsis": false,
+      "image": "ubuntu:22.04",
+      "legacy_sha256": "cbc86640837324d5b546bd640bfde4a3cb7a6406ce68315aafa83756d5c334dd"
+    }
+  ],
+  "additional_debs": [
+    {
+      "id": "ubuntu26-x64",
+      "os": "ubuntu-24.04",
+      "platform": "linux",
+      "arch": "x64",
+      "image": "ubuntu:26.04",
+      "qt_source": "apt6",
+      "asset_suffix": "Ubuntu26.04"
+    },
+    {
+      "id": "debian13-x64",
+      "os": "ubuntu-24.04",
+      "platform": "linux",
+      "arch": "x64",
+      "image": "debian:13",
+      "qt_source": "apt6",
+      "asset_suffix": "Debian13"
     }
   ]
 }

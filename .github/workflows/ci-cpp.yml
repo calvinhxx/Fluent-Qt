@@ -505,21 +505,7 @@ jobs:
       - name: Verify Linux Gallery package metadata
         if: ${{ matrix.package == true }}
         shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          packages=(build/${{ matrix.package_build_preset }}/*.deb)
-          if (( ${#packages[@]} != 1 )); then
-            echo "::error::Expected exactly one DEB package, found ${#packages[@]}."
-            exit 1
-          fi
-
-          dpkg-deb --field "${packages[0]}" Architecture Depends Recommends
-          depends="$(dpkg-deb --field "${packages[0]}" Depends)"
-          if [[ "$depends" != *qt6-qpa-plugins* ]]; then
-            echo "::error::The DEB package does not depend on qt6-qpa-plugins."
-            exit 1
-          fi
+        run: python3 .github/scripts/verify-linux-debs.py "build/${{ matrix.package_build_preset }}" 6
 
       - name: Upload Linux Gallery package
         if: ${{ matrix.package == true }}

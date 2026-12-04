@@ -8,7 +8,7 @@
 [Contents](../SUMMARY.md) · [Development index](README.md) · [Release Governance →](release-governance.md)
 <!-- docs-nav:top:end -->
 
-Use CPack for release artifacts. The Gallery app is the packaged runtime
+Use CPack for DEB, DMG and NSIS artifacts and makepkg for Arch Linux. The Gallery app is the packaged runtime
 surface; the reusable component library is installed through the separate
 `Development` install component and exported as `FluentQt::FluentQt`.
 
@@ -121,12 +121,10 @@ use the following policy:
 
 - macOS arm64 and x64 DMGs use Qt 6.9.3.
 - Windows ARM64 uses Qt 6.9.3; Windows x64 remains on Qt 6.2.
-- Ubuntu 22.04 arm64 and x64 DEBs use the distribution Qt 6.2 packages.
+- Ubuntu 22.04 arm64 and x64 DEBs use Qt 6.2. Ubuntu 26.04 LTS and Debian 13 x86_64 DEBs use their native Qt 6 packages.
 
-Keep the Qt 6.2 macOS CI lanes as source-compatibility coverage, but do not use
-that kit for the default macOS DMGs. Linux is intentionally different: the DEB
-does not bundle Qt, so building against Ubuntu 22.04's Qt keeps its declared
-runtime dependencies aligned with the target distribution.
+Keep the Qt 6.2 macOS CI lanes for source compatibility. Each Linux release
+target builds against its distribution's Qt packages.
 
 ## Linux DEB
 
@@ -136,7 +134,7 @@ Linux packages are built natively per architecture. x64:
 cmake --preset vcpkg-linux-release
 cmake --build --preset vcpkg-linux-release
 cpack --preset vcpkg-linux-deb
-# -> Fluent-Qt-Gallery-<version>-Linux-x86_64.deb
+# -> Fluent-Qt-UILib-<version>-Linux-x86_64.deb and Fluent-Qt-Gallery-<version>-Linux-x86_64.deb
 ```
 
 ARM64:
@@ -145,13 +143,15 @@ ARM64:
 cmake --preset vcpkg-linux-arm64-release
 cmake --build --preset vcpkg-linux-arm64-release
 cpack --preset vcpkg-linux-arm64-deb
-# -> Fluent-Qt-Gallery-<version>-Linux-arm64.deb
+# -> Fluent-Qt-UILib-<version>-Linux-arm64.deb and Fluent-Qt-Gallery-<version>-Linux-arm64.deb
 ```
 
-The package installs the Gallery executable under `/usr/bin`, a freedesktop
+The Development component produces `fluent-qt-dev`. Gallery depends on the
+exact SDK version, including the Debian revision identifying its Qt build.
+The GalleryRuntime component produces `fluent-qt-gallery` and installs the executable under `/usr/bin`, a freedesktop
 entry under `/usr/share/applications`, and the application icon in the hicolor
 icon theme. CPack runs `dpkg-shlibdeps` so the package declares the Qt and system
-libraries required by the binary built on the Ubuntu 22.04 baseline. The Qt
+libraries required by the binary on the target distribution. See the [Linux installation guide](linux-workflow.md#ubuntu-and-debian-uilib-and-gallery) for filenames and APT commands. The Qt
 runtime is intentionally consumed from distribution packages rather than
 duplicated inside the DEB. Because `dpkg-shlibdeps` cannot see plugins loaded
 dynamically by `QApplication`, Qt 6 packages also declare `qt6-qpa-plugins` as

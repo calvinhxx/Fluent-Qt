@@ -126,6 +126,11 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
 
         platform = scenario["platform"]
         arch = scenario["arch"]
+        if platform == "linux":
+            if scenario.get("image") != "ubuntu:22.04" or not re.fullmatch(
+                r"[0-9a-f]{64}", str(scenario.get("legacy_sha256", ""))
+            ):
+                errors.append(f"{context} requires the Ubuntu 22.04 image and a legacy DEB checksum")
         if standard and scenario["asset_suffix"] == "":
             if not isinstance(platform, str) or not isinstance(arch, str):
                 errors.append(f"{context} platform and arch must be strings")
@@ -139,7 +144,7 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
                 smoke_platforms.add(key)
 
     if standard_count != 9:
-        errors.append(f"standard release set must contain 9 packages, found {standard_count}")
+        errors.append(f"standard base catalog must contain 9 scenarios, found {standard_count}")
     if smoke_count != 2:
         errors.append(f"smoke release set must contain 2 packages, found {smoke_count}")
 
@@ -170,6 +175,27 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
             "smoke release set must contain the default Windows x64 and macOS "
             f"x64 packages, found {sorted(smoke_platforms)}"
         )
+    native_debs = catalog.get("additional_debs")
+    if not isinstance(native_debs, list):
+        return [*errors, "additional_debs must list the native distribution builds"]
+    images = {"ubuntu:26.04": "Ubuntu26.04", "debian:13": "Debian13"}
+    seen_images: set[str] = set()
+    for entry in native_debs:
+        if not isinstance(entry, dict):
+            errors.append("additional_debs entries must be objects")
+            continue
+        image, package_id = entry.get("image"), entry.get("id")
+        if (image not in images or image in seen_images or entry.get("asset_suffix") != images.get(image)
+                or entry.get("platform") != "linux" or entry.get("qt_source") != "apt6"
+                or entry.get("os") != "ubuntu-24.04" or entry.get("arch") != "x64"
+                or not isinstance(package_id, str) or not re.fullmatch(r"[a-z0-9-]+", package_id)
+                or package_id in ids):
+            errors.append(f"invalid native DEB scenario: {package_id!r}")
+            continue
+        ids.add(package_id)
+        seen_images.add(image)
+    if seen_images != set(images):
+        errors.append("additional_debs must cover Ubuntu 26.04 LTS and Debian 13")
     return errors
 
 
@@ -191,7 +217,8 @@ def main() -> int:
             print(f"{path}: {error}", file=sys.stderr)
         return 1
 
-    print(f"Validated {len(catalog['scenarios'])} package scenarios in {path}.")
+    print(f"Validated {len(catalog['scenarios'])} base scenarios and "
+          f"{len(catalog['additional_debs'])} additional DEB builds in {path}.")
     return 0
 
 

@@ -293,23 +293,10 @@ jobs:
 
       - name: Verify Linux package metadata
         if: ${{ matrix.platform == 'linux' }}
+        env:
+          QT_SOURCE: ${{ matrix.qt_source }}
         shell: bash
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          packages=(build/${{ matrix.preset }}/*.deb)
-          if (( ${#packages[@]} != 1 )); then
-            echo "::error::Expected exactly one DEB package, found ${#packages[@]}."
-            exit 1
-          fi
-
-          dpkg-deb --field "${packages[0]}" Architecture Depends Recommends
-          depends="$(dpkg-deb --field "${packages[0]}" Depends)"
-          expected="${{ matrix.linux_qt_dependency }}"
-          if [[ -n "$expected" && "$depends" != *"$expected"* ]]; then
-            echo "::error::The DEB package does not depend on $expected."
-            exit 1
-          fi
+        run: python3 .github/scripts/verify-linux-debs.py "build/${{ matrix.preset }}" "${QT_SOURCE#apt}"
 
       - name: Collect package artifacts
         shell: pwsh

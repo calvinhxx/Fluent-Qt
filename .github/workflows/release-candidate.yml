@@ -243,6 +243,7 @@ jobs:
             echo ""
             echo "- Commit: ${{ needs.plan.outputs.source_commit }}"
             echo "- Version: ${{ needs.plan.outputs.version }}"
-            echo "- Desktop packages: 9"
+            count=$(jq '.packages | length' "$RUNNER_TEMP/fluentqt-desktop-release-candidate/desktop-release-manifest.json")
+            echo "- Desktop packages: $count"
             echo "- Python wheels: 7"
           } >> "$GITHUB_STEP_SUMMARY"
