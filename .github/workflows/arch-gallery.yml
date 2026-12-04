@@ -1,4 +1,4 @@
-name: Arch Linux Gallery
+name: Arch Linux UILib and Gallery
 
 on:
   workflow_dispatch:
@@ -8,6 +8,11 @@ on:
       - '.github/workflows/arch-gallery.yml'
       - '.github/scripts/verify-arch-gallery.sh'
       - '.github/scripts/verify-packaged-gallery.py'
+      - '.github/integration/**'
+      - 'CMakeLists.txt'
+      - 'uilib/CMakeLists.txt'
+      - 'cmake/FluentQtInstallHeaders.cmake'
+      - 'cmake/FluentQtConfig.cmake.in'
 
 permissions:
   contents: read
@@ -29,7 +34,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build the Arch package from the tested commit
+      - name: Build the Arch split packages from the tested commit
         env:
           CMAKE_BUILD_PARALLEL_LEVEL: 3
         run: |
@@ -49,14 +54,64 @@ jobs:
               packaging/arch/PKGBUILD.in > "$recipe/PKGBUILD"
           cd "$recipe"
           runuser -u builder -- makepkg --syncdeps --noconfirm
-          mkdir -p "$GITHUB_WORKSPACE/dist"
-          cp "fluent-qt-gallery-$version-1-x86_64.pkg.tar.zst" "$GITHUB_WORKSPACE/dist/"
+          mkdir -p "$GITHUB_WORKSPACE/dist/uilib" "$GITHUB_WORKSPACE/dist/gallery"
+          cp fluent-qt-"$version"-*.pkg.tar.zst "$GITHUB_WORKSPACE/dist/uilib/"
+          cp fluent-qt-gallery-"$version"-*.pkg.tar.zst "$GITHUB_WORKSPACE/dist/gallery/"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: arch-gallery-x86_64
-          path: dist/*.pkg.tar.zst
+          path: dist/gallery/*.pkg.tar.zst
           if-no-files-found: error
+          retention-days: 7
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: arch-uilib-x86_64
+          path: dist/uilib/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 7
+
+  install-and-use-uilib:
+    needs: package
+    runs-on: ubuntu-24.04
+    container: archlinux:base
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: arch-uilib-x86_64
+          path: dist
+      - name: Install only UILib and build an external Widgets application
+        run: |
+          set -euo pipefail
+          mkdir evidence
+          exec > >(tee evidence/consumer.log) 2>&1
+          pacman -Syu --noconfirm
+          pacman -U --noconfirm dist/*.pkg.tar.zst
+          pacman -Qo /usr/include/FluentQt/FluentQt.h /usr/lib/libFluentQt.a /usr/lib/cmake/FluentQt/FluentQtConfig.cmake
+          for package in fluent-qt-gallery qt6-declarative qt6-svg spdlog; do
+            if pacman -Q "$package" >/dev/null 2>&1; then
+              echo "Unexpected Gallery dependency in the UILib installation: $package" >&2
+              exit 1
+            fi
+          done
+          pacman -Q > evidence/installed-packages.txt
+          pacman -S --needed --noconfirm cmake gcc ninja
+          cmake -S .github/integration -B /tmp/uilib-consumer -G Ninja \
+              -DFLUENT_QT_INTEGRATION_MODE=INSTALLED -DCMAKE_BUILD_TYPE=Release
+          cmake --build /tmp/uilib-consumer --parallel 2
+          QT_QPA_PLATFORM=offscreen /tmp/uilib-consumer/fluentqt_external_integration
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: arch-uilib-evidence
+          path: evidence/
+          if-no-files-found: warn
           retention-days: 7
 
   install-and-preview:
@@ -70,15 +125,22 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: arch-gallery-x86_64
+          pattern: arch-*-x86_64
+          merge-multiple: true
           path: dist
 
-      - name: Install in a fresh Arch system
+      - name: Resolve the Gallery and its matching UILib in a fresh Arch system
         run: |
           set -euo pipefail
           mkdir evidence
           pacman -Syu --noconfirm
-          pacman -U --noconfirm dist/*.pkg.tar.zst 2>&1 | tee evidence/install.log
+          repo-add dist/fluentqt-ci.db.tar.gz dist/*.pkg.tar.zst
+          cp /etc/pacman.conf /tmp/fluentqt-ci.conf
+          printf '\n[fluentqt-ci]\nSigLevel = Optional\nServer = file://%s/dist\n' "$PWD" >> /tmp/fluentqt-ci.conf
+          pacman --config /tmp/fluentqt-ci.conf -Sy --noconfirm fluent-qt-gallery 2>&1 | tee evidence/install.log
+          gallery_version=$(pacman -Q fluent-qt-gallery | cut -d' ' -f2)
+          bsdtar -xOf dist/fluent-qt-gallery-*.pkg.tar.zst .PKGINFO | grep -Fx "depend = fluent-qt=$gallery_version"
+          pacman -T "fluent-qt=$gallery_version"
           icon=/usr/share/icons/hicolor/1024x1024/apps/com.fluentqt.gallery.png
           launcher=/usr/share/applications/com.fluentqt.gallery.desktop
           license=/usr/share/licenses/fluent-qt-gallery/LICENSE

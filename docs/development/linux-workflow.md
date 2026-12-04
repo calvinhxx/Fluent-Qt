@@ -329,24 +329,40 @@ The standard release matrix publishes an Ubuntu 22.04 x64 Qt 5 Gallery DEB plus
 Ubuntu 22.04 x64 and ARM64 Qt 6 Gallery DEBs through `vcpkg-linux-deb` and
 `vcpkg-linux-arm64-deb`. See [Packaging Workflow](packaging-workflow.md).
 
-### Arch Linux Gallery
+### Arch Linux UILib and Gallery
 
-Open **Actions → Arch Linux Gallery → Run workflow** to test a branch on
-x86_64. Pull requests that change the Arch recipe or its verification also run
-the workflow. The build job packages the selected commit with Arch's system
-Qt 6. A second job starts from the official Arch base image and installs the
-package with `pacman -U`, including its declared runtime dependencies.
+The **Arch Linux UILib and Gallery** workflow builds two x86_64 packages from
+the same commit using Arch's Qt 6. Pull requests changing the recipe or its
+verification run it automatically. Once the workflow is on the default branch,
+use **Actions → Arch Linux UILib and Gallery → Run workflow** to test a branch.
 
-Download **arch-gallery-x86_64** for the prebuilt Gallery package. On an
-up-to-date Arch system, install the downloaded file with
-`sudo pacman -U ./fluent-qt-gallery-<version>-1-x86_64.pkg.tar.zst`.
-Open **Fluent-Qt Gallery** from the desktop menu or run `fluent_qt_gallery`.
+| Package | Actions artifact | Use |
+| --- | --- | --- |
+| `fluent-qt` | `arch-uilib-x86_64` | C++ SDK with public headers, static libraries and CMake targets. A Widgets application uses `find_package(FluentQt CONFIG REQUIRED)` and links `FluentQt::FluentQt`. |
+| `fluent-qt-gallery` | `arch-gallery-x86_64` | Desktop Gallery. It requires the exact matching UILib package version and Arch package release. |
 
-**arch-gallery-evidence** contains the package install log, system package
-versions, Gallery home and QmlView screenshots, and the QML lifecycle report.
-The visual check uses X11 with Xvfb and software rendering. Native Wayland
-interaction and GPU performance require a desktop session. The workflow
-produces CI artifacts for testing. AUR submission is a separate publication step.
+On an up-to-date Arch system, extract the desired Actions artifacts into an
+empty directory. Install just the SDK, or install both local files in one
+transaction to use Gallery:
+
+```bash
+# SDK only
+sudo pacman -U ./fluent-qt-[0-9]*.pkg.tar.zst
+
+# SDK and Gallery from the same run
+sudo pacman -U ./fluent-qt-[0-9]*.pkg.tar.zst ./fluent-qt-gallery-*.pkg.tar.zst
+fluent_qt_gallery
+```
+
+Two fresh Arch containers verify the packages independently. The SDK job
+installs only `fluent-qt` and compiles, links and runs the external Widgets
+consumer. **arch-uilib-evidence** records its installation and build. The
+Gallery job creates a temporary file-based pacman repository from the two
+artifacts and requests only `fluent-qt-gallery`, so pacman must resolve the
+matching SDK. **arch-gallery-evidence** contains the installation log, system
+package versions, home and QmlView screenshots, and the QML lifecycle report.
+The desktop check uses X11 with Xvfb and software rendering. These workflows
+produce CI artifacts for testing. AUR submission is a separate publication step.
 
 <!-- docs-nav:bottom:start -->
 ---

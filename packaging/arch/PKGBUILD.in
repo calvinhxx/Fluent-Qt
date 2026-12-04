@@ -1,13 +1,14 @@
-pkgname=fluent-qt-gallery
+pkgbase=fluent-qt
+pkgname=(fluent-qt fluent-qt-gallery)
 pkgver=@VERSION@
-pkgrel=1
-pkgdesc='Interactive Gallery for the Fluent-Qt Widgets library'
+pkgrel=2
+pkgdesc='Fluent UI components for Qt Widgets'
 arch=('x86_64')
 url='https://github.com/calvinhxx/Fluent-Qt'
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-svg' 'spdlog')
-makedepends=('cmake' 'ninja' 'python' 'vulkan-headers')
-options=('!debug' '!lto')
+depends=('qt6-base')
+makedepends=('cmake' 'ninja' 'python' 'vulkan-headers' 'qt6-declarative' 'qt6-svg' 'spdlog')
+options=('staticlibs' '!debug' '!lto')
 source=("fluent-qt-${pkgver}.tar.gz")
 sha256sums=('@SHA256@')
 
@@ -23,7 +24,15 @@ build() {
     cmake --build build --target fluent_qt_gallery
 }
 
-package() {
+package_fluent-qt() {
+    optdepends=('qt6-declarative: use the QmlBridge CMake component')
+    DESTDIR="$pkgdir" cmake --install build --component Development
+    install -Dm644 "fluent-qt-${pkgver}/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+
+package_fluent-qt-gallery() {
+    pkgdesc='Interactive Gallery for the Fluent-Qt Widgets library'
+    depends=("fluent-qt=$pkgver-$pkgrel" 'qt6-base' 'qt6-declarative' 'qt6-svg' 'spdlog')
     DESTDIR="$pkgdir" cmake --install build --component GalleryRuntime
     install -Dm644 "fluent-qt-${pkgver}/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
