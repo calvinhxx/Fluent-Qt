@@ -411,6 +411,10 @@ elseif(UNIX)
         set(CPACK_DEBIAN_DEVELOPMENT_PACKAGE_SECTION "libdevel")
         set(CPACK_DEBIAN_DEVELOPMENT_DESCRIPTION "Fluent Qt Widgets C++ SDK with headers, static libraries and CMake targets")
         set(CPACK_DEBIAN_DEVELOPMENT_PACKAGE_DEPENDS "${_sdk_qt} (>= ${FLUENT_QT_RUNTIME_QT_VERSION})")
+        if(QT_VERSION_MAJOR EQUAL 6)
+            # Qt6Gui's CMake config needs GL/gl.h even for a Widgets-only consumer.
+            string(APPEND CPACK_DEBIAN_DEVELOPMENT_PACKAGE_DEPENDS ", libgl-dev")
+        endif()
         set(CPACK_DEBIAN_DEVELOPMENT_PACKAGE_SUGGESTS "${_sdk_quick}")
         # Gallery through v1.13.0 owned the headers, archives and CMake exports.
         set(CPACK_DEBIAN_DEVELOPMENT_PACKAGE_BREAKS "fluent-qt-gallery (<= 1.13.0)")
