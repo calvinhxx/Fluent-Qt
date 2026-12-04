@@ -225,5 +225,17 @@
       "qt_source": "apt6",
       "asset_suffix": "Debian13"
     }
+  ],
+  "rpms": [
+    {
+      "id": "fedora45-x64",
+      "image": "quay.io/fedora/fedora:45",
+      "release": "1.fc45"
+    },
+    {
+      "id": "opensuse-leap161-x64",
+      "image": "registry.opensuse.org/opensuse/leap:16.1",
+      "release": "1.lp161"
+    }
   ]
 }

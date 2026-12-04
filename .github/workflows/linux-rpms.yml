@@ -1,0 +1,112 @@
+name: Linux RPM packages
+
+on:
+  workflow_call:
+    inputs:
+      source_commit:
+        description: Exact candidate commit to build and verify.
+        required: true
+        type: string
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'packaging/rpm/**'
+      - '.github/workflows/linux-rpms.yml'
+      - '.github/workflows/desktop-release-candidate.yml'
+      - '.github/scripts/linux-rpms.sh'
+      - '.github/scripts/verify-linux-gallery.sh'
+      - '.github/scripts/verify-packaged-gallery.py'
+      - '.github/integration/**'
+      - '.github/package-matrix.json'
+      - 'CMakeLists.txt'
+      - 'uilib/CMakeLists.txt'
+      - 'app/CMakeLists.txt'
+      - 'cmake/FluentQTPackaging.cmake'
+      - 'cmake/FluentQtInstallHeaders.cmake'
+      - 'cmake/FluentQtConfig.cmake.in'
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_COMMIT: ${{ inputs.source_commit || github.sha }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - id: plan
+        run: |
+          python3 .github/scripts/validate-package-matrix.py
+          version=$(sed -nE 's/^project\(FluentQt VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*/\1/p' CMakeLists.txt)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "matrix=$(jq -c '{include: .rpms}' .github/package-matrix.json)" >> "$GITHUB_OUTPUT"
+
+  packages:
+    name: Build and install ${{ matrix.id }}
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      IMAGE: ${{ matrix.image }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      RELEASE: ${{ matrix.release }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - name: Build native SDK and Gallery RPMs
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          mkdir -p "$RUNNER_TEMP"/{rpm-source,rpms,evidence}
+          git archive --format=tar.gz --prefix="fluent-qt-$VERSION/" \
+            --output="$RUNNER_TEMP/rpm-source/fluent-qt-$VERSION.tar.gz" "$SOURCE_COMMIT"
+          docker pull "$IMAGE"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE" > "$RUNNER_TEMP/evidence/image.txt"
+          echo "$SOURCE_COMMIT" > "$RUNNER_TEMP/evidence/source-commit.txt"
+          docker run --rm -w /src -v "$GITHUB_WORKSPACE:/src:ro" \
+            -v "$RUNNER_TEMP/rpm-source:/source:ro" -v "$RUNNER_TEMP/rpms:/out" \
+            -v "$RUNNER_TEMP/evidence:/evidence" "$IMAGE" bash .github/scripts/linux-rpms.sh build "$VERSION" "$RELEASE"
+      - name: Test the SDK and Gallery in separate clean containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          result=0
+          for mode in sdk gallery; do
+            if ! docker run --rm -w /src -v "$GITHUB_WORKSPACE:/src:ro" \
+              -v "$RUNNER_TEMP/rpms:/packages:ro" -v "$RUNNER_TEMP/evidence:/evidence" \
+              "$IMAGE" bash .github/scripts/linux-rpms.sh "$mode" "$VERSION" "$RELEASE" |& tee "$RUNNER_TEMP/evidence/$mode.log"; then
+              echo "::error::$mode installation failed on $IMAGE"
+              result=1
+            fi
+          done
+          exit "$result"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fluentqt-desktop-package-${{ matrix.id }}
+          path: ${{ runner.temp }}/rpms/*.rpm
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+          overwrite: true
+      - name: Upload installer logs and GUI evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: diagnostics-linux-rpms-${{ matrix.id }}
+          path: ${{ runner.temp }}/evidence
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true

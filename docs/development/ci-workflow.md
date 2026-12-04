@@ -337,7 +337,7 @@ a capable graphics environment and separate native review.
 
 On an untagged release push with curated notes, Release Candidate owns the
 Windows ARM64 installer, the five Ubuntu/Debian SDK and Gallery pairs, the
-Arch x86_64 pair, and the macOS ARM64 stable-ABI wheel. The Linux jobs test
+Arch x86_64 pair, Fedora and openSUSE RPM pairs, and the macOS ARM64 stable-ABI wheel. The Linux jobs test
 installation and external SDK consumption before the candidate is assembled. Both Linux full jobs still build Gallery and run their complete C++ test
 selection. The Windows candidate requires live interface zoom and verifies the
 staged ARM64 runtime before the native installation test. Main CI keeps the

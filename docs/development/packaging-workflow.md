@@ -8,7 +8,8 @@
 [Contents](../SUMMARY.md) · [Development index](README.md) · [Release Governance →](release-governance.md)
 <!-- docs-nav:top:end -->
 
-Use CPack for DEB, DMG and NSIS artifacts and makepkg for Arch Linux. The Gallery app is the packaged runtime
+Use CPack for DEB, DMG and NSIS artifacts, rpmbuild for Fedora and openSUSE,
+and makepkg for Arch Linux. The Gallery app is the packaged runtime
 surface; the reusable component library is installed through the separate
 `Development` install component and exported as `FluentQt::FluentQt`.
 
@@ -161,6 +162,19 @@ The QmlView page imports `QtQuick`. Qt 5 DEBs depend on `qml-module-qtquick2`,
 and Qt 6 DEBs declare `qml6-module-qtquick` and its QtQml imports.
 Do not use the ARM64 preset as a cross-compilation preset on x64; it is intended
 for a native ARM64 Linux host or runner.
+
+## Linux RPM
+
+The [RPM recipe](../../packaging/rpm/fluent-qt.spec.in) installs the same CMake
+`Development` and `GalleryRuntime` components into `fluent-qt-devel` and
+`fluent-qt-gallery`. The package catalog selects each native image and RPM
+release. Qt private headers are build dependencies of Gallery. The base SDK
+consumer uses public Widgets development files. Both RPMs use system Qt.
+
+The [RPM workflow](../../.github/workflows/linux-rpms.yml) builds the selected
+Git commit and verifies the exact archives before uploading them. The standard
+release candidate includes both RPM pairs and records their SHA-256 hashes.
+See the [installation commands](linux-workflow.md#fedora-and-opensuse-uilib-and-gallery).
 
 ## macOS DMG
 

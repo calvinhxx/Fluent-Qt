@@ -196,6 +196,27 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
         seen_images.add(image)
     if seen_images != set(images):
         errors.append("additional_debs must cover Ubuntu 26.04 LTS and Debian 13")
+    targets = {
+        "fedora45-x64": ("quay.io/fedora/fedora:45", "fc45"),
+        "opensuse-leap161-x64": ("registry.opensuse.org/opensuse/leap:16.1", "lp161"),
+    }
+    rpms = catalog.get("rpms")
+    if not isinstance(rpms, list):
+        return [*errors, "rpms must list the native distribution builds"]
+    seen = set()
+    for entry in rpms:
+        target = entry.get("id") if isinstance(entry, dict) else None
+        if not isinstance(target, str) or target not in targets or target in ids:
+            errors.append(f"invalid or duplicate RPM scenario: {target!r}")
+            continue
+        ids.add(target)
+        seen.add(target)
+        image, dist = targets[target]
+        if (entry.get("image") != image or not re.fullmatch(
+                rf"[1-9][0-9]*\.{dist}", str(entry.get("release", "")))):
+            errors.append(f"{target} requires its matching image and distribution-specific RPM release")
+    if seen != set(targets):
+        errors.append("rpms must cover Fedora 45 and openSUSE Leap 16.1")
     return errors
 
 
@@ -218,7 +239,7 @@ def main() -> int:
         return 1
 
     print(f"Validated {len(catalog['scenarios'])} base scenarios and "
-          f"{len(catalog['additional_debs'])} additional DEB builds in {path}.")
+          f"{len(catalog['additional_debs'])} additional DEB builds and {len(catalog['rpms'])} RPM builds in {path}.")
     return 0
 
 
