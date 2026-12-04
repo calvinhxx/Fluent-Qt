@@ -152,7 +152,7 @@ QSize LineEdit::minimumSizeHint() const
     hint.setHeight(qMax(hint.height(), ::fluent::detail::standardControlHeight(fontMetrics())));
     const QSize trailing = trailingContentSizeHint();
     if (trailing.width() > 0) {
-        const QMargins margins = chromeContentMargins() + textMargins()
+        const QMargins margins = chromeContentMargins(trailingContentBounds()) + textMargins()
             + compatibility::detail::lineEditSideActionMargins(*this);
         const int trailingWidth = trailingWidget() ? trailing.width() : qMin(trailing.width(), 24);
         hint.setWidth(qMax(hint.width(),
@@ -180,9 +180,6 @@ void LineEdit::changeEvent(QEvent* event)
     // An ancestor repolish after theme updates can restore Qt's cached palette; re-apply colors only.
     if (event->type() == QEvent::StyleChange)
         applyThemePalette();
-    if (event->type() == QEvent::LayoutDirectionChange) {
-        updateClearButtonGeometry();
-    }
     if (event->type() == QEvent::LayoutDirectionChange || event->type() == QEvent::FontChange)
         updateTrailingContentGeometry();
     if (event->type() == QEvent::ReadOnlyChange || event->type() == QEvent::EnabledChange)
@@ -203,7 +200,6 @@ void LineEdit::paintEvent(QPaintEvent* event)
 void LineEdit::resizeEvent(QResizeEvent* event)
 {
     QLineEdit::resizeEvent(event);
-    updateClearButtonGeometry();
     updateTrailingContentGeometry();
 }
 
@@ -221,24 +217,31 @@ void LineEdit::contextMenuEvent(QContextMenuEvent* event)
     event->accept();
 }
 
+int LineEdit::effectiveClearButtonSize() const
+{
+    return qBound(0, m_clearButtonSize, qMax(0, trailingContentBounds().height() - 2));
+}
+
 void LineEdit::updateClearButtonGeometry()
 {
     if (!m_clearButton)
         return;
-    m_clearButton->setFixedSize(m_clearButtonSize, m_clearButtonSize);
+    const QRect bounds = trailingContentBounds();
+    const int effectiveSize = effectiveClearButtonSize();
+    m_clearButton->setFixedSize(effectiveSize, effectiveSize);
     const QMargins native = compatibility::detail::lineEditSideActionMargins(*this);
     const int actionWidth = layoutDirection() == Qt::RightToLeft ? native.left() : native.right();
-    int x = width() - m_clearButtonSize - m_clearButtonOffset.x() - actionWidth;
-    int y = (height() - m_clearButtonSize) / 2 + m_clearButtonOffset.y();
-    m_clearButton->setGeometry(
-        QStyle::visualRect(layoutDirection(), rect(), QRect(x, y, m_clearButtonSize, m_clearButtonSize)));
+    const int x = bounds.right() + 1 - effectiveSize - m_clearButtonOffset.x() - actionWidth;
+    const int y = bounds.top() + (bounds.height() - effectiveSize) / 2 + m_clearButtonOffset.y();
+    m_clearButton->move(
+        QStyle::visualRect(layoutDirection(), bounds, QRect(x, y, effectiveSize, effectiveSize)).topLeft());
 }
 
-QMargins LineEdit::chromeContentMargins() const
+QMargins LineEdit::chromeContentMargins(const QRect& bounds) const
 {
-    QMargins padding = m_contentMargins;
+    QMargins padding = effectiveContentMargins(bounds);
     if (m_clearButtonEnabled)
-        padding.setRight(padding.right() + m_clearButtonSize + m_clearButtonOffset.x());
+        padding.setRight(padding.right() + effectiveClearButtonSize() + m_clearButtonOffset.x());
     return padding;
 }
 
@@ -249,8 +252,9 @@ void LineEdit::updateTrailingContentGeometry()
     const QPointer<LineEdit> guard(this);
     m_updatingTrailingContent = true;
     m_trailingContent->refreshFont();
+    const QRect bounds = trailingContentBounds();
     const QRect available =
-        ::fluent::detail::fieldTextRect(trailingContentBounds(), layoutDirection(), chromeContentMargins())
+        ::fluent::detail::fieldTextRect(bounds, layoutDirection(), chromeContentMargins(bounds))
             .marginsRemoved(compatibility::detail::lineEditSideActionMargins(*this));
     const int reserved = m_trailingContent->layout(available, layoutDirection(),
         fontMetrics().horizontalAdvance(QLatin1Char('M')) * 4);
@@ -258,6 +262,7 @@ void LineEdit::updateTrailingContentGeometry()
         return;
     m_trailingContentWidth = reserved;
     updateClearButtonGeometry();
+    updateClearButtonVisibility();
     applyTextPadding();
     if (!guard)
         return;
@@ -327,7 +332,7 @@ void LineEdit::setContentMargins(const QMargins& margins)
     if (m_contentMargins == margins)
         return;
     m_contentMargins = margins;
-    applyThemeStyle();
+    updateTrailingContentGeometry();
     emit contentMarginsChanged();
 }
 
@@ -345,8 +350,7 @@ void LineEdit::setClearButtonEnabled(bool enabled)
     if (m_clearButtonEnabled == enabled)
         return;
     m_clearButtonEnabled = enabled;
-    updateClearButtonVisibility();
-    applyThemeStyle();
+    updateTrailingContentGeometry();
     emit clearButtonEnabledChanged();
 }
 
@@ -355,12 +359,7 @@ void LineEdit::setClearButtonSize(int size)
     if (m_clearButtonSize == size)
         return;
     m_clearButtonSize = size;
-    if (m_clearButton) {
-        m_clearButton->setFixedSize(size, size);
-        updateClearButtonGeometry();
-    }
-    applyThemeStyle();
-    updateClearButtonVisibility();
+    updateTrailingContentGeometry();
     emit clearButtonSizeChanged();
 }
 
@@ -369,8 +368,7 @@ void LineEdit::setClearButtonOffset(const QPoint& offset)
     if (m_clearButtonOffset == offset)
         return;
     m_clearButtonOffset = offset;
-    updateClearButtonGeometry();
-    applyThemeStyle();
+    updateTrailingContentGeometry();
     emit clearButtonOffsetChanged();
 }
 
@@ -429,13 +427,12 @@ void LineEdit::applyThemeStyle()
 {
     setFont(themeFont(m_fontRole).toQFont());
     updateTrailingContentGeometry();
-    applyTextPadding();
 }
 
 void LineEdit::applyTextPadding()
 {
     const auto& c = themeColorsRef();
-    QMargins padding = chromeContentMargins();
+    QMargins padding = chromeContentMargins(rect());
     // QSS mirrors logical padding; caller-set textMargins remain untouched.
     padding.setRight(padding.right() + m_trailingContentWidth);
     padding = compatibility::detail::lineEditStylePadding(padding);
@@ -468,7 +465,7 @@ void LineEdit::updateClearButtonVisibility()
     if (!m_clearButton)
         return;
     bool hasText = !text().isEmpty();
-    bool visible = m_clearButtonEnabled && hasText && !isReadOnly() && isEnabled()
+    bool visible = m_clearButtonEnabled && hasText && !isReadOnly() && isEnabled() && !m_clearButton->size().isEmpty()
         && (m_isFocused || m_isHovered || m_clearButton->focusPolicy() != Qt::NoFocus);
     m_clearButton->setVisible(visible);
 }

@@ -774,6 +774,44 @@ TEST_F(LineEditTest, ClearButtonOffsetAffectsGeometry)
     EXPECT_EQ(clearBtn->pos(), QPoint(expectedX, expectedY));
 }
 
+TEST_F(LineEditTest, Contract_ClearButtonFitsExplicitCompactHeight)
+{
+    auto* compact = new LineEdit(window);
+    compact->setFixedSize(200, 24);
+    compact->setText(QStringLiteral("compact"));
+    window->show();
+    QApplication::setActiveWindow(window);
+    compact->setFocus();
+    QApplication::processEvents();
+
+    auto* compactClear = compact->findChild<Button*>(QStringLiteral("fluentLineEditClearButton"));
+    ASSERT_NE(compactClear, nullptr);
+    EXPECT_TRUE(compactClear->isVisible());
+    EXPECT_EQ(compactClear->size(), QSize(22, 22));
+    EXPECT_EQ(compactClear->geometry().top(), 1);
+    EXPECT_TRUE(compact->rect().contains(compactClear->geometry()));
+    compact->setTrailingText(QStringLiteral("kg"));
+    const auto padding = compact->styleSheet();
+    compact->setClearButtonSize(48);
+    EXPECT_EQ(compact->clearButtonSize(), 48);
+    EXPECT_EQ(compactClear->size(), QSize(22, 22));
+    EXPECT_EQ(compact->styleSheet(), padding);
+    compact->setFixedHeight(1);
+    EXPECT_FALSE(compactClear->isVisible());
+    compact->setFixedHeight(24);
+    EXPECT_TRUE(compactClear->isVisible());
+
+    auto* standard = new LineEdit(window);
+    standard->setFixedSize(200, 32);
+    standard->setText(QStringLiteral("standard"));
+    standard->setFocus();
+    QApplication::processEvents();
+
+    auto* standardClear = standard->findChild<Button*>(QStringLiteral("fluentLineEditClearButton"));
+    ASSERT_NE(standardClear, nullptr);
+    EXPECT_EQ(standardClear->size(), QSize(24, 24));
+}
+
 TEST_F(LineEditTest, VisualCheck)
 {
     if (qEnvironmentVariableIsSet("SKIP_VISUAL_TEST")) {
