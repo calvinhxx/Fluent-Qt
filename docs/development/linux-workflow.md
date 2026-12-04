@@ -343,7 +343,7 @@ artifact from Actions and extract it first.
 # Develop an application with the C++ SDK
 sudo apt install ./Fluent-Qt-UILib-*.deb
 
-# Run Gallery; give APT both local files so it can satisfy the exact dependency
+# Install the matching SDK and Gallery together
 sudo apt install ./Fluent-Qt-UILib-*.deb ./Fluent-Qt-Gallery-*.deb
 fluent_qt_gallery
 ```
