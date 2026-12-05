@@ -32,7 +32,7 @@ package_fluent-qt() {
 
 package_fluent-qt-gallery() {
     pkgdesc='Interactive Gallery for the Fluent-Qt Widgets library'
-    depends=("fluent-qt=$pkgver-$pkgrel" 'qt6-base' 'qt6-declarative' 'qt6-svg' 'spdlog')
+    depends=("fluent-qt=$pkgver-$pkgrel" 'qt6-base' 'qt6-declarative' 'qt6-svg' 'spdlog' 'hicolor-icon-theme')
     DESTDIR="$pkgdir" cmake --install build --component GalleryRuntime
     install -Dm644 "fluent-qt-${pkgver}/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
