@@ -13,10 +13,17 @@ on:
       - 'packaging/arch/**'
       - '.github/workflows/arch-gallery.yml'
       - '.github/scripts/verify-linux-gallery.sh'
+      - '.github/scripts/verify-linux-gallery-icon.py'
       - '.github/workflows/desktop-release-candidate.yml'
       - '.github/scripts/verify-packaged-gallery.py'
       - '.github/integration/**'
       - 'CMakeLists.txt'
+      - 'app/CMakeLists.txt'
+      - 'app/GalleryMetadata.cmake'
+      - 'app/platform/linux/**'
+      - 'app/assets/Fluent-Qt-Gallery.ico'
+      - 'app/assets/app-icon.png'
+      - 'tools/site/gallery_icon.py'
       - 'uilib/CMakeLists.txt'
       - 'cmake/FluentQtInstallHeaders.cmake'
       - 'cmake/FluentQtConfig.cmake.in'
@@ -167,7 +174,7 @@ jobs:
         run: |
           set -euo pipefail
           pacman -S --needed --noconfirm python xorg-server-xvfb xorg-xauth xdotool imagemagick \
-              ttf-dejavu tesseract tesseract-data-eng
+              ttf-dejavu tesseract tesseract-data-eng python-gobject gtk3 kiconthemes
           useradd --create-home viewer
           chown viewer:viewer evidence
           runuser -u viewer -- xvfb-run -a -s '-screen 0 1440x1000x24' \

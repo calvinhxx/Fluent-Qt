@@ -4,6 +4,8 @@ set -euo pipefail
 evidence=${1:?expected the evidence directory}
 export QT_QPA_PLATFORM=xcb QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1
 
+python3 .github/scripts/verify-linux-gallery-icon.py
+
 /usr/bin/fluent_qt_gallery > "$evidence/home.log" 2>&1 &
 gallery_pid=$!
 trap 'kill "$gallery_pid" 2>/dev/null || true' EXIT
