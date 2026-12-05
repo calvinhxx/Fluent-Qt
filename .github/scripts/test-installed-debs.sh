@@ -44,8 +44,10 @@ dpkg-query -S /usr/bin/fluent_qt_gallery | grep -F 'fluent-qt-gallery:'
 test -s /usr/share/applications/com.fluentqt.gallery.desktop
 test -s /usr/share/icons/hicolor/1024x1024/apps/com.fluentqt.gallery.png
 if [[ $mode == gallery ]]; then
+    kde_icons=libkf5iconthemes-bin
+    if apt-cache show libkf6iconthemes-bin >/dev/null 2>&1; then kde_icons=libkf6iconthemes-bin; fi
     "${apt[@]}" install -y --no-install-recommends python3 xvfb xauth xdotool \
-        imagemagick fonts-dejavu-core tesseract-ocr tesseract-ocr-eng
+        imagemagick fonts-dejavu-core tesseract-ocr tesseract-ocr-eng python3-gi gir1.2-gtk-3.0 "$kde_icons"
     useradd --create-home viewer
     install -d -o viewer -g viewer /evidence/gui
     runuser -u viewer -- xvfb-run -a -s '-screen 0 1440x1000x24' \
