@@ -254,6 +254,20 @@ if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
     install(FILES "${FLUENT_QT_GALLERY_DESKTOP_FILE}"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications"
         COMPONENT GalleryRuntime)
+    set(_gallery_ico "${CMAKE_CURRENT_SOURCE_DIR}/assets/${FLUENT_QT_GALLERY_ICON_BASENAME}.ico")
+    set(_icon_extractor "${PROJECT_SOURCE_DIR}/tools/site/gallery_icon.py")
+    foreach(size IN ITEMS 48 256)
+        set(png "${CMAKE_CURRENT_BINARY_DIR}/app-icon-${size}.png")
+        add_custom_command(OUTPUT "${png}"
+            COMMAND "${Python3_EXECUTABLE}" "${_icon_extractor}" "${_gallery_ico}" ${size} "${png}"
+            DEPENDS "${_gallery_ico}" "${_icon_extractor}"
+            VERBATIM)
+        target_sources(${FLUENT_QT_GALLERY_EXECUTABLE_NAME} PRIVATE "${png}")
+        install(FILES "${png}"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/${size}x${size}/apps"
+            RENAME "${FLUENT_QT_GALLERY_APP_ID}.png"
+            COMPONENT GalleryRuntime)
+    endforeach()
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/assets/app-icon.png"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/1024x1024/apps"
         RENAME "${FLUENT_QT_GALLERY_APP_ID}.png"

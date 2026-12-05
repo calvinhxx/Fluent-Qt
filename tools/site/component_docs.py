@@ -5,10 +5,10 @@ import hashlib
 import json
 import os
 import re
-import struct
 from string import Template
 
 from generate_playgrounds import descriptors
+from gallery_icon import gallery_icon_png
 from generate_component_previews import ROOT, available_previews, config, preview_path
 from public_api import inventory, resolve_type
 from api_sections import (component_api, localized_description, primary_type, render_type,
@@ -45,17 +45,7 @@ def asset(path, page):
 
 def site_icon():
     """Reuse the existing 64px PNG from the application icon, without resampling."""
-    source = (ROOT / "app/assets/Fluent-Qt-Gallery.ico").read_bytes()
-    reserved, kind, count = struct.unpack_from("<3H", source)
-    if reserved != 0 or kind != 1:
-        raise ValueError("Expected the Gallery application ICO")
-    for i in range(count):
-        width, height, _, _, _, _, length, offset = struct.unpack_from("<4B2H2I", source, 6 + i * 16)
-        if width == 64 and height == 64:
-            data = source[offset:offset + length]
-            if len(data) == length and data.startswith(b"\x89PNG\r\n\x1a\n"):
-                return data
-    raise ValueError("Gallery application icon is missing its 64px PNG")
+    return gallery_icon_png(ROOT / "app/assets/Fluent-Qt-Gallery.ico", 64)
 
 
 def shell_words(language):
