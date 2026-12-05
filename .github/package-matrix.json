@@ -234,7 +234,7 @@
     },
     {
       "id": "opensuse-leap161-x64",
-      "image": "registry.opensuse.org/opensuse/leap:16.1",
+      "image": "registry.opensuse.org/opensuse/leap:16.1@sha256:5b57e2561de4f1460f539c37823f0c68edc2faec8b3d3dca09e0afd05f3df318",
       "release": "1.lp161"
     }
   ]

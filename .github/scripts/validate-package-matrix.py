@@ -212,8 +212,9 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
         ids.add(target)
         seen.add(target)
         image, dist = targets[target]
-        if (entry.get("image") != image or not re.fullmatch(
-                rf"[1-9][0-9]*\.{dist}", str(entry.get("release", "")))):
+        image_pattern = re.escape(image) + r"(?:@sha256:[0-9a-f]{64})?"
+        if (not re.fullmatch(image_pattern, str(entry.get("image", "")))
+                or not re.fullmatch(rf"[1-9][0-9]*\.{dist}", str(entry.get("release", "")))):
             errors.append(f"{target} requires its matching image and distribution-specific RPM release")
     if seen != set(targets):
         errors.append("rpms must cover Fedora 45 and openSUSE Leap 16.1")

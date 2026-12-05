@@ -178,6 +178,8 @@ information from the installed archives.
 The [RPM workflow](../../.github/workflows/linux-rpms.yml) builds the selected
 Git commit and verifies the exact archives before uploading them. The standard
 release candidate includes both RPM pairs and records their SHA-256 hashes.
+The Leap 16.1 image is pinned to the official digest used for v1.13.1. Its
+`libsystemd0` matches the `systemd-devel` available to Qt in the distribution repository.
 See the [installation commands](linux-workflow.md#fedora-and-opensuse-uilib-and-gallery).
 
 ## macOS DMG
