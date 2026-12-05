@@ -11,7 +11,8 @@ case "$ID" in
         install=(dnf -y --setopt=install_weak_deps=False install)
         local_install=(dnf -y --setopt=install_weak_deps=False --setopt=localpkg_gpgcheck=False install)
         repos=/etc/yum.repos.d
-        gui=(xorg-x11-server-Xvfb xorg-x11-xauth dejavu-sans-fonts tesseract tesseract-langpack-eng shadow-utils)
+        gui=(xorg-x11-server-Xvfb xorg-x11-xauth dejavu-sans-fonts tesseract tesseract-langpack-eng shadow-utils
+             python3-gobject gobject-introspection gtk3 kf6-kiconthemes)
         ninja=ninja-build
         ;;
     opensuse-leap)
@@ -19,7 +20,8 @@ case "$ID" in
         install=(zypper --non-interactive install --no-recommends)
         local_install=("${install[@]}" --allow-unsigned-rpm)
         repos=/etc/zypp/repos.d
-        gui=(xorg-x11-server-Xvfb xvfb-run xauth dejavu-fonts tesseract-ocr tesseract-ocr-traineddata-eng shadow)
+        gui=(xorg-x11-server-Xvfb xvfb-run xauth dejavu-fonts tesseract-ocr tesseract-ocr-traineddata-eng shadow
+             python3-gobject typelib-1_0-Gtk-3_0 kf6-kiconthemes-devel)
         ninja=ninja
         ;;
     *) echo "Unsupported RPM build image: $PRETTY_NAME" >&2; exit 2 ;;
