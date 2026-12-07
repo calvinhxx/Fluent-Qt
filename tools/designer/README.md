@@ -6,7 +6,7 @@ Search the Widget Box for `Fluent`. Controls are grouped by their Gallery catego
   <img src="../../docs/assets/readme/qt-designer.webp" width="760" alt="Qt Designer showing the FluentQt Widget Box, live Workspace Preferences form, and FluentButton Property Editor">
 </p>
 
-With all modules installed, the two designers cover the Gallery's 101 entries with 97 Widget Box entries and four New Form templates. The core build includes 94 Widget Box entries and three templates. Particles adds `FluentParticleBackdrop`, Spatial adds `FluentSpatialView` and the SpatialItem template, and QmlBridge adds `FluentQmlView`.
+With all modules installed, the two designers cover the Gallery's 102 entries with 98 Widget Box entries and four New Form templates. The core build includes 95 Widget Box entries and three templates. Particles adds `FluentParticleBackdrop`, Spatial adds `FluentSpatialView` and the SpatialItem template, and QmlBridge adds `FluentQmlView`.
 
 ## Using the Widget Box
 
@@ -114,7 +114,7 @@ The toolbox includes the optional modules supplied by that installation. The for
 python tools/designer/compile_ui.py tools/designer/preview.ui -o ui_preview.py
 ```
 
-This uses the active environment's `pyside6-uic`. Qt 6.2's Python generator emits C++ expressions for string lists such as chart series and action labels. The helper converts those expressions to Python lists and preserves the generated translations.
+This uses the active environment's `pyside6-uic`. The helper converts Qt 6.2 string-list expressions to Python lists and resolves the qualified heat-map enums written by Designer through the imported widget class. Forms saved with a coordinate mode or color scale can be compiled again after editing.
 
 ## Updating the catalog
 
