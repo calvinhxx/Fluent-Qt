@@ -985,6 +985,28 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertTrue(hasattr(fluentqt.Toast.DismissReason, "CloseButton"))
         toast.close()
 
+    def test_heat_map_hit_returns_coordinates_and_chart_reads_published_snapshot(self):
+        class NamedModel(fluentqt.HeatMapModel):
+            def valueAt(self, row, column):
+                return 100.0
+
+        model = NamedModel()
+        self.assertTrue(model.setMatrix([[0.0, 1.0], [2.0, 3.0]]))
+        chart = fluentqt.HeatMapChart()
+        chart.resize(640, 420)
+        chart.setModel(model)
+        chart.setValueRange(0.0, 100.0)
+        point = chart.cellRect(1, 1).center()
+        self.assertEqual(chart.cellAt(point), (1, 1))
+        self.assertIsNone(chart.cellAt(QPointF(-1, -1)))
+        self.assertEqual(model.data(model.index(1, 1)), 3.0)
+        chart.setCurrentCell(1, 1)
+        self.assertTrue(chart.currentCellText().endswith("3"))
+        self.assertIn(b'"1",2,3', bytes(chart.exportCsv()))
+        self.assertEqual(chart.exportImage().pixelColor(point.toPoint()).rgb(), chart.colorForValue(3).rgb())
+        chart.setModel(None)
+        self.assertIsNone(chart.cellAt(point))
+
     def test_charts_snapshots_shared_models_and_wrapper_lifetime(self):
         from fluentqt import charts
         self.assertIs(charts.ChartView, fluentqt.ChartView)

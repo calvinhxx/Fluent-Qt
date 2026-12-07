@@ -27,6 +27,7 @@
   {"name": "FluentDonutChart", "cpp": "fluent::charts::DonutChart", "python": "fluentqt.charts", "group": "Charts", "header": "<FluentQt/Charts.h>", "size": [240, 140]},
   {"name": "FluentScatterChart", "cpp": "fluent::charts::ScatterChart", "python": "fluentqt.charts", "group": "Charts", "header": "<FluentQt/Charts.h>", "size": [240, 140]},
   {"name": "FluentSparkline", "cpp": "fluent::charts::Sparkline", "python": "fluentqt.charts", "group": "Charts", "header": "<FluentQt/Charts.h>", "size": [240, 140]},
+  {"name": "FluentHeatMapChart", "cpp": "fluent::charts::HeatMapChart", "python": "fluentqt.charts", "group": "Charts", "header": "<FluentQt/Charts.h>", "size": [240, 140]},
   {"name": "FluentDataGrid", "cpp": "fluent::collections::DataGrid", "python": "fluentqt.collections", "group": "Collections", "header": "<FluentQt/Collections.h>", "size": [240, 144]},
   {"name": "FluentDrawerViewButton", "cpp": "fluent::collections::DrawerView", "python": "fluentqt.collections", "group": "Collections", "header": "<FluentQt/Collections.h>", "size": [170, 32], "surface": "DrawerView", "adapter": "Message", "property": "text", "value": "Open drawer"},
   {"name": "FluentFileListView", "cpp": "fluent::collections::FileListView", "python": "fluentqt.collections", "group": "Collections", "header": "<FluentQt/Collections.h>", "size": [240, 144]},

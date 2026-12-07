@@ -86,6 +86,7 @@ hover and keyboard-selection states use the same component.
   budget and index depth, rather than a full history scan. One outside point on
   each side keeps crossing segments visible. Automatic Y bounds cover the
   complete series and do not rescale with the X viewport.
+
 - The total representative-point limit defaults to 4096 and is further limited
   by viewport resolution. Cached projections are reused on ordinary repaints.
   Dense strokes draw independently and area fills use adjacent trapezoids,
@@ -98,6 +99,39 @@ hover and keyboard-selection states use the same component.
 - This is an in-memory model, not an unlimited-history store. Applications
   decide retention and publish a bounded window when history grows indefinitely.
   Rendering budgets do not remove input parsing, indexing, or storage costs.
+
+## Discrete Heat Map (`HeatMapChart` and `HeatMapModel`)
+
+`HeatMapModel` and `HeatMapChart` extend the same pure-Widgets, caller-owned
+model architecture to 2D scalar matrices up to `1000 × 1000` (and larger snapshots
+up to 16M cells built off-thread via `HeatMapData::fromValues()`,
+`HeatMapData::fromMatrix()`, or `HeatMapData::fromStdMatrix()`):
+
+- `HeatMapData` validates rectangular geometry in a single row-major `double`
+  buffer, precomputing finite extrema (`NaN` marks missing/transparent gaps;
+  infinities are rejected) without mutating source matrices.
+- `HeatMapChart` maps finite matrix cells through a 1024-entry premultiplied
+  color lookup table into one cached raster image (`rasterBuildCount()`),
+  avoiding per-cell vector draw calls inside `paintEvent()`. Resize, hover,
+  cursor moves, axis bounds, grid lines, and visible sub-region changes reuse
+  that cached raster without remapping values. Ordinary repaints coalesce single-cell edits
+  at `maximumFrameRate`. An explicit image export uses the latest snapshot immediately.
+- `coordinateMode` switches between `Matrix` (top-left origin, discrete labels)
+  and `Cartesian` (bottom-left origin, Y increasing upward, physical `xBounds` /
+  `yBounds` ticks). `colorBarVisible`, `gridLinesVisible`, `minimumCellSize`,
+  `cellPadding`, `valueRange`, and `setVisibleRegion()` customize display and
+  sub-region inspection on demand. Replacing a zoomed matrix resets its visible region and
+  emits `visibleRegionChanged()`. In PySide6, `cellAt(position)` returns a
+  `(row, column)` tuple or `None` outside a visible cell, including cell padding.
+  Mouse and keyboard selection stay active between scheduled frames. The readout uses
+  the current model value. The loading placeholder suspends selection and activation.
+- `exportCsv(visibleRegionOnly)` produces wide UTF-8 CRLF CSV matching the raw
+  matrix rows and columns. Each painted frame uses one model snapshot. CSV captures the
+  current snapshot at the time of the request. Large desktop clipboard copies format
+  the snapshot on a worker, then write it on the GUI thread. Web copies start in the
+  input event so the browser can grant clipboard access.
+  The functions `exportImage()` / `copyImage()` / `copyData()` share
+  the `ChartView` non-interactive export and clipboard guarantees.
 
 ## Presentations and aggregation
 

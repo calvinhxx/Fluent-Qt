@@ -135,6 +135,7 @@ QStringList playgroundRoutes()
         QStringLiteral("donut-chart"),
         QStringLiteral("scatter-chart"),
         QStringLiteral("sparkline"),
+        QStringLiteral("heat-map-chart"),
         QStringLiteral("data-grid"),
         QStringLiteral("drawer-view"),
         QStringLiteral("file-list-view"),
@@ -1326,6 +1327,21 @@ PlaygroundControl createPlaygroundControl(const QString& route, QWidget* parent)
         control->setModel(model);
         control->setLegendVisible(false);
         return {control, control};
+    }
+    if (route == QStringLiteral("heat-map-chart")) {
+        auto* host = new QWidget(parent, Qt::Window | Qt::FramelessWindowHint);
+        host->setAttribute(Qt::WA_DontShowOnScreen, true);
+        host->setFixedSize(520, 300);
+        auto* stage = new QWidget(host);
+        stage->setFixedSize(520, 300);
+        auto* control = new fluent::charts::HeatMapChart(stage);
+        auto* model = new fluent::charts::HeatMapModel(control);
+        model->setMatrix({{12, 18, 24, 19}, {20, 35, 42, 24}, {15, 28, 33, 21}});
+        control->setModel(model);
+        control->setTitle(QStringLiteral("Sensor temperatures"));
+        control->setGeometry(0, 0, 520, 300);
+        control->show();
+        return {host, control};
     }
     if (route == QStringLiteral("data-grid")) {
         auto* control = new fluent::collections::DataGrid(parent);

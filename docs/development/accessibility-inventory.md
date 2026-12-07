@@ -1071,6 +1071,16 @@ Escape resets an explicit Cartesian X range once; otherwise it propagates to
 the parent, preserving dialog close policies. Pie and Donut always propagate
 Escape because their rendering ignores X ranges.
 
+`HeatMapChart` follows the same `QAccessible::Chart` contract for 2D caller-owned
+`HeatMapModel` matrices: arrow keys step across visible cells (inverting vertical
+direction cleanly between `Matrix` top-down and `Cartesian` bottom-up coordinates),
+Enter or Space activates `cellActivated()`, hover and keyboard navigation share one
+passive `ChartReadout` popup, and Escape resets zoomed sub-regions once before
+propagating. Visible padding is outside the hit area. Mouse and keyboard selection remain active between frames.
+While the loading placeholder is visible, the accessible value is empty and cell actions are suspended.
+Inline numeric labels choose a light or dark foreground against the
+composited cell background, including custom translucent color scales.
+
 
 FileDropZone retains a native browse Button as its single tab stop and exposes
 full application validation feedback. FileListView exposes complete row text,

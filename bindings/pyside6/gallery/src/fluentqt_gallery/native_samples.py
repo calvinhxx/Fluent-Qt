@@ -1355,6 +1355,7 @@ _PREVIEW_LAYOUT_METHODS = {
 # spellings as the same component operation when reducing executable preview
 # source to the user-facing teaching snippet.
 _CPP_DISPLAY_MEMBER_ALIASES = {
+    "setStdMatrix": ("setMatrix",),
     "indexOf": ("index",),
     "lastIndexOf": ("rfind",),
     "addItem": ("addOwnedItem",),
@@ -2391,6 +2392,9 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
             # The application chooses when and where to save these bytes.
             """
         )
+    if key == ("heat-map-chart", "heat-map-chart-interactive"):
+        from .native_samples_charts import heat_map_workbench_usage
+        return heat_map_workbench_usage()
     if key == ("chart-view", "chart-view-linked-analysis"):
         return focused(
             """

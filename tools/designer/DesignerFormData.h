@@ -8,6 +8,9 @@
 #include <QJsonObject>
 #include <QStandardItemModel>
 #include <QStringListModel>
+#include <QVector>
+#include <cmath>
+#include <limits>
 
 namespace fluentqt_designer {
 
@@ -92,6 +95,64 @@ inline void setFormSeries(fluent::charts::ChartView* chart, const QStringList& s
     model->setName(series.value(0));
     model->setDataSnapshot(ChartData::fromPoints(points));
     chart->setModel(model);
+}
+
+inline bool setFormMatrix(fluent::charts::HeatMapChart* chart, const QString& data)
+{
+    using namespace fluent::charts;
+    auto findOrCreateModel = [chart]() {
+        auto* model = chart->findChild<HeatMapModel*>(QStringLiteral("designerHeatMapData"),
+            Qt::FindDirectChildrenOnly);
+        if (!model) {
+            model = new HeatMapModel(chart);
+            model->setObjectName(QStringLiteral("designerHeatMapData"));
+        }
+        return model;
+    };
+    if (data.isEmpty()) {
+        auto* model = findOrCreateModel();
+        model->clear();
+        chart->setModel(model);
+        return true;
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(data.toUtf8());
+    if (!doc.isArray())
+        return false;
+    const QJsonArray rows = doc.array();
+    int cols = 0;
+    QVector<double> flatValues;
+    for (const auto& rowVal : rows) {
+        if (!rowVal.isArray())
+            return false;
+        const QJsonArray row = rowVal.toArray();
+        if (row.isEmpty())
+            return false;
+        if (cols == 0) {
+            cols = row.size();
+        } else if (row.size() != cols) {
+            return false;
+        }
+        for (const auto& cell : row) {
+            if (cell.isNull()) {
+                flatValues.append(std::numeric_limits<double>::quiet_NaN());
+            } else if (cell.isDouble()) {
+                const double value = cell.toDouble();
+                if (!std::isfinite(value))
+                    return false;
+                flatValues.append(value);
+            } else {
+                return false;
+            }
+        }
+    }
+    const HeatMapData snapshot = HeatMapData::fromValues(rows.size(), cols, flatValues);
+    if (!snapshot.isValid())
+        return false;
+    auto* model = findOrCreateModel();
+    if (!model->setDataSnapshot(snapshot))
+        return false;
+    chart->setModel(model);
+    return true;
 }
 
 } // namespace fluentqt_designer

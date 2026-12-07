@@ -1,5 +1,10 @@
 {
   "ui": {
+    "matrix.number": "{row}행 {column}열에는 유한한 십진수 또는 NaN을 입력하세요.",
+    "matrix.width": "{row}행에는 {expected}개의 열이 필요합니다. {column}열을 확인하세요.",
+    "matrix.limit": "히트맵은 최대 16,777,216개 셀을 지원합니다.",
+    "matrix.empty": "행렬 데이터 없음",
+    "matrix.loading": "히트맵 준비 중",
     "toolbar.code": "코드 내보내기",
     "toolbar.layer3d": "3D 레이어",
     "layer3d.depth": "깊이 간격",
@@ -194,6 +199,7 @@
     "Camera Distance": "카메라 거리",
     "Chart Type": "차트 유형",
     "Color Role": "색상 역할",
+    "Color Scale": "색상 스케일",
     "Column Gap": "열 간격",
     "Columns": "열 개수",
     "Context Text": "컨텍스트 머리글",
@@ -224,6 +230,7 @@
     "Layout Mode": "레이아웃 모드",
     "List Pane Width": "목록 창 너비",
     "Lower Value": "하한값",
+    "Matrix Rows": "행렬 행",
     "Max": "최댓값",
     "Max Stars": "최대 별 개수",
     "Media Theme": "사진 테마",
@@ -289,16 +296,21 @@
   "options": {
     "BottomBar": "하단 바",
     "BottomCenter": "하단 가운데",
+    "Cartesian": "직교 좌표",
     "Center": "가운데",
+    "CoolWarm": "쿨-웜",
     "End": "끝 맞춤",
     "Fill": "전체 채우기",
     "LeftDock": "왼쪽 도킹",
+    "Matrix": "행렬",
     "No": "아니요",
     "RightDock": "오른쪽 도킹",
     "Start": "시작 맞춤",
     "Stretch": "늘려 채우기",
+    "Thermal": "서멀",
     "TopBar": "상단 바",
     "TopCenter": "상단 가운데",
+    "Viridis": "Viridis",
     "Yes": "예"
   },
   "aiErrors": {

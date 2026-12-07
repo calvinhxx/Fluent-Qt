@@ -1,5 +1,10 @@
 {
   "ui": {
+    "matrix.number": "{row} 行 {column} 列には有限の十進数または NaN を入力してください。",
+    "matrix.width": "{row} 行目は {expected} 列必要です。{column} 列目を確認してください。",
+    "matrix.limit": "ヒートマップの上限は 16,777,216 セルです。",
+    "matrix.empty": "行列データがありません",
+    "matrix.loading": "ヒートマップを準備中",
     "toolbar.code": "コードを出力",
     "toolbar.layer3d": "3D レイヤー",
     "layer3d.depth": "間隔",
@@ -194,6 +199,7 @@
     "Camera Distance": "カメラ距離",
     "Chart Type": "チャート種別",
     "Color Role": "カラー役割",
+    "Color Scale": "カラースケール",
     "Column Gap": "列間隔",
     "Columns": "列数",
     "Context Text": "コンテキスト見出し",
@@ -224,6 +230,7 @@
     "Layout Mode": "レイアウトモード",
     "List Pane Width": "一覧ペイン幅",
     "Lower Value": "下限値",
+    "Matrix Rows": "行列の行",
     "Max": "最大値",
     "Max Stars": "最大星数",
     "Media Theme": "写真テーマ",
@@ -289,16 +296,21 @@
   "options": {
     "BottomBar": "下部バー",
     "BottomCenter": "下中央",
+    "Cartesian": "直交座標",
     "Center": "中央",
+    "CoolWarm": "クール・ウォーム",
     "End": "末尾揃え",
     "Fill": "全体塗りつぶし",
     "LeftDock": "左ドック",
+    "Matrix": "行列",
     "No": "いいえ",
     "RightDock": "右ドック",
     "Start": "先頭揃え",
     "Stretch": "引き伸ばし",
+    "Thermal": "サーマル",
     "TopBar": "上部バー",
     "TopCenter": "上中央",
+    "Viridis": "Viridis",
     "Yes": "はい"
   },
   "aiErrors": {

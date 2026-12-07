@@ -1,5 +1,10 @@
 {
   "ui": {
+    "matrix.number": "В строке {row}, столбце {column} требуется конечное десятичное число или NaN.",
+    "matrix.width": "В строке {row} ожидается столбцов: {expected}. Проверьте столбец {column}.",
+    "matrix.limit": "Тепловая карта поддерживает до 16 777 216 ячеек.",
+    "matrix.empty": "Нет данных матрицы",
+    "matrix.loading": "Подготовка тепловой карты",
     "toolbar.code": "Экспорт кода",
     "toolbar.layer3d": "3D-слои",
     "layer3d.depth": "Глубина",
@@ -194,6 +199,7 @@
     "Camera Distance": "Дистанция камеры",
     "Chart Type": "Тип графика",
     "Color Role": "Цветовая роль",
+    "Color Scale": "Цветовая шкала",
     "Column Gap": "Отступ столбцов",
     "Columns": "Колонки",
     "Context Text": "Контекстный заголовок",
@@ -224,6 +230,7 @@
     "Layout Mode": "Режим компоновки",
     "List Pane Width": "Ширина списка",
     "Lower Value": "Нижнее значение",
+    "Matrix Rows": "Строки матрицы",
     "Max": "Максимум",
     "Max Stars": "Максимум звёзд",
     "Media Theme": "Тема изображения",
@@ -289,16 +296,21 @@
   "options": {
     "BottomBar": "Нижняя панель",
     "BottomCenter": "Снизу по центру",
+    "Cartesian": "Декартова",
     "Center": "По центру",
+    "CoolWarm": "Холодная-тёплая",
     "End": "По концу",
     "Fill": "Заполнить",
     "LeftDock": "Слева",
+    "Matrix": "Матрица",
     "No": "Нет",
     "RightDock": "Справа",
     "Start": "По началу",
     "Stretch": "Растянуть",
+    "Thermal": "Тепловая",
     "TopBar": "Верхняя панель",
     "TopCenter": "Сверху по центру",
+    "Viridis": "Viridis",
     "Yes": "Да"
   },
   "aiErrors": {

@@ -947,6 +947,38 @@ if (!paletteGuard) {
             <object-type name="DonutChart"/>
             <object-type name="ScatterChart"/>
             <object-type name="Sparkline"/>
+            <value-type name="HeatMapData">
+                <modify-function signature="fromStdMatrix(const std::vector&lt;std::vector&lt;double&gt;&gt;&amp;,const QStringList&amp;,const QStringList&amp;)" remove="all"/>
+                <modify-function signature="rawValues()const" remove="all"/>
+            </value-type>
+            <object-type name="HeatMapModel">
+                <modify-function signature="setStdMatrix(const std::vector&lt;std::vector&lt;double&gt;&gt;&amp;,const QStringList&amp;,const QStringList&amp;)" remove="all"/>
+            </object-type>
+            <object-type name="HeatMapChart">
+                <enum-type name="CoordinateMode"/>
+                <enum-type name="ColorScale"/>
+                <modify-function signature="cellAt(const QPointF&amp;,int&amp;,int&amp;)const" remove="all"/>
+                <add-function signature="cellAt(const QPointF&amp;@position@)const" return-type="PyObject*">
+                    <modify-argument index="return" pyi-type="Optional[Tuple[int, int]]"/>
+                    <inject-code class="target" position="beginning">
+                        int row = -1;
+                        int column = -1;
+                        if (%CPPSELF->cellAt(%1, row, column)) {
+                            %PYARG_0 = Py_BuildValue("(ii)", row, column);
+                        } else {
+                            Py_INCREF(Py_None);
+                            %PYARG_0 = Py_None;
+                        }
+                    </inject-code>
+                </add-function>
+                <!-- Models are borrowed; getter must not transfer C++ ownership. -->
+                <modify-function signature="model()const">
+                    <modify-argument index="return">
+                        <define-ownership class="target" owner="default"/>
+                    </modify-argument>
+                </modify-function>
+                <modify-function signature="onThemeUpdated()" remove="all"/>
+            </object-type>
         </namespace-type>
 
         <namespace-type name="layout" visible="no">

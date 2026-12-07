@@ -9,6 +9,11 @@
 #include <utility>
 #if defined(Q_OS_WASM)
 #include <emscripten.h>
+#else
+#include <QRunnable>
+#include <QThreadPool>
+#include <atomic>
+#include <memory>
 #endif
 
 namespace compatibility::detail {
@@ -128,10 +133,14 @@ void copyImage(QObject* context, const QImage& image, std::function<void(bool)> 
 }
 
 #else
+namespace {
+std::atomic<quint64> clipboardRevision{0};
+}
 void copyImage(QObject* context, const QImage& image, std::function<void(bool)> completed)
 {
     if (!context || !completed)
         return;
+    ++clipboardRevision;
     if (image.isNull()) {
         completed(false);
         return;
@@ -149,6 +158,7 @@ void copyText(QObject* context, const QString& text, std::function<void(bool)> c
 {
     if (!context || !completed)
         return;
+    ++clipboardRevision;
     const QPointer<QObject> guard(context);
     QClipboard* clipboard = QGuiApplication::clipboard();
     if (clipboard)
@@ -158,4 +168,36 @@ void copyText(QObject* context, const QString& text, std::function<void(bool)> c
     completed(clipboardWriteSucceeded());
 }
 #endif
+
+void copyGeneratedText(QObject* context, std::function<QString()> generate, std::function<void(bool)> completed)
+{
+    if (!context || !generate || !completed)
+        return;
+#if defined(Q_OS_WASM)
+    copyText(context, generate(), std::move(completed));
+#else
+    const quint64 revision = ++clipboardRevision;
+    const QPointer<QObject> guard(context);
+    // The receiver lives on the GUI thread even if the requesting widget closes during formatting.
+    auto receiver = std::shared_ptr<QObject>(new QObject, [](QObject* object) { object->deleteLater(); });
+    QThreadPool::globalInstance()->start(QRunnable::create(
+        [receiver, guard, revision, generate = std::move(generate), completed = std::move(completed)]() mutable {
+            QString text;
+            if (revision == clipboardRevision)
+                text = generate();
+            QMetaObject::invokeMethod(
+                receiver.get(),
+                [guard, revision, text = std::move(text), completed = std::move(completed)]() mutable {
+                    if (!guard)
+                        return;
+                    if (revision != clipboardRevision) {
+                        completed(false);
+                        return;
+                    }
+                    copyText(guard, text, std::move(completed));
+                },
+                Qt::QueuedConnection);
+        }));
+#endif
+}
 } // namespace compatibility::detail

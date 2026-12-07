@@ -17,6 +17,7 @@ _FACTORIES = {
     "date-time-range-reporting-periods": ("datetime", "reporting_periods_source_files"),
     "data-grid-tool-bar-basic": ("collections", "data_grid_source_files"),
     "list-detail-file-browser": ("layout", "file_browser_source_files"),
+    "heat-map-chart-interactive": ("charts", "heat_map_workbench_source_files"),
     "property-panel-chart-workbench": ("property_panel", "workbench_source_files"),
     "popup-modal-dim": ("overlays", "overlay_source_files"),
     "dialog-backdrop-effects": ("overlays", "overlay_source_files"),

@@ -1,5 +1,10 @@
 {
   "ui": {
+    "matrix.number": "La fila {row}, columna {column}, requiere un número decimal finito o NaN.",
+    "matrix.width": "En la fila {row} se esperaban {expected} columnas. Revisa la columna {column}.",
+    "matrix.limit": "Un mapa de calor admite hasta 16.777.216 celdas.",
+    "matrix.empty": "Sin datos de matriz",
+    "matrix.loading": "Preparando el mapa de calor",
     "toolbar.code": "Exportar código",
     "toolbar.layer3d": "Capas 3D",
     "layer3d.depth": "Profundidad",
@@ -194,6 +199,7 @@
     "Camera Distance": "Distancia de cámara",
     "Chart Type": "Tipo de gráfico",
     "Color Role": "Rol de color",
+    "Color Scale": "Escala de color",
     "Column Gap": "Espacio de columna",
     "Columns": "Columnas",
     "Context Text": "Texto de contexto",
@@ -224,6 +230,7 @@
     "Layout Mode": "Modo de diseño",
     "List Pane Width": "Ancho del panel de lista",
     "Lower Value": "Valor inferior",
+    "Matrix Rows": "Filas de matriz",
     "Max": "Máximo",
     "Max Stars": "Máximo de estrellas",
     "Media Theme": "Tema multimedia",
@@ -289,16 +296,21 @@
   "options": {
     "BottomBar": "Barra inferior",
     "BottomCenter": "Abajo centrado",
+    "Cartesian": "Cartesiano",
     "Center": "Centrado",
+    "CoolWarm": "Frío-Cálido",
     "End": "Final",
     "Fill": "Rellenar",
     "LeftDock": "Acoplado a la izquierda",
+    "Matrix": "Matriz",
     "No": "No",
     "RightDock": "Acoplado a la derecha",
     "Start": "Inicio",
     "Stretch": "Estirar",
+    "Thermal": "Térmico",
     "TopBar": "Barra superior",
     "TopCenter": "Arriba centrado",
+    "Viridis": "Viridis",
     "Yes": "Sí"
   },
   "aiErrors": {

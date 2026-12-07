@@ -1,5 +1,10 @@
 {
   "ui": {
+    "matrix.number": "Zeile {row}, Spalte {column} erfordert eine endliche Dezimalzahl oder NaN.",
+    "matrix.width": "Zeile {row} weicht ab Spalte {column} von den erwarteten {expected} Spalten ab.",
+    "matrix.limit": "Eine Heatmap unterstützt bis zu 16.777.216 Zellen.",
+    "matrix.empty": "Keine Matrixdaten",
+    "matrix.loading": "Heatmap wird vorbereitet",
     "toolbar.code": "Code exportieren",
     "toolbar.layer3d": "3D-Ebenen",
     "layer3d.depth": "Tiefe",
@@ -194,6 +199,7 @@
     "Camera Distance": "Kameraabstand",
     "Chart Type": "Diagrammtyp",
     "Color Role": "Farbrolle",
+    "Color Scale": "Farbskala",
     "Column Gap": "Spaltenabstand",
     "Columns": "Spalten",
     "Context Text": "Kontexttitel",
@@ -224,6 +230,7 @@
     "Layout Mode": "Layoutmodus",
     "List Pane Width": "Listenbreite",
     "Lower Value": "Unterer Wert",
+    "Matrix Rows": "Matrixzeilen",
     "Max": "Maximum",
     "Max Stars": "Maximale Sterne",
     "Media Theme": "Bildmotiv",
@@ -289,16 +296,21 @@
   "options": {
     "BottomBar": "Untere Leiste",
     "BottomCenter": "Unten mittig",
+    "Cartesian": "Kartesisch",
     "Center": "Zentriert",
+    "CoolWarm": "Kalt-Warm",
     "End": "Ende",
     "Fill": "Ausfüllen",
     "LeftDock": "Links angedockt",
+    "Matrix": "Matrix",
     "No": "Nein",
     "RightDock": "Rechts angedockt",
     "Start": "Anfang",
     "Stretch": "Strecken",
+    "Thermal": "Thermal",
     "TopBar": "Obere Leiste",
     "TopCenter": "Oben mittig",
+    "Viridis": "Viridis",
     "Yes": "Ja"
   },
   "aiErrors": {

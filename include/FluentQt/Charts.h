@@ -10,3 +10,5 @@
 #include "components/charts/DonutChart.h"
 #include "components/charts/ScatterChart.h"
 #include "components/charts/Sparkline.h"
+#include "components/charts/HeatMapModel.h"
+#include "components/charts/HeatMapChart.h"

@@ -1,5 +1,10 @@
 {
   "ui": {
+    "matrix.number": "La ligne {row}, colonne {column}, doit contenir un nombre décimal fini ou NaN.",
+    "matrix.width": "La ligne {row} doit compter {expected} colonnes. Vérifiez la colonne {column}.",
+    "matrix.limit": "Une carte thermique accepte jusqu’à 16 777 216 cellules.",
+    "matrix.empty": "Aucune donnée matricielle",
+    "matrix.loading": "Préparation de la carte thermique",
     "toolbar.code": "Exporter le code",
     "toolbar.layer3d": "Calques 3D",
     "layer3d.depth": "Profondeur",
@@ -194,6 +199,7 @@
     "Camera Distance": "Distance caméra",
     "Chart Type": "Type de graphique",
     "Color Role": "Rôle de couleur",
+    "Color Scale": "Échelle de couleurs",
     "Column Gap": "Écart de colonne",
     "Columns": "Colonnes",
     "Context Text": "Texte contextuel",
@@ -224,6 +230,7 @@
     "Layout Mode": "Mode de disposition",
     "List Pane Width": "Largeur de liste",
     "Lower Value": "Valeur minimale",
+    "Matrix Rows": "Lignes de matrice",
     "Max": "Max",
     "Max Stars": "Étoiles max",
     "Media Theme": "Thème média",
@@ -289,16 +296,21 @@
   "options": {
     "BottomBar": "Barre inférieure",
     "BottomCenter": "Bas centré",
+    "Cartesian": "Cartésien",
     "Center": "Centré",
+    "CoolWarm": "Froid-Chaud",
     "End": "Fin",
     "Fill": "Remplir",
     "LeftDock": "Ancré à gauche",
+    "Matrix": "Matrice",
     "No": "Non",
     "RightDock": "Ancré à droite",
     "Start": "Début",
     "Stretch": "Étirer",
+    "Thermal": "Thermique",
     "TopBar": "Barre supérieure",
     "TopCenter": "Haut centré",
+    "Viridis": "Viridis",
     "Yes": "Oui"
   },
   "aiErrors": {

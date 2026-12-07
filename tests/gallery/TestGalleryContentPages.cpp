@@ -22,6 +22,7 @@
 #include <QEvent>
 #include <QFrame>
 #include <QFile>
+#include <cmath>
 #include <QFontDatabase>
 #include <QGraphicsOpacityEffect>
 #include <QImage>
@@ -66,6 +67,7 @@
 #include "components/layout/PropertyPanel.h"
 #include "components/basicinput/ColorPicker.h"
 #include "components/charts/ChartView.h"
+#include "components/charts/HeatMapChart.h"
 #include "components/textfields/NumberBox.h"
 #include "components/layout/ListDetailView.h"
 #include "components/particles/ParticleBackdrop.h"
@@ -5449,6 +5451,40 @@ TEST_F(GalleryContentPagesTest, GalleryToastUsesOverlayMarginAndSuccessBadge)
     EXPECT_LT(topHaloAlpha, 10);
     EXPECT_GT(bottomShadowAlpha, topHaloAlpha);
     EXPECT_LT(bottomShadowAlpha, 48);
+}
+
+TEST_F(GalleryContentPagesTest, HeatMapWorkbenchDisplaysItsCompiledSourceAndVariedMatrices)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(
+        findSampleById(QStringLiteral("heat-map-chart"), QStringLiteral("heat-map-chart-interactive"), &sample));
+    QFile source(QStringLiteral(":/app/samples/HeatMapWorkbenchSample.h"));
+    ASSERT_TRUE(source.open(QIODevice::ReadOnly | QIODevice::Text));
+    EXPECT_EQ(sample.codeSnippet.trimmed(), QString::fromUtf8(source.readAll()).trimmed());
+    const auto python = fluent::gallery::galleryPythonSourceFiles(QStringLiteral("heat-map-chart"), sample.id);
+    ASSERT_EQ(python.size(), 1);
+    EXPECT_EQ(python.first().name, QStringLiteral("heat_map_workbench.py"));
+    EXPECT_TRUE(python.first().code.contains(QStringLiteral("application.exec()")));
+    EXPECT_TRUE(python.first().code.contains(QStringLiteral("size_combo.currentIndexChanged.connect(update_size)")));
+
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    ASSERT_TRUE(panel && panel->layout());
+    EXPECT_EQ(panel->layout()->count(), 4);
+    auto* chart = panel->findChild<fluent::charts::HeatMapChart*>(QStringLiteral("heatMapInteractivePreview"));
+    auto* size = panel->findChild<fluent::basicinput::ComboBox*>(QStringLiteral("heatMapSizeCombo"));
+    ASSERT_TRUE(chart && chart->model() && size);
+    auto* model = chart->model();
+    EXPECT_TRUE(std::isnan(model->valueAt(6, 12)));
+    const double first = 18 + 42 * std::exp(-14 * (0.34 * 0.34 + 0.62 * 0.62))
+        + 28 * std::exp(-20 * (0.76 * 0.76 + 0.28 * 0.28));
+    const QVector<QSize> dimensions{{8, 6}, {24, 18}, {128, 128}, {1000, 1000}};
+    for (int i = 0; i < dimensions.size(); ++i) {
+        size->setCurrentIndex(i);
+        EXPECT_EQ(model->columnCount(), dimensions.at(i).width());
+        EXPECT_EQ(model->rowCount(), dimensions.at(i).height());
+        EXPECT_LT(model->minimumValue(), model->maximumValue());
+        EXPECT_NEAR(model->valueAt(0, 0), i == 0 ? 12.0 : first, 1e-10);
+    }
 }
 
 TEST_F(GalleryContentPagesTest, ChartLinkedAnalyticsWorkbenchSynchronizesGridAndCharts)
