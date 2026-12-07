@@ -1027,6 +1027,130 @@ def verify_cancelled_marquee(browser, base_url):
         page.close()
 
 
+def verify_heat_map_editor(page, base_url: str, output_dir: Path, wasm: bool) -> None:
+    renderer = "" if wasm else "&renderer=schematic"
+    doc = {"schemaVersion": 1, "root": {"id": "root", "type": "VBox", "children": [
+        {"id": "heat", "type": "HeatMapChart", "props": {
+            "matrixRows": ["-1e308,0,1e308"], "cellValuesVisible": True, "colorScale": "Thermal"}}
+    ]}}
+    navigation = 0
+
+    def open_document():
+        nonlocal navigation
+        navigation += 1
+        token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+        page.goto(f"{base_url}studio/?lang=en&case={navigation}{renderer}#state=v1.{token}")
+
+    open_document()
+    if wasm:
+        wait_wasm_settled(page)
+        page.locator('#canvas-shell.is-wasm-ready [data-canvas-node="heat"]').wait_for(state="visible")
+    selector = '#schematic-stage [data-sch-id="heat"]'
+    chart = page.locator(selector)
+    if not wasm:
+        chart.locator('canvas').wait_for()
+        assert chart.locator('.sch-heat-map-value').all_text_contents() == ["-1e+308", "0", "1e+308"]
+    page.locator('[data-canvas-node="heat"]').click()
+    field = page.locator('textarea[data-prop-key="matrixRows"]')
+    errors = page.locator('#studio-matrix-error')
+    raw = " 61,62,63\n71,72 "
+    field.fill(raw)
+    errors.wait_for(state="visible")
+    assert "Row 2, column 3" in errors.inner_text() and field.input_value() == raw
+    assert field.get_attribute("aria-invalid") == "true"
+    if wasm:
+        assert page.locator("#wasm-stage").is_hidden()
+    page.locator("#btn-code").click()
+    for fmt in ("cpp", "python", "ui"):
+        page.locator(f'.drawer-tab[data-format="{fmt}"]').click()
+        assert page.locator("#btn-copy-code").is_disabled() and page.locator("#btn-download-code").is_disabled()
+    page.locator('.drawer-tab[data-format="json"]').click()
+    saved = json.loads(page.locator("#code-output").inner_text())
+    assert saved["root"]["children"][0]["props"]["matrixRows"] == raw.splitlines()
+    assert page.locator("#btn-download-code").is_enabled()
+    page.locator('#btn-close-drawer').click()
+    if wasm:
+        page.evaluate("""() => document.addEventListener('input', () => {
+            const frame = document.querySelector('#wasm-stage');
+            const labels = document.querySelectorAll('#schematic-stage [data-sch-id="heat"] .sch-heat-map-value');
+            window.repairedHeatMap = [getComputedStyle(frame).visibility, Array.from(labels, item => item.textContent)];
+        }, {once: true})""")
+    field.fill("0,5e-309,1e-308")
+    errors.wait_for(state="hidden")
+    if wasm:
+        assert page.evaluate("window.repairedHeatMap") == ["hidden", ["0", "5e-309", "1e-308"]]
+        page.locator("#wasm-stage").wait_for(state="visible")
+        page.locator('#canvas-shell.is-wasm-ready [data-canvas-node="heat"]').wait_for(state="visible")
+        page.locator("#canvas-shell").screenshot(path=str(output_dir / "heat-map-wasm-scientific.png"))
+    else:
+        assert chart.locator('.sch-heat-map-value').all_text_contents() == ["0", "5e-309", "1e-308"]
+        colors = chart.locator("canvas").evaluate("""el => Array.from(el.getContext('2d').getImageData(0,0,3,1).data)""")
+        assert colors[:4] == [22, 12, 51, 255] and colors[-4:] == [252, 243, 176, 255]
+        for i, item in enumerate(chart.locator('.sch-heat-map-value').all()):
+            color = item.evaluate("el => getComputedStyle(el).color")
+            foreground = [int(channel) for channel in re.findall(r"\d+", color)[:3]]
+            def luminance(channels):
+                linear = [v/3294.6 if v <= 10 else ((v/255+.055)/1.055)**2.4 for v in channels]
+                return .2126*linear[0]+.7152*linear[1]+.0722*linear[2]+.05
+            ratio = luminance(colors[4*i:4*i+3]) / luminance(foreground)
+            assert max(ratio, 1 / ratio) >= 4.5
+        chart.screenshot(path=str(output_dir / "heat-map-scientific.png"))
+        timings = []
+        for size in (8, 64, 128):
+            samples = []
+            for repeat in range(4):
+                lines = [",".join(str((r + c + repeat) % 10) for c in range(size)) for r in range(size)]
+                elapsed = field.evaluate("""(el, lines) => {
+                    const start = performance.now();
+                    el.value = lines.join('\\n');
+                    el.dispatchEvent(new Event('input', {bubbles:true}));
+                    document.querySelector('#schematic-stage [data-sch-id="heat"]').getBoundingClientRect();
+                    return performance.now() - start;
+                }""", lines)
+                if repeat:
+                    samples.append(round(elapsed, 2))
+            assert chart.locator("canvas").count() == 1 and chart.locator("*").count() < 80
+            assert chart.locator("canvas").evaluate("el=>el.width") == size
+            timings.append({"dimension": size, "median_ms": sorted(samples)[1], "elements": chart.locator("*").count()})
+        (output_dir / "heat-map-edit-timing.json").write_text(json.dumps(timings, indent=2))
+    field.fill("")
+    if not wasm:
+        assert chart.locator('.sch-heat-map-status').inner_text() == "No matrix data"
+    page.locator("#btn-code").click()
+    page.locator('.drawer-tab[data-format="ui"]').click()
+    assert 'name="formMatrix" stdset="0"><string notr="true">[]' in page.locator("#code-output").inner_text()
+    # A previously saved draft must reopen with the original editable text.
+    doc = saved
+    open_document()
+    errors.wait_for(state="visible")
+    page.locator('#tab-layers').click()
+    page.locator('#outline-tree [data-node-id="heat"]').click()
+    page.locator('#tab-props').click()
+    assert field.input_value() == raw
+    field.fill("10,20")
+    field.press("Tab")
+    errors.wait_for(state="hidden")
+    page.locator("#btn-undo").click()
+    errors.wait_for(state="visible")
+    assert field.input_value() == raw
+    page.locator("#btn-redo").click()
+    errors.wait_for(state="hidden")
+    assert field.input_value() == "10,20"
+    if not wasm:
+        props = doc["root"]["children"][0]["props"]
+        props.update(matrixRows=["1,2"], loading=True)
+        open_document()
+        assert chart.locator('.sch-heat-map-status').inner_text() == "Preparing heat map"
+        assert chart.locator("canvas").count() == 0
+        props.update(matrixRows=["NaN,1", "3,2"], loading=False, colorScale="Accent", coordinateMode="Cartesian")
+        doc["design"] = {"theme": "dark", "accentColor": "#a23b72"}
+        page.set_viewport_size({"width": 940, "height": 1160})
+        open_document()
+        assert chart.locator(".sch-heat-map-value").all_text_contents() == ["3", "2", "", "1"]
+        assert chart.locator("canvas").evaluate("el => el.getContext('2d').getImageData(0,1,1,1).data[3]") == 0
+        chart.screenshot(path=str(output_dir / "heat-map-dark-cartesian.png"))
+
+
 def run_schematic_checks(page, base_url: str, output_dir: Path) -> None:
     text = "Review <em>literal</em> & diagrams"
     document = {"schemaVersion": 1, "root": {"id": "root", "type": "VBox", "children": [
@@ -1695,6 +1819,7 @@ def main() -> int:
             verify_batch_numeric_editor(page, url)
 
         verify_layer_isolation(page, url, args.wasm)
+        verify_heat_map_editor(page, url, args.output, args.wasm)
         browser.close()
 
     if errors:

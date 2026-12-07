@@ -1,6 +1,7 @@
 """Run generated Python pages, then load the original .ui files in Qt Designer."""
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import runpy
@@ -15,6 +16,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QCheckBox, QWidget
 import fluentqt
 from fluentqt import initialize_resources
+from fluentqt.charts import HeatMapChart
 from fluentqt.collections import DataGrid
 from fluentqt.layout import Accordion
 from fluentqt.date_time import DatePicker, DateTimeRangePicker, TimePicker
@@ -33,9 +35,11 @@ sys.path.insert(0, str(args.designer_tools.resolve()))
 from compile_ui import compile_form
 
 
-def load_form(path):
+def load_form(path, raw_uic=False):
     namespace = {}
-    exec(compile(compile_form(path), str(path), "exec"), namespace)
+    code = (subprocess.check_output([Path(sys.executable).with_name("pyside6-uic"), str(path)])
+            if raw_uic else compile_form(path))
+    exec(compile(code, str(path), "exec"), namespace)
     form = QWidget()
     namespace["Ui_StudioPage"]().setupUi(form)
     return form
@@ -45,6 +49,17 @@ def verify_zoned_range(widget):
     picker = widget.findChild(DateTimeRangePicker)
     assert picker.startDateTime().toString(Qt.DateFormat.ISODate) == "2031-03-14T22:10:00+05:30"
     assert picker.endDateTime().toString(Qt.DateFormat.ISODate) == "2031-03-15T10:20:00Z"
+
+
+def verify_heat_map(widget):
+    chart = widget.findChild(HeatMapChart)
+    assert chart is not None
+    assert chart.coordinateMode() == HeatMapChart.CoordinateMode.Cartesian
+    assert chart.colorScale() == HeatMapChart.ColorScale.Viridis
+    assert chart.isCellValuesVisible() and not chart.isColorBarVisible()
+    model = chart.model()
+    assert model is not None and (model.rowCount(), model.columnCount()) == (2, 3)
+    assert math.isnan(model.valueAt(1, 1)) and model.valueAt(0, 2) == 24.0
 
 
 def verify_checkboxes(widget):
@@ -117,6 +132,13 @@ for name in names:
     if name == "zoned-range":
         for widget in (form, page):
             verify_zoned_range(widget)
+    if name == "heat-map":
+        for widget in (form, page):
+            verify_heat_map(widget)
+    if name == "heat-map-export-edges":
+        for widget in (form, page):
+            model = widget.findChild(HeatMapChart).model()
+            assert [model.valueAt(0, col) for col in range(3)] == [1e20, -1e20, 5e-309]
     page.close()
     print("Python verified", name, flush=True)
 
@@ -148,6 +170,10 @@ with tempfile.TemporaryDirectory(prefix="studio-designer-") as settings:
             reference = runpy.run_path(str(directory / "flex-wrap.py"))["create_studio_page"]()
             verify_flex_export(load_form(saved / "flex-wrap.ui"), reference)
             print("Designer round-trip verified flex-wrap", flush=True)
+        if "heat-map" in names:
+            verify_heat_map(load_form(saved / "heat-map.ui"))
+            verify_heat_map(load_form(saved / "heat-map.ui", raw_uic=True))
+            print("Designer round-trip verified heat-map", flush=True)
     finally:
         if proc.poll() is None:
             if os.name == "nt":

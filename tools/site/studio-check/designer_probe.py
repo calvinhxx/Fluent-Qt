@@ -83,6 +83,17 @@ def verify(form, root):
             assert saved.find(f'.//widget[@name="{node["id"]}"]/property[@name="formTable"]') is not None
         if kind in ("LineChart", "BarChart", "ListView"):
             assert widget.model() and widget.model().rowCount() == len(props.get("values", props.get("items"))), node["id"]
+        if kind == "HeatMapChart":
+            rows = [line for line in props.get("matrixRows", []) if str(line).strip()]
+            model = widget.model()
+            assert model is not None and model.rowCount() > 0 and model.columnCount() > 0, node["id"]
+            if rows:
+                assert model.rowCount() == len(rows), node["id"]
+            assert saved.find(f'.//widget[@name="{node["id"]}"]/property[@name="formMatrix"]') is not None
+            if "coordinateMode" in props:
+                assert widget.coordinateMode() == getattr(type(widget.coordinateMode()), props["coordinateMode"]), node["id"]
+            if "colorScale" in props:
+                assert widget.colorScale() == getattr(type(widget.colorScale()), props["colorScale"]), node["id"]
         if kind in ("Breadcrumb", "Stepper"):
             assert widget.itemCount() == len(props["items"]), node["id"]
         if kind == "ComboBox":
@@ -115,7 +126,7 @@ def inspect_forms():
             form.core().formWindowManager().setActiveFormWindow(form)
             QApplication.processEvents()
             verify(form, templates[name])
-            if name in ("zoned-range", "flex-wrap", "batch-checks", "diff-line-endings"):
+            if name in ("zoned-range", "flex-wrap", "batch-checks", "diff-line-endings", "heat-map"):
                 (Path(os.environ["STUDIO_SAVED_FORMS"]) / (name + ".ui")).write_text(form.contents(), encoding="utf-8")
             captures = os.environ.get("STUDIO_DESIGNER_CAPTURES")
             if captures:
