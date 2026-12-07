@@ -62,6 +62,26 @@ exportPage('flex-wrap', {
     ],
   },
 });
+exportPage('heat-map', {
+  root: { id: 'root', type: 'VBox', children: [
+    { id: 'heat', type: 'HeatMapChart', props: {
+      coordinateMode: 'Cartesian',
+      colorScale: 'Viridis',
+      cellValuesVisible: true,
+      colorBarVisible: false,
+      matrixRows: ['12, 18, 24', '20, NaN, 42'],
+    } },
+  ] },
+});
+exportPage('heat-map-export-edges', {
+  root: { id: 'root', type: 'VBox', children: [
+    { id: 'heatModel', type: 'VBox', children: [
+      { id: 'heat_model', type: 'VBox', children: [
+        { id: 'heat', type: 'HeatMapChart', props: { matrixRows: ['1e20,-1e20,5e-309'] } },
+      ] },
+    ] },
+  ] },
+});
 const checks = updateMultipleNodesProps({ root: { id: 'root', type: 'VBox', children: [
   { id: 'alpha', type: 'CheckBox', props: { text: 'Alpha', checked: false, checkState: 'Unchecked' } },
   { id: 'beta', type: 'CheckBox', props: { text: 'Beta', checked: false } },

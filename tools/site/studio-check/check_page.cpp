@@ -1,3 +1,4 @@
+#include <FluentQt/Charts.h>
 #include <FluentQt/Collections.h>
 #include <FluentQt/DateTime.h>
 #include <FluentQt/Layout.h>
@@ -8,6 +9,7 @@
 #include <QCheckBox>
 #include <QLayout>
 #include <QWidget>
+#include <cmath>
 #include <cstdio>
 #include <memory>
 
@@ -103,6 +105,24 @@ int main(int argc, char** argv)
             if (width == 550 ? first.x() <= second.x() || first.y() != second.y()
                              : first.bottom() + flex->rowGap() >= second.y())
                 return 1;
+        }
+    }
+    if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("heat-map-export-edges")) {
+        const auto* chart = page->findChild<fluent::charts::HeatMapChart*>();
+        const auto* model = chart ? chart->model() : nullptr;
+        if (!model || model->rowCount() != 1 || model->columnCount() != 3 || model->valueAt(0, 0) != 1e20
+            || model->valueAt(0, 1) != -1e20 || model->valueAt(0, 2) != 5e-309)
+            return 1;
+    }
+    if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("heat-map")) {
+        const auto* chart = page->findChild<fluent::charts::HeatMapChart*>();
+        const auto* model = chart ? chart->model() : nullptr;
+        if (!chart || chart->coordinateMode() != fluent::charts::HeatMapChart::Cartesian
+            || chart->colorScale() != fluent::charts::HeatMapChart::Viridis || !chart->isCellValuesVisible()
+            || chart->isColorBarVisible() || !model || model->rowCount() != 2 || model->columnCount() != 3
+            || !std::isnan(model->valueAt(1, 1)) || model->valueAt(0, 2) != 24.0) {
+            std::fprintf(stderr, "Exported HeatMapChart state or matrix differs from the document.\n");
+            return 1;
         }
     }
     int widgetCount = 0;
