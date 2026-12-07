@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { parseHeatMapRows } from '../../site/studio/studio-heatmap.mjs';
 
 import {
   ANCHOR_CHILD_SCHEMA,
@@ -569,6 +570,68 @@ test('FlexLayout and DiffView codegen produce valid C++, PySide6, and Designer .
   assert.match(ui, /<widget class="FluentFlexLayout" name="flex_1">/);
   assert.match(ui, /<addpagemethod>addFormWidget<\/addpagemethod>/);
   assert.match(ui, /<string notr="true">RowReverse<\/string>/);
+});
+
+test('HeatMapChart codegen produces valid C++, PySide6, and Designer .ui output', () => {
+  const doc = cloneDoc(STUDIO_TEMPLATES.blank.document);
+  const heat = createNode('HeatMapChart', doc);
+  Object.assign(heat.props, {
+    title: 'Wafer thermal map',
+    coordinateMode: 'Cartesian',
+    colorScale: 'Viridis',
+    colorBarVisible: false,
+    cellValuesVisible: true,
+    matrixRows: ['12, 18, 24', '20, NaN, 42'],
+  });
+  heat.id = 'heat_1';
+  doc.root.children.push(heat);
+
+  const cpp = generateCpp(doc);
+  assert.match(cpp, /#include <limits>/);
+  assert.match(cpp, /new HeatMapChart/);
+  assert.match(cpp, /new HeatMapModel/);
+  assert.match(cpp, /setMatrix\(\{\{12, 18, 24\}, \{20, std::numeric_limits<double>::quiet_NaN\(\), 42\}\}\)/);
+  assert.match(cpp, /setCoordinateMode\(HeatMapChart::Cartesian\)/);
+  assert.match(cpp, /setColorScale\(HeatMapChart::Viridis\)/);
+  assert.match(cpp, /setColorBarVisible\(false\)/);
+  assert.match(cpp, /setCellValuesVisible\(true\)/);
+
+  const py = generatePython(doc);
+  assert.match(py, /from fluentqt\.charts import HeatMapChart, HeatMapModel/);
+  assert.match(py, /HeatMapModel\(heat_1\)/);
+  assert.match(py, /setMatrix\(\[\[12, 18, 24\], \[20, float\('nan'\), 42\]\]\)/);
+  assert.match(py, /setCoordinateMode\(HeatMapChart\.CoordinateMode\.Cartesian\)/);
+  assert.match(py, /setColorScale\(HeatMapChart\.ColorScale\.Viridis\)/);
+
+  const ui = generateDesignerUi(doc);
+  assert.match(ui, /<widget class="FluentHeatMapChart" name="heat_1">/);
+  assert.match(ui, /<property name="formMatrix" stdset="0"><string notr="true">\[\[12,18,24\],\[20,null,42\]\]<\/string><\/property>/);
+  assert.match(ui, /<property name="formCoordinateMode" stdset="0"><string notr="true">Cartesian<\/string><\/property>/);
+  assert.match(ui, /<property name="formColorScale" stdset="0"><string notr="true">Viridis<\/string><\/property>/);
+});
+
+test('heat map previews and exports use the same rectangular decimal matrices', () => {
+  const fixtures = JSON.parse(fs.readFileSync(new URL('../../tests/gallery/data/heat-map-matrices.json', import.meta.url)));
+  for (const entry of fixtures) {
+    const props = entry.lines === undefined ? {} : { matrixRows: entry.lines };
+    const doc = { schemaVersion: 1, root: { id: 'root', type: 'VBox', children: [{ id: 'heat', type: 'HeatMapChart', props }] } };
+    const parsed = parseHeatMapRows(entry.lines);
+    const check = validateDocument(doc);
+    if (entry.matrix) {
+      assert.equal(check.ok, true, entry.name);
+      assert.deepEqual(parsed.rows, entry.matrix);
+      const xml = generateDesignerUi(doc).match(/name="formMatrix".*?<string notr="true">(.*?)<\/string>/)[1];
+      assert.deepEqual(JSON.parse(xml), entry.matrix);
+      if (entry.name === 'large-integer') assert.match(generateCpp(doc), /100000000000000000000\.0/);
+    } else {
+      assert.equal(check.ok, false, entry.name);
+      assert.deepEqual([parsed.issue.row, parsed.issue.column], [entry.row, entry.column]);
+      for (const generate of [generateCpp, generatePython, generateDesignerUi]) assert.throws(() => generate(doc), /heat: Row/);
+      const restored = decodeShareState('v1.' + Buffer.from(JSON.stringify(doc)).toString('base64url'));
+      assert.deepEqual(restored.document, doc);
+      assert.deepEqual(restored.matrixIssue, check.matrixIssue);
+    }
+  }
 });
 
 test('studio-ai catalog summary, JSON extraction, and sanitizer repair imperfect LLM output', () => {

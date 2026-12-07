@@ -16,6 +16,7 @@
         <file alias="samples/ReportingPeriodsSample.h">view/widgets/samples/ReportingPeriodsSample.h</file>
         <file alias="samples/CabinetDoorSample.h">view/widgets/samples/CabinetDoorSample.h</file>
         <file alias="samples/DataGridWorkspaceSample.h">view/widgets/samples/DataGridWorkspaceSample.h</file>
+        <file alias="samples/HeatMapWorkbenchSample.h">view/widgets/samples/HeatMapWorkbenchSample.h</file>
         <file alias="samples/ChartWorkbenchSample.h">view/widgets/samples/ChartWorkbenchSample.h</file>
         <file alias="samples/FlexLayoutSample.h">view/widgets/samples/FlexLayoutSample.h</file>
         <file alias="samples/LinkedAnalyticsWorkbenchSample.h">view/widgets/samples/LinkedAnalyticsWorkbenchSample.h</file>
@@ -128,6 +129,7 @@
         <file alias="assets/control_images/charts/DonutChart.svg">../tools/gallery/artwork/charts/DonutChart.svg</file>
         <file alias="assets/control_images/charts/ScatterChart.svg">../tools/gallery/artwork/charts/ScatterChart.svg</file>
         <file alias="assets/control_images/charts/Sparkline.svg">../tools/gallery/artwork/charts/Sparkline.svg</file>
+        <file alias="assets/control_images/charts/HeatMapChart.svg">../tools/gallery/artwork/charts/HeatMapChart.svg</file>
         <file alias="assets/control_images/basic-input/FileDropZone.svg">../tools/gallery/artwork/basic-input/FileDropZone.svg</file>
         <file alias="assets/control_images/collections/FileListView.svg">../tools/gallery/artwork/collections/FileListView.svg</file>
         <file alias="assets/control_images/spatial/SpatialView.svg">../tools/gallery/artwork/spatial/SpatialView.svg</file>

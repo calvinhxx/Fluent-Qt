@@ -4,6 +4,8 @@ from . import _fluentqt as _native
 
 ChartData = _native.fluent.ChartData
 ChartModel = _native.fluent.ChartModel
+HeatMapData = _native.fluent.HeatMapData
+HeatMapModel = _native.fluent.HeatMapModel
 
 
 class _BorrowedChartModels:
@@ -62,4 +64,20 @@ class ScatterChart(_BorrowedChartModels, _native.fluent.ScatterChart):
 class Sparkline(_BorrowedChartModels, _native.fluent.Sparkline):
     pass
 
-__all__ = ['ChartData', 'ChartModel', 'ChartView', 'LineChart', 'AreaChart', 'BarChart', 'HorizontalBarChart', 'PieChart', 'DonutChart', 'ScatterChart', 'Sparkline']
+
+class _BorrowedHeatMapModel:
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._heat_map_model = None
+
+    def setModel(self, model):
+        super().setModel(model)
+        if isValid(self):
+            self._heat_map_model = self.model()
+
+
+class HeatMapChart(_BorrowedHeatMapModel, _native.fluent.HeatMapChart):
+    pass
+
+
+__all__ = ['ChartData', 'ChartModel', 'ChartView', 'LineChart', 'AreaChart', 'BarChart', 'HorizontalBarChart', 'PieChart', 'DonutChart', 'ScatterChart', 'Sparkline', 'HeatMapData', 'HeatMapModel', 'HeatMapChart']

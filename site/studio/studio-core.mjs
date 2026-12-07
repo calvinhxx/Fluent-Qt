@@ -1,3 +1,4 @@
+import { defaultHeatMapRows, matrixIssueText, parseHeatMapRows } from './studio-heatmap.mjs';
 import { isSafeStudioSvg, isStudioPhotoUrl } from './studio-media.mjs';
 import { designerClasses, playgroundFields, qmlScenes } from './studio-metadata.mjs';
 
@@ -599,7 +600,7 @@ export const STUDIO_CATALOG = {
       { key: 'minHeight', kind: 'number', min: 120, max: 420, label: { zh: '最小高度', en: 'Min Height' } },
     ]),
 
-  // === Charts (9) ===
+  // === Charts (10) ===
   LineChart: def('LineChart', 'charts', '折线图', 'LineChart', '<FluentQt/Charts.h>', 'fluent::charts::LineChart', 'fluentqt.charts', 'LineChart',
     { title: 'Latency (ms)', seriesName: 'P95', values: [24, 38, 32, 54, 48, 72], minHeight: 200 }, CHART_SCHEMA),
   AreaChart: def('AreaChart', 'charts', '面积图', 'AreaChart', '<FluentQt/Charts.h>', 'fluent::charts::AreaChart', 'fluentqt.charts', 'AreaChart',
@@ -616,6 +617,27 @@ export const STUDIO_CATALOG = {
     { title: 'Frame Distribution', seriesName: 'Samples', values: [14, 42, 26, 58, 35, 69], minHeight: 200 }, CHART_SCHEMA),
   Sparkline: def('Sparkline', 'charts', '迷你趋势图', 'Sparkline', '<FluentQt/Charts.h>', 'fluent::charts::Sparkline', 'fluentqt.charts', 'Sparkline',
     { title: 'CPU Trend', seriesName: 'Load', values: [12, 19, 14, 24, 21, 31], minHeight: 76 }, CHART_SCHEMA),
+  HeatMapChart: def('HeatMapChart', 'charts', '热力图', 'HeatMapChart', '<FluentQt/Charts.h>', 'fluent::charts::HeatMapChart', 'fluentqt.charts', 'HeatMapChart',
+    {
+      title: 'Sensor temperatures',
+      coordinateMode: 'Matrix',
+      colorScale: 'Thermal',
+      colorBarVisible: true,
+      gridLinesVisible: true,
+      cellValuesVisible: false,
+      matrixRows: defaultHeatMapRows,
+      minHeight: 220,
+    },
+    [
+      { key: 'title', kind: 'text', label: { zh: '图表标题', en: 'Title' } },
+      { key: 'coordinateMode', kind: 'select', options: ['Matrix', 'Cartesian'], label: { zh: '坐标系', en: 'Coordinates' } },
+      { key: 'colorScale', kind: 'select', options: ['Thermal', 'Viridis', 'Accent', 'CoolWarm'], label: { zh: '色阶', en: 'Color Scale' } },
+      { key: 'colorBarVisible', kind: 'boolean', label: { zh: '色标', en: 'Color bar' } },
+      { key: 'gridLinesVisible', kind: 'boolean', label: { zh: '网格线', en: 'Grid lines' } },
+      { key: 'cellValuesVisible', kind: 'boolean', label: { zh: '单元格数值', en: 'Cell values' } },
+      { key: 'matrixRows', kind: 'list', label: { zh: '矩阵行（逗号分隔）', en: 'Matrix Rows' } },
+      { key: 'minHeight', kind: 'number', min: 140, max: 640, label: { zh: '最小高度', en: 'Min Height' } },
+    ]),
   ChartView: def('ChartView', 'charts', '图表视图', 'ChartView', '<FluentQt/Charts.h>', 'fluent::charts::ChartView', 'fluentqt.charts', 'ChartView',
     { title: 'Unified ChartView', seriesName: 'Metric', chartType: 'Line', values: [22, 36, 44, 41, 58, 66], minHeight: 200 },
     [
@@ -1327,7 +1349,7 @@ function requireValidDocument(doc) {
   if (!check.ok) throw new TypeError(check.error);
 }
 
-export function validateDocument(doc) {
+export function validateDocument(doc, { allowMatrixDraft = false } = {}) {
   if (!doc || typeof doc !== 'object' || !doc.root || typeof doc.root !== 'object') {
     return { ok: false, error: 'Document must contain a root container object.' };
   }
@@ -1381,7 +1403,22 @@ export function validateDocument(doc) {
   }
 
   const error = walk(doc.root, 1);
-  return error ? { ok: false, error } : { ok: true, count };
+  if (error) return { ok: false, error };
+  const matrixIssue = !allowMatrixDraft && findHeatMapIssue(doc.root);
+  if (matrixIssue) return { ok: false, error: matrixIssue.nodeId + ': ' + matrixIssueText(matrixIssue), matrixIssue };
+  return { ok: true, count };
+}
+
+export function findHeatMapIssue(node) {
+  if (node.type === 'HeatMapChart') {
+    const result = parseHeatMapRows(node.props?.matrixRows);
+    return result.issue ? { ...result.issue, nodeId: node.id } : null;
+  }
+  for (const child of node.children || []) {
+    const issue = findHeatMapIssue(child);
+    if (issue) return issue;
+  }
+  return null;
 }
 
 export function insertNode(doc, parentId, index, newNode) {
@@ -1400,7 +1437,7 @@ export function insertNode(doc, parentId, index, newNode) {
   parent.children = parent.children || [];
   const clamped = Math.max(0, Math.min(parent.children.length, index ?? parent.children.length));
   parent.children.splice(clamped, 0, newNode);
-  const check = validateDocument(next);
+  const check = validateDocument(next, { allowMatrixDraft: true });
   if (!check.ok) return check;
   return { ok: true, document: next, nodeId: newNode.id };
 }
@@ -1778,7 +1815,7 @@ export function duplicateMultipleNodes(doc, nodeIds) {
     found.parent.children.splice(found.index + 1, 0, clone);
     duplicatedIds.push(clone.id);
   }
-  const check = validateDocument(next);
+  const check = validateDocument(next, { allowMatrixDraft: true });
   if (!check.ok) return check;
   return { ok: true, document: next, duplicatedIds };
 }
@@ -1917,6 +1954,13 @@ function tableContents(props) {
   return { headers, rows: rows.map(row => (Array.isArray(row) ? row : [row]).map(cell => String(cell ?? ''))) };
 }
 
+// Decimal integral tokens above the exact JS integer range can exceed C++ integer literal types.
+function cppHeatValue(value) {
+  if (value === null) return 'std::numeric_limits<double>::quiet_NaN()';
+  const text = String(value);
+  return !Number.isSafeInteger(value) && /^-?\d+$/.test(text) ? text + '.0' : text;
+}
+
 function cppStr(str) {
   const escaped = String(str ?? '')
     .replace(/\\/g, '\\\\')
@@ -1957,6 +2001,8 @@ function documentForExport(doc) {
   function visit(node) {
     if (node.type === 'DiffView')
       return { ...node, props: { ...STUDIO_CATALOG.DiffView.defaultProps, ...node.props } };
+    if (node.type === 'HeatMapChart')
+      return { ...node, props: { ...STUDIO_CATALOG.HeatMapChart.defaultProps, ...node.props } };
     if (!node.children?.length) return node;
     const children = node.children.map(child => {
       const content = visit(child);
@@ -2482,7 +2528,7 @@ export function generateCpp(doc, extraSchemas = {}) {
 
     if (CHART_TYPES.has(node.type)) {
       headers.add('<QPointF>');
-      const mv = `${v}Model`;
+      const mv = safeIdent(`${v}Model`, usedVars);
       const vals = (p.values || [24, 42, 38, 64]).map((n, i) => `QPointF(${i + 1}, ${Number(n) || 0})`).join(', ');
       lines.push(`auto* ${v} = new ${node.type}(${parentArg});`);
       if (node.type === 'ChartView' && p.chartType) lines.push(`${v}->setChartType(ChartView::${p.chartType});`);
@@ -2493,6 +2539,28 @@ export function generateCpp(doc, extraSchemas = {}) {
       if (p.title) lines.push(`${v}->setTitle(${cppStr(p.title)});`);
       lines.push(`${v}->setMinimumHeight(${p.minHeight ?? (node.type === 'Sparkline' ? 76 : 200)});`);
       emitSchemaPropsCpp(v, node, new Set(['chartType', 'seriesName', 'values', 'title', 'minHeight']));
+      return v;
+    }
+
+    if (node.type === 'HeatMapChart') {
+      const matrix = parseHeatMapRows(p.matrixRows).rows;
+      if (matrix.some((row) => row.some((cell) => cell === null))) headers.add('<limits>');
+      const mv = safeIdent(`${v}Model`, usedVars);
+      const rowsCpp = matrix
+        .map((row) => `{${row.map(cppHeatValue).join(', ')}}`)
+        .join(', ');
+      lines.push(`auto* ${v} = new HeatMapChart(${parentArg});`);
+      lines.push(`auto* ${mv} = new HeatMapModel(${v});`);
+      lines.push(`${mv}->setMatrix({${rowsCpp}});`);
+      lines.push(`${v}->setModel(${mv});`);
+      if (p.title) lines.push(`${v}->setTitle(${cppStr(p.title)});`);
+      if (p.coordinateMode) lines.push(`${v}->setCoordinateMode(HeatMapChart::${p.coordinateMode});`);
+      if (p.colorScale) lines.push(`${v}->setColorScale(HeatMapChart::${p.colorScale});`);
+      if (p.colorBarVisible !== undefined) lines.push(`${v}->setColorBarVisible(${p.colorBarVisible ? 'true' : 'false'});`);
+      if (p.gridLinesVisible !== undefined) lines.push(`${v}->setGridLinesVisible(${p.gridLinesVisible ? 'true' : 'false'});`);
+      if (p.cellValuesVisible !== undefined) lines.push(`${v}->setCellValuesVisible(${p.cellValuesVisible ? 'true' : 'false'});`);
+      lines.push(`${v}->setMinimumHeight(${p.minHeight ?? 220});`);
+      emitSchemaPropsCpp(v, node, new Set(['title', 'coordinateMode', 'colorScale', 'colorBarVisible', 'gridLinesVisible', 'cellValuesVisible', 'matrixRows', 'minHeight']));
       return v;
     }
 
@@ -2797,7 +2865,7 @@ export function generateCpp(doc, extraSchemas = {}) {
       case 'DataGrid': {
         headers.add('<QStandardItemModel>');
         headers.add('<QStandardItem>');
-        const mv = `${v}Model`;
+        const mv = safeIdent(`${v}Model`, usedVars);
         lines.push(`auto* ${v} = new DataGrid(${parentArg});`);
         lines.push(`auto* ${mv} = new QStandardItemModel(${v});`);
         if (p.minHeight !== undefined) lines.push(`${v}->setMinimumHeight(${p.minHeight});`);
@@ -2828,7 +2896,7 @@ export function generateCpp(doc, extraSchemas = {}) {
       case 'TreeSelect': {
         headers.add('<QStandardItemModel>');
         headers.add('<QStandardItem>');
-        const mv = `${v}Model`;
+        const mv = safeIdent(`${v}Model`, usedVars);
         lines.push(`auto* ${v} = new ${node.type}(${parentArg});`);
         lines.push(`auto* ${mv} = new QStandardItemModel(${v});`);
         for (const item of p.items || ['Row 1', 'Row 2']) lines.push(`${mv}->appendRow(new QStandardItem(${cppStr(item)}));`);
@@ -2924,7 +2992,7 @@ export function generatePython(doc, extraSchemas = {}) {
     } else if (prefix.startsWith('fluentqt.')) {
       const parts = prefix.split('.');
       if (parts.length >= 3) {
-        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'FlexLayout', 'SelectionMode'].includes(parts[1])) {
+        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'FlexLayout', 'HeatMapChart', 'SelectionMode'].includes(parts[1])) {
           needFluent('fluentqt', parts[1]);
         } else {
           needFluent(`${parts[0]}.${parts[1]}`, parts[2]);
@@ -3311,7 +3379,7 @@ export function generatePython(doc, extraSchemas = {}) {
       needFluent('fluentqt.charts', 'ChartModel');
       needFluent('fluentqt.charts', 'ChartData');
       qtCore.add('QPointF');
-      const mv = `${v}_model`;
+      const mv = safeIdent(`${v}_model`, usedVars);
       const pts = (p.values || [24, 42, 38, 64]).map((n, i) => `QPointF(${i + 1}, ${Number(n) || 0})`).join(', ');
       lines.push(`${v} = ${meta.pyClass}(${parentArg})`);
       if (node.type === 'ChartView' && p.chartType) lines.push(`${v}.setChartType(ChartView.ChartType.${p.chartType})`);
@@ -3322,6 +3390,28 @@ export function generatePython(doc, extraSchemas = {}) {
       if (p.title) lines.push(`${v}.setTitle(${pyStr(p.title)})`);
       lines.push(`${v}.setMinimumHeight(${p.minHeight ?? (node.type === 'Sparkline' ? 76 : 200)})`);
       emitSchemaPropsPython(v, node, new Set(['chartType', 'seriesName', 'values', 'title', 'minHeight']));
+      return v;
+    }
+
+    if (node.type === 'HeatMapChart') {
+      needFluent('fluentqt.charts', 'HeatMapModel');
+      const matrix = parseHeatMapRows(p.matrixRows).rows;
+      const mv = safeIdent(`${v}_model`, usedVars);
+      const rowsPy = matrix
+        .map((row) => `[${row.map((cell) => (cell === null ? "float('nan')" : String(cell))).join(', ')}]`)
+        .join(', ');
+      lines.push(`${v} = ${meta.pyClass}(${parentArg})`);
+      lines.push(`${mv} = HeatMapModel(${v})`);
+      lines.push(`${mv}.setMatrix([${rowsPy}])`);
+      lines.push(`${v}.setModel(${mv})`);
+      if (p.title) lines.push(`${v}.setTitle(${pyStr(p.title)})`);
+      if (p.coordinateMode) lines.push(`${v}.setCoordinateMode(HeatMapChart.CoordinateMode.${p.coordinateMode})`);
+      if (p.colorScale) lines.push(`${v}.setColorScale(HeatMapChart.ColorScale.${p.colorScale})`);
+      if (p.colorBarVisible !== undefined) lines.push(`${v}.setColorBarVisible(${p.colorBarVisible ? 'True' : 'False'})`);
+      if (p.gridLinesVisible !== undefined) lines.push(`${v}.setGridLinesVisible(${p.gridLinesVisible ? 'True' : 'False'})`);
+      if (p.cellValuesVisible !== undefined) lines.push(`${v}.setCellValuesVisible(${p.cellValuesVisible ? 'True' : 'False'})`);
+      lines.push(`${v}.setMinimumHeight(${p.minHeight ?? 220})`);
+      emitSchemaPropsPython(v, node, new Set(['title', 'coordinateMode', 'colorScale', 'colorBarVisible', 'gridLinesVisible', 'cellValuesVisible', 'matrixRows', 'minHeight']));
       return v;
     }
 
@@ -3490,7 +3580,7 @@ export function generatePython(doc, extraSchemas = {}) {
       case 'DataGrid': {
         qtGui.add('QStandardItemModel');
         qtGui.add('QStandardItem');
-        const mv = `${v}_model`;
+        const mv = safeIdent(`${v}_model`, usedVars);
         lines.push(`${v} = DataGrid(${parentArg})`);
         lines.push(`${mv} = QStandardItemModel(${v})`);
         if (p.minHeight !== undefined) lines.push(`${v}.setMinimumHeight(${p.minHeight})`);
@@ -3520,7 +3610,7 @@ export function generatePython(doc, extraSchemas = {}) {
       case 'TreeSelect': {
         qtGui.add('QStandardItemModel');
         qtGui.add('QStandardItem');
-        const mv = `${v}_model`;
+        const mv = safeIdent(`${v}_model`, usedVars);
         lines.push(`${v} = ${meta.pyClass}(${parentArg})`);
         lines.push(`${mv} = QStandardItemModel(${v})`);
         for (const item of p.items || ['Row 1', 'Row 2']) lines.push(`${mv}.appendRow(QStandardItem(${pyStr(item)}))`);
@@ -3738,6 +3828,10 @@ export function generateDesignerUi(doc) {
       lines.push(`${indent}<property name="formTable" stdset="0"><string notr="true">${data}</string></property>`);
     }
     if (CHART_TYPES.has(node.type)) property('formSeries', [p.seriesName || 'Series', ...(p.values || [])], indent);
+    if (node.type === 'HeatMapChart') {
+      const data = xmlEscape(JSON.stringify(parseHeatMapRows(p.matrixRows).rows));
+      lines.push(`${indent}<property name="formMatrix" stdset="0"><string notr="true">${data}</string></property>`);
+    }
     if (['ListView','Stepper','Breadcrumb','Pivot','SelectorBar'].includes(node.type) && p.items) {
       property('formItems', p.items, indent);
     }
@@ -3775,7 +3869,12 @@ export function generateDesignerUi(doc) {
         property(parts, value.split('\r'), indent, false);
         continue;
       }
-      if (['seriesName', 'values', 'items', 'headers', 'modelData'].includes(key)) continue;
+      if (node.type === 'HeatMapChart' && (key === 'coordinateMode' || key === 'colorScale')) {
+        const formKey = key === 'coordinateMode' ? 'formCoordinateMode' : 'formColorScale';
+        lines.push(`${indent}<property name="${formKey}" stdset="0"><string notr="true">${xmlEscape(value)}</string></property>`);
+        continue;
+      }
+      if (['seriesName', 'values', 'matrixRows', 'items', 'headers', 'modelData'].includes(key)) continue;
       if (key.startsWith('anchor') || ['padding','align','spacing','columns'].includes(key)) continue;
       if (isLayout && key !== 'minHeight') continue;
       if (isHost && ['title','posX','posY','posZ','rotX','rotY','rotZ','scale'].includes(key)) continue;
@@ -3890,7 +3989,7 @@ export function decodeShareState(hashOrToken) {
     const decoded = new TextDecoder('utf-8', { fatal: true }).decode(base64UrlToBytes(raw.slice(3)));
     const doc = JSON.parse(decoded);
     const check = validateDocument(doc);
-    if (!check.ok) return check;
+    if (!check.ok) return check.matrixIssue ? { ...check, document: doc } : check;
     return { ok: true, document: doc };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Invalid state payload.' };

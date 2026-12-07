@@ -2,6 +2,17 @@
 
 from textwrap import dedent
 from .native_samples import register_source_samples
+from .native_source_files import complete_sample_source_files
+
+
+_REFERENCE_MATRIX = (
+    (12, 18, 26, 39, 54, 48, 31, 16),
+    (20, 35, 52, 74, 83, 66, 44, 24),
+    (32, 58, 86, 98, 92, 77, 51, 29),
+    (28, 49, 76, 88, 79, 64, 42, 22),
+    (19, 34, 48, 57, 51, 38, 25, 14),
+    (10, 15, 22, 27, 24, 19, 13, 8),
+)
 
 
 def _script(body: str) -> str:
@@ -11,6 +22,29 @@ def _script(body: str) -> str:
         "from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget\n\n"
         + dedent(body).strip() + "\n"
     )
+
+
+def _matrix_script(body: str) -> str:
+    rows = "\n".join(f"    {row!r}," for row in _REFERENCE_MATRIX)
+    return _script(f"reference_matrix = (\n{rows}\n)\n\n" + dedent(body).strip())
+
+
+def heat_map_workbench_source_files(result):
+    return complete_sample_source_files(result, "heat_map_workbench.py")
+
+
+def heat_map_workbench_usage():
+    return _matrix_script("""
+        # The 8 x 6 preset uses the reference sensor matrix.
+        chart = fluentqt.HeatMapChart()
+        model = fluentqt.HeatMapModel(chart)
+        model.setMatrix(reference_matrix)
+        chart.setModel(model)
+        chart.setCoordinateMode(fluentqt.HeatMapChart.CoordinateMode.Cartesian)
+        chart.setXBounds(0, model.columnCount())
+        chart.setYBounds(0, model.rowCount())
+        chart.setColorBarVisible(True)
+    """)
 
 
 register_source_samples(
@@ -476,3 +510,253 @@ register_source_samples('sparkline', ('Sparkline', "ChartModel"), {
         chart.setModel(model)
     """)),
 })
+
+register_source_samples(
+    "heat-map-chart",
+    ("HeatMapChart", "HeatMapModel", "HeatMapData", "ComboBox", "Slider", "ToggleSwitch", "Button", "Label", "FlexLayout"),
+    {
+        "heat-map-chart-basic": ("chart", _script("""
+            chart = fluentqt.HeatMapChart()
+            chart.setObjectName("chartPresentation")
+            chart.setMinimumHeight(420)
+            chart.setCoordinateMode(fluentqt.HeatMapChart.CoordinateMode.Cartesian)
+            chart.setColorScale(fluentqt.HeatMapChart.ColorScale.Thermal)
+            chart.setXBounds(0.0, 8.0)
+            chart.setYBounds(0.0, 6.0)
+            chart.setValueSuffix(" C")
+            chart.setColorBarTitle("Temp")
+            chart.setXAxisTitle("Position X (mm)")
+            chart.setYAxisTitle("Position Y (mm)")
+            chart.setTitle("Thermal distribution plate")
+            chart.setSubtitle("8 x 6 discrete sensor readings")
+
+            model = fluentqt.HeatMapModel(chart)
+            model.setName("Sensor plate")
+            model.setMatrix([
+                [22.0, 24.5, 27.0, 31.5, 36.0, 33.5, 28.0, 23.0],
+                [25.0, 31.0, 38.0, 46.5, 50.0, 44.0, 34.5, 26.5],
+                [29.5, 39.5, 51.0, 58.5, 56.0, 48.5, 37.5, 28.5],
+                [28.0, 36.5, 47.0, 53.5, 49.0, 42.0, 33.5, 25.5],
+                [24.5, 30.5, 35.5, 39.0, 36.5, 31.5, 26.5, 22.5],
+                [21.0, 23.0, 25.5, 27.5, 26.0, 24.0, 22.0, 20.5],
+            ])
+            chart.setModel(model)
+        """)),
+        "heat-map-chart-cartesian-grid": ("chart", _matrix_script("""
+            chart = fluentqt.HeatMapChart()
+            chart.setObjectName("heatMapCartesianPreview")
+            chart.setMinimumHeight(380)
+            chart.setCoordinateMode(fluentqt.HeatMapChart.CoordinateMode.Cartesian)
+            chart.setColorScale(fluentqt.HeatMapChart.ColorScale.Viridis)
+            chart.setColorBarVisible(False)
+            chart.setGridLinesVisible(True)
+            chart.setXBounds(0.0, 8.0)
+            chart.setYBounds(0.0, 6.0)
+            chart.setXAxisTitle("X Axis")
+            chart.setYAxisTitle("Y Axis")
+            chart.setTitle("Discrete Cartesian grid (8 x 6)")
+
+            model = fluentqt.HeatMapModel(chart)
+            model.setName("Intensity")
+            model.setMatrix(reference_matrix)
+            chart.setModel(model)
+        """)),
+        "heat-map-chart-matrix-padded": ("chart", _script("""
+            from PySide6.QtCore import QSizeF
+
+            chart = fluentqt.HeatMapChart()
+            chart.setObjectName("heatMapMatrixPreview")
+            chart.setMinimumHeight(400)
+            chart.setCoordinateMode(fluentqt.HeatMapChart.CoordinateMode.Matrix)
+            chart.setColorScale(fluentqt.HeatMapChart.ColorScale.CoolWarm)
+            chart.setValueRange(-12.0, 12.0)
+            chart.setCellPadding(QSizeF(5.0, 5.0))
+            chart.setCellValuesVisible(True)
+            chart.setColorBarTitle("Delta")
+            chart.setTitle("Channel deviation matrix")
+
+            gap = float("nan")
+            model = fluentqt.HeatMapModel(chart)
+            model.setName("Deviation")
+            model.setMatrix(
+                [
+                    [-10.5, -6.2, -1.8, 2.4, 7.1, 11.4, 8.2, 3.0],
+                    [-8.1, -3.5, 0.4, 5.8, 10.2, 9.6, 4.1, -1.2],
+                    [-4.0, 1.2, gap, 11.9, 8.4, 3.3, -2.5, -6.8],
+                    [0.8, 4.7, 9.1, 6.2, 1.5, -4.4, -8.9, -11.2],
+                    [3.6, 7.8, 4.9, -0.6, gap, -9.8, -6.3, -2.1],
+                    [6.0, 2.5, -2.2, -7.4, -11.0, -5.2, -1.0, 4.8],
+                ],
+                ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+                ["Ch1", "Ch2", "Ch3", "Ch4", "Ch5", "Ch6", "Ch7", "Ch8"],
+            )
+            chart.setModel(model)
+        """)),
+        "heat-map-chart-interactive": ("panel", _matrix_script("""
+            import math
+            from PySide6.QtCore import QElapsedTimer, QSizeF
+
+            def wave_data(rows, cols, with_hole=False):
+                x = [c / (cols - 1) for c in range(cols)]
+                columns = [(math.exp(-14 * (v - 0.34) ** 2),
+                            math.exp(-20 * (v - 0.76) ** 2), math.sin(9 * v)) for v in x]
+                values = []
+                for r in range(rows):
+                    y = r / (rows - 1)
+                    first = 42 * math.exp(-14 * (y - 0.62) ** 2)
+                    second = 28 * math.exp(-20 * (y - 0.28) ** 2)
+                    wave = 6 * math.cos(7 * y)
+                    values.extend(18 + first * a + second * b + wave * c for a, b, c in columns)
+                if with_hole:
+                    for r in range(rows // 3, rows // 3 + max(1, rows // 10)):
+                        start = r * cols + cols // 2
+                        width = max(1, cols // 10)
+                        values[start:start + width] = [math.nan] * width
+                return fluentqt.HeatMapData.fromValues(rows, cols, values)
+
+            panel = QWidget()
+            layout = QVBoxLayout(panel)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(10)
+
+            model = fluentqt.HeatMapModel(panel)
+            model.setName("Scalar field")
+            model.setDataSnapshot(wave_data(18, 24, with_hole=True))
+
+            chart = fluentqt.HeatMapChart(panel)
+            chart.setObjectName("heatMapInteractivePreview")
+            chart.setMinimumHeight(440)
+            chart.setCoordinateMode(fluentqt.HeatMapChart.CoordinateMode.Cartesian)
+            chart.setTitle("Interactive heat map")
+            chart.setSubtitle("Ctrl+Wheel to zoom · Escape to reset")
+            chart.setModel(model)
+
+            def control_row(column_gap):
+                row = fluentqt.FlexLayout()
+                row.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+                row.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
+                row.setColumnGap(column_gap)
+                row.setRowGap(8)
+                return row
+
+            top_bar = control_row(10)
+            size_combo = fluentqt.ComboBox(panel)
+            size_combo.setObjectName("heatMapSizeCombo")
+            size_combo.setAccessibleName("Matrix size")
+            size_combo.addItems(["8 x 6", "24 x 18", "128 x 128", "1000 x 1000"])
+            size_combo.setCurrentIndex(1)
+            scale_combo = fluentqt.ComboBox(panel)
+            scale_combo.setObjectName("heatMapScaleCombo")
+            scale_combo.setAccessibleName("Color scale")
+            scale_combo.addItems(["Thermal", "Viridis", "Accent", "CoolWarm"])
+            padding_group = QWidget(panel)
+            padding_layout = QHBoxLayout(padding_group)
+            padding_layout.setContentsMargins(0, 0, 0, 0)
+            padding_layout.setSpacing(6)
+            padding_label = fluentqt.Label("Padding", padding_group)
+            padding_slider = fluentqt.Slider(Qt.Horizontal, padding_group)
+            padding_slider.setObjectName("heatMapPaddingSlider")
+            padding_slider.setAccessibleName("Cell padding")
+            padding_layout.addWidget(padding_label)
+            padding_layout.addWidget(padding_slider)
+            padding_slider.setRange(0, 8)
+            padding_slider.setValue(0)
+            padding_slider.setFixedWidth(96)
+            top_bar.addWidget(size_combo)
+            top_bar.addWidget(scale_combo)
+            top_bar.addWidget(padding_group)
+
+            cartesian_switch = fluentqt.ToggleSwitch(panel)
+            cartesian_switch.setObjectName("heatMapCartesianSwitch")
+            cartesian_switch.setOnContent("Cartesian")
+            cartesian_switch.setOffContent("Matrix")
+            cartesian_switch.setIsOn(True)
+            color_bar_switch = fluentqt.ToggleSwitch(panel)
+            color_bar_switch.setObjectName("heatMapColorBarSwitch")
+            color_bar_switch.setOnContent("Color bar")
+            color_bar_switch.setOffContent("No bar")
+            color_bar_switch.setIsOn(True)
+            grid_switch = fluentqt.ToggleSwitch(panel)
+            grid_switch.setObjectName("heatMapGridSwitch")
+            grid_switch.setOnContent("Grid")
+            grid_switch.setOffContent("No grid")
+            grid_switch.setIsOn(True)
+            values_switch = fluentqt.ToggleSwitch(panel)
+            values_switch.setObjectName("heatMapValuesSwitch")
+            values_switch.setOnContent("Values")
+            values_switch.setOffContent("No values")
+            toggle_bar = control_row(14)
+            for switch in (cartesian_switch, color_bar_switch, grid_switch, values_switch):
+                toggle_bar.addWidget(switch)
+
+            reset_zoom = fluentqt.Button("Reset zoom", panel)
+            reset_zoom.setObjectName("heatMapResetZoomButton")
+            copy_image = fluentqt.Button("Copy image", panel)
+            copy_image.setObjectName("heatMapCopyImageButton")
+            copy_csv = fluentqt.Button("Copy CSV", panel)
+            copy_csv.setObjectName("heatMapCopyCsvButton")
+            status = fluentqt.Label("24 x 18 (432 cells)", panel)
+            status.setObjectName("heatMapStatusLabel")
+            status.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+            actions = control_row(8)
+            for item in (reset_zoom, copy_image, copy_csv, status):
+                actions.addWidget(item)
+
+            def update_size(index):
+                timer = QElapsedTimer()
+                timer.start()
+                rows, cols = [(6, 8), (18, 24), (128, 128), (1000, 1000)][index]
+                if index == 0:
+                    model.setMatrix(reference_matrix)
+                    chart.setXBounds(0.0, float(cols))
+                    chart.setYBounds(0.0, float(rows))
+                else:
+                    model.setDataSnapshot(wave_data(rows, cols, with_hole=index == 1))
+                    chart.resetXBounds()
+                    chart.resetYBounds()
+                status.setText(f"{model.columnCount()} x {model.rowCount()} "
+                               f"({model.dataSnapshot().cellCount()} cells · {timer.elapsed()} ms)")
+
+            def notify(message, ok):
+                fluentqt.Toast.showOrUpdateToast(
+                    panel,
+                    "gallery.action-feedback",
+                    message,
+                    fluentqt.Toast.Success if ok else fluentqt.Toast.Warning,
+                    2200 if ok else 4500,
+                    fluentqt.Toast.Top,
+                    QMargins(16, 50, 16, 16),
+                )
+
+            size_combo.currentIndexChanged.connect(update_size)
+            scale_combo.currentIndexChanged.connect(
+                lambda index: chart.setColorScale(fluentqt.HeatMapChart.ColorScale(index))
+            )
+            padding_slider.valueChanged.connect(lambda px: chart.setCellPadding(QSizeF(px, px)))
+            cartesian_switch.toggled.connect(
+                lambda on: chart.setCoordinateMode(
+                    fluentqt.HeatMapChart.CoordinateMode.Cartesian
+                    if on
+                    else fluentqt.HeatMapChart.CoordinateMode.Matrix
+                )
+            )
+            color_bar_switch.toggled.connect(chart.setColorBarVisible)
+            grid_switch.toggled.connect(chart.setGridLinesVisible)
+            values_switch.toggled.connect(chart.setCellValuesVisible)
+            reset_zoom.clicked.connect(chart.resetVisibleRegion)
+            copy_image.clicked.connect(lambda: chart.copyImage(2.0))
+            copy_csv.clicked.connect(lambda: chart.copyData())
+            chart.imageCopied.connect(
+                lambda ok: notify("Image copied" if ok else "Could not copy image. Try again.", ok)
+            )
+            chart.dataCopied.connect(
+                lambda ok: notify("CSV copied" if ok else "Could not copy CSV. Try again.", ok)
+            )
+
+            layout.addLayout(top_bar)
+            layout.addLayout(toggle_bar)
+            layout.addWidget(chart)
+            layout.addLayout(actions)
+        """)),
+    },
+)

@@ -6,6 +6,7 @@
 #include "components/basicinput/Slider.h"
 #include "components/basicinput/ToggleSwitch.h"
 #include "components/charts/BarChart.h"
+#include "components/charts/HeatMapChart.h"
 #include "components/charts/LineChart.h"
 #include "components/collections/DataGrid.h"
 #include "components/collections/GridView.h"
@@ -42,7 +43,10 @@
 #include <QJsonObject>
 #include <QSet>
 #include <QSignalSpy>
+#include <QFile>
+#include <QJsonDocument>
 #include <QTest>
+#include <cmath>
 #include <gtest/gtest.h>
 
 namespace {
@@ -70,7 +74,7 @@ TEST_F(GalleryStudioCanvasTest, BuildsAllSupportedTypesAndReportsLayoutBounds)
     canvas.show();
 
     const QStringList allTypes = GalleryStudioCanvas::supportedTypes();
-    EXPECT_EQ(allTypes.size(), 105);
+    EXPECT_EQ(allTypes.size(), 106);
     QJsonArray rootChildren;
     QSet<QString> coveredTypes{QStringLiteral("VBox"), QStringLiteral("HBox"), QStringLiteral("Grid"),
         QStringLiteral("AnchorBox"), QStringLiteral("Card"), QStringLiteral("Expander"), QStringLiteral("Field"),
@@ -150,6 +154,12 @@ TEST_F(GalleryStudioCanvasTest, BuildsAllSupportedTypesAndReportsLayoutBounds)
     EXPECT_NE(qobject_cast<fluent::charts::LineChart*>(canvas.widgetForNode(QStringLiteral("item_LineChart"))),
         nullptr);
     EXPECT_NE(qobject_cast<fluent::charts::BarChart*>(canvas.widgetForNode(QStringLiteral("item_BarChart"))), nullptr);
+    auto* defaultHeatMap = qobject_cast<fluent::charts::HeatMapChart*>(
+        canvas.widgetForNode(QStringLiteral("item_HeatMapChart")));
+    ASSERT_NE(defaultHeatMap, nullptr);
+    ASSERT_NE(defaultHeatMap->model(), nullptr);
+    EXPECT_EQ(defaultHeatMap->model()->rowCount(), 3);
+    EXPECT_EQ(defaultHeatMap->model()->columnCount(), 4);
 }
 
 TEST_F(GalleryStudioCanvasTest, AppliesTypedPropertiesAndEmitsInteractionEvents)
@@ -1227,6 +1237,92 @@ TEST_F(GalleryStudioCanvasTest, PolishesDatePickersAccordionPropertyPanelAndSpla
     EXPECT_TRUE(splashInspect.value(QStringLiteral("supported")).toBool());
     EXPECT_EQ(splashInspect.value(QStringLiteral("schema")).toObject().value(QStringLiteral("route")).toString(),
         QStringLiteral("splash-screen"));
+}
+
+TEST_F(GalleryStudioCanvasTest, BuildsHeatMapChartWithMatrixAndOptions)
+{
+    GalleryStudioCanvas canvas;
+    canvas.resize(760, 620);
+    canvas.show();
+
+    const QJsonObject doc{
+        {QStringLiteral("schemaVersion"), 1},
+        {QStringLiteral("root"),
+            node(QStringLiteral("root"), QStringLiteral("VBox"), {},
+                {
+                    node(QStringLiteral("hm_1"), QStringLiteral("HeatMapChart"),
+                        {{QStringLiteral("title"), QStringLiteral("Die map")},
+                            {QStringLiteral("coordinateMode"), QStringLiteral("Cartesian")},
+                            {QStringLiteral("colorScale"), QStringLiteral("Viridis")},
+                            {QStringLiteral("colorBarVisible"), false}, {QStringLiteral("cellValuesVisible"), true},
+                            {QStringLiteral("matrixRows"),
+                                QJsonArray{QStringLiteral("12, 18, 24"), QStringLiteral("20, NaN, 42")}}}),
+                })},
+    };
+
+    QString error;
+    ASSERT_TRUE(canvas.applyDocument(doc, &error)) << error.toStdString();
+    QApplication::processEvents();
+
+    auto* chart = qobject_cast<fluent::charts::HeatMapChart*>(canvas.widgetForNode(QStringLiteral("hm_1")));
+    ASSERT_NE(chart, nullptr);
+    ASSERT_NE(chart->model(), nullptr);
+    EXPECT_EQ(chart->title(), QStringLiteral("Die map"));
+    EXPECT_EQ(chart->coordinateMode(), fluent::charts::HeatMapChart::Cartesian);
+    EXPECT_EQ(chart->colorScale(), fluent::charts::HeatMapChart::Viridis);
+    EXPECT_FALSE(chart->isColorBarVisible());
+    EXPECT_TRUE(chart->isCellValuesVisible());
+    EXPECT_EQ(chart->model()->rowCount(), 2);
+    EXPECT_EQ(chart->model()->columnCount(), 3);
+    EXPECT_TRUE(std::isnan(chart->model()->valueAt(1, 1)));
+    EXPECT_DOUBLE_EQ(chart->model()->valueAt(0, 2), 24.0);
+}
+
+TEST_F(GalleryStudioCanvasTest, HeatMapMatrixValidationPreservesTheLiveDocument)
+{
+    QFile file(QFINDTESTDATA("data/heat-map-matrices.json"));
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+    const auto cases = QJsonDocument::fromJson(file.readAll()).array();
+    ASSERT_FALSE(cases.isEmpty());
+    GalleryStudioCanvas canvas;
+    for (const auto& value : cases) {
+        const auto entry = value.toObject();
+        SCOPED_TRACE(entry.value("name").toString().toStdString());
+        QJsonObject props;
+        if (entry.contains("lines"))
+            props["matrixRows"] = entry.value("lines");
+        QJsonObject doc{{"root", node("root", "VBox", {}, {node("heat", "HeatMapChart", props)})}};
+        auto* previous = canvas.widgetForNode("heat");
+        QString error;
+        if (!entry.contains("matrix")) {
+            ASSERT_FALSE(canvas.applyDocument(doc, &error));
+            EXPECT_TRUE(error.contains(
+                QStringLiteral("Row %1, column %2").arg(entry.value("row").toInt()).arg(entry.value("column").toInt())))
+                << error.toStdString();
+            EXPECT_EQ(previous, canvas.widgetForNode("heat"));
+            EXPECT_FALSE(canvas.patchNodeProperties("heat", props));
+            continue;
+        }
+        ASSERT_TRUE(canvas.applyDocument(doc, &error)) << error.toStdString();
+        auto* chart = qobject_cast<fluent::charts::HeatMapChart*>(canvas.widgetForNode("heat"));
+        ASSERT_NE(chart, nullptr);
+        const auto matrix = entry.value("matrix").toArray();
+        const auto* model = chart->model();
+        ASSERT_EQ(model->rowCount(), matrix.size());
+        for (int row = 0; row < matrix.size(); ++row) {
+            const auto cells = matrix.at(row).toArray();
+            ASSERT_EQ(model->columnCount(), cells.size());
+            for (int column = 0; column < cells.size(); ++column) {
+                if (cells.at(column).isNull())
+                    EXPECT_TRUE(std::isnan(model->valueAt(row, column)));
+                else
+                    EXPECT_EQ(model->valueAt(row, column), cells.at(column).toDouble());
+            }
+        }
+        ASSERT_TRUE(canvas.patchNodeProperties("heat", {{"matrixRows", QJsonArray{QStringLiteral("2,3")}}}));
+        EXPECT_EQ(model, chart->model());
+        EXPECT_EQ(model->valueAt(0, 1), 3.0);
+    }
 }
 
 } // namespace

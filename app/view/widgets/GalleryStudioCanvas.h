@@ -109,14 +109,19 @@ private:
         std::function<void(const QJsonObject&)> updateSectionTitle;
     };
 
-    QWidget* buildNode(const QJsonObject& nodeObj, QWidget* parentWidget, QVector<NodeEntry>& built);
+    struct BuildContext;
+    QWidget* buildNode(const QJsonObject& nodeObj, QWidget* parentWidget, BuildContext& build);
     QWidget* buildContainer(const QString& id,
         const QString& type,
         const QJsonObject& props,
         const QJsonArray& children,
         QWidget* parentWidget,
-        QVector<NodeEntry>& built);
-    QWidget* buildControl(const QString& id, const QString& type, const QJsonObject& props, QWidget* parentWidget);
+        BuildContext& build);
+    QWidget* buildControl(const QString& id,
+        const QString& type,
+        const QJsonObject& props,
+        QWidget* parentWidget,
+        const BuildContext& build);
 
     void fetchPhoto(const QUrl& url, QObject* lifetimeGuard, std::function<void(const QPixmap&)> onReady);
     void scheduleLayoutSnapshot();

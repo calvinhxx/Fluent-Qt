@@ -1,10 +1,14 @@
 #include "ChartsSamples.h"
+#include "HeatMapWorkbenchSample.h"
 #include "LinkedAnalyticsWorkbenchSample.h"
 #include "SampleBuilders.h"
 #include <FluentQt/FluentQt.h>
 #include <QFile>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
+#include <cmath>
+#include <limits>
+#include <vector>
 
 namespace fluent::gallery {
 namespace {
@@ -329,6 +333,189 @@ QVector<GallerySample> sparklineSamples()
         },
         false)};
 }
+
+QVector<GallerySample> heatMapChartSamples()
+{
+    QFile source(QStringLiteral(":/app/samples/HeatMapWorkbenchSample.h"));
+    source.open(QIODevice::ReadOnly | QIODevice::Text);
+    return {
+        makeSample(
+            QStringLiteral("heat-map-chart-basic"), QStringLiteral("Discrete thermal grid"),
+            QStringLiteral("Illustrative 2D matrix displayed in Cartesian coordinates with a color bar."),
+            QStringLiteral(R"cpp(auto* chart = new HeatMapChart(this);
+chart->setObjectName("chartPresentation");
+chart->setMinimumHeight(420);
+chart->setCoordinateMode(HeatMapChart::Cartesian);
+chart->setColorScale(HeatMapChart::Thermal);
+chart->setXBounds(0.0, 8.0);
+chart->setYBounds(0.0, 6.0);
+chart->setValueSuffix(" C");
+chart->setColorBarTitle("Temp");
+chart->setXAxisTitle("Position X (mm)");
+chart->setYAxisTitle("Position Y (mm)");
+chart->setTitle("Thermal distribution plate");
+chart->setSubtitle("8 x 6 discrete sensor readings");
+
+auto* model = new HeatMapModel(chart);
+model->setName("Sensor plate");
+model->setStdMatrix({
+    {22.0, 24.5, 27.0, 31.5, 36.0, 33.5, 28.0, 23.0},
+    {25.0, 31.0, 38.0, 46.5, 50.0, 44.0, 34.5, 26.5},
+    {29.5, 39.5, 51.0, 58.5, 56.0, 48.5, 37.5, 28.5},
+    {28.0, 36.5, 47.0, 53.5, 49.0, 42.0, 33.5, 25.5},
+    {24.5, 30.5, 35.5, 39.0, 36.5, 31.5, 26.5, 22.5},
+    {21.0, 23.0, 25.5, 27.5, 26.0, 24.0, 22.0, 20.5},
+});
+chart->setModel(model);)cpp"),
+            [](QWidget* parent) {
+                auto* chart = new HeatMapChart(parent);
+                chart->setObjectName(QStringLiteral("chartPresentation"));
+                chart->setMinimumHeight(420);
+                chart->setCoordinateMode(HeatMapChart::Cartesian);
+                chart->setColorScale(HeatMapChart::Thermal);
+                chart->setXBounds(0.0, 8.0);
+                chart->setYBounds(0.0, 6.0);
+                chart->setValueSuffix(QStringLiteral(" C"));
+                chart->setColorBarTitle(QStringLiteral("Temp"));
+                chart->setXAxisTitle(QStringLiteral("Position X (mm)"));
+                chart->setYAxisTitle(QStringLiteral("Position Y (mm)"));
+                chart->setTitle(QStringLiteral("Thermal distribution plate"));
+                chart->setSubtitle(QStringLiteral("8 x 6 discrete sensor readings"));
+
+                auto* model = new HeatMapModel(chart);
+                model->setName(QStringLiteral("Sensor plate"));
+                model->setStdMatrix({
+                    {22.0, 24.5, 27.0, 31.5, 36.0, 33.5, 28.0, 23.0},
+                    {25.0, 31.0, 38.0, 46.5, 50.0, 44.0, 34.5, 26.5},
+                    {29.5, 39.5, 51.0, 58.5, 56.0, 48.5, 37.5, 28.5},
+                    {28.0, 36.5, 47.0, 53.5, 49.0, 42.0, 33.5, 25.5},
+                    {24.5, 30.5, 35.5, 39.0, 36.5, 31.5, 26.5, 22.5},
+                    {21.0, 23.0, 25.5, 27.5, 26.0, 24.0, 22.0, 20.5},
+                });
+                chart->setModel(model);
+                return chart;
+            },
+            true),
+        makeSample(
+            QStringLiteral("heat-map-chart-cartesian-grid"), QStringLiteral("Cartesian grid without color bar"),
+            QStringLiteral("Hide the color scale when the full plot width should showcase discrete coordinate bounds."),
+            QStringLiteral(R"cpp(auto* chart = new HeatMapChart(this);
+chart->setObjectName("heatMapCartesianPreview");
+chart->setMinimumHeight(380);
+chart->setCoordinateMode(HeatMapChart::Cartesian);
+chart->setColorScale(HeatMapChart::Viridis);
+chart->setColorBarVisible(false);
+chart->setGridLinesVisible(true);
+chart->setXBounds(0.0, 8.0);
+chart->setYBounds(0.0, 6.0);
+chart->setXAxisTitle("X Axis");
+chart->setYAxisTitle("Y Axis");
+chart->setTitle("Discrete Cartesian grid (8 x 6)");
+
+auto* model = new HeatMapModel(chart);
+model->setName("Intensity");
+model->setStdMatrix({
+    {12, 18, 26, 39, 54, 48, 31, 16},
+    {20, 35, 52, 74, 83, 66, 44, 24},
+    {32, 58, 86, 98, 92, 77, 51, 29},
+    {28, 49, 76, 88, 79, 64, 42, 22},
+    {19, 34, 48, 57, 51, 38, 25, 14},
+    {10, 15, 22, 27, 24, 19, 13, 8},
+});
+chart->setModel(model);)cpp"),
+            [](QWidget* parent) {
+                auto* chart = new HeatMapChart(parent);
+                chart->setObjectName(QStringLiteral("heatMapCartesianPreview"));
+                chart->setMinimumHeight(380);
+                chart->setCoordinateMode(HeatMapChart::Cartesian);
+                chart->setColorScale(HeatMapChart::Viridis);
+                chart->setColorBarVisible(false);
+                chart->setGridLinesVisible(true);
+                chart->setXBounds(0.0, 8.0);
+                chart->setYBounds(0.0, 6.0);
+                chart->setXAxisTitle(QStringLiteral("X Axis"));
+                chart->setYAxisTitle(QStringLiteral("Y Axis"));
+                chart->setTitle(QStringLiteral("Discrete Cartesian grid (8 x 6)"));
+
+                auto* model = new HeatMapModel(chart);
+                model->setName(QStringLiteral("Intensity"));
+                model->setDataSnapshot(HeatMapWorkbenchSample::referenceData());
+                chart->setModel(model);
+                return chart;
+            },
+            true),
+        makeSample(
+            QStringLiteral("heat-map-chart-matrix-padded"),
+            QStringLiteral("Labeled matrix with cell padding and values"),
+            QStringLiteral(
+                "Matrix mode anchors row 0 at the top, supports NaN cutouts, cell padding, and inline numbers."),
+            QStringLiteral(R"cpp(auto* chart = new HeatMapChart(this);
+chart->setObjectName("heatMapMatrixPreview");
+chart->setMinimumHeight(400);
+chart->setCoordinateMode(HeatMapChart::Matrix);
+chart->setColorScale(HeatMapChart::CoolWarm);
+chart->setValueRange(-12.0, 12.0);
+chart->setCellPadding(QSizeF(5.0, 5.0));
+chart->setCellValuesVisible(true);
+chart->setColorBarTitle("Delta");
+chart->setTitle("Channel deviation matrix");
+
+const double gap = std::numeric_limits<double>::quiet_NaN();
+auto* model = new HeatMapModel(chart);
+model->setName("Deviation");
+model->setStdMatrix(
+    {
+        {-10.5, -6.2, -1.8, 2.4, 7.1, 11.4, 8.2, 3.0},
+        {-8.1, -3.5, 0.4, 5.8, 10.2, 9.6, 4.1, -1.2},
+        {-4.0, 1.2, gap, 11.9, 8.4, 3.3, -2.5, -6.8},
+        {0.8, 4.7, 9.1, 6.2, 1.5, -4.4, -8.9, -11.2},
+        {3.6, 7.8, 4.9, -0.6, gap, -9.8, -6.3, -2.1},
+        {6.0, 2.5, -2.2, -7.4, -11.0, -5.2, -1.0, 4.8},
+    },
+    {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat"},
+    {"Ch1", "Ch2", "Ch3", "Ch4", "Ch5", "Ch6", "Ch7", "Ch8"});
+chart->setModel(model);)cpp"),
+            [](QWidget* parent) {
+                auto* chart = new HeatMapChart(parent);
+                chart->setObjectName(QStringLiteral("heatMapMatrixPreview"));
+                chart->setMinimumHeight(400);
+                chart->setCoordinateMode(HeatMapChart::Matrix);
+                chart->setColorScale(HeatMapChart::CoolWarm);
+                chart->setValueRange(-12.0, 12.0);
+                chart->setCellPadding(QSizeF(5.0, 5.0));
+                chart->setCellValuesVisible(true);
+                chart->setColorBarTitle(QStringLiteral("Delta"));
+                chart->setTitle(QStringLiteral("Channel deviation matrix"));
+
+                const double gap = std::numeric_limits<double>::quiet_NaN();
+                auto* model = new HeatMapModel(chart);
+                model->setName(QStringLiteral("Deviation"));
+                model->setStdMatrix(
+                    {
+                        {-10.5, -6.2, -1.8, 2.4, 7.1, 11.4, 8.2, 3.0},
+                        {-8.1, -3.5, 0.4, 5.8, 10.2, 9.6, 4.1, -1.2},
+                        {-4.0, 1.2, gap, 11.9, 8.4, 3.3, -2.5, -6.8},
+                        {0.8, 4.7, 9.1, 6.2, 1.5, -4.4, -8.9, -11.2},
+                        {3.6, 7.8, 4.9, -0.6, gap, -9.8, -6.3, -2.1},
+                        {6.0, 2.5, -2.2, -7.4, -11.0, -5.2, -1.0, 4.8},
+                    },
+                    {QStringLiteral("Mon"), QStringLiteral("Tue"), QStringLiteral("Wed"), QStringLiteral("Thu"),
+                        QStringLiteral("Fri"), QStringLiteral("Sat")},
+                    {QStringLiteral("Ch1"), QStringLiteral("Ch2"), QStringLiteral("Ch3"), QStringLiteral("Ch4"),
+                        QStringLiteral("Ch5"), QStringLiteral("Ch6"), QStringLiteral("Ch7"), QStringLiteral("Ch8")});
+                chart->setModel(model);
+                return chart;
+            },
+            true),
+        makeSample(
+            QStringLiteral("heat-map-chart-interactive"),
+            QStringLiteral("Dynamic sizing, scales, and million-cell workbench"),
+            QStringLiteral("Resize up to 1,000 x 1,000 cells on demand, toggle coordinate mode or color bar, "
+                           "Ctrl+Wheel zoom, and copy image or CSV."),
+            QString::fromUtf8(source.readAll()), [](QWidget* parent) { return new HeatMapWorkbenchSample(parent); },
+            true),
+    };
+}
 QVector<GallerySample> chartViewSamples()
 {
     return {
@@ -589,6 +776,8 @@ QVector<GallerySample> chartsSamples(const QString& routeId)
         return scatterChartSamples();
     if (routeId == QStringLiteral("sparkline"))
         return sparklineSamples();
+    if (routeId == QStringLiteral("heat-map-chart"))
+        return heatMapChartSamples();
     return {};
 }
 } // namespace fluent::gallery

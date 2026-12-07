@@ -85,6 +85,7 @@ def verify(folder: Path, commit: str) -> None:
         "studio/studio-ai.mjs",
         "studio/studio-ai-prompt.mjs",
         "studio/studio-media.mjs",
+        "studio/studio-heatmap.mjs",
         "studio/studio-locale.mjs",
         "studio/studio-ai-sdk.mjs",
         "studio/studio.css",

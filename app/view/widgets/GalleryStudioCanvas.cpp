@@ -67,7 +67,10 @@
 #include <QXmlStreamReader>
 #include <QtGlobal>
 #include <QtMath>
+#include <cmath>
 #include <functional>
+#include <limits>
+#include <optional>
 
 namespace fluent::gallery {
 namespace {
@@ -335,6 +338,7 @@ void ensureAnchorChildMinSize(QWidget* child, const QString& childType, const QJ
         QStringLiteral("PieChart"),
         QStringLiteral("ScatterChart"),
         QStringLiteral("Sparkline"),
+        QStringLiteral("HeatMapChart"),
         QStringLiteral("NavigationView"),
         QStringLiteral("SplitView"),
         QStringLiteral("TabView"),
@@ -1520,7 +1524,69 @@ ChartView* configureChart(ChartView* chart, const QJsonObject& props, int defaul
     return chart;
 }
 
-bool validateNodeRecursive(const QJsonValue& value, int depth, int& count, QSet<QString>& seenIds, QString* error)
+bool parseHeatMapMatrix(const QJsonValue& value, HeatMapData& snapshot, QString& error)
+{
+    if (value.isUndefined()) {
+        snapshot = HeatMapData::fromStdMatrix({{12, 18, 24, 19}, {20, 35, 42, 24}, {15, 28, 33, 21}});
+        return true;
+    }
+    if (!value.isArray()) {
+        error = QStringLiteral("Expected an array of matrix rows.");
+        return false;
+    }
+
+    const QJsonArray lines = value.toArray();
+    QVector<double> values;
+    int rowCount = 0;
+    int columns = 0;
+    for (int line = 0; line < lines.size(); ++line) {
+        if (!lines.at(line).isString()) {
+            error = QStringLiteral("Row %1 must be text.").arg(line + 1);
+            return false;
+        }
+        const QString text = lines.at(line).toString().trimmed();
+        if (text.isEmpty())
+            continue;
+        const QStringList cells = text.split(QLatin1Char(','));
+        if (!rowCount)
+            columns = cells.size();
+        if (cells.size() != columns) {
+            error =
+                QStringLiteral("Row %1, column %2: expected %3 columns.")
+                    .arg(line + 1)
+                    .arg(std::min<int>(columns, cells.size()) + 1)
+                    .arg(columns);
+            return false;
+        }
+        for (int column = 0; column < columns; ++column) {
+            const QString token = cells.at(column).trimmed();
+            if (token.compare(QStringLiteral("NaN"), Qt::CaseInsensitive) == 0) {
+                values.append(std::numeric_limits<double>::quiet_NaN());
+                continue;
+            }
+            bool ok = false;
+            const double number = token.toDouble(&ok);
+            if (!ok || !std::isfinite(number)) {
+                error = QStringLiteral("Row %1, column %2: expected a finite decimal or NaN.")
+                            .arg(line + 1)
+                            .arg(column + 1);
+                return false;
+            }
+            values.append(number);
+        }
+        ++rowCount;
+    }
+    snapshot = HeatMapData::fromValues(rowCount, columns, values);
+    error = snapshot.errorString();
+    return snapshot.isValid();
+}
+
+bool validateNodeRecursive(const QJsonValue& value,
+    int depth,
+    int& count,
+    QSet<QString>& seenIds,
+    QHash<QString, HeatMapData>& heatMaps,
+    QString* error)
 {
     if (!value.isObject()) {
         if (error)
@@ -1560,6 +1626,17 @@ bool validateNodeRecursive(const QJsonValue& value, int depth, int& count, QSet<
             *error = QStringLiteral("Unsupported studio component type: %1").arg(type);
         return false;
     }
+    if (type == QStringLiteral("HeatMapChart")) {
+        HeatMapData snapshot;
+        QString reason;
+        if (!parseHeatMapMatrix(obj.value(QStringLiteral("props")).toObject().value(QStringLiteral("matrixRows")),
+                snapshot, reason)) {
+            if (error)
+                *error = QStringLiteral("%1: %2").arg(id, reason);
+            return false;
+        }
+        heatMaps.insert(id, snapshot);
+    }
     const QJsonValue childrenVal = obj.value(QStringLiteral("children"));
     if (!childrenVal.isUndefined() && !childrenVal.isArray()) {
         if (error)
@@ -1578,7 +1655,7 @@ bool validateNodeRecursive(const QJsonValue& value, int depth, int& count, QSet<
         return false;
     }
     for (const QJsonValue& child : children) {
-        if (!validateNodeRecursive(child, depth + 1, count, seenIds, error))
+        if (!validateNodeRecursive(child, depth + 1, count, seenIds, heatMaps, error))
             return false;
     }
     return true;
@@ -1910,7 +1987,7 @@ QStringList GalleryStudioCanvas::supportedTypes()
         QStringLiteral("StackView"),
         QStringLiteral("DrawerView"),
         QStringLiteral("FileListView"),
-        // Charts (9)
+        // Charts (10)
         QStringLiteral("LineChart"),
         QStringLiteral("AreaChart"),
         QStringLiteral("BarChart"),
@@ -1920,6 +1997,7 @@ QStringList GalleryStudioCanvas::supportedTypes()
         QStringLiteral("ScatterChart"),
         QStringLiteral("Sparkline"),
         QStringLiteral("ChartView"),
+        QStringLiteral("HeatMapChart"),
         // Scrolling (5)
         QStringLiteral("ScrollView"),
         QStringLiteral("PipsPager"),
@@ -1946,6 +2024,11 @@ QStringList GalleryStudioCanvas::supportedTypes()
     return types;
 }
 
+struct GalleryStudioCanvas::BuildContext {
+    QVector<NodeEntry> nodes;
+    QHash<QString, HeatMapData> heatMaps;
+};
+
 bool GalleryStudioCanvas::applyDocument(const QJsonObject& document, QString* error, bool emitInspection)
 {
     const int schemaVersion = document.contains(QStringLiteral("schemaVersion"))
@@ -1959,7 +2042,8 @@ bool GalleryStudioCanvas::applyDocument(const QJsonObject& document, QString* er
     const QJsonValue rootValue = document.value(QStringLiteral("root"));
     int count = 0;
     QSet<QString> seenIds;
-    if (!validateNodeRecursive(rootValue, 1, count, seenIds, error))
+    BuildContext build;
+    if (!validateNodeRecursive(rootValue, 1, count, seenIds, build.heatMaps, error))
         return false;
 
     const QJsonObject design = document.value(QStringLiteral("design")).toObject();
@@ -1982,11 +2066,10 @@ bool GalleryStudioCanvas::applyDocument(const QJsonObject& document, QString* er
     FluentElement::setTheme(m_theme);
 
     QWidget* stagedParent = m_stage;
-    QVector<NodeEntry> built;
-    built.reserve(count);
+    build.nodes.reserve(count);
     auto nextResponsive = std::make_unique<ResponsiveBindings>();
     m_stagingResponsive = nextResponsive.get();
-    QWidget* nextRoot = buildNode(rootValue.toObject(), stagedParent, built);
+    QWidget* nextRoot = buildNode(rootValue.toObject(), stagedParent, build);
     m_stagingResponsive = nullptr;
     if (!nextRoot) {
         if (error)
@@ -2007,7 +2090,7 @@ bool GalleryStudioCanvas::applyDocument(const QJsonObject& document, QString* er
     while (QLayoutItem* item = m_stageLayout->takeAt(0))
         delete item;
 
-    m_nodes = std::move(built);
+    m_nodes = std::move(build.nodes);
     m_responsive = std::move(nextResponsive);
     m_lastLayoutWidth = -1;
     m_widgetsById.clear();
@@ -2066,6 +2149,17 @@ bool GalleryStudioCanvas::patchNodeProperties(const QString& nodeId, const QJson
     if (!anchorPatch.isEmpty() && (!found->widget || !parentBox || !parentAnchorLayout))
         return false;
 
+    HeatMapModel* heatModel = nullptr;
+    std::optional<HeatMapData> heatData;
+    if (found->type == QStringLiteral("HeatMapChart") && widgetPatch.contains(QStringLiteral("matrixRows"))) {
+        auto* chart = qobject_cast<HeatMapChart*>(target);
+        heatModel = chart ? chart->model() : nullptr;
+        QString reason;
+        if (!heatModel
+            || !parseHeatMapMatrix(widgetPatch.take(QStringLiteral("matrixRows")), heatData.emplace(), reason))
+            return false;
+    }
+
     bool patchAnchorContainer = false;
     AnchorLayout* containerAnchorLayout = nullptr;
     if (found->type == QStringLiteral("AnchorBox") && !widgetPatch.isEmpty()) {
@@ -2085,6 +2179,9 @@ bool GalleryStudioCanvas::patchNodeProperties(const QString& nodeId, const QJson
         && !GalleryComponentPlayground::canPatchStudioProperties(found->type, target, widgetPatch)) {
         return false;
     }
+
+    if (heatModel && !heatModel->setDataSnapshot(*heatData))
+        return false;
 
     if (patchAnchorContainer) {
         if (widgetPatch.contains(QStringLiteral("minHeight")))
@@ -2358,16 +2455,17 @@ QJsonObject GalleryStudioCanvas::inspectNode(const QString& nodeId) const
     };
 }
 
-QWidget* GalleryStudioCanvas::buildNode(const QJsonObject& nodeObj, QWidget* parentWidget, QVector<NodeEntry>& built)
+QWidget* GalleryStudioCanvas::buildNode(const QJsonObject& nodeObj, QWidget* parentWidget, BuildContext& build)
 {
+    auto& built = build.nodes;
     const QString id = nodeObj.value(QStringLiteral("id")).toString().trimmed();
     const QString type = nodeObj.value(QStringLiteral("type")).toString().trimmed();
     const QJsonObject props = nodeObj.value(QStringLiteral("props")).toObject();
     const QJsonArray children = nodeObj.value(QStringLiteral("children")).toArray();
 
     QWidget* widget = containerTypes().contains(type)
-        ? buildContainer(id, type, props, children, parentWidget, built)
-        : buildControl(id, type, props, parentWidget);
+        ? buildContainer(id, type, props, children, parentWidget, build)
+        : buildControl(id, type, props, parentWidget, build);
     if (!widget)
         return nullptr;
 
@@ -2391,8 +2489,9 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
     const QJsonObject& props,
     const QJsonArray& children,
     QWidget* parentWidget,
-    QVector<NodeEntry>& built)
+    BuildContext& build)
 {
+    auto& built = build.nodes;
     if (type == QStringLiteral("VBox") || type == QStringLiteral("HBox")) {
         auto* box = new QWidget(parentWidget);
         box->setAutoFillBackground(false);
@@ -2411,7 +2510,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
         QStringList childTypes;
         for (const QJsonValue& childVal : children) {
             const QJsonObject childObj = childVal.toObject();
-            if (QWidget* child = buildNode(childObj, box, built)) {
+            if (QWidget* child = buildNode(childObj, box, build)) {
                 hItems.append(child);
                 childTypes.append(childObj.value(QStringLiteral("type")).toString());
             }
@@ -2473,7 +2572,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
         QVector<QPointer<QWidget>> gItems;
         int cell = 0;
         for (const QJsonValue& childVal : children) {
-            if (QWidget* child = buildNode(childVal.toObject(), gridWidget, built)) {
+            if (QWidget* child = buildNode(childVal.toObject(), gridWidget, build)) {
                 gItems.append(child);
                 layout->addWidget(child, cell / columns, cell % columns);
                 ++cell;
@@ -2502,7 +2601,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
         } else {
             for (int i = 0; i < children.size(); ++i) {
                 const QJsonObject childObj = children.at(i).toObject();
-                QWidget* child = buildNode(childObj, box, built);
+                QWidget* child = buildNode(childObj, box, build);
                 if (!child)
                     continue;
                 const QString childType = childObj.value(QStringLiteral("type")).toString();
@@ -2570,7 +2669,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
             flex->addWidget(hint);
         } else {
             for (const QJsonValue& childVal : children) {
-                if (QWidget* child = buildNode(childVal.toObject(), host, built))
+                if (QWidget* child = buildNode(childVal.toObject(), host, build))
                     flex->addWidget(child);
             }
         }
@@ -2589,7 +2688,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
         layout->setContentsMargins(pad, pad, pad, pad);
         layout->setSpacing(spacing);
         for (const QJsonValue& childVal : children) {
-            if (QWidget* child = buildNode(childVal.toObject(), card, built))
+            if (QWidget* child = buildNode(childVal.toObject(), card, build))
                 layout->addWidget(child);
         }
         if (m_stagingResponsive)
@@ -2610,7 +2709,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
         layout->setContentsMargins(16, 12, 16, 14);
         layout->setSpacing(10);
         for (const QJsonValue& childVal : children) {
-            if (QWidget* child = buildNode(childVal.toObject(), body, built))
+            if (QWidget* child = buildNode(childVal.toObject(), body, build))
                 layout->addWidget(child);
         }
         expander->setContentWidget(body, WidgetOwnership::Owned);
@@ -2643,7 +2742,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
             }
         } else {
             for (const QJsonValue& childVal : children) {
-                QWidget* child = buildNode(childVal.toObject(), accordion, built);
+                QWidget* child = buildNode(childVal.toObject(), accordion, build);
                 if (!child)
                     continue;
                 if (auto* exp = qobject_cast<Expander*>(child)) {
@@ -2692,7 +2791,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
             Field::ValidationState::None));
         field->setValidationMessage(props.value(QStringLiteral("validationMessage")).toString());
         if (!children.isEmpty()) {
-            if (QWidget* editor = buildNode(children.first().toObject(), nullptr, built))
+            if (QWidget* editor = buildNode(children.first().toObject(), nullptr, build))
                 field->setEditor(editor, WidgetOwnership::Owned);
         }
         if (m_stagingResponsive)
@@ -2718,7 +2817,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
                 QStringLiteral("Host taller widgets inside a Fluent scrollable region.")));
         } else {
             for (const QJsonValue& childVal : children) {
-                if (QWidget* child = buildNode(childVal.toObject(), content, built))
+                if (QWidget* child = buildNode(childVal.toObject(), content, build))
                     layout->addWidget(child);
             }
         }
@@ -2759,7 +2858,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
             panePtrs.reserve(children.size());
             for (const QJsonValue& childVal : children) {
                 const QJsonObject childObj = childVal.toObject();
-                if (QWidget* child = buildNode(childObj, split, built)) {
+                if (QWidget* child = buildNode(childObj, split, build)) {
                     builtPanes.append({child, childObj});
                     panePtrs.append(child);
                 }
@@ -2842,7 +2941,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
                 WidgetOwnership::Owned);
         } else {
             for (const QJsonValue& childVal : children) {
-                if (QWidget* child = buildNode(childVal.toObject(), flip, built))
+                if (QWidget* child = buildNode(childVal.toObject(), flip, build))
                     flip->addPage(child, WidgetOwnership::Owned);
             }
         }
@@ -2864,7 +2963,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
         } else {
             bool first = true;
             for (const QJsonValue& childVal : children) {
-                if (QWidget* child = buildNode(childVal.toObject(), stack, built)) {
+                if (QWidget* child = buildNode(childVal.toObject(), stack, build)) {
                     if (first) {
                         stack->setInitialItem(child, WidgetOwnership::Owned);
                         first = false;
@@ -2903,11 +3002,11 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
             detailLayout->addWidget(makeSamplePane(ldv->detailPane(), QStringLiteral("Detail Pane"),
                 QStringLiteral("Responsive list-detail split layout.")));
         } else {
-            if (QWidget* first = buildNode(children.at(0).toObject(), ldv->listPane(), built))
+            if (QWidget* first = buildNode(children.at(0).toObject(), ldv->listPane(), build))
                 listLayout->addWidget(first);
             if (children.size() > 1) {
                 for (int i = 1; i < children.size(); ++i) {
-                    if (QWidget* detail = buildNode(children.at(i).toObject(), ldv->detailPane(), built))
+                    if (QWidget* detail = buildNode(children.at(i).toObject(), ldv->detailPane(), build))
                         detailLayout->addWidget(detail);
                 }
             } else {
@@ -2983,7 +3082,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
                 }
             } else {
                 for (int i = 0; i < children.size(); ++i) {
-                    if (QWidget* child = buildNode(children.at(i).toObject(), nullptr, built)) {
+                    if (QWidget* child = buildNode(children.at(i).toObject(), nullptr, build)) {
                         maxPageH = qMax(maxPageH, measureWidgetHeightForWidth(child, 620) + 24);
                         host->insertPage(i, child, WidgetOwnership::Owned);
                     }
@@ -3050,7 +3149,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
                 QStringLiteral("Embedded Fluent Window surface with TitleBar and Backdrop support.")));
         } else {
             for (const QJsonValue& childVal : children) {
-                if (QWidget* child = buildNode(childVal.toObject(), body, built))
+                if (QWidget* child = buildNode(childVal.toObject(), body, build))
                     bodyLayout->addWidget(child);
             }
         }
@@ -3096,7 +3195,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
             layout->addStretch(1);
         } else {
             for (const QJsonValue& childVal : children) {
-                if (QWidget* child = buildNode(childVal.toObject(), backdrop, built))
+                if (QWidget* child = buildNode(childVal.toObject(), backdrop, build))
                     layout->addWidget(child);
             }
         }
@@ -3110,7 +3209,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
                 QStringLiteral("FluentQt::Particles plugin disabled in this build.")));
         else {
             for (const QJsonValue& childVal : children) {
-                if (QWidget* child = buildNode(childVal.toObject(), fallback, built))
+                if (QWidget* child = buildNode(childVal.toObject(), fallback, build))
                     layout->addWidget(child);
             }
         }
@@ -3168,7 +3267,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
             QWidget* inner = nullptr;
             const int startIdx = built.size();
             if (!children.isEmpty())
-                inner = buildNode(children.first().toObject(), nullptr, built);
+                inner = buildNode(children.first().toObject(), nullptr, build);
             if (!inner)
                 inner = makeSamplePane(nullptr, QStringLiteral("SpatialItem Card"),
                     QStringLiteral("3D position, rotation, and hover lift inside SpatialView."));
@@ -3197,7 +3296,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
                     const int startIdx = built.size();
                     QWidget* inner = itemChildren.isEmpty()
                         ? makeSamplePane(nullptr, childId, QStringLiteral("SpatialItem 3D card"))
-                        : buildNode(itemChildren.first().toObject(), nullptr, built);
+                        : buildNode(itemChildren.first().toObject(), nullptr, build);
                     if (!inner)
                         continue;
                     ensureWidgetSized(inner);
@@ -3213,7 +3312,7 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
                         NodeEntry{childId, childType, inner, makeSpatialBoundsFn(view, spItem, inner, inner), spItem});
                 } else {
                     const int startIdx = built.size();
-                    QWidget* child = buildNode(childObj, nullptr, built);
+                    QWidget* child = buildNode(childObj, nullptr, build);
                     if (!child)
                         continue;
                     ensureWidgetSized(child);
@@ -3243,7 +3342,8 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
 QWidget* GalleryStudioCanvas::buildControl(const QString& id,
     const QString& type,
     const QJsonObject& props,
-    QWidget* parentWidget)
+    QWidget* parentWidget,
+    const BuildContext& build)
 {
     const bool enabled = props.value(QStringLiteral("enabled")).toBool(true);
     auto finish = [enabled](QWidget* widget) -> QWidget* {
@@ -4176,6 +4276,26 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
                 {"Donut", ChartView::Donut}},
             ChartView::Line));
         return finish(configureChart(chart, props, 200));
+    }
+    if (type == QStringLiteral("HeatMapChart")) {
+        auto* chart = new HeatMapChart(parentWidget);
+        auto* model = new HeatMapModel(chart);
+        model->setDataSnapshot(build.heatMaps.value(id));
+        chart->setModel(model);
+        chart->setTitle(props.value(QStringLiteral("title")).toString(QStringLiteral("Sensor temperatures")));
+        chart->setCoordinateMode(
+            lookupEnum<HeatMapChart::CoordinateMode>(props.value(QStringLiteral("coordinateMode")).toString(),
+                {{"Matrix", HeatMapChart::Matrix}, {"Cartesian", HeatMapChart::Cartesian}}, HeatMapChart::Matrix));
+        chart->setColorScale(lookupEnum<HeatMapChart::ColorScale>(props.value(QStringLiteral("colorScale")).toString(),
+            {{"Thermal", HeatMapChart::Thermal}, {"Viridis", HeatMapChart::Viridis}, {"Accent", HeatMapChart::Accent},
+                {"CoolWarm", HeatMapChart::CoolWarm}},
+            HeatMapChart::Thermal));
+        chart->setColorBarVisible(props.value(QStringLiteral("colorBarVisible")).toBool(true));
+        chart->setGridLinesVisible(props.value(QStringLiteral("gridLinesVisible")).toBool(true));
+        chart->setCellValuesVisible(props.value(QStringLiteral("cellValuesVisible")).toBool(false));
+        chart->setLoading(props.value(QStringLiteral("loading")).toBool(false));
+        chart->setMinimumHeight(qBound(140, props.value(QStringLiteral("minHeight")).toInt(220), 640));
+        return finish(chart);
     }
 
     // --- Scrolling ---

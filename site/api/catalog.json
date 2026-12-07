@@ -23,8 +23,8 @@
     "docs/ai/generated/fluentqt-ai-catalog.json"
   ],
   "summary": {
-    "components": 101,
-    "public_headers": 182,
+    "components": 102,
+    "public_headers": 184,
     "categories": 16
   },
   "categories": [
@@ -36,7 +36,7 @@
     {
       "id": "charts",
       "title": "Charts",
-      "component_count": 9
+      "component_count": 10
     },
     {
       "id": "collections",
@@ -1814,6 +1814,67 @@
           },
           "dark": {
             "url": "../assets/component-previews/sparkline/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "heat-map-chart",
+      "title": "HeatMapChart",
+      "category_id": "charts",
+      "description": "Discrete 2D heat map backed by a caller-owned HeatMapModel with cached LUT rasterization up to 1,000 x 1,000 cells.",
+      "capabilities": [
+        "charts"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/Charts.h>",
+        "installed_declaration_header": "<FluentQt/components/charts/HeatMapChart.h>",
+        "qualified_type": "fluent::charts::HeatMapChart",
+        "target": "FluentQt::FluentQt",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/HeatMapChart.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.charts",
+        "type": "HeatMapChart",
+        "import_statement": "from fluentqt.charts import HeatMapChart"
+      },
+      "gallery": {
+        "route_id": "heat-map-chart",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=heat-map-chart",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/ChartsSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_heat_map_chart",
+          "ctest_label": "test_heat_map_chart",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/charts/TestHeatMapChart.cpp"
+        }
+      ],
+      "sample_count": 4,
+      "documentation": {
+        "name": {
+          "en": "HeatMapChart",
+          "zh": "热力图"
+        },
+        "description": {
+          "en": "Displays a rectangular matrix of measurements as colored cells with row and column labels or Cartesian axes and an optional color bar.",
+          "zh": "用颜色呈现二维矩阵的数值，支持行列标签、笛卡尔坐标轴和可选色标。"
+        },
+        "urls": {
+          "en": "heat-map-chart/",
+          "zh": "../zh-CN/api/heat-map-chart/"
+        },
+        "preview": {
+          "alt": {
+            "en": "HeatMapChart: Discrete thermal grid",
+            "zh": "热力图的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/heat-map-chart/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/heat-map-chart/basic-dark.png"
           }
         }
       }
@@ -7005,6 +7066,27 @@
         "Sparkline"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/Sparkline.h"
+    },
+    {
+      "include": "<FluentQt/components/charts/HeatMapModel.h>",
+      "source": "src/components/charts/HeatMapModel.h",
+      "summary": "Implicitly shared 2D matrix snapshot for HeatMapChart that can be built off the GUI thread.",
+      "declarations": [
+        "HeatMapData",
+        "HeatMapModel"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/HeatMapModel.h"
+    },
+    {
+      "include": "<FluentQt/components/charts/HeatMapChart.h>",
+      "source": "src/components/charts/HeatMapChart.h",
+      "summary": "Discrete 2D heat map widget backed by a caller-owned HeatMapModel.",
+      "declarations": [
+        "HeatMapChart",
+        "CoordinateMode",
+        "ColorScale"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/HeatMapChart.h"
     },
     {
       "include": "<FluentQt/components/collections/DataGrid.h>",

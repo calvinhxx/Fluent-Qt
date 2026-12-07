@@ -86,6 +86,19 @@ def main():
                            "    void setFormTable(const QString& data) {",
                            "        if (fluentqt_designer::setFormTable(this, data)) m_formTable = data;",
                            "    }", "private:", "    QString m_formTable;"])
+        elif prop == "formMatrix":
+            for key in ("coordinateMode", "colorScale"):
+                suffix = key[0].upper() + key[1:]
+                header.extend([
+                    f"    Q_PROPERTY(QString form{suffix} READ form{suffix} WRITE setForm{suffix})",
+                    f'    QString form{suffix}() const {{ return property("{key}").toString(); }}',
+                    f'    void setForm{suffix}(const QString& value) {{ setProperty("{key}", value); }}',
+                ])
+            header.extend(["    Q_PROPERTY(QString formMatrix READ formMatrix WRITE setFormMatrix)",
+                           "    QString formMatrix() const { return m_formMatrix; }",
+                           "    void setFormMatrix(const QString& data) {",
+                           "        if (fluentqt_designer::setFormMatrix(this, data)) m_formMatrix = data;",
+                           "    }", "private:", "    QString m_formMatrix;"])
         elif prop:
             method = "set" + prop[0].upper() + prop[1:]
             apply = "setNavigationItems" if name in ("FluentStepper", "FluentSelectorBar", "FluentPivot") else method

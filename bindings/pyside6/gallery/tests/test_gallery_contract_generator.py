@@ -271,9 +271,9 @@ def main() -> int:
         raise AssertionError("Spatial composition samples are missing")
     summary = generated["summary"]
     if summary != {
-        "route_count": 127,
-        "component_count": 101,
-        "sample_count": 301,
+        "route_count": 128,
+        "component_count": 102,
+        "sample_count": 305,
     }:
         raise AssertionError("unexpected Gallery contract summary: {0!r}".format(summary))
     routes = {route["id"]: route for route in generated["routes"]}

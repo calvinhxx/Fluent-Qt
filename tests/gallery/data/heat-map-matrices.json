@@ -1,0 +1,15 @@
+[
+  {"name":"starter","matrix":[[12,18,24,19],[20,35,42,24],[15,28,33,21]]},
+  {"name":"empty","lines":[],"matrix":[]},
+  {"name":"blank","lines":["  ",""],"matrix":[]},
+  {"name":"decimals","lines":[" +12.5, .25, -3e2 ","7., nAN, 4"],"matrix":[[12.5,0.25,-300],[7,null,4]]},
+  {"name":"tiny","lines":["0, 5e-309, 1e-308"],"matrix":[[0,5e-309,1e-308]]},
+  {"name":"wide","lines":["-1e308, 0, 1e308"],"matrix":[[-1e308,0,1e308]]},
+  {"name":"large-integer","lines":["0, 1e20, -1e20"],"matrix":[[0,1e20,-1e20]]},
+  {"name":"short-row","lines":["61,62,63","71,72"],"row":2,"column":3},
+  {"name":"long-row","lines":["1,2","","3,4,5"],"row":3,"column":3},
+  {"name":"missing-cell","lines":["1,,2"],"row":1,"column":2},
+  {"name":"hex","lines":["0x10,20"],"row":1,"column":1},
+  {"name":"overflow","lines":["1e309"],"row":1,"column":1},
+  {"name":"underflow","lines":["1e-999"],"row":1,"column":1}
+]

@@ -134,7 +134,7 @@ from .foundation import (
     theme_uses_dark_appearance,
     themeUsesDarkAppearance,
 )
-from .charts import ChartData, ChartModel, ChartView, LineChart, AreaChart, BarChart, HorizontalBarChart, PieChart, DonutChart, ScatterChart, Sparkline
+from .charts import ChartData, ChartModel, ChartView, LineChart, AreaChart, BarChart, HorizontalBarChart, PieChart, DonutChart, ScatterChart, Sparkline, HeatMapData, HeatMapModel, HeatMapChart
 from .layout import Accordion, Card, DataGridToolBar, Divider, Expander, Field, FlexItemOptions, FlexLayout, ListDetailView
 from .layout import PropertyDefinition, PropertyPanel
 from .menus_toolbars import (
@@ -329,6 +329,9 @@ __all__ = [
     "DonutChart",
     "ScatterChart",
     "Sparkline",
+    "HeatMapData",
+    "HeatMapModel",
+    "HeatMapChart",
     "CheckBox",
     "ColorPicker",
     "ComboBox",

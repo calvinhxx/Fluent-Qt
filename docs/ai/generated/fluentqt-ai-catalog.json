@@ -1050,6 +1050,11 @@
           "component_id": "sparkline",
           "choose_when": "Embed a compact trend with no axes, card or metric ownership.",
           "avoid_when": "Do not pass full histories per frame; prepare indexed ChartData snapshots off the GUI thread."
+        },
+        {
+          "component_id": "heat-map-chart",
+          "choose_when": "Show a rectangular matrix of scalar measurements as discrete colored cells, with row and column labels or Cartesian axes.",
+          "avoid_when": "Use a series chart for a one-dimensional trend. Continuous contour interpolation needs a different renderer."
         }
       ]
     },
@@ -1123,7 +1128,8 @@
         "pie-chart",
         "donut-chart",
         "scatter-chart",
-        "sparkline"
+        "sparkline",
+        "heat-map-chart"
       ],
       "cpp_header": "<FluentQt/Charts.h>",
       "python_module": "fluentqt.charts"
@@ -4042,6 +4048,137 @@
           "title": "Recent trend",
           "description": "Illustrative data. The model is independent of this chart component.",
           "cpp_snippet": "auto* chart = new Sparkline(this);\nchart->setObjectName(\"chartPresentation\");\nchart->setFixedSize(220, 56);\nchart->setAccessibleName(\"Recent trend\");\nauto* model = new ChartModel(chart);\nmodel->setName(\"Primary\");\nmodel->setPoints({{0, 20}, {1, 26}, {2, 22}, {3, 32}, {4, 28}, {5, 36}, {6, 33}, {7, 42}, {8, 38}, {9, 47}, {10, 42}, {11, 50}});\nchart->setModel(model);\n"
+        }
+      ]
+    },
+    {
+      "id": "heat-map-chart",
+      "title": "HeatMapChart",
+      "category_id": "charts",
+      "description": "Discrete 2D heat map backed by a caller-owned HeatMapModel with cached LUT rasterization up to 1,000 x 1,000 cells.",
+      "capabilities": [
+        "charts"
+      ],
+      "search_terms": [
+        "000",
+        "anchors",
+        "backed",
+        "bar",
+        "bar.",
+        "bounds.",
+        "cached",
+        "caller-owned",
+        "cartesian",
+        "cell",
+        "cells",
+        "cells.",
+        "charts",
+        "color",
+        "coordinate",
+        "coordinates",
+        "copy",
+        "csv.",
+        "ctrl+wheel",
+        "cutouts",
+        "demand",
+        "discrete",
+        "displayed",
+        "dynamic",
+        "full",
+        "grid",
+        "heat",
+        "heat-map-chart",
+        "heat-map-chart-basic",
+        "heat-map-chart-cartesian-grid",
+        "heat-map-chart-interactive",
+        "heat-map-chart-matrix-padded",
+        "heatmapchart",
+        "heatmapmodel",
+        "hide",
+        "illustrative",
+        "image",
+        "inline",
+        "labeled",
+        "lut",
+        "map",
+        "matrix",
+        "million-cell",
+        "mode",
+        "nan",
+        "numbers.",
+        "padding",
+        "plot",
+        "rasterization",
+        "resize",
+        "row",
+        "scale",
+        "scales",
+        "should",
+        "showcase",
+        "sizing",
+        "supports",
+        "thermal",
+        "toggle",
+        "top",
+        "values",
+        "when",
+        "width",
+        "without",
+        "workbench",
+        "zoom"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/Charts.h>",
+        "declaration": "src/components/charts/HeatMapChart.h",
+        "qualified_type": "fluent::charts::HeatMapChart",
+        "cmake_target": "FluentQt::FluentQt"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.charts",
+        "type": "HeatMapChart",
+        "import_statement": "from fluentqt.charts import HeatMapChart"
+      },
+      "tests": [
+        {
+          "target": "test_heat_map_chart",
+          "source": "tests/components/charts/TestHeatMapChart.cpp",
+          "ctest_label": "test_heat_map_chart"
+        }
+      ],
+      "gallery": {
+        "route_id": "heat-map-chart",
+        "sample_source": "app/view/widgets/samples/ChartsSamples.cpp",
+        "control_image": "tools/gallery/artwork/charts/HeatMapChart.svg"
+      },
+      "samples": [
+        {
+          "id": "heat-map-chart-basic",
+          "title": "Discrete thermal grid",
+          "description": "Illustrative 2D matrix displayed in Cartesian coordinates with a color bar.",
+          "cpp_snippet": "auto* chart = new HeatMapChart(this);\nchart->setObjectName(\"chartPresentation\");\nchart->setMinimumHeight(420);\nchart->setCoordinateMode(HeatMapChart::Cartesian);\nchart->setColorScale(HeatMapChart::Thermal);\nchart->setXBounds(0.0, 8.0);\nchart->setYBounds(0.0, 6.0);\nchart->setValueSuffix(\" C\");\nchart->setColorBarTitle(\"Temp\");\nchart->setXAxisTitle(\"Position X (mm)\");\nchart->setYAxisTitle(\"Position Y (mm)\");\nchart->setTitle(\"Thermal distribution plate\");\nchart->setSubtitle(\"8 x 6 discrete sensor readings\");\n\nauto* model = new HeatMapModel(chart);\nmodel->setName(\"Sensor plate\");\nmodel->setStdMatrix({\n    {22.0, 24.5, 27.0, 31.5, 36.0, 33.5, 28.0, 23.0},\n    {25.0, 31.0, 38.0, 46.5, 50.0, 44.0, 34.5, 26.5},\n    {29.5, 39.5, 51.0, 58.5, 56.0, 48.5, 37.5, 28.5},\n    {28.0, 36.5, 47.0, 53.5, 49.0, 42.0, 33.5, 25.5},\n    {24.5, 30.5, 35.5, 39.0, 36.5, 31.5, 26.5, 22.5},\n    {21.0, 23.0, 25.5, 27.5, 26.0, 24.0, 22.0, 20.5},\n});\nchart->setModel(model);",
+          "fill_available_width": true
+        },
+        {
+          "id": "heat-map-chart-cartesian-grid",
+          "title": "Cartesian grid without color bar",
+          "description": "Hide the color scale when the full plot width should showcase discrete coordinate bounds.",
+          "cpp_snippet": "auto* chart = new HeatMapChart(this);\nchart->setObjectName(\"heatMapCartesianPreview\");\nchart->setMinimumHeight(380);\nchart->setCoordinateMode(HeatMapChart::Cartesian);\nchart->setColorScale(HeatMapChart::Viridis);\nchart->setColorBarVisible(false);\nchart->setGridLinesVisible(true);\nchart->setXBounds(0.0, 8.0);\nchart->setYBounds(0.0, 6.0);\nchart->setXAxisTitle(\"X Axis\");\nchart->setYAxisTitle(\"Y Axis\");\nchart->setTitle(\"Discrete Cartesian grid (8 x 6)\");\n\nauto* model = new HeatMapModel(chart);\nmodel->setName(\"Intensity\");\nmodel->setStdMatrix({\n    {12, 18, 26, 39, 54, 48, 31, 16},\n    {20, 35, 52, 74, 83, 66, 44, 24},\n    {32, 58, 86, 98, 92, 77, 51, 29},\n    {28, 49, 76, 88, 79, 64, 42, 22},\n    {19, 34, 48, 57, 51, 38, 25, 14},\n    {10, 15, 22, 27, 24, 19, 13, 8},\n});\nchart->setModel(model);",
+          "fill_available_width": true
+        },
+        {
+          "id": "heat-map-chart-matrix-padded",
+          "title": "Labeled matrix with cell padding and values",
+          "description": "Matrix mode anchors row 0 at the top, supports NaN cutouts, cell padding, and inline numbers.",
+          "cpp_snippet": "auto* chart = new HeatMapChart(this);\nchart->setObjectName(\"heatMapMatrixPreview\");\nchart->setMinimumHeight(400);\nchart->setCoordinateMode(HeatMapChart::Matrix);\nchart->setColorScale(HeatMapChart::CoolWarm);\nchart->setValueRange(-12.0, 12.0);\nchart->setCellPadding(QSizeF(5.0, 5.0));\nchart->setCellValuesVisible(true);\nchart->setColorBarTitle(\"Delta\");\nchart->setTitle(\"Channel deviation matrix\");\n\nconst double gap = std::numeric_limits<double>::quiet_NaN();\nauto* model = new HeatMapModel(chart);\nmodel->setName(\"Deviation\");\nmodel->setStdMatrix(\n    {\n        {-10.5, -6.2, -1.8, 2.4, 7.1, 11.4, 8.2, 3.0},\n        {-8.1, -3.5, 0.4, 5.8, 10.2, 9.6, 4.1, -1.2},\n        {-4.0, 1.2, gap, 11.9, 8.4, 3.3, -2.5, -6.8},\n        {0.8, 4.7, 9.1, 6.2, 1.5, -4.4, -8.9, -11.2},\n        {3.6, 7.8, 4.9, -0.6, gap, -9.8, -6.3, -2.1},\n        {6.0, 2.5, -2.2, -7.4, -11.0, -5.2, -1.0, 4.8},\n    },\n    {\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\"},\n    {\"Ch1\", \"Ch2\", \"Ch3\", \"Ch4\", \"Ch5\", \"Ch6\", \"Ch7\", \"Ch8\"});\nchart->setModel(model);",
+          "fill_available_width": true
+        },
+        {
+          "id": "heat-map-chart-interactive",
+          "title": "Dynamic sizing, scales, and million-cell workbench",
+          "description": "Resize up to 1,000 x 1,000 cells on demand, toggle coordinate mode or color bar, Ctrl+Wheel zoom, and copy image or CSV.",
+          "cpp_snippet": "#ifndef FLUENTQT_HEATMAPWORKBENCHSAMPLE_H\n#define FLUENTQT_HEATMAPWORKBENCHSAMPLE_H\n\n#include <FluentQt/FluentQt.h>\n#include <QBoxLayout>\n#include <QElapsedTimer>\n#include <algorithm>\n#include <cmath>\n#include <limits>\n#include <vector>\n\nnamespace fluent::gallery {\n\nclass HeatMapWorkbenchSample final : public QWidget {\npublic:\n    explicit HeatMapWorkbenchSample(QWidget* parent = nullptr) : QWidget(parent)\n    {\n        auto* root = new QVBoxLayout(this);\n        root->setContentsMargins(0, 0, 0, 0);\n        root->setSpacing(10);\n\n        auto* model = new charts::HeatMapModel(this);\n        model->setName(QStringLiteral(\"Scalar field\"));\n        model->setDataSnapshot(waveData(18, 24, true));\n\n        auto* chart = new charts::HeatMapChart(this);\n        chart->setObjectName(QStringLiteral(\"heatMapInteractivePreview\"));\n        chart->setMinimumHeight(440);\n        chart->setCoordinateMode(charts::HeatMapChart::Cartesian);\n        chart->setColorScale(charts::HeatMapChart::Thermal);\n        chart->setTitle(QStringLiteral(\"Interactive heat map\"));\n        chart->setSubtitle(QStringLiteral(\"Ctrl+Wheel to zoom · Escape to reset\"));\n        chart->setModel(model);\n\n        auto* topBar = new layout::FlexLayout();\n        topBar->setWrap(layout::FlexLayout::Wrap::Wrap);\n        topBar->setAlignItems(layout::FlexLayout::AlignItems::Center);\n        topBar->setColumnGap(10);\n        topBar->setRowGap(8);\n\n        auto* sizeCombo = new basicinput::ComboBox(this);\n        sizeCombo->setObjectName(QStringLiteral(\"heatMapSizeCombo\"));\n        sizeCombo->setAccessibleName(QStringLiteral(\"Matrix size\"));\n        sizeCombo->addItems({QStringLiteral(\"8 x 6\"), QStringLiteral(\"24 x 18\"), QStringLiteral(\"128 x 128\"),\n            QStringLiteral(\"1000 x 1000\")});\n        sizeCombo->setCurrentIndex(1);\n\n        auto* scaleCombo = new basicinput::ComboBox(this);\n        scaleCombo->setObjectName(QStringLiteral(\"heatMapScaleCombo\"));\n        scaleCombo->setAccessibleName(QStringLiteral(\"Color scale\"));\n        scaleCombo->addItems({QStringLiteral(\"Thermal\"), QStringLiteral(\"Viridis\"), QStringLiteral(\"Accent\"),\n            QStringLiteral(\"CoolWarm\")});\n\n        auto* paddingGroup = new QWidget(this);\n        auto* paddingLayout = new QHBoxLayout(paddingGroup);\n        paddingLayout->setContentsMargins(0, 0, 0, 0);\n        paddingLayout->setSpacing(6);\n        auto* paddingLabel = new textfields::Label(QStringLiteral(\"Padding\"), paddingGroup);\n        auto* paddingSlider = new basicinput::Slider(Qt::Horizontal, paddingGroup);\n        paddingSlider->setObjectName(QStringLiteral(\"heatMapPaddingSlider\"));\n        paddingSlider->setAccessibleName(QStringLiteral(\"Cell padding\"));\n        paddingSlider->setRange(0, 8);\n        paddingSlider->setValue(0);\n        paddingSlider->setFixedWidth(96);\n        paddingLayout->addWidget(paddingLabel);\n        paddingLayout->addWidget(paddingSlider);\n\n        topBar->addWidget(sizeCombo);\n        topBar->addWidget(scaleCombo);\n        topBar->addWidget(paddingGroup);\n\n        auto* toggleBar = new layout::FlexLayout();\n        toggleBar->setWrap(layout::FlexLayout::Wrap::Wrap);\n        toggleBar->setAlignItems(layout::FlexLayout::AlignItems::Center);\n        toggleBar->setColumnGap(14);\n        toggleBar->setRowGap(8);\n\n        auto* cartesianSwitch = new basicinput::ToggleSwitch(this);\n        cartesianSwitch->setObjectName(QStringLiteral(\"heatMapCartesianSwitch\"));\n        cartesianSwitch->setOnContent(QStringLiteral(\"Cartesian\"));\n        cartesianSwitch->setOffContent(QStringLiteral(\"Matrix\"));\n        cartesianSwitch->setIsOn(true);\n\n        auto* colorBarSwitch = new basicinput::ToggleSwitch(this);\n        colorBarSwitch->setObjectName(QStringLiteral(\"heatMapColorBarSwitch\"));\n        colorBarSwitch->setOnContent(QStringLiteral(\"Color bar\"));\n        colorBarSwitch->setOffContent(QStringLiteral(\"No bar\"));\n        colorBarSwitch->setIsOn(true);\n\n        auto* gridSwitch = new basicinput::ToggleSwitch(this);\n        gridSwitch->setObjectName(QStringLiteral(\"heatMapGridSwitch\"));\n        gridSwitch->setOnContent(QStringLiteral(\"Grid\"));\n        gridSwitch->setOffContent(QStringLiteral(\"No grid\"));\n        gridSwitch->setIsOn(true);\n\n        auto* valuesSwitch = new basicinput::ToggleSwitch(this);\n        valuesSwitch->setObjectName(QStringLiteral(\"heatMapValuesSwitch\"));\n        valuesSwitch->setOnContent(QStringLiteral(\"Values\"));\n        valuesSwitch->setOffContent(QStringLiteral(\"No values\"));\n        valuesSwitch->setIsOn(false);\n\n        toggleBar->addWidget(cartesianSwitch);\n        toggleBar->addWidget(colorBarSwitch);\n        toggleBar->addWidget(gridSwitch);\n        toggleBar->addWidget(valuesSwitch);\n\n        auto* actionBar = new layout::FlexLayout();\n        actionBar->setWrap(layout::FlexLayout::Wrap::Wrap);\n        actionBar->setAlignItems(layout::FlexLayout::AlignItems::Center);\n        actionBar->setColumnGap(8);\n        actionBar->setRowGap(8);\n\n        auto* resetZoomButton = new basicinput::Button(QStringLiteral(\"Reset zoom\"), this);\n        resetZoomButton->setObjectName(QStringLiteral(\"heatMapResetZoomButton\"));\n        auto* copyImageButton = new basicinput::Button(QStringLiteral(\"Copy image\"), this);\n        copyImageButton->setObjectName(QStringLiteral(\"heatMapCopyImageButton\"));\n        auto* copyCsvButton = new basicinput::Button(QStringLiteral(\"Copy CSV\"), this);\n        copyCsvButton->setObjectName(QStringLiteral(\"heatMapCopyCsvButton\"));\n        auto* statusLabel = new textfields::Label(QStringLiteral(\"24 x 18 (432 cells)\"), this);\n        statusLabel->setObjectName(QStringLiteral(\"heatMapStatusLabel\"));\n        statusLabel->setTextColorRole(textfields::Label::TextColorRole::Secondary);\n\n        actionBar->addWidget(resetZoomButton);\n        actionBar->addWidget(copyImageButton);\n        actionBar->addWidget(copyCsvButton);\n        actionBar->addWidget(statusLabel);\n\n        root->addLayout(topBar);\n        root->addLayout(toggleBar);\n        root->addWidget(chart);\n        root->addLayout(actionBar);\n\n        QObject::connect(sizeCombo, qOverload<int>(&basicinput::ComboBox::currentIndexChanged), this,\n            [model, chart, statusLabel](int index) {\n                QElapsedTimer timer;\n                timer.start();\n                if (index == 0) {\n                    model->setDataSnapshot(referenceData());\n                    chart->setXBounds(0.0, 8.0);\n                    chart->setYBounds(0.0, 6.0);\n                } else if (index == 1) {\n                    model->setDataSnapshot(waveData(18, 24, true));\n                    chart->resetXBounds();\n                    chart->resetYBounds();\n                } else if (index == 2) {\n                    model->setDataSnapshot(waveData(128, 128, false));\n                    chart->resetXBounds();\n                    chart->resetYBounds();\n                } else {\n                    model->setDataSnapshot(waveData(1000, 1000, false));\n                    chart->resetXBounds();\n                    chart->resetYBounds();\n                }\n                const qint64 ms = timer.elapsed();\n                statusLabel->setText(QStringLiteral(\"%1 x %2 (%3 cells · %4 ms)\")\n                        .arg(model->columnCount())\n                        .arg(model->rowCount())\n                        .arg(model->dataSnapshot().cellCount())\n                        .arg(ms));\n            });\n        QObject::connect(scaleCombo, qOverload<int>(&basicinput::ComboBox::currentIndexChanged), chart,\n            [chart](int index) { chart->setColorScale(static_cast<charts::HeatMapChart::ColorScale>(index)); });\n        QObject::connect(paddingSlider, &QSlider::valueChanged, chart, [chart](int px) {\n            chart->setCellPadding(QSizeF(px, px));\n        });\n        QObject::connect(cartesianSwitch, &basicinput::ToggleSwitch::toggled, chart, [chart](bool on) {\n            chart->setCoordinateMode(on ? charts::HeatMapChart::Cartesian : charts::HeatMapChart::Matrix);\n        });\n        QObject::connect(colorBarSwitch, &basicinput::ToggleSwitch::toggled, chart,\n            &charts::HeatMapChart::setColorBarVisible);\n        QObject::connect(gridSwitch, &basicinput::ToggleSwitch::toggled, chart,\n            &charts::HeatMapChart::setGridLinesVisible);\n        QObject::connect(valuesSwitch, &basicinput::ToggleSwitch::toggled, chart,\n            &charts::HeatMapChart::setCellValuesVisible);\n        QObject::connect(resetZoomButton, &basicinput::Button::clicked, chart,\n            &charts::HeatMapChart::resetVisibleRegion);\n        QObject::connect(copyImageButton, &basicinput::Button::clicked, chart, [chart] { chart->copyImage(2.0); });\n        QObject::connect(copyCsvButton, &basicinput::Button::clicked, chart, [chart] { chart->copyData(); });\n\n        const auto notify = [this](const QString& message, bool ok) {\n            status_info::Toast::showOrUpdateToast(this, QStringLiteral(\"gallery.action-feedback\"), message,\n                ok ? status_info::Toast::Success : status_info::Toast::Warning, ok ? 2200 : 4500,\n                status_info::Toast::Top, QMargins(16, 50, 16, 16));\n        };\n        QObject::connect(chart, &charts::HeatMapChart::imageCopied, this, [notify](bool ok) {\n            notify(ok ? QStringLiteral(\"Image copied\") : QStringLiteral(\"Could not copy image. Try again.\"), ok);\n        });\n        QObject::connect(chart, &charts::HeatMapChart::dataCopied, this, [notify](bool ok) {\n            notify(ok ? QStringLiteral(\"CSV copied\") : QStringLiteral(\"Could not copy CSV. Try again.\"), ok);\n        });\n    }\n\n    static charts::HeatMapData referenceData()\n    {\n        const std::vector<std::vector<double>> matrix = {\n            {12, 18, 26, 39, 54, 48, 31, 16},\n            {20, 35, 52, 74, 83, 66, 44, 24},\n            {32, 58, 86, 98, 92, 77, 51, 29},\n            {28, 49, 76, 88, 79, 64, 42, 22},\n            {19, 34, 48, 57, 51, 38, 25, 14},\n            {10, 15, 22, 27, 24, 19, 13, 8},\n        };\n        return charts::HeatMapData::fromStdMatrix(matrix);\n    }\n\nprivate:\n    static charts::HeatMapData waveData(int rows, int cols, bool withHole)\n    {\n        QVector<double> values(qint64(rows) * cols);\n        for (int r = 0; r < rows; ++r) {\n            const double nr = rows > 1 ? double(r) / double(rows - 1) : 0.5;\n            for (int c = 0; c < cols; ++c) {\n                const double nc = cols > 1 ? double(c) / double(cols - 1) : 0.5;\n                const double dx = nc - 0.34;\n                const double dy = nr - 0.62;\n                const double dx2 = nc - 0.76;\n                const double dy2 = nr - 0.28;\n                values[r * cols + c] = 42.0 * std::exp(-(dx * dx + dy * dy) * 14.0)\n                    + 28.0 * std::exp(-(dx2 * dx2 + dy2 * dy2) * 20.0) + 6.0 * std::sin(nc * 9.0) * std::cos(nr * 7.0)\n                    + 18.0;\n            }\n        }\n        if (withHole && rows >= 6 && cols >= 6) {\n            const double gap = std::numeric_limits<double>::quiet_NaN();\n            for (int r = rows / 3; r < rows / 3 + std::max(1, rows / 10); ++r) {\n                for (int c = cols / 2; c < cols / 2 + std::max(1, cols / 10); ++c)\n                    values[r * cols + c] = gap;\n            }\n        }\n        return charts::HeatMapData::fromValues(rows, cols, values);\n    }\n};\n\n} // namespace fluent::gallery\n#endif\n",
+          "fill_available_width": true
         }
       ]
     },
@@ -12417,6 +12554,15 @@
       "description": "Sparkline shares indexed, caller-owned models with a dedicated bounded renderer."
     },
     {
+      "id": "heat-map-chart",
+      "title": "HeatMapChart",
+      "kind": "component",
+      "parent_id": "charts",
+      "group": "Charts",
+      "depth": 1,
+      "description": "Discrete 2D heat map backed by a caller-owned HeatMapModel with cached LUT rasterization up to 1,000 x 1,000 cells."
+    },
+    {
       "id": "collections",
       "title": "Collections",
       "kind": "category",
@@ -13143,6 +13289,8 @@
     "FluentMenuItem",
     "FluentWidget",
     "FormController",
+    "HeatMapData",
+    "HeatMapModel",
     "IconSize",
     "Icons",
     "MotionPolicy",
@@ -13160,12 +13308,12 @@
     "Typography"
   ],
   "summary": {
-    "route_count": 127,
-    "component_count": 101,
-    "sample_count": 301,
+    "route_count": 128,
+    "component_count": 102,
+    "sample_count": 305,
     "integration_pattern_count": 6,
     "application_pattern_count": 17,
     "selection_guide_count": 15,
-    "guided_component_count": 101
+    "guided_component_count": 102
   }
 }

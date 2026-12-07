@@ -469,6 +469,17 @@
       "gap": ""
     },
     {
+      "id": "heat-map-chart",
+      "classification": "adapter",
+      "risk": "medium",
+      "status": "covered",
+      "evidence": [
+        "src/components/charts/HeatMapChart.cpp",
+        "tests/components/charts/TestHeatMapChart.cpp"
+      ],
+      "gap": ""
+    },
+    {
       "id": "horizontal-bar-chart",
       "classification": "adapter",
       "risk": "medium",

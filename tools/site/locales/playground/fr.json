@@ -266,6 +266,10 @@
 "Zoom":"Zoom"
 },
 "strings": {
+"55bb52e4":"Valeurs des cellules",
+"bacf75f9":"Barre de couleurs",
+"117c132e":"Coordonnées",
+"e9be782a":"Quadrillage",
 "6d95472d":"Autoriser une valeur vide",
 "3390e052":"Si cette option est désactivée, valider une saisie vide ou incorrecte rétablit la dernière valeur.",
 "dc133f65":"0 permet aux curseurs de se chevaucher. Chaque extrémité est limitée par l'autre et par cet écart minimal.",

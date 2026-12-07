@@ -1,5 +1,10 @@
 {
   "ui": {
+    "matrix.number": "第 {row} 列第 {column} 欄需要有限的十進位數字或 NaN。",
+    "matrix.width": "第 {row} 列從第 {column} 欄起與預期的 {expected} 欄不符。",
+    "matrix.limit": "熱圖最多支援 16,777,216 個儲存格。",
+    "matrix.empty": "沒有矩陣資料",
+    "matrix.loading": "正在準備熱圖",
     "toolbar.code": "匯出程式碼",
     "toolbar.layer3d": "3D 圖層",
     "layer3d.depth": "層間距",
@@ -194,6 +199,7 @@
     "Camera Distance": "攝影機距離",
     "Chart Type": "圖表類型",
     "Color Role": "語意色彩",
+    "Color Scale": "色階",
     "Column Gap": "欄間距",
     "Columns": "欄數",
     "Context Text": "內容標頭",
@@ -224,6 +230,7 @@
     "Layout Mode": "版面模式",
     "List Pane Width": "清單窗格寬度",
     "Lower Value": "下限值",
+    "Matrix Rows": "矩陣列",
     "Max": "最大值",
     "Max Stars": "最高星數",
     "Media Theme": "攝影主題",
@@ -289,16 +296,21 @@
   "options": {
     "BottomBar": "底部橫列",
     "BottomCenter": "底部置中",
+    "Cartesian": "直角座標",
     "Center": "置中",
+    "CoolWarm": "冷暖",
     "End": "靠尾對齊",
     "Fill": "填滿",
     "LeftDock": "左側停靠",
+    "Matrix": "矩陣",
     "No": "否",
     "RightDock": "右側停靠",
     "Start": "靠首對齊",
     "Stretch": "延展填滿",
+    "Thermal": "熱力",
     "TopBar": "頂部橫列",
     "TopCenter": "頂部置中",
+    "Viridis": "翠紫",
     "Yes": "是"
   },
   "aiErrors": {

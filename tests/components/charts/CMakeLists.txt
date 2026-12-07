@@ -1,2 +1,4 @@
 add_qt_test_module(test_chart_model TestChartModel.cpp)
 add_qt_test_module(test_chart_view TestChartView.cpp)
+add_qt_test_module(test_heat_map_model TestHeatMapModel.cpp)
+add_qt_test_module(test_heat_map_chart TestHeatMapChart.cpp)

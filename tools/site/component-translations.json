@@ -204,6 +204,15 @@
     "usage": "setXRange() 和 setYRange() 设置坐标范围，每个数据点画成一个点；addSeries() 添加第二组数据。",
     "usage_en": "setXRange() and setYRange() set the axes; each data point is drawn as a dot, and addSeries() adds a second group."
   },
+  "heat-map-chart": {
+    "name": "热力图",
+    "description": "用颜色呈现二维矩阵的数值，支持行列标签、笛卡尔坐标轴和可选色标。",
+    "description_en": "Displays a rectangular matrix of measurements as colored cells with row and column labels or Cartesian axes and an optional color bar.",
+    "capture_size": "1060x1000",
+    "example": "温度分布",
+    "usage": "把矩形矩阵传给 HeatMapModel，再用 setModel() 绑定控件。重绘等待期间仍可选择单元格，读数和 CSV 使用当前模型值。",
+    "usage_en": "Load a rectangular matrix into a HeatMapModel and attach it with setModel(). Cells remain selectable between frames. Readouts and CSV use the current model values."
+  },
   "sparkline": {
     "name": "迷你趋势图",
     "description": "不带坐标轴的小型趋势线，适合嵌入卡片或表格。",

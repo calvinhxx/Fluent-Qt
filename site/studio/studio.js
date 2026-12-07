@@ -1,3 +1,4 @@
+import { matrixMessages, matrixIssueText, parseHeatMapRows, renderHeatMapPreview } from './studio-heatmap.mjs';
 import { normalizeStudioLang } from './studio-locale.mjs';
 import { isSafeStudioSvg, isStudioPhotoUrl } from './studio-media.mjs';
 import {
@@ -22,6 +23,7 @@ import {
   duplicateMultipleNodes,
   duplicateNode,
   findNode,
+  findHeatMapIssue,
   findParent,
   generateCpp,
   generateDesignerUi,
@@ -52,6 +54,11 @@ const shortcuts = /^(mac|ip(?:hone|ad|od)|ios)/i.test(navigator.userAgentData?.p
 
 const UI_STRINGS = {
   zh: {
+    'matrix.number': '第 {row} 行第 {column} 列需要填写有限的十进制数或 NaN。',
+    'matrix.width': '第 {row} 行从第 {column} 列起与预期的 {expected} 列不符。',
+    'matrix.limit': '热力图最多支持 16,777,216 个单元格。',
+    'matrix.empty': '暂无矩阵数据',
+    'matrix.loading': '正在准备热力图',
     'toolbar.code': '导出代码',
     'toolbar.layer3d': '3D 图层',
     'layer3d.depth': '层间距',
@@ -231,6 +238,7 @@ const UI_STRINGS = {
       Zoom: '缩放', Pan: '平移', Collapsed: '折叠', VisibleOnPointerOver: '悬停显示',
       FastTransformation: '快速采样', SmoothTransformation: '平滑采样',
       Line: '折线图', Area: '面积图', Bar: '柱状图', HorizontalBar: '条形图', Pie: '饼图', Donut: '环形图', Scatter: '散点图', Sparkline: '迷你图',
+      Matrix: '矩阵', Cartesian: '笛卡尔', Thermal: '热力', Viridis: '翠紫', CoolWarm: '冷暖',
       Alternate: '交替', SlideFade: '滑动淡入', ScaleFade: '缩放淡入', Immediate: '立即切换', Transient: '轻量模式',
       Solid: '纯色', Transparent: '透明背景', FlowingRibbons: '流动光带', FloatingDots: '漂浮光点', Starfield: '星空穿梭',
       Raster: 'CPU 光栅', OpenGL: 'OpenGL 硬件', Mica: '云母 (Mica)', Acrylic: '亚克力 (Acrylic)',
@@ -246,6 +254,7 @@ const UI_STRINGS = {
     },
   },
   en: {
+    ...matrixMessages,
     'toolbar.code': 'Export Code',
     'toolbar.layer3d': '3D Layers',
     'layer3d.depth': 'Depth',
@@ -416,6 +425,7 @@ const UI_STRINGS = {
       NoWrap: 'No wrap', Wrap: 'Wrap', WrapReverse: 'Wrap reverse',
       FlexStart: 'Flex start', FlexEnd: 'Flex end', SpaceBetween: 'Space between', SpaceAround: 'Space around', SpaceEvenly: 'Space evenly',
       SideBySide: 'Side by side', Unified: 'Unified',
+      Matrix: 'Matrix', Cartesian: 'Cartesian', Thermal: 'Thermal', Viridis: 'Viridis', CoolWarm: 'Cool warm',
       Yes: 'Yes', No: 'No',
     },
   },
@@ -433,6 +443,7 @@ const els = {
   btnDelete: qs('#btn-delete'),
   btnLayer3d: qs('#btn-layer-3d'),
   btnCode: qs('#btn-code'),
+  matrixError: qs('#studio-matrix-error'),
   layer3dControls: qs('#layer3d-controls'),
   layer3dBadge: qs('#layer3d-badge'),
   layer3dHint: qs('#layer3d-hint'),
@@ -571,7 +582,7 @@ const initialTemplate = Object.hasOwn(STUDIO_TEMPLATES, params.get('template'))
   ? params.get('template')
   : 'starter';
 const decodedHashResult = window.location.hash ? decodeShareState(window.location.hash) : null;
-const decodedHashDoc = decodedHashResult?.ok ? decodedHashResult.document : null;
+const decodedHashDoc = decodedHashResult?.document ?? null;
 const initialDoc = decodedHashDoc || cloneDoc(STUDIO_TEMPLATES[initialTemplate].document);
 
 const state = {
@@ -1181,6 +1192,7 @@ function inheritTheme() {
   document.documentElement.dataset.theme = nextTheme;
   if (typeof currentDoc === 'function' && els.canvasShell) {
     applyDocumentDesign(currentDoc());
+    renderSchematic();
   } else {
     state.canvasTheme = nextTheme;
     postToWasm({ type: 'theme', theme: nextTheme });
@@ -2045,8 +2057,13 @@ function renderBatchInspector(doc) {
       area.dataset.propKey = field.id;
       area.value = isMixed ? '' : (field.type === 'string-list' ? (Array.isArray(val) ? val.join('\n') : '') : String(val ?? ''));
       if (isMixed) area.placeholder = t('multiSelect.mixed');
+      if (field.id === 'matrixRows') {
+        area.wrap = 'off';
+        area.setAttribute('aria-describedby', 'studio-matrix-error');
+        if (!isMixed) updateMatrixValidity(area, val);
+      }
       area.addEventListener('change', () => {
-        const nextVal = field.type === 'string-list'
+        const nextVal = field.id === 'matrixRows' ? matrixRowsFromInput(area.value) : field.type === 'string-list'
           ? area.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
           : area.value;
         commitBatch(nextVal);
@@ -2421,8 +2438,13 @@ function renderInspector() {
           area.className = 'studio-textarea';
           area.rows = 3;
           area.dataset.propKey = field.id;
+          const matrixField = field.id === 'matrixRows' && node.type === 'HeatMapChart';
+          if (matrixField) {
+            area.wrap = 'off';
+            area.setAttribute('aria-describedby', 'studio-matrix-error');
+          }
           let composing = false;
-          const extract = () => (field.type === 'string-list'
+          const extract = () => matrixField ? matrixRowsFromInput(area.value) : (field.type === 'string-list'
             ? area.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean)
             : area.value);
           area.addEventListener('compositionstart', () => { composing = true; });
@@ -2435,6 +2457,7 @@ function renderInspector() {
             rowEl,
             setDisabled(dis) { area.disabled = dis; },
             syncValue(v) {
+              if (matrixField) updateMatrixValidity(area, v);
               if (document.activeElement === area) return;
               area.value = field.type === 'string-list'
                 ? (Array.isArray(v) ? v.join('\n') : '')
@@ -2757,7 +2780,36 @@ function resetSelectedProps() {
   showToast(t('propsResetToast'));
 }
 
+// Editor snapshots are immutable. Reuse the row validation across the inspector, canvas and export drawer.
+let checkedMatrixDocument;
+let checkedMatrixIssue;
+// null shows the live Qt canvas. Zero waits for a valid document and a positive ID waits for Qt to apply it.
+let matrixRestoreRequest = null;
+function matrixIssueFor(doc) {
+  if (doc !== checkedMatrixDocument) {
+    checkedMatrixIssue = findHeatMapIssue(doc.root);
+    checkedMatrixDocument = doc;
+  }
+  return checkedMatrixIssue;
+}
+
+function matrixRowsFromInput(text) {
+  return text === '' ? [] : text.split(/\r?\n/);
+}
+
+function updateMatrixValidity(area, rows) {
+  const { issue } = parseHeatMapRows(rows);
+  area.setCustomValidity(issue ? matrixIssueText(issue, t) : '');
+  area.setAttribute('aria-invalid', String(Boolean(issue)));
+}
+
 function updateToolbarButtons() {
+  const issue = matrixIssueFor(currentDoc());
+  if (issue) matrixRestoreRequest = 0;
+  els.matrixError.hidden = !issue;
+  els.canvasShell.classList.toggle('shows-matrix-preview', matrixRestoreRequest !== null);
+  const message = issue ? issue.nodeId + ' · ' + matrixIssueText(issue, t) : '';
+  if (els.matrixError.textContent !== message) els.matrixError.textContent = message;
   els.btnUndo.disabled = !state.history.canUndo();
   els.btnRedo.disabled = !state.history.canRedo();
   const hasNonRoot = getSelectedNonRootIds().length > 0;
@@ -2768,6 +2820,13 @@ function updateToolbarButtons() {
 function renderCodeDrawer() {
   if (els.codeDrawer.hidden) return;
   const doc = currentDoc();
+  const issue = state.codeFormat !== 'json' && matrixIssueFor(doc);
+  els.btnCopyCode.disabled = Boolean(issue);
+  els.btnDownloadCode.disabled = Boolean(issue);
+  if (issue) {
+    els.codeOutput.textContent = issue.nodeId + ' · ' + matrixIssueText(issue, t);
+    return;
+  }
   let code = '';
   if (state.codeFormat === 'cpp') code = generateCpp(doc, state.schemaCache);
   else if (state.codeFormat === 'python') code = generatePython(doc, state.schemaCache);
@@ -2847,6 +2906,7 @@ function applyDocumentDesign(doc) {
   }
 
   if (themeChanged) {
+    renderedSchematic = null;
     resetLayer3dSnapshot();
     postToWasm({ type: 'theme', theme: nextCanvasTheme });
     if (state.wasmReady) {
@@ -2874,7 +2934,7 @@ function renderAll() {
 /* Schematic Preview Renderer (Active during drag ghost, boot & offline fallback) */
 let renderedSchematic = null;
 function renderSchematic(doc = currentDoc(), changedId = null, previous = null) {
-  if (state.wasmPainted || renderedSchematic === doc) return;
+  if ((state.wasmPainted && matrixRestoreRequest === null) || renderedSchematic === doc) return;
   // Plain box/grid parents attach children directly. Other layouts also decorate or wrap them.
   if (changedId && renderedSchematic === previous) {
     const info = findParent(doc.root, changedId);
@@ -3975,6 +4035,10 @@ function renderSchematicNode(node, { interactive = true } = {}) {
       wrap.append(head, svg);
       return wrap;
     }
+    case 'HeatMapChart':
+      renderHeatMapPreview(wrap, p, parseHeatMapRows(p.matrixRows),
+        getComputedStyle(els.canvasShell), state.canvasTheme, t);
+      return wrap;
     case 'SplitView': {
       wrap.classList.add('sch-split');
       const paneCount = (node.children || []).length;
@@ -4487,7 +4551,7 @@ function measureSchematicRects() {
 }
 
 function getLayoutRects() {
-  if (state.wasmReady && state.wasmLayout && state.wasmLayout.nodes) {
+  if (state.wasmReady && matrixRestoreRequest === null && state.wasmLayout?.nodes) {
     return state.wasmLayout.nodes;
   }
   return measureSchematicRects();
@@ -5243,9 +5307,14 @@ function postToWasm(payload) {
 }
 
 function syncToWasm(doc = currentDoc(), { preview = false } = {}) {
+  if (matrixIssueFor(doc)) {
+    matrixRestoreRequest = 0;
+    return;
+  }
   if (!state.wasmReady) return;
   if (isLayer3dEditing()) resetLayer3dSnapshot();
   state.wasmRequestId++;
+  if (matrixRestoreRequest !== null) matrixRestoreRequest = state.wasmRequestId;
   postToWasm({
     type: 'studio-render',
     session: state.wasmSession,
@@ -5257,6 +5326,10 @@ function syncToWasm(doc = currentDoc(), { preview = false } = {}) {
 
 function syncPatchToWasm(nodeId, patch, doc = currentDoc(), { preview = false } = {}) {
   if (!state.wasmReady || !nodeId || !patch || !Object.keys(patch).length) return;
+  if (matrixIssueFor(doc) || matrixRestoreRequest !== null) {
+    syncToWasm(doc, { preview });
+    return;
+  }
   if (isLayer3dEditing()) resetLayer3dSnapshot();
   state.wasmRequestId++;
   postToWasm({
@@ -5409,6 +5482,15 @@ window.addEventListener('message', (event) => {
   }
 
   if (data.state === 'studio-applied') {
+    if (data.detail?.ok && data.detail.requestId === matrixRestoreRequest) {
+      const { requestId } = data.detail;
+      requestAnimationFrame(() => {
+        if (matrixRestoreRequest !== requestId || state.pendingPatch) return;
+        matrixRestoreRequest = null;
+        els.canvasShell.classList.remove('shows-matrix-preview');
+        syncOverlay();
+      });
+    }
     if (data.detail && data.detail.ok === false && data.detail.error) {
       showToast(data.detail.error);
     } else if (isLayer3dEditing()) {

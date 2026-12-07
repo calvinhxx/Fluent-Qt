@@ -100,6 +100,38 @@ class DesignerForms(unittest.TestCase):
         self.assertEqual(external.rowCount(), 1)
         self.dispose(grid)
 
+    def test_heatmap_sample_model_is_reused_and_leaves_application_data_alone(self):
+        import math
+        from fluentqt.charts import HeatMapChart, HeatMapModel
+
+        heatmap = self.widgets["FluentHeatMapChart"]()
+        data = json.dumps([[12, None], [20, 42]])
+        self.assertTrue(heatmap.setProperty("formMatrix", data))
+        sample = heatmap.model()
+        self.assertIsNotNone(sample)
+        self.assertEqual((sample.rowCount(), sample.columnCount()), (2, 2))
+        self.assertTrue(math.isnan(sample.valueAt(0, 1)))
+        self.assertEqual(sample.valueAt(1, 1), 42.0)
+
+        external = HeatMapModel()
+        external.setMatrix([[99.0]])
+        heatmap.setModel(external)
+        for bad in ('[[1],[2,3]]', '[[true]]', '{invalid'):
+            self.assertTrue(heatmap.setProperty("formMatrix", bad))
+            self.assertIs(heatmap.model(), external)
+            self.assertEqual(heatmap.property("formMatrix"), data)
+
+        self.assertTrue(heatmap.setProperty("formMatrix", ""))
+        self.assertIs(heatmap.model(), sample)
+        self.assertEqual(sample.rowCount(), 0)
+        self.assertEqual(external.rowCount(), 1)
+
+        self.assertTrue(heatmap.setProperty("coordinateMode", "Cartesian"))
+        self.assertEqual(heatmap.coordinateMode(), HeatMapChart.CoordinateMode.Cartesian)
+        self.assertTrue(heatmap.setProperty("colorScale", "Viridis"))
+        self.assertEqual(heatmap.colorScale(), HeatMapChart.ColorScale.Viridis)
+        self.dispose(heatmap)
+
     def test_accordion_keeps_designer_pages_when_removed(self):
         from PySide6.QtWidgets import QLabel
         host = self.widgets["FluentAccordion"]()

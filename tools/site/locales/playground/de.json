@@ -266,6 +266,10 @@
 "Research":"Forschung"
 },
 "strings": {
+"55bb52e4":"Zellwerte",
+"bacf75f9":"Farbleiste",
+"117c132e":"Koordinaten",
+"e9be782a":"Gitterlinien",
 "6d95472d":"Leeren Wert zulassen",
 "3390e052":"Bei deaktivierter Option wird beim Bestätigen einer leeren oder ungültigen Eingabe der letzte Wert wiederhergestellt.",
 "dc133f65":"0 erlaubt das Überlappen der Regler. Jeder Endpunkt wird durch den anderen Endpunkt und diesen Mindestabstand begrenzt.",

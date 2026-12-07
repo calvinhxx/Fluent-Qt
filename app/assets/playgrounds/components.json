@@ -10907,6 +10907,141 @@
     "title": "Sparkline"
   },
   {
+    "component": "heat-map-chart",
+    "title": "HeatMapChart",
+    "className": "fluent::charts::HeatMapChart",
+    "previewSize": [
+      520,
+      300
+    ],
+    "categories": [
+      {
+        "id": "basic",
+        "label": {
+          "en": "Data & content",
+          "zh": "数据与内容"
+        }
+      },
+      {
+        "id": "icon",
+        "label": {
+          "en": "Layout & appearance",
+          "zh": "布局与外观"
+        }
+      },
+      {
+        "id": "appearance",
+        "label": {
+          "en": "Interaction",
+          "zh": "交互"
+        }
+      }
+    ],
+    "recipe": {
+      "cpp": {
+        "imports": "#include <FluentQt/Charts.h>",
+        "setup": "auto* control = new fluent::charts::HeatMapChart(%PARENT%);\nauto* model = new fluent::charts::HeatMapModel(control);\nmodel->setMatrix({{12, 18, 24, 19}, {20, 35, 42, 24}, {15, 28, 33, 21}});\ncontrol->setModel(model);\ncontrol->setTitle(QStringLiteral(\"Sensor temperatures\"));\n"
+      },
+      "python": {
+        "imports": "import fluentqt",
+        "setup": "control = fluentqt.HeatMapChart(%PARENT%)\nmodel = fluentqt.HeatMapModel(control)\nmodel.setMatrix([[12, 18, 24, 19], [20, 35, 42, 24], [15, 28, 33, 21]])\ncontrol.setModel(model)\ncontrol.setTitle(\"Sensor temperatures\")\n"
+      }
+    },
+    "properties": [
+      {
+        "id": "title",
+        "property": "title",
+        "setter": "setTitle",
+        "category": "basic",
+        "type": "text",
+        "label": {
+          "en": "Title",
+          "zh": "标题"
+        },
+        "default": "Sensor temperatures",
+        "maximumLength": 48
+      },
+      {
+        "id": "coordinateMode",
+        "property": "coordinateMode",
+        "setter": "setCoordinateMode",
+        "category": "icon",
+        "type": "enum",
+        "label": {
+          "en": "Coordinates",
+          "zh": "坐标系"
+        },
+        "default": "Matrix"
+      },
+      {
+        "id": "colorBarVisible",
+        "property": "colorBarVisible",
+        "setter": "setColorBarVisible",
+        "category": "icon",
+        "type": "boolean",
+        "label": {
+          "en": "Color bar",
+          "zh": "色标"
+        },
+        "default": true
+      },
+      {
+        "id": "gridLinesVisible",
+        "property": "gridLinesVisible",
+        "setter": "setGridLinesVisible",
+        "category": "icon",
+        "type": "boolean",
+        "label": {
+          "en": "Grid lines",
+          "zh": "网格线"
+        },
+        "default": true
+      },
+      {
+        "id": "cellValuesVisible",
+        "property": "cellValuesVisible",
+        "setter": "setCellValuesVisible",
+        "category": "icon",
+        "type": "boolean",
+        "label": {
+          "en": "Cell values",
+          "zh": "单元格数值"
+        },
+        "default": false
+      },
+      {
+        "id": "loading",
+        "property": "loading",
+        "setter": "setLoading",
+        "category": "appearance",
+        "type": "boolean",
+        "label": {
+          "en": "Loading",
+          "zh": "加载中"
+        },
+        "default": false
+      },
+      {
+        "id": "enabled",
+        "property": "enabled",
+        "setter": "setEnabled",
+        "category": "appearance",
+        "type": "boolean",
+        "label": {
+          "en": "Enabled",
+          "zh": "启用"
+        },
+        "default": true
+      }
+    ],
+    "surface": "host",
+    "hostSize": [
+      520,
+      300
+    ],
+    "factorySetup": "control->setGeometry(0, 0, 520, 300);\ncontrol->show();\n"
+  },
+  {
     "component": "data-grid",
     "previewSize": [
       520,

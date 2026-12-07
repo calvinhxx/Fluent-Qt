@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <title>HeatMapChart</title>
+  <g id="artwork">
+    <rect x="3" y="3" width="66" height="66" rx="16" fill="#005fb8" opacity="1" />
+    <rect x="17" y="22" width="8" height="8" rx="2" fill="white" opacity="0.28" />
+    <rect x="27" y="22" width="8" height="8" rx="2" fill="white" opacity="0.55" />
+    <rect x="37" y="22" width="8" height="8" rx="2" fill="white" opacity="0.82" />
+    <rect x="47" y="22" width="8" height="8" rx="2" fill="white" opacity="0.45" />
+    <rect x="17" y="32" width="8" height="8" rx="2" fill="white" opacity="0.45" />
+    <rect x="27" y="32" width="8" height="8" rx="2" fill="white" opacity="1" />
+    <rect x="37" y="32" width="8" height="8" rx="2" fill="white" opacity="1" />
+    <rect x="47" y="32" width="8" height="8" rx="2" fill="white" opacity="0.68" />
+    <rect x="17" y="42" width="8" height="8" rx="2" fill="white" opacity="0.28" />
+    <rect x="27" y="42" width="8" height="8" rx="2" fill="white" opacity="0.68" />
+    <rect x="37" y="42" width="8" height="8" rx="2" fill="white" opacity="0.55" />
+    <rect x="47" y="42" width="8" height="8" rx="2" fill="white" opacity="0.32" />
+  </g>
+</svg>

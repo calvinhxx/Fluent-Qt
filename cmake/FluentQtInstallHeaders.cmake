@@ -71,6 +71,8 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/charts/DonutChart.h
     src/components/charts/ScatterChart.h
     src/components/charts/Sparkline.h
+    src/components/charts/HeatMapModel.h
+    src/components/charts/HeatMapChart.h
 
     src/components/collections/DataGrid.h
     src/components/collections/DrawerView.h

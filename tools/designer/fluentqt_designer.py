@@ -126,6 +126,70 @@ def __getattr__(name):
             self._form_table = data
 
         attributes[data_property] = Property(str, lambda self: getattr(self, "_form_table", ""), set_table)
+    elif data_property == "formMatrix":
+        import json
+        import math
+        from PySide6.QtCore import Property
+        from fluentqt.charts import HeatMapData, HeatMapModel
+        from fluentqt._qt_widgets import enum_name
+
+        def enum_property(key):
+            return Property(str, lambda self: enum_name(getattr(self, key)()),
+                            lambda self, text: self.setProperty(key, text))
+
+        attributes["formCoordinateMode"] = enum_property("coordinateMode")
+        attributes["formColorScale"] = enum_property("colorScale")
+
+        def set_matrix(self, data):
+            model = getattr(self, "_form_model", None)
+            if not data:
+                if model is None:
+                    model = HeatMapModel(self)
+                    self._form_model = model
+                model.clear()
+                self.setModel(model)
+                self._form_matrix = ""
+                return
+            try:
+                matrix = json.loads(data)
+            except ValueError:
+                return
+            if not isinstance(matrix, list):
+                return
+            cols = 0
+            flat = []
+            for row in matrix:
+                if not isinstance(row, list) or not row:
+                    return
+                if not cols:
+                    cols = len(row)
+                elif len(row) != cols:
+                    return
+                for cell in row:
+                    if cell is None:
+                        flat.append(float("nan"))
+                    elif type(cell) in (int, float):
+                        try:
+                            number = float(cell)
+                        except OverflowError:
+                            return
+                        if not math.isfinite(number):
+                            return
+                        flat.append(number)
+                    else:
+                        return
+            snapshot = HeatMapData.fromValues(len(matrix), cols, flat)
+            if not snapshot.isValid():
+                return
+            if model is None:
+                model = HeatMapModel(self)
+                self._form_model = model
+            if not model.setDataSnapshot(snapshot):
+                return
+            self.setModel(model)
+            self._form_matrix = data
+
+        attributes[data_property] = Property(str, lambda self: getattr(self, "_form_matrix", ""), set_matrix)
     elif data_property:
         from PySide6.QtCore import QPointF, Property, QStringListModel
 

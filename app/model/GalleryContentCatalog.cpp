@@ -61,6 +61,9 @@ const QHash<QString, QString>& routeDescriptions()
                            "renderer.")},
         {QStringLiteral("sparkline"),
             QStringLiteral("Sparkline shares indexed, caller-owned models with a dedicated bounded renderer.")},
+        {QStringLiteral("heat-map-chart"),
+            QStringLiteral(
+                "Discrete 2D heat map backed by a caller-owned HeatMapModel with cached LUT rasterization up to 1,000 x 1,000 cells.")},
         {QStringLiteral("chart-view"),
             QStringLiteral("Native charts share caller-owned models, preserve extrema and keep "
                            "projections bounded by the viewport.")},

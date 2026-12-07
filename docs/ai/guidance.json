@@ -1006,6 +1006,11 @@
           "component_id": "sparkline",
           "choose_when": "Embed a compact trend with no axes, card or metric ownership.",
           "avoid_when": "Do not pass full histories per frame; prepare indexed ChartData snapshots off the GUI thread."
+        },
+        {
+          "component_id": "heat-map-chart",
+          "choose_when": "Show a rectangular matrix of scalar measurements as discrete colored cells, with row and column labels or Cartesian axes.",
+          "avoid_when": "Use a series chart for a one-dimensional trend. Continuous contour interpolation needs a different renderer."
         }
       ]
     },

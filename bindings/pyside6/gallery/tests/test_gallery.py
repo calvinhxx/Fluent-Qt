@@ -6,6 +6,7 @@ import ast
 import io
 from collections.abc import Callable
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -223,6 +224,8 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "FluentWidget",
         "FlexItemOptions",
         "FormController",
+        "HeatMapData",
+        "HeatMapModel",
         "Icons",
         "IconSize",
         "MotionPolicy",
@@ -1085,6 +1088,41 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertTrue(document.rect().contains(QRect(editor.mapTo(document, QPoint()), editor.size())))
         document.close()
         delete_qobject(document)
+
+    def test_heat_map_workbench_sizes_preserve_scalar_field_and_missing_cells(self):
+        result = build_sample("heat-map-chart", "heat-map-chart-interactive")
+        panel = result.widget
+        chart = panel.findChild(fluentqt.HeatMapChart, "heatMapInteractivePreview")
+        sizes = panel.findChild(fluentqt.ComboBox, "heatMapSizeCombo")
+        self.assertIsNotNone(chart)
+        self.assertIsNotNone(sizes)
+        model = chart.model()
+        self.assertEqual(panel.layout().count(), 4)
+        self.assertTrue(math.isnan(model.valueAt(6, 12)))
+        first = 18 + 42 * math.exp(-14 * (0.34 ** 2 + 0.62 ** 2)) + 28 * math.exp(-20 * (0.76 ** 2 + 0.28 ** 2))
+        for index, rows, columns in [(0, 6, 8), (1, 18, 24), (2, 128, 128), (3, 1000, 1000)]:
+            sizes.setCurrentIndex(index)
+            self.assertEqual((model.rowCount(), model.columnCount()), (rows, columns))
+            self.assertLess(model.minimumValue(), model.maximumValue())
+            self.assertAlmostEqual(model.valueAt(0, 0), 12.0 if index == 0 else first)
+            if index == 1:
+                self.assertTrue(math.isnan(model.valueAt(6, 12)))
+            else:
+                self.assertEqual(model.finiteCellCount(), rows * columns)
+        from fluentqt_gallery.native_source_files import source_files_for_sample
+        example, = source_files_for_sample("heat-map-chart-interactive", result)
+        self.assertEqual(example["name"], "heat_map_workbench.py")
+        namespace = {"__name__": "copied_heat_map"}
+        exec(compile(example["code"], example["name"], "exec"), namespace)
+        copied = namespace["panel"]
+        self.assertEqual(copied.layout().count(), 4)
+        copied_sizes = copied.findChild(fluentqt.ComboBox, "heatMapSizeCombo")
+        copied_sizes.setCurrentIndex(2)
+        copied_model = copied.findChild(fluentqt.HeatMapChart, "heatMapInteractivePreview").model()
+        self.assertEqual(copied_model.rowCount(), 128)
+        self.assertAlmostEqual(copied_model.valueAt(0, 0), first)
+        copied.close()
+        panel.close()
 
     def test_chart_workbench_edits_reset_and_raw_export(self):
         result = build_sample("property-panel", "property-panel-chart-workbench")

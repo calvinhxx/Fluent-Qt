@@ -16,6 +16,11 @@ STUDIO_LOCALES_ROOT = Path(__file__).with_name("locales") / "studio"
 PLACEHOLDER_RE = re.compile(r"\{[a-zA-Z0-9_]+\}")
 
 STUDIO_UI_KEYS: dict[str, str | tuple[str, ...]] = {
+    "matrix.number": "Row {row}, column {column} needs a finite decimal number or NaN.",
+    "matrix.width": "Row {row}, column {column} does not match the expected width of {expected}.",
+    "matrix.limit": "A heat map supports up to 16,777,216 cells.",
+    "matrix.empty": "No matrix data",
+    "matrix.loading": "Preparing heat map",
     "toolbar.code": "Export Code",
     "toolbar.layer3d": "3D Layers",
     "layer3d.depth": "Depth",
@@ -220,16 +225,21 @@ STUDIO_TEMPLATE_KEYS: tuple[str, ...] = (
 STUDIO_EXTRA_OPTION_KEYS: tuple[str, ...] = (
     "BottomBar",
     "BottomCenter",
+    "Cartesian",
     "Center",
+    "CoolWarm",
     "End",
     "Fill",
     "LeftDock",
+    "Matrix",
     "No",
     "RightDock",
     "Start",
     "Stretch",
+    "Thermal",
     "TopBar",
     "TopCenter",
+    "Viridis",
     "Yes",
 )
 
@@ -248,6 +258,7 @@ STUDIO_EXTRA_PROP_KEYS: tuple[str, ...] = (
     "Camera Distance",
     "Chart Type",
     "Color Role",
+    "Color Scale",
     "Column Gap",
     "Columns",
     "Context Text",
@@ -278,6 +289,7 @@ STUDIO_EXTRA_PROP_KEYS: tuple[str, ...] = (
     "Layout Mode",
     "List Pane Width",
     "Lower Value",
+    "Matrix Rows",
     "Max",
     "Max Stars",
     "Media Theme",
