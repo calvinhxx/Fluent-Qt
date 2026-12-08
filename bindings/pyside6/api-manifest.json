@@ -1582,6 +1582,8 @@
     "ChartModel": [
       "name",
       "setName",
+      "maximumPoints",
+      "setMaximumPoints",
       "setDataSnapshot",
       "dataSnapshot",
       "setPoints",
@@ -1726,9 +1728,14 @@
     "HeatMapModel": [
       "name",
       "setName",
+      "maximumRows",
+      "setMaximumRows",
       "setDataSnapshot",
       "dataSnapshot",
       "setValues",
+      "appendRow",
+      "appendRows",
+      "appendValues",
       "setValue",
       "clear",
       "valueAt",
