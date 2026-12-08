@@ -1,0 +1,241 @@
+# FluentQt block: @BLOCK_ID@
+# Copy-and-own UI component. Callers produce log events externally and push them via append_entry().
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass
+from datetime import datetime
+from enum import IntEnum
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication, QTextCursor
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+
+import fluentqt
+from fluentqt.basicinput import Button, ComboBox, ToggleSwitch
+from fluentqt.status_info import InfoBadge
+from fluentqt.textfields import Label, LineEdit, TextEdit
+
+
+class LogLevel(IntEnum):
+    INFO = 0
+    WARNING = 1
+    ERROR = 2
+
+
+_LEVEL_TAGS = {
+    LogLevel.INFO: "INFO",
+    LogLevel.WARNING: "WARN",
+    LogLevel.ERROR: "ERROR",
+}
+
+
+@dataclass
+class LogEntry:
+    level: LogLevel
+    timestamp: str
+    message: str
+
+    def formatted(self) -> str:
+        return f"[{self.timestamp}] [{_LEVEL_TAGS[self.level]}] {self.message}"
+
+
+class @CLASS_PREFIX@LogConsolePanel(QWidget):
+    """Filterable diagnostics console backed by a bounded in-memory log buffer."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._entries: deque[LogEntry] = deque()
+        self._max_entries = 1000
+        self._visible_lengths: deque[int] = deque()
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(16, 16, 16, 16)
+        outer.setSpacing(10)
+
+        header_row = QHBoxLayout()
+        header_row.setContentsMargins(0, 0, 0, 0)
+        header_row.setSpacing(8)
+
+        title_label = Label("Diagnostics Console", self)
+        title_label.setFluentTypography(fluentqt.FontRole.Subtitle)
+        header_row.addWidget(title_label)
+
+        self._count_badge = InfoBadge(self)
+        self._count_badge.setDisplayMode(
+            InfoBadge.InfoBadgeDisplayMode.Value
+        )
+        self._count_badge.setStatus(
+            InfoBadge.InfoBadgeStatus.Informational
+        )
+        self._count_badge.setValue(0)
+        self._count_badge.setAccessibleName("Visible log entries")
+        header_row.addWidget(
+            self._count_badge, 0, Qt.AlignmentFlag.AlignVCenter
+        )
+        header_row.addStretch(1)
+
+        self.follow_switch = ToggleSwitch(self)
+        self.follow_switch.setIsOn(True)
+        self.follow_switch.setOnContent("Follow")
+        self.follow_switch.setOffContent("Paused")
+        self.follow_switch.setAccessibleName("Auto-scroll to latest logs")
+        header_row.addWidget(
+            self.follow_switch, 0, Qt.AlignmentFlag.AlignVCenter
+        )
+
+        self.copy_button = Button("Copy", self)
+        self.copy_button.setAccessibleName("Copy filtered logs")
+        header_row.addWidget(self.copy_button)
+
+        self.clear_button = Button("Clear", self)
+        self.clear_button.setAccessibleName("Clear log entries")
+        header_row.addWidget(self.clear_button)
+        outer.addLayout(header_row)
+
+        filter_row = QHBoxLayout()
+        filter_row.setContentsMargins(0, 0, 0, 0)
+        filter_row.setSpacing(8)
+
+        self.search_input = LineEdit(self)
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.setPlaceholderText(
+            "Filter log messages or timestamps..."
+        )
+        self.search_input.setAccessibleName("Filter log messages")
+        filter_row.addWidget(self.search_input, 1)
+
+        self.level_combo = ComboBox(self)
+        self.level_combo.setMinimumWidth(140)
+        self.level_combo.addItems(
+            ["All levels", "Info+", "Warning+", "Error only"]
+        )
+        self.level_combo.setAccessibleName("Minimum log severity")
+        filter_row.addWidget(self.level_combo)
+        outer.addLayout(filter_row)
+
+        self.log_view = TextEdit(self)
+        self.log_view.setReadOnly(True)
+        self.log_view.textCursor().document().setUndoRedoEnabled(False)
+        self.log_view.setAutoResizeEnabled(False)
+        self.log_view.setFontRole(fluentqt.FontRole.Caption)
+        self.log_view.setMinimumHeight(260)
+        self.log_view.setPlaceholderText("No matching log entries.")
+        self.log_view.setAccessibleName("Filtered diagnostics log output")
+        outer.addWidget(self.log_view, 1)
+
+        self.search_input.textChanged.connect(lambda _: self._refresh_view())
+        self.level_combo.currentIndexChanged.connect(
+            lambda _: self._refresh_view()
+        )
+        self.clear_button.clicked.connect(self.clear_entries)
+        self.copy_button.clicked.connect(self._copy_filtered)
+
+    def append_entry(
+        self, level: LogLevel, message: str, timestamp: str | None = None
+    ) -> None:
+        stamp = (
+            timestamp
+            if timestamp
+            else datetime.now().strftime("%H:%M:%S.%f")[:-3]
+        )
+        entry = LogEntry(level=LogLevel(level), timestamp=stamp, message=message)
+        previous_scroll = self.log_view.verticalScrollBar().value()
+        cursor = QTextCursor(self.log_view.textCursor().document())
+        cursor.beginEditBlock()
+        self._entries.append(entry)
+        self._trim_to_capacity(cursor)
+        if self._matches_filters(entry):
+            self._append_visible(cursor, entry)
+        cursor.endEditBlock()
+        self._update_count_and_scroll(previous_scroll)
+
+    def clear_entries(self) -> None:
+        self._entries.clear()
+        self._refresh_view()
+
+    def filtered_text(self) -> str:
+        return "\n".join(
+            entry.formatted()
+            for entry in self._entries
+            if self._matches_filters(entry)
+        )
+
+    def entry_count(self) -> int:
+        return len(self._entries)
+
+    def visible_entry_count(self) -> int:
+        return len(self._visible_lengths)
+
+    def set_filter_text(self, text: str) -> None:
+        self.search_input.setText(text)
+
+    def set_minimum_level(self, minimum_level_index: int) -> None:
+        clamped = max(0, min(self.level_combo.count() - 1, minimum_level_index))
+        self.level_combo.setCurrentIndex(clamped)
+
+    def set_max_entries(self, max_entries: int) -> None:
+        self._max_entries = max(1, int(max_entries))
+        if len(self._entries) <= self._max_entries:
+            return
+        previous_scroll = self.log_view.verticalScrollBar().value()
+        cursor = QTextCursor(self.log_view.textCursor().document())
+        cursor.beginEditBlock()
+        self._trim_to_capacity(cursor)
+        cursor.endEditBlock()
+        self._update_count_and_scroll(previous_scroll)
+
+    def max_entries(self) -> int:
+        return self._max_entries
+
+    def _copy_filtered(self) -> None:
+        clipboard = QGuiApplication.clipboard()
+        if clipboard is not None:
+            clipboard.setText(self.filtered_text())
+
+    def _matches_filters(self, entry: LogEntry) -> bool:
+        combo_index = self.level_combo.currentIndex()
+        min_level = 0 if combo_index <= 0 else combo_index - 1
+        if int(entry.level) < min_level:
+            return False
+        query = self.search_input.text().strip().casefold()
+        if not query:
+            return True
+        return query in entry.formatted().casefold()
+
+    def _refresh_view(self) -> None:
+        self.log_view.setPlainText("")
+        self._visible_lengths.clear()
+        cursor = QTextCursor(self.log_view.textCursor().document())
+        cursor.beginEditBlock()
+        for entry in self._entries:
+            if self._matches_filters(entry):
+                self._append_visible(cursor, entry)
+        cursor.endEditBlock()
+        self._update_count_and_scroll(0)
+
+    def _append_visible(self, cursor: QTextCursor, entry: LogEntry) -> None:
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        if self._visible_lengths:
+            cursor.insertBlock()
+        start = cursor.position()
+        cursor.insertText(entry.formatted())
+        self._visible_lengths.append(cursor.position() - start)
+
+    def _trim_to_capacity(self, cursor: QTextCursor) -> None:
+        characters = 0
+        while len(self._entries) > self._max_entries:
+            if self._matches_filters(self._entries.popleft()):
+                characters += self._visible_lengths.popleft()
+                if self._visible_lengths:
+                    characters += 1
+        if characters:
+            cursor.setPosition(0)
+            cursor.setPosition(characters, QTextCursor.MoveMode.KeepAnchor)
+            cursor.removeSelectedText()
+
+    def _update_count_and_scroll(self, previous_scroll: int) -> None:
+        self._count_badge.setValue(self.visible_entry_count())
+        bar = self.log_view.verticalScrollBar()
+        bar.setValue(bar.maximum() if self.follow_switch.isOn() else previous_scroll)

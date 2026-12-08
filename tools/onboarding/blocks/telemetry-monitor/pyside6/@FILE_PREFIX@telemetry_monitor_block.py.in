@@ -1,0 +1,251 @@
+# FluentQt block: @BLOCK_ID@
+# Copy-and-own UI component. Callers retain ownership of models passed to set_latency_model()/set_heatmap_model().
+
+from __future__ import annotations
+
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QResizeEvent
+from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QVBoxLayout, QWidget
+
+import fluentqt
+from fluentqt.basicinput import Button
+from fluentqt.charts import ChartModel, HeatMapChart, HeatMapModel, LineChart
+from fluentqt.layout import Card, Divider
+from fluentqt.scrolling import ScrollView
+from fluentqt.status_info import InfoBadge
+from fluentqt.textfields import Label
+
+_COMPACT_KPI_BREAKPOINT_PX = 820
+_COMPACT_CHARTS_BREAKPOINT_PX = 960
+
+
+def _create_metric_card(
+    title: str, caption: str, parent: QWidget
+) -> tuple[Card, Label]:
+    card = Card(parent)
+    card.setAppearance(Card.Appearance.LayerAlt)
+
+    layout = QVBoxLayout(card)
+    layout.setContentsMargins(14, 12, 14, 12)
+    layout.setSpacing(4)
+
+    heading = Label(title, card)
+    heading.setTextColorRole(Label.TextColorRole.Secondary)
+    layout.addWidget(heading)
+
+    value_label = Label("--", card)
+    value_label.setFluentTypography(fluentqt.FontRole.Title)
+    layout.addWidget(value_label)
+
+    note = Label(caption, card)
+    note.setFluentTypography(fluentqt.FontRole.Caption)
+    note.setTextColorRole(Label.TextColorRole.Secondary)
+    note.setWordWrap(True)
+    layout.addWidget(note)
+    return card, value_label
+
+
+class @CLASS_PREFIX@TelemetryMonitorBlock(QWidget):
+    """Telemetry dashboard combining KPI cards, LineChart, and HeatMapChart."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self._scroll_view = ScrollView(self)
+        self._scroll_view.setHorizontalScrollMode(ScrollView.ScrollMode.Disabled)
+        self._scroll_view.setWidgetResizable(True)
+        outer.addWidget(self._scroll_view)
+
+        content = QWidget(self._scroll_view)
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(24, 18, 24, 24)
+        content_layout.setSpacing(12)
+
+        self._header_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._header_layout.setContentsMargins(0, 0, 0, 0)
+        self._header_layout.setSpacing(12)
+
+        title_stack = QVBoxLayout()
+        title_stack.setSpacing(2)
+        title = Label("Operations Telemetry", content)
+        title.setFluentTypography(fluentqt.FontRole.Title)
+        title_stack.addWidget(title)
+
+        subtitle = Label(
+            "Latency envelope paired with rack thermal distribution.", content
+        )
+        subtitle.setTextColorRole(Label.TextColorRole.Secondary)
+        subtitle.setWordWrap(True)
+        title_stack.addWidget(subtitle)
+        self._header_layout.addLayout(title_stack, 1)
+
+        controls_row = QHBoxLayout()
+        controls_row.setContentsMargins(0, 0, 0, 0)
+        controls_row.setSpacing(8)
+
+        self._health_badge = InfoBadge(content)
+        self._health_badge.setDisplayMode(InfoBadge.InfoBadgeDisplayMode.Dot)
+        self._health_badge.setStatus(InfoBadge.InfoBadgeStatus.Success)
+        controls_row.addWidget(
+            self._health_badge, 0, Qt.AlignmentFlag.AlignVCenter
+        )
+
+        self._health_label = Label("Nominal", content)
+        self._health_label.setFluentTypography(fluentqt.FontRole.BodyStrong)
+        controls_row.addWidget(
+            self._health_label, 0, Qt.AlignmentFlag.AlignVCenter
+        )
+
+        self.refresh_button = Button("Refresh", content)
+        self.refresh_button.setFluentStyle(Button.ButtonStyle.Accent)
+        self.refresh_button.setAccessibleName("Refresh telemetry charts")
+        controls_row.addWidget(
+            self.refresh_button, 0, Qt.AlignmentFlag.AlignVCenter
+        )
+        self._header_layout.addLayout(controls_row)
+        content_layout.addLayout(self._header_layout)
+
+        content_layout.addWidget(Divider(Qt.Orientation.Horizontal, content))
+
+        self._kpi_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._kpi_layout.setContentsMargins(0, 0, 0, 0)
+        self._kpi_layout.setSpacing(12)
+
+        nodes_card, self._nodes_value = _create_metric_card(
+            "Active nodes", "Healthy cluster endpoints", content
+        )
+        latency_card, self._latency_value = _create_metric_card(
+            "P95 latency", "Rolling gateway sample window", content
+        )
+        thermal_card, self._thermal_value = _create_metric_card(
+            "Peak thermal", "Hottest compute bay reading", content
+        )
+        self._kpi_layout.addWidget(nodes_card, 1)
+        self._kpi_layout.addWidget(latency_card, 1)
+        self._kpi_layout.addWidget(thermal_card, 1)
+        content_layout.addLayout(self._kpi_layout)
+
+        self._charts_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._charts_layout.setContentsMargins(0, 0, 0, 0)
+        self._charts_layout.setSpacing(12)
+
+        line_card = Card(content)
+        line_card.setAppearance(Card.Appearance.Canvas)
+        line_layout = QVBoxLayout(line_card)
+        line_layout.setContentsMargins(12, 10, 12, 10)
+        self.line_chart = LineChart(line_card)
+        self.line_chart.setMinimumHeight(280)
+        self.line_chart.setTitle("Gateway P95 Latency")
+        self.line_chart.setSubtitle("Last 6 sampling intervals")
+        self.line_chart.setValueSuffix(" ms")
+        self.line_chart.setYRange(0, 80)
+        self.line_chart.setAccessibleName("Gateway latency chart")
+        self._default_latency_model = ChartModel(self.line_chart)
+        self._default_latency_model.setName("P95 latency")
+        self.line_chart.setModel(self._default_latency_model)
+        line_layout.addWidget(self.line_chart)
+        self._charts_layout.addWidget(line_card, 1)
+
+        heat_card = Card(content)
+        heat_card.setAppearance(Card.Appearance.Canvas)
+        heat_layout = QVBoxLayout(heat_card)
+        heat_layout.setContentsMargins(12, 10, 12, 10)
+        self.heatmap_chart = HeatMapChart(heat_card)
+        self.heatmap_chart.setMinimumHeight(280)
+        self.heatmap_chart.setTitle("Compute Thermal Matrix")
+        self.heatmap_chart.setSubtitle("Rack rows by bay slots")
+        self.heatmap_chart.setColorScale(HeatMapChart.ColorScale.Thermal)
+        self.heatmap_chart.setColorBarVisible(True)
+        self.heatmap_chart.setValueSuffix(" C")
+        self.heatmap_chart.setAccessibleName("Compute thermal heatmap")
+        self._default_heatmap_model = HeatMapModel(self.heatmap_chart)
+        self._default_heatmap_model.setName("Rack thermals")
+        self.heatmap_chart.setModel(self._default_heatmap_model)
+        heat_layout.addWidget(self.heatmap_chart)
+        self._charts_layout.addWidget(heat_card, 1)
+
+        content_layout.addLayout(self._charts_layout, 1)
+        self._scroll_view.setWidget(content)
+
+        self.load_sample_data()
+        self._update_responsive_layout()
+
+    def set_summary_metrics(
+        self,
+        active_nodes: int,
+        p95_latency_ms: float,
+        peak_thermal_c: float,
+        healthy: bool,
+    ) -> None:
+        self._nodes_value.setText(str(active_nodes))
+        self._latency_value.setText(f"{p95_latency_ms:.1f} ms")
+        self._thermal_value.setText(f"{peak_thermal_c:.1f} C")
+        self._health_badge.setStatus(
+            InfoBadge.InfoBadgeStatus.Success
+            if healthy
+            else InfoBadge.InfoBadgeStatus.Critical
+        )
+        self._health_label.setText("Nominal" if healthy else "Attention")
+
+    def set_latency_model(self, model: ChartModel | None) -> None:
+        self.line_chart.setModel(
+            model if model is not None else self._default_latency_model
+        )
+
+    def set_heatmap_model(self, model: HeatMapModel | None) -> None:
+        self.heatmap_chart.setModel(
+            model if model is not None else self._default_heatmap_model
+        )
+
+    def load_sample_data(self) -> None:
+        points = [
+            QPointF(0.0, 24.0),
+            QPointF(1.0, 27.5),
+            QPointF(2.0, 31.2),
+            QPointF(3.0, 29.0),
+            QPointF(4.0, 36.4),
+            QPointF(5.0, 33.8),
+        ]
+        x_labels = ["10:00", "10:05", "10:10", "10:15", "10:20", "10:25"]
+        self._default_latency_model.setPoints(points, x_labels)
+        self.line_chart.setModel(self._default_latency_model)
+
+        matrix = [
+            [42.0, 48.5, 53.0, 46.2],
+            [49.5, 61.0, 66.4, 54.0],
+            [44.0, 57.2, 71.8, 59.5],
+        ]
+        self._default_heatmap_model.setMatrix(
+            matrix,
+            ["Rack A", "Rack B", "Rack C"],
+            ["Bay 1", "Bay 2", "Bay 3", "Bay 4"],
+        )
+        self.heatmap_chart.setModel(self._default_heatmap_model)
+        self.set_summary_metrics(18, 33.8, 71.8, True)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._update_responsive_layout()
+
+    def _update_responsive_layout(self) -> None:
+        w = self.width()
+        compact_kpi = w > 0 and w < _COMPACT_KPI_BREAKPOINT_PX
+        compact_charts = w > 0 and w < _COMPACT_CHARTS_BREAKPOINT_PX
+        self._header_layout.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if compact_kpi
+            else QBoxLayout.Direction.LeftToRight
+        )
+        self._kpi_layout.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if compact_kpi
+            else QBoxLayout.Direction.LeftToRight
+        )
+        self._charts_layout.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if compact_charts
+            else QBoxLayout.Direction.LeftToRight
+        )

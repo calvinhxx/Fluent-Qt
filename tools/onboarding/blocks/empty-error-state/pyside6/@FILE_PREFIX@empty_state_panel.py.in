@@ -1,0 +1,163 @@
+# FluentQt block: @BLOCK_ID@
+# Copy-and-own UI component for empty, offline, error, and shimmer loading states.
+
+from __future__ import annotations
+
+from enum import Enum
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+
+import fluentqt
+from fluentqt.basicinput import Button
+from fluentqt.design import Icons
+from fluentqt.foundation import FontIcon
+from fluentqt.layout import Card
+from fluentqt.status_info import Shimmer
+from fluentqt.textfields import Label
+
+
+class EmptyStateMode(Enum):
+    EMPTY = "empty"
+    OFFLINE = "offline"
+    ERROR = "error"
+    LOADING = "loading"
+
+
+class @CLASS_PREFIX@EmptyStatePanel(QWidget):
+    """Centered state card supporting Empty, Offline, Error, and Shimmer Loading modes."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._mode = EmptyStateMode.EMPTY
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(24, 24, 24, 24)
+        outer.addStretch(1)
+
+        center_row = QHBoxLayout()
+        center_row.addStretch(1)
+
+        card = Card(self)
+        card.setAppearance(Card.Appearance.LayerAlt)
+        card.setMinimumWidth(340)
+        card.setMaximumWidth(460)
+
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(28, 26, 28, 26)
+        card_layout.setSpacing(12)
+
+        self.icon_widget = FontIcon(Icons.Document, card)
+        self.icon_widget.setIconSize(32)
+        card_layout.addWidget(
+            self.icon_widget, 0, Qt.AlignmentFlag.AlignHCenter
+        )
+
+        self._title_label = Label(card)
+        self._title_label.setFluentTypography(fluentqt.FontRole.Subtitle)
+        self._title_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._title_label.setWordWrap(True)
+        card_layout.addWidget(self._title_label)
+
+        self._description_label = Label(card)
+        self._description_label.setTextColorRole(
+            Label.TextColorRole.Secondary
+        )
+        self._description_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._description_label.setWordWrap(True)
+        card_layout.addWidget(self._description_label)
+
+        self.shimmer_widget = Shimmer(card)
+        self.shimmer_widget.setShimmerTemplate(
+            Shimmer.ShimmerTemplate.TextBlock
+        )
+        self.shimmer_widget.setMinimumHeight(72)
+        self.shimmer_widget.setActive(False)
+        self.shimmer_widget.setVisible(False)
+        card_layout.addWidget(self.shimmer_widget)
+
+        button_row = QHBoxLayout()
+        button_row.setContentsMargins(0, 6, 0, 0)
+        button_row.setSpacing(8)
+        button_row.addStretch(1)
+
+        self.secondary_button = Button(card)
+        self.secondary_button.setAccessibleName("Secondary state action")
+        button_row.addWidget(self.secondary_button)
+
+        self.primary_button = Button(card)
+        self.primary_button.setFluentStyle(Button.ButtonStyle.Accent)
+        self.primary_button.setAccessibleName("Primary state action")
+        button_row.addWidget(self.primary_button)
+
+        button_row.addStretch(1)
+        card_layout.addLayout(button_row)
+
+        center_row.addWidget(card, 1)
+        center_row.addStretch(1)
+        outer.addLayout(center_row)
+        outer.addStretch(1)
+
+        self.set_mode(EmptyStateMode.EMPTY)
+
+    def set_mode(self, mode: EmptyStateMode) -> None:
+        self._mode = mode
+        loading = mode == EmptyStateMode.LOADING
+        self.shimmer_widget.setVisible(loading)
+        self.shimmer_widget.setActive(loading)
+        self.icon_widget.setVisible(not loading)
+
+        if mode == EmptyStateMode.EMPTY:
+            self.icon_widget.setGlyph(Icons.Document)
+            self.set_content(
+                "Nothing here yet",
+                "Create an item or import data to populate this view.",
+                "Create item",
+                "Learn more",
+            )
+        elif mode == EmptyStateMode.OFFLINE:
+            self.icon_widget.setGlyph(Icons.Wifi)
+            self.set_content(
+                "You are offline",
+                "Check your network connection and retry once connectivity returns.",
+                "Retry connection",
+                "Work offline",
+            )
+        elif mode == EmptyStateMode.ERROR:
+            self.icon_widget.setGlyph(Icons.ErrorIcon)
+            self.set_content(
+                "Could not load data",
+                "The upstream request failed unexpectedly. Retry or inspect diagnostics.",
+                "Try again",
+                "Open logs",
+            )
+        elif mode == EmptyStateMode.LOADING:
+            self.icon_widget.setGlyph(Icons.Sync)
+            self.set_content(
+                "Loading workspace",
+                "Fetching recent records and refreshing cached views...",
+                "",
+                "",
+            )
+
+    def mode(self) -> EmptyStateMode:
+        return self._mode
+
+    def set_content(
+        self,
+        title: str,
+        description: str,
+        primary_text: str = "",
+        secondary_text: str = "",
+    ) -> None:
+        self._title_label.setText(title)
+        self._description_label.setText(description)
+
+        self.primary_button.setText(primary_text)
+        self.primary_button.setVisible(bool(primary_text))
+
+        self.secondary_button.setText(secondary_text)
+        self.secondary_button.setVisible(bool(secondary_text))
+
+    def set_glyph(self, glyph: str) -> None:
+        self.icon_widget.setGlyph(glyph)

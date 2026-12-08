@@ -1,0 +1,197 @@
+# FluentQt block: @BLOCK_ID@
+# Copy-and-own UI component. Callers own credential verification and session management.
+
+from __future__ import annotations
+
+from enum import Enum
+
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+
+import fluentqt
+from fluentqt.basicinput import Button, CheckBox, HyperlinkButton
+from fluentqt.layout import Card, Field
+from fluentqt.status_info import InfoBar
+from fluentqt.textfields import Label, LineEdit, PasswordBox
+
+
+class StatusSeverity(Enum):
+    INFORMATIONAL = InfoBar.InfoBarSeverity.Informational
+    SUCCESS = InfoBar.InfoBarSeverity.Success
+    WARNING = InfoBar.InfoBarSeverity.Warning
+    ERROR = InfoBar.InfoBarSeverity.Error
+
+
+def _looks_like_email(candidate: str) -> bool:
+    trimmed = candidate.strip()
+    at_index = trimmed.find("@")
+    if at_index <= 0:
+        return False
+    domain = trimmed[at_index + 1 :]
+    dot_index = domain.find(".")
+    return 0 < dot_index < len(domain) - 1
+
+
+class @CLASS_PREFIX@AuthSignInPanel(QWidget):
+    """Centered sign-in card with field-level validation and inline InfoBar status."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(24, 24, 24, 24)
+        outer.addStretch(1)
+
+        center_row = QHBoxLayout()
+        center_row.addStretch(1)
+
+        card = Card(self)
+        card.setAppearance(Card.Appearance.Layer)
+        card.setMinimumWidth(360)
+        card.setMaximumWidth(440)
+
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(24, 24, 24, 24)
+        card_layout.setSpacing(14)
+
+        title_label = Label("Sign in", card)
+        title_label.setFluentTypography(fluentqt.FontRole.Title)
+        card_layout.addWidget(title_label)
+
+        subtitle_label = Label(
+            "Enter your account credentials to continue.", card
+        )
+        subtitle_label.setTextColorRole(Label.TextColorRole.Secondary)
+        subtitle_label.setWordWrap(True)
+        card_layout.addWidget(subtitle_label)
+
+        self.status_banner = InfoBar(card)
+        self.status_banner.setIsClosable(True)
+        self.status_banner.setIsOpen(False)
+        card_layout.addWidget(self.status_banner)
+
+        self._email_field = Field(card)
+        self._email_field.setLabelText("Work email")
+        self._email_field.setRequired(True)
+        self._email_field.setHelperText("Use your organization email address.")
+
+        self.email_edit = LineEdit(self._email_field)
+        self.email_edit.setClearButtonEnabled(True)
+        self.email_edit.setPlaceholderText("name@company.com")
+        self.email_edit.setAccessibleName("Work email")
+        self._email_field.setEditor(self.email_edit)
+        card_layout.addWidget(self._email_field)
+
+        self._password_field = Field(card)
+        self._password_field.setLabelText("Password")
+        self._password_field.setRequired(True)
+        self._password_field.setHelperText("Minimum 8 characters.")
+
+        self.password_box = PasswordBox(self._password_field)
+        self.password_box.setPasswordRevealMode(
+            PasswordBox.PasswordRevealMode.Peek
+        )
+        self.password_box.setPlaceholderText("Enter password")
+        self.password_box.setAccessibleName("Password")
+        self._password_field.setEditor(self.password_box)
+        card_layout.addWidget(self._password_field)
+
+        options_row = QHBoxLayout()
+        options_row.setContentsMargins(0, 0, 0, 0)
+        options_row.setSpacing(8)
+
+        self.remember_checkbox = CheckBox("Keep me signed in", card)
+        self.remember_checkbox.setAccessibleName("Keep me signed in")
+        options_row.addWidget(self.remember_checkbox)
+        options_row.addStretch(1)
+
+        self.forgot_password_button = HyperlinkButton("Forgot password?", card)
+        self.forgot_password_button.setAccessibleName("Forgot password")
+        options_row.addWidget(self.forgot_password_button)
+        card_layout.addLayout(options_row)
+
+        self.submit_button = Button("Sign in", card)
+        self.submit_button.setFluentStyle(Button.ButtonStyle.Accent)
+        self.submit_button.setAccessibleName("Sign in")
+        card_layout.addWidget(self.submit_button)
+
+        center_row.addWidget(card, 1)
+        center_row.addStretch(1)
+        outer.addLayout(center_row)
+        outer.addStretch(1)
+
+        self.email_edit.textChanged.connect(self._clear_email_error)
+        self.password_box.passwordChanged.connect(self._clear_password_error)
+
+    def _clear_email_error(self) -> None:
+        self._email_field.setValidationState(Field.ValidationState.None_)
+        self._email_field.setValidationMessage("")
+
+    def _clear_password_error(self) -> None:
+        self._password_field.setValidationState(Field.ValidationState.None_)
+        self._password_field.setValidationMessage("")
+
+    def validate(self) -> bool:
+        ok = True
+        if not _looks_like_email(self.email_edit.text()):
+            self._email_field.setValidationState(Field.ValidationState.Error)
+            self._email_field.setValidationMessage("Enter a valid email address.")
+            ok = False
+        else:
+            self._clear_email_error()
+
+        if len(self.password_box.password()) < 8:
+            self._password_field.setValidationState(Field.ValidationState.Error)
+            self._password_field.setValidationMessage(
+                "Password must contain at least 8 characters."
+            )
+            ok = False
+        else:
+            self._clear_password_error()
+
+        if not ok:
+            self.show_status(
+                StatusSeverity.WARNING,
+                "Check required fields",
+                "Fix the highlighted inputs before signing in.",
+            )
+        else:
+            self.clear_status()
+        return ok
+
+    def set_submitting(self, submitting: bool) -> None:
+        self.email_edit.setEnabled(not submitting)
+        self.password_box.setEnabled(not submitting)
+        self.remember_checkbox.setEnabled(not submitting)
+        self.forgot_password_button.setEnabled(not submitting)
+        self.submit_button.setEnabled(not submitting)
+        self.submit_button.setText("Signing in..." if submitting else "Sign in")
+
+    def show_status(
+        self, severity: StatusSeverity, title: str, message: str
+    ) -> None:
+        sev = (
+            severity.value
+            if isinstance(severity, StatusSeverity)
+            else severity
+        )
+        self.status_banner.setSeverity(sev)
+        self.status_banner.setTitle(title)
+        self.status_banner.setMessage(message)
+        self.status_banner.setIsOpen(True)
+
+    def clear_status(self) -> None:
+        self.status_banner.setIsOpen(False)
+
+    def email(self) -> str:
+        return self.email_edit.text().strip()
+
+    def set_email(self, value: str) -> None:
+        self.email_edit.setText(value)
+
+    def password(self) -> str:
+        return self.password_box.password()
+
+    def remember_session(self) -> bool:
+        return self.remember_checkbox.isChecked()
+
+    def set_remember_session(self, remember: bool) -> None:
+        self.remember_checkbox.setChecked(bool(remember))

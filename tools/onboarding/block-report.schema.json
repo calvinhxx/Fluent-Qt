@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fluent-qt.dev/schemas/block-report.schema.json",
+  "title": "FluentQt source block installation report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "blocks_version",
+    "status",
+    "block",
+    "title",
+    "category",
+    "language",
+    "target",
+    "namespace",
+    "class_prefix",
+    "files",
+    "overwritten",
+    "components",
+    "cmake_targets",
+    "python_modules",
+    "next_steps"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "blocks_version": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["planned", "added"] },
+    "block": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "category": { "type": "string", "minLength": 1 },
+    "language": { "enum": ["cpp", "pyside6"] },
+    "target": { "type": "string", "minLength": 1 },
+    "namespace": { "type": "string", "minLength": 1 },
+    "class_prefix": {
+      "type": "string",
+      "pattern": "^([A-Z][A-Za-z0-9_]*)?$"
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "overwritten": {
+      "type": "array",
+      "minItems": 0,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "cmake_targets": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "python_modules": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "next_steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

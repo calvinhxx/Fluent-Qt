@@ -1,0 +1,78 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers own model inference, streaming transport, and conversation state.
+#pragma once
+
+#include <QString>
+#include <QStringList>
+#include <QVector>
+#include <QWidget>
+
+class QVBoxLayout;
+
+namespace fluent::basicinput {
+class Button;
+class ComboBox;
+}
+namespace fluent::layout {
+class Card;
+}
+namespace fluent::scrolling {
+class ScrollView;
+}
+namespace fluent::status_info {
+class ProgressRing;
+}
+namespace fluent::textfields {
+class Label;
+class TagInput;
+class TextEdit;
+}
+
+namespace @CPP_NAMESPACE@ {
+
+class @CLASS_PREFIX@AiChatWorkspace final : public QWidget {
+public:
+    enum class Role { User, Assistant, System };
+
+    explicit @CLASS_PREFIX@AiChatWorkspace(QWidget* parent = nullptr);
+
+    int addMessage(Role role, const QString& text,
+                   const QString& code = QString(),
+                   const QString& codeLanguage = QString());
+    void clearMessages();
+    int messageCount() const;
+
+    void setGenerating(bool generating);
+    bool isGenerating() const;
+
+    QString promptText() const;
+    void clearPrompt();
+    QString selectedModel() const;
+    bool addContextChip(const QString& key, const QString& label);
+    QStringList selectedContextKeys() const;
+
+    fluent::basicinput::Button* sendButton() const;
+    fluent::basicinput::Button* stopButton() const;
+    fluent::basicinput::Button* newChatButton() const;
+    fluent::basicinput::ComboBox* modelComboBox() const;
+    fluent::textfields::TagInput* contextTagsInput() const;
+    fluent::textfields::TextEdit* promptEdit() const;
+
+private:
+    QVector<fluent::layout::Card*> m_messageCards;
+    bool m_generating = false;
+
+    fluent::basicinput::ComboBox* m_modelCombo = nullptr;
+    fluent::status_info::ProgressRing* m_busyRing = nullptr;
+    fluent::textfields::Label* m_statusLabel = nullptr;
+    fluent::basicinput::Button* m_newChatButton = nullptr;
+    fluent::scrolling::ScrollView* m_threadScroll = nullptr;
+    QVBoxLayout* m_messagesLayout = nullptr;
+    fluent::textfields::Label* m_emptyHint = nullptr;
+    fluent::textfields::TagInput* m_contextTags = nullptr;
+    fluent::textfields::TextEdit* m_promptEdit = nullptr;
+    fluent::basicinput::Button* m_stopButton = nullptr;
+    fluent::basicinput::Button* m_sendButton = nullptr;
+};
+
+} // namespace @CPP_NAMESPACE@

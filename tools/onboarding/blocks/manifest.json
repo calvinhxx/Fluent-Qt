@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "blocks_version": "0.1.0",
+  "blocks": {
+    "ai-chat-workspace": {
+      "title": "AI Chat Workspace",
+      "category": "ai",
+      "summary": "Conversation thread with attached code blocks, model picker, context chips, and prompt composer.",
+      "ownership_note": "Callers own model inference, streaming transport, and persistence; connect sendButton(), stopButton(), and newChatButton().",
+      "components": [
+        "button",
+        "card",
+        "code-block",
+        "combobox",
+        "divider",
+        "info-badge",
+        "label",
+        "progress-ring",
+        "scroll-view",
+        "tag-input",
+        "text-edit"
+      ],
+      "tags": ["ai", "chat", "assistant", "workspace", "code-block", "composer"],
+      "variants": {
+        "cpp": {
+          "directory": "ai-chat-workspace/cpp",
+          "class_name": "@CLASS_PREFIX@AiChatWorkspace",
+          "cmake_targets": ["FluentQt::FluentQt"],
+          "next_steps": [
+            "Add @FILE_PREFIX@AiChatWorkspace.cpp to your CMake target linking FluentQt::FluentQt.",
+            "Include \"@INCLUDE_PREFIX@@FILE_PREFIX@AiChatWorkspace.h\" and instantiate @CPP_NAMESPACE@::@CLASS_PREFIX@AiChatWorkspace.",
+            "Connect sendButton() and stopButton() to your caller-owned LLM streaming session and stream updates via addMessage()."
+          ]
+        },
+        "pyside6": {
+          "directory": "ai-chat-workspace/pyside6",
+          "class_name": "@CLASS_PREFIX@AiChatWorkspace",
+          "python_modules": [
+            "fluentqt.basicinput",
+            "fluentqt.layout",
+            "fluentqt.scrolling",
+            "fluentqt.status_info",
+            "fluentqt.textfields"
+          ],
+          "next_steps": [
+            "Import @CLASS_PREFIX@AiChatWorkspace from @FILE_PREFIX@ai_chat_workspace.",
+            "Connect send_button.clicked and stop_button.clicked to your application controller and append responses with add_message()."
+          ]
+        }
+      }
+    },
+    "auth-sign-in": {
+      "title": "Authentication Sign-In Panel",
+      "category": "forms",
+      "summary": "Centered sign-in card with email/password field validation, inline InfoBar feedback, and revealable PasswordBox.",
+      "ownership_note": "Callers own credential verification, token storage, and navigation; connect submitButton() and forgotPasswordButton().",
+      "components": [
+        "button",
+        "card",
+        "checkbox",
+        "field",
+        "hyperlink-button",
+        "info-bar",
+        "label",
+        "line-edit",
+        "password-box"
+      ],
+      "tags": ["auth", "login", "sign-in", "form", "validation", "password"],
+      "variants": {
+        "cpp": {
+          "directory": "auth-sign-in/cpp",
+          "class_name": "@CLASS_PREFIX@AuthSignInPanel",
+          "cmake_targets": ["FluentQt::FluentQt"],
+          "next_steps": [
+            "Add @FILE_PREFIX@AuthSignInPanel.cpp to your CMake target linking FluentQt::FluentQt.",
+            "Include \"@INCLUDE_PREFIX@@FILE_PREFIX@AuthSignInPanel.h\" and instantiate @CPP_NAMESPACE@::@CLASS_PREFIX@AuthSignInPanel.",
+            "On submitButton() click, check validate(), call setSubmitting(true), and report results with showStatus()."
+          ]
+        },
+        "pyside6": {
+          "directory": "auth-sign-in/pyside6",
+          "class_name": "@CLASS_PREFIX@AuthSignInPanel",
+          "python_modules": [
+            "fluentqt.basicinput",
+            "fluentqt.layout",
+            "fluentqt.status_info",
+            "fluentqt.textfields"
+          ],
+          "next_steps": [
+            "Import @CLASS_PREFIX@AuthSignInPanel from @FILE_PREFIX@auth_sign_in_panel.",
+            "Connect submit_button.clicked, run validate(), and surface auth responses via show_status()."
+          ]
+        }
+      }
+    },
+    "empty-error-state": {
+      "title": "Empty & Error State Panel",
+      "category": "status",
+      "summary": "Multi-mode placeholder card supporting Empty, Offline, Error, and Shimmer-backed Loading states.",
+      "ownership_note": "Presentational panel; connect primaryButton() and secondaryButton() to retry or create actions.",
+      "components": [
+        "button",
+        "card",
+        "font-icon",
+        "label",
+        "shimmer"
+      ],
+      "tags": ["empty-state", "error", "offline", "loading", "shimmer", "placeholder"],
+      "variants": {
+        "cpp": {
+          "directory": "empty-error-state/cpp",
+          "class_name": "@CLASS_PREFIX@EmptyStatePanel",
+          "cmake_targets": ["FluentQt::FluentQt"],
+          "next_steps": [
+            "Add @FILE_PREFIX@EmptyStatePanel.cpp to your CMake target linking FluentQt::FluentQt.",
+            "Include \"@INCLUDE_PREFIX@@FILE_PREFIX@EmptyStatePanel.h\" and switch states via setMode() and setContent()."
+          ]
+        },
+        "pyside6": {
+          "directory": "empty-error-state/pyside6",
+          "class_name": "@CLASS_PREFIX@EmptyStatePanel",
+          "python_modules": [
+            "fluentqt.basicinput",
+            "fluentqt.design",
+            "fluentqt.foundation",
+            "fluentqt.layout",
+            "fluentqt.status_info",
+            "fluentqt.textfields"
+          ],
+          "next_steps": [
+            "Import @CLASS_PREFIX@EmptyStatePanel and EmptyStateMode from @FILE_PREFIX@empty_state_panel.",
+            "Call set_mode() to switch between Empty, Offline, Error, and Loading states."
+          ]
+        }
+      }
+    },
+    "log-console": {
+      "title": "Diagnostics Log Console",
+      "category": "diagnostics",
+      "summary": "Filterable log console with bounded buffer, severity filter, auto-follow switch, count badge, and clipboard copy.",
+      "ownership_note": "Callers push application or device log lines via appendEntry() and wire background producers externally.",
+      "components": [
+        "button",
+        "combobox",
+        "info-badge",
+        "label",
+        "line-edit",
+        "text-edit",
+        "toggle-switch"
+      ],
+      "tags": ["logs", "console", "diagnostics", "serial", "filter", "output"],
+      "variants": {
+        "cpp": {
+          "directory": "log-console/cpp",
+          "class_name": "@CLASS_PREFIX@LogConsolePanel",
+          "cmake_targets": ["FluentQt::FluentQt"],
+          "next_steps": [
+            "Add @FILE_PREFIX@LogConsolePanel.cpp to your CMake target linking FluentQt::FluentQt.",
+            "Include \"@INCLUDE_PREFIX@@FILE_PREFIX@LogConsolePanel.h\" and stream log entries via appendEntry()."
+          ]
+        },
+        "pyside6": {
+          "directory": "log-console/pyside6",
+          "class_name": "@CLASS_PREFIX@LogConsolePanel",
+          "python_modules": [
+            "fluentqt.basicinput",
+            "fluentqt.status_info",
+            "fluentqt.textfields"
+          ],
+          "next_steps": [
+            "Import @CLASS_PREFIX@LogConsolePanel and LogLevel from @FILE_PREFIX@log_console_panel.",
+            "Feed log lines from your controller using append_entry(level, message)."
+          ]
+        }
+      }
+    },
+    "settings-page": {
+      "title": "Grouped Settings Page",
+      "category": "settings",
+      "summary": "Win11-style grouped settings view with appearance selectors, behavior switches, expandable cache slider, and state reset/save actions.",
+      "ownership_note": "Callers own settings persistence; read and apply configuration via state() / setState() and connect saveButton().",
+      "components": [
+        "button",
+        "combobox",
+        "divider",
+        "expander",
+        "label",
+        "scroll-view",
+        "setting-card",
+        "setting-group",
+        "slider",
+        "toggle-switch"
+      ],
+      "tags": ["settings", "preferences", "form", "expander", "toggle", "slider"],
+      "variants": {
+        "cpp": {
+          "directory": "settings-page/cpp",
+          "class_name": "@CLASS_PREFIX@SettingsPage",
+          "cmake_targets": ["FluentQt::FluentQt"],
+          "next_steps": [
+            "Add @FILE_PREFIX@SettingsPage.cpp to your CMake target linking FluentQt::FluentQt.",
+            "Include \"@INCLUDE_PREFIX@@FILE_PREFIX@SettingsPage.h\" and instantiate @CPP_NAMESPACE@::@CLASS_PREFIX@SettingsPage.",
+            "Connect saveButton()->clicked to persist state() into your application settings store."
+          ]
+        },
+        "pyside6": {
+          "directory": "settings-page/pyside6",
+          "class_name": "@CLASS_PREFIX@SettingsPage",
+          "python_modules": [
+            "fluentqt.basicinput",
+            "fluentqt.layout",
+            "fluentqt.scrolling",
+            "fluentqt.textfields"
+          ],
+          "next_steps": [
+            "Import @CLASS_PREFIX@SettingsPage and SettingsState from @FILE_PREFIX@settings_page.",
+            "Connect save_button.clicked to persist state() to your configuration store."
+          ]
+        }
+      }
+    },
+    "telemetry-monitor": {
+      "title": "Telemetry & Heatmap Monitor",
+      "category": "analytics",
+      "summary": "Responsive telemetry overview combining KPI cards, health InfoBadge, LineChart latency view, and HeatMapChart thermal matrix.",
+      "ownership_note": "Supports both built-in preview models and borrowed caller-owned ChartModel / HeatMapModel pointers without taking ownership.",
+      "components": [
+        "button",
+        "card",
+        "divider",
+        "heat-map-chart",
+        "info-badge",
+        "label",
+        "line-chart",
+        "scroll-view"
+      ],
+      "tags": ["telemetry", "dashboard", "monitor", "linechart", "heatmap", "kpi"],
+      "variants": {
+        "cpp": {
+          "directory": "telemetry-monitor/cpp",
+          "class_name": "@CLASS_PREFIX@TelemetryMonitorBlock",
+          "cmake_targets": ["FluentQt::FluentQt"],
+          "next_steps": [
+            "Add @FILE_PREFIX@TelemetryMonitorBlock.cpp to your CMake target linking FluentQt::FluentQt.",
+            "Include \"@INCLUDE_PREFIX@@FILE_PREFIX@TelemetryMonitorBlock.h\" and instantiate @CPP_NAMESPACE@::@CLASS_PREFIX@TelemetryMonitorBlock.",
+            "Bind caller-owned models via setLatencyModel() / setHeatMapModel() or call loadSampleData() for preview metrics."
+          ]
+        },
+        "pyside6": {
+          "directory": "telemetry-monitor/pyside6",
+          "class_name": "@CLASS_PREFIX@TelemetryMonitorBlock",
+          "python_modules": [
+            "fluentqt.basicinput",
+            "fluentqt.charts",
+            "fluentqt.layout",
+            "fluentqt.scrolling",
+            "fluentqt.status_info",
+            "fluentqt.textfields"
+          ],
+          "next_steps": [
+            "Import @CLASS_PREFIX@TelemetryMonitorBlock from @FILE_PREFIX@telemetry_monitor_block.",
+            "Provide application models with set_latency_model() / set_heatmap_model() or preview with load_sample_data()."
+          ]
+        }
+      }
+    }
+  }
+}

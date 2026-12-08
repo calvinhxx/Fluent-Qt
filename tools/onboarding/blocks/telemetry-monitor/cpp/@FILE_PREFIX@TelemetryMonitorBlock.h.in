@@ -1,0 +1,69 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers retain ownership of models passed to setLatencyModel()/setHeatMapModel().
+#pragma once
+
+#include <QWidget>
+
+class QBoxLayout;
+class QResizeEvent;
+class QVBoxLayout;
+
+namespace fluent::basicinput {
+class Button;
+}
+namespace fluent::charts {
+class ChartModel;
+class HeatMapChart;
+class HeatMapModel;
+class LineChart;
+}
+namespace fluent::scrolling {
+class ScrollView;
+}
+namespace fluent::status_info {
+class InfoBadge;
+}
+namespace fluent::textfields {
+class Label;
+}
+
+namespace @CPP_NAMESPACE@ {
+
+class @CLASS_PREFIX@TelemetryMonitorBlock final : public QWidget {
+public:
+    explicit @CLASS_PREFIX@TelemetryMonitorBlock(QWidget* parent = nullptr);
+
+    void setSummaryMetrics(int activeNodes, double p95LatencyMs,
+                           double peakThermalC, bool healthy);
+    void setLatencyModel(fluent::charts::ChartModel* model);
+    void setHeatMapModel(fluent::charts::HeatMapModel* model);
+    void loadSampleData();
+
+    fluent::basicinput::Button* refreshButton() const;
+    fluent::charts::LineChart* lineChart() const;
+    fluent::charts::HeatMapChart* heatMapChart() const;
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+
+private:
+    void updateResponsiveLayout();
+
+    fluent::scrolling::ScrollView* m_scrollView = nullptr;
+    QVBoxLayout* m_contentLayout = nullptr;
+    QBoxLayout* m_headerLayout = nullptr;
+    QBoxLayout* m_kpiLayout = nullptr;
+    QBoxLayout* m_chartsLayout = nullptr;
+    fluent::status_info::InfoBadge* m_healthBadge = nullptr;
+    fluent::textfields::Label* m_healthLabel = nullptr;
+    fluent::textfields::Label* m_nodesValue = nullptr;
+    fluent::textfields::Label* m_latencyValue = nullptr;
+    fluent::textfields::Label* m_thermalValue = nullptr;
+    fluent::basicinput::Button* m_refreshButton = nullptr;
+    fluent::charts::LineChart* m_lineChart = nullptr;
+    fluent::charts::ChartModel* m_defaultLatencyModel = nullptr;
+    fluent::charts::HeatMapChart* m_heatMapChart = nullptr;
+    fluent::charts::HeatMapModel* m_defaultHeatMapModel = nullptr;
+};
+
+} // namespace @CPP_NAMESPACE@

@@ -1,0 +1,250 @@
+# FluentQt block: @BLOCK_ID@
+# Copy-and-own UI component. Callers own model inference, streaming transport, and conversation state.
+
+from __future__ import annotations
+
+from enum import Enum
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+
+import fluentqt
+from fluentqt.basicinput import Button, ComboBox
+from fluentqt.layout import Card, Divider
+from fluentqt.scrolling import ScrollView
+from fluentqt.status_info import InfoBadge, ProgressRing
+from fluentqt.textfields import CodeBlock, Label, TagInput, TextEdit
+
+
+class MessageRole(Enum):
+    USER = "user"
+    ASSISTANT = "assistant"
+    SYSTEM = "system"
+
+
+_ROLE_META = {
+    MessageRole.USER: ("You", InfoBadge.InfoBadgeStatus.Attention),
+    MessageRole.ASSISTANT: ("Assistant", InfoBadge.InfoBadgeStatus.Success),
+    MessageRole.SYSTEM: ("System", InfoBadge.InfoBadgeStatus.Caution),
+}
+
+
+class @CLASS_PREFIX@AiChatWorkspace(QWidget):
+    """Chat workspace with threaded cards, code blocks, context tags, and composer."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self._message_cards: list[Card] = []
+        self._generating = False
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(16, 16, 16, 16)
+        outer.setSpacing(10)
+
+        header_row = QHBoxLayout()
+        header_row.setContentsMargins(0, 0, 0, 0)
+        header_row.setSpacing(10)
+
+        title_label = Label("AI Workspace", self)
+        title_label.setFluentTypography(fluentqt.FontRole.Subtitle)
+        header_row.addWidget(title_label)
+
+        self.model_combo = ComboBox(self)
+        self.model_combo.setMinimumWidth(180)
+        self.model_combo.addItems(
+            ["claude-sonnet-4", "gpt-4.1", "gemini-2.5-pro"]
+        )
+        self.model_combo.setAccessibleName("Select model")
+        header_row.addWidget(self.model_combo)
+
+        header_row.addStretch(1)
+
+        self._busy_ring = ProgressRing(self)
+        self._busy_ring.setRingSize(ProgressRing.ProgressRingSize.Small)
+        self._busy_ring.setIsIndeterminate(True)
+        self._busy_ring.setIsActive(False)
+        self._busy_ring.setVisible(False)
+        header_row.addWidget(
+            self._busy_ring, 0, Qt.AlignmentFlag.AlignVCenter
+        )
+
+        self._status_label = Label("Ready", self)
+        self._status_label.setTextColorRole(Label.TextColorRole.Secondary)
+        header_row.addWidget(
+            self._status_label, 0, Qt.AlignmentFlag.AlignVCenter
+        )
+
+        self.new_chat_button = Button("New chat", self)
+        self.new_chat_button.setAccessibleName("Start new conversation")
+        header_row.addWidget(self.new_chat_button)
+        outer.addLayout(header_row)
+
+        outer.addWidget(Divider(Qt.Orientation.Horizontal, self))
+
+        self._thread_scroll = ScrollView(self)
+        self._thread_scroll.setHorizontalScrollMode(
+            ScrollView.ScrollMode.Disabled
+        )
+        self._thread_scroll.setWidgetResizable(True)
+
+        thread_content = QWidget(self._thread_scroll)
+        self._messages_layout = QVBoxLayout(thread_content)
+        self._messages_layout.setContentsMargins(4, 6, 4, 6)
+        self._messages_layout.setSpacing(10)
+
+        self._empty_hint = Label(
+            "Start a conversation or attach context chips below.",
+            thread_content,
+        )
+        self._empty_hint.setTextColorRole(Label.TextColorRole.Secondary)
+        self._empty_hint.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self._empty_hint.setWordWrap(True)
+        self._messages_layout.addWidget(self._empty_hint)
+        self._messages_layout.addStretch(1)
+
+        self._thread_scroll.setWidget(thread_content)
+        outer.addWidget(self._thread_scroll, 1)
+
+        composer_card = Card(self)
+        composer_card.setAppearance(Card.Appearance.Layer)
+        composer_layout = QVBoxLayout(composer_card)
+        composer_layout.setContentsMargins(14, 12, 14, 12)
+        composer_layout.setSpacing(8)
+
+        self.context_tags = TagInput(composer_card)
+        self.context_tags.setPlaceholderText(
+            "Add context tags or constraints..."
+        )
+        self.context_tags.setAccessibleName("Conversation context tags")
+        composer_layout.addWidget(self.context_tags)
+
+        self.prompt_edit = TextEdit(composer_card)
+        self.prompt_edit.setPlaceholderText(
+            "Ask a question or paste a snippet..."
+        )
+        self.prompt_edit.setMinVisibleLines(2)
+        self.prompt_edit.setMaxVisibleLines(6)
+        self.prompt_edit.setAccessibleName("Prompt input")
+        composer_layout.addWidget(self.prompt_edit)
+
+        composer_actions = QHBoxLayout()
+        composer_actions.setContentsMargins(0, 0, 0, 0)
+        composer_actions.setSpacing(8)
+        composer_actions.addStretch(1)
+
+        self.stop_button = Button("Stop", composer_card)
+        self.stop_button.setEnabled(False)
+        self.stop_button.setAccessibleName("Stop generation")
+        composer_actions.addWidget(self.stop_button)
+
+        self.send_button = Button("Send", composer_card)
+        self.send_button.setFluentStyle(Button.ButtonStyle.Accent)
+        self.send_button.setAccessibleName("Send prompt")
+        composer_actions.addWidget(self.send_button)
+        composer_layout.addLayout(composer_actions)
+
+        outer.addWidget(composer_card)
+
+        self.new_chat_button.clicked.connect(self._on_new_chat)
+
+    def _on_new_chat(self) -> None:
+        self.clear_messages()
+        self.clear_prompt()
+
+    def add_message(
+        self,
+        role: MessageRole,
+        text: str,
+        code: str = "",
+        code_language: str = "plain",
+    ) -> int:
+        container = self._thread_scroll.widget()
+        card = Card(container)
+        card.setAppearance(
+            Card.Appearance.LayerAlt
+            if role == MessageRole.USER
+            else Card.Appearance.Canvas
+        )
+
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(14, 12, 14, 12)
+        card_layout.setSpacing(8)
+
+        role_title, badge_status = _ROLE_META[MessageRole(role)]
+        meta_row = QHBoxLayout()
+        meta_row.setContentsMargins(0, 0, 0, 0)
+        meta_row.setSpacing(8)
+
+        badge = InfoBadge(card)
+        badge.setDisplayMode(InfoBadge.InfoBadgeDisplayMode.Dot)
+        badge.setStatus(badge_status)
+        meta_row.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        role_label = Label(role_title, card)
+        role_label.setFluentTypography(fluentqt.FontRole.BodyStrong)
+        meta_row.addWidget(role_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        meta_row.addStretch(1)
+        card_layout.addLayout(meta_row)
+
+        if text:
+            body_label = Label(text, card)
+            body_label.setWordWrap(True)
+            body_label.setTextInteractionFlags(
+                Qt.TextInteractionFlag.TextSelectableByMouse
+            )
+            card_layout.addWidget(body_label)
+
+        if code:
+            code_block = CodeBlock(code, card)
+            code_block.setLanguage(code_language or "plain")
+            code_block.setWordWrap(True)
+            code_block.setMaxVisibleLines(16)
+            card_layout.addWidget(code_block)
+
+        self._empty_hint.setVisible(False)
+        insert_index = max(0, self._messages_layout.count() - 1)
+        self._messages_layout.insertWidget(insert_index, card)
+        self._message_cards.append(card)
+
+        bar = self._thread_scroll.verticalScrollBar()
+        if bar is not None:
+            bar.setValue(bar.maximum())
+        return len(self._message_cards)
+
+    def clear_messages(self) -> None:
+        for card in self._message_cards:
+            self._messages_layout.removeWidget(card)
+            card.deleteLater()
+        self._message_cards.clear()
+        self._empty_hint.setVisible(True)
+
+    def message_count(self) -> int:
+        return len(self._message_cards)
+
+    def set_generating(self, generating: bool) -> None:
+        self._generating = bool(generating)
+        self._busy_ring.setVisible(self._generating)
+        self._busy_ring.setIsActive(self._generating)
+        self._status_label.setText(
+            "Generating response..." if self._generating else "Ready"
+        )
+        self.send_button.setEnabled(not self._generating)
+        self.stop_button.setEnabled(self._generating)
+
+    def is_generating(self) -> bool:
+        return self._generating
+
+    def prompt_text(self) -> str:
+        return self.prompt_edit.toPlainText()
+
+    def clear_prompt(self) -> None:
+        self.prompt_edit.clear()
+
+    def selected_model(self) -> str:
+        return self.model_combo.currentText()
+
+    def add_context_chip(self, key: str, label: str) -> bool:
+        return self.context_tags.addItem(key, label)
+
+    def selected_context_keys(self) -> list[str]:
+        return list(self.context_tags.selectedKeys())

@@ -1,0 +1,262 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers own credential verification and session management.
+#include "@INCLUDE_PREFIX@@FILE_PREFIX@AuthSignInPanel.h"
+
+#include <FluentQt/FluentQt.h>
+
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+
+namespace @CPP_NAMESPACE@ {
+namespace {
+
+fluent::status_info::InfoBar::InfoBarSeverity mapSeverity(
+    @CLASS_PREFIX@AuthSignInPanel::StatusSeverity severity)
+{
+    using Src = @CLASS_PREFIX@AuthSignInPanel::StatusSeverity;
+    using Dst = fluent::status_info::InfoBar::InfoBarSeverity;
+    switch (severity) {
+    case Src::Success:
+        return Dst::Success;
+    case Src::Warning:
+        return Dst::Warning;
+    case Src::Error:
+        return Dst::Error;
+    case Src::Informational:
+    default:
+        return Dst::Informational;
+    }
+}
+
+bool looksLikeEmail(const QString& candidate)
+{
+    const QString trimmed = candidate.trimmed();
+    const int atIndex = trimmed.indexOf(QLatin1Char('@'));
+    if (atIndex <= 0)
+        return false;
+    const QString domain = trimmed.mid(atIndex + 1);
+    const int dotIndex = domain.indexOf(QLatin1Char('.'));
+    return dotIndex > 0 && dotIndex + 1 < domain.size();
+}
+
+} // namespace
+
+@CLASS_PREFIX@AuthSignInPanel::@CLASS_PREFIX@AuthSignInPanel(QWidget* parent)
+    : QWidget(parent)
+{
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(24, 24, 24, 24);
+    outer->addStretch(1);
+
+    auto* centerRow = new QHBoxLayout;
+    centerRow->addStretch(1);
+
+    auto* card = new fluent::layout::Card(this);
+    card->setAppearance(fluent::layout::Card::Layer);
+    card->setMinimumWidth(360);
+    card->setMaximumWidth(440);
+
+    auto* cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(24, 24, 24, 24);
+    cardLayout->setSpacing(14);
+
+    auto* titleLabel = new fluent::textfields::Label(
+        QStringLiteral("Sign in"), card);
+    titleLabel->setFluentTypography(Typography::FontRole::Title);
+    cardLayout->addWidget(titleLabel);
+
+    auto* subtitleLabel = new fluent::textfields::Label(
+        QStringLiteral("Enter your account credentials to continue."), card);
+    subtitleLabel->setTextColorRole(
+        fluent::textfields::Label::TextColorRole::Secondary);
+    subtitleLabel->setWordWrap(true);
+    cardLayout->addWidget(subtitleLabel);
+
+    m_statusBanner = new fluent::status_info::InfoBar(card);
+    m_statusBanner->setIsClosable(true);
+    m_statusBanner->setIsOpen(false);
+    cardLayout->addWidget(m_statusBanner);
+
+    m_emailField = new fluent::layout::Field(card);
+    m_emailField->setLabelText(QStringLiteral("Work email"));
+    m_emailField->setRequired(true);
+    m_emailField->setHelperText(QStringLiteral("Use your organization email address."));
+
+    m_emailEdit = new fluent::textfields::LineEdit(m_emailField);
+    m_emailEdit->setClearButtonEnabled(true);
+    m_emailEdit->setPlaceholderText(QStringLiteral("name@company.com"));
+    m_emailEdit->setAccessibleName(QStringLiteral("Work email"));
+    m_emailField->setEditor(m_emailEdit);
+    cardLayout->addWidget(m_emailField);
+
+    m_passwordField = new fluent::layout::Field(card);
+    m_passwordField->setLabelText(QStringLiteral("Password"));
+    m_passwordField->setRequired(true);
+    m_passwordField->setHelperText(QStringLiteral("Minimum 8 characters."));
+
+    m_passwordBox = new fluent::textfields::PasswordBox(m_passwordField);
+    m_passwordBox->setPasswordRevealMode(
+        fluent::textfields::PasswordBox::PasswordRevealMode::Peek);
+    m_passwordBox->setPlaceholderText(QStringLiteral("Enter password"));
+    m_passwordBox->setAccessibleName(QStringLiteral("Password"));
+    m_passwordField->setEditor(m_passwordBox);
+    cardLayout->addWidget(m_passwordField);
+
+    auto* optionsRow = new QHBoxLayout;
+    optionsRow->setContentsMargins(0, 0, 0, 0);
+    optionsRow->setSpacing(8);
+
+    m_rememberCheckBox = new fluent::basicinput::CheckBox(
+        QStringLiteral("Keep me signed in"), card);
+    m_rememberCheckBox->setAccessibleName(QStringLiteral("Keep me signed in"));
+    optionsRow->addWidget(m_rememberCheckBox);
+    optionsRow->addStretch(1);
+
+    m_forgotPasswordButton = new fluent::basicinput::HyperlinkButton(
+        QStringLiteral("Forgot password?"), card);
+    m_forgotPasswordButton->setAccessibleName(QStringLiteral("Forgot password"));
+    optionsRow->addWidget(m_forgotPasswordButton);
+    cardLayout->addLayout(optionsRow);
+
+    m_submitButton = new fluent::basicinput::Button(
+        QStringLiteral("Sign in"), card);
+    m_submitButton->setFluentStyle(fluent::basicinput::Button::Accent);
+    m_submitButton->setAccessibleName(QStringLiteral("Sign in"));
+    cardLayout->addWidget(m_submitButton);
+
+    centerRow->addWidget(card, 1);
+    centerRow->addStretch(1);
+    outer->addLayout(centerRow);
+    outer->addStretch(1);
+
+    QObject::connect(m_emailEdit, &fluent::textfields::LineEdit::textChanged,
+                     this, [this]() {
+        m_emailField->setValidationState(
+            fluent::layout::Field::ValidationState::None);
+        m_emailField->setValidationMessage(QString());
+    });
+    QObject::connect(
+        m_passwordBox, &fluent::textfields::PasswordBox::passwordChanged, this,
+        [this]() {
+        m_passwordField->setValidationState(
+            fluent::layout::Field::ValidationState::None);
+        m_passwordField->setValidationMessage(QString());
+    });
+}
+
+bool @CLASS_PREFIX@AuthSignInPanel::validate()
+{
+    bool ok = true;
+
+    if (!looksLikeEmail(m_emailEdit->text())) {
+        m_emailField->setValidationState(
+            fluent::layout::Field::ValidationState::Error);
+        m_emailField->setValidationMessage(
+            QStringLiteral("Enter a valid email address."));
+        ok = false;
+    } else {
+        m_emailField->setValidationState(
+            fluent::layout::Field::ValidationState::None);
+        m_emailField->setValidationMessage(QString());
+    }
+
+    if (m_passwordBox->password().size() < 8) {
+        m_passwordField->setValidationState(
+            fluent::layout::Field::ValidationState::Error);
+        m_passwordField->setValidationMessage(
+            QStringLiteral("Password must contain at least 8 characters."));
+        ok = false;
+    } else {
+        m_passwordField->setValidationState(
+            fluent::layout::Field::ValidationState::None);
+        m_passwordField->setValidationMessage(QString());
+    }
+
+    if (!ok) {
+        showStatus(StatusSeverity::Warning,
+                   QStringLiteral("Check required fields"),
+                   QStringLiteral("Fix the highlighted inputs before signing in."));
+    } else {
+        clearStatus();
+    }
+    return ok;
+}
+
+void @CLASS_PREFIX@AuthSignInPanel::setSubmitting(bool submitting)
+{
+    m_emailEdit->setEnabled(!submitting);
+    m_passwordBox->setEnabled(!submitting);
+    m_rememberCheckBox->setEnabled(!submitting);
+    m_forgotPasswordButton->setEnabled(!submitting);
+    m_submitButton->setEnabled(!submitting);
+    m_submitButton->setText(
+        submitting ? QStringLiteral("Signing in...") : QStringLiteral("Sign in"));
+}
+
+void @CLASS_PREFIX@AuthSignInPanel::showStatus(StatusSeverity severity,
+                                               const QString& title,
+                                               const QString& message)
+{
+    m_statusBanner->setSeverity(mapSeverity(severity));
+    m_statusBanner->setTitle(title);
+    m_statusBanner->setMessage(message);
+    m_statusBanner->setIsOpen(true);
+}
+
+void @CLASS_PREFIX@AuthSignInPanel::clearStatus()
+{
+    m_statusBanner->setIsOpen(false);
+}
+
+QString @CLASS_PREFIX@AuthSignInPanel::email() const
+{
+    return m_emailEdit->text().trimmed();
+}
+
+void @CLASS_PREFIX@AuthSignInPanel::setEmail(const QString& email)
+{
+    m_emailEdit->setText(email);
+}
+
+QString @CLASS_PREFIX@AuthSignInPanel::password() const
+{
+    return m_passwordBox->password();
+}
+
+bool @CLASS_PREFIX@AuthSignInPanel::rememberSession() const
+{
+    return m_rememberCheckBox->isChecked();
+}
+
+void @CLASS_PREFIX@AuthSignInPanel::setRememberSession(bool remember)
+{
+    m_rememberCheckBox->setChecked(remember);
+}
+
+fluent::basicinput::Button* @CLASS_PREFIX@AuthSignInPanel::submitButton() const
+{
+    return m_submitButton;
+}
+
+fluent::basicinput::HyperlinkButton*
+@CLASS_PREFIX@AuthSignInPanel::forgotPasswordButton() const
+{
+    return m_forgotPasswordButton;
+}
+
+fluent::textfields::LineEdit* @CLASS_PREFIX@AuthSignInPanel::emailLineEdit() const
+{
+    return m_emailEdit;
+}
+
+fluent::textfields::PasswordBox* @CLASS_PREFIX@AuthSignInPanel::passwordBox() const
+{
+    return m_passwordBox;
+}
+
+fluent::status_info::InfoBar* @CLASS_PREFIX@AuthSignInPanel::statusBanner() const
+{
+    return m_statusBanner;
+}
+
+} // namespace @CPP_NAMESPACE@

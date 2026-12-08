@@ -1,0 +1,75 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers own configuration persistence and apply/save side effects.
+#pragma once
+
+#include <QString>
+#include <QWidget>
+
+class QBoxLayout;
+class QResizeEvent;
+class QVBoxLayout;
+
+namespace fluent::basicinput {
+class Button;
+class ComboBox;
+class Slider;
+class ToggleSwitch;
+}
+namespace fluent::layout {
+class Expander;
+}
+namespace fluent::scrolling {
+class ScrollView;
+}
+namespace fluent::textfields {
+class Label;
+}
+
+namespace @CPP_NAMESPACE@ {
+
+class @CLASS_PREFIX@SettingsPage final : public QWidget {
+public:
+    struct State {
+        QString theme = QStringLiteral("System");
+        QString density = QStringLiteral("Comfortable");
+        bool autoSave = true;
+        bool notifications = true;
+        int cacheSizeMb = 256;
+    };
+
+    explicit @CLASS_PREFIX@SettingsPage(QWidget* parent = nullptr);
+
+    State state() const;
+    void setState(const State& state);
+    void resetDefaults();
+
+    fluent::basicinput::Button* saveButton() const;
+    fluent::basicinput::Button* resetButton() const;
+    fluent::basicinput::ComboBox* themeComboBox() const;
+    fluent::basicinput::ComboBox* densityComboBox() const;
+    fluent::basicinput::ToggleSwitch* autoSaveSwitch() const;
+    fluent::basicinput::ToggleSwitch* notificationsSwitch() const;
+    fluent::basicinput::Slider* cacheSlider() const;
+
+protected:
+    void resizeEvent(QResizeEvent* event) override;
+
+private:
+    void updateResponsiveLayout();
+    void updateCacheLabel(int valueMb);
+
+    fluent::scrolling::ScrollView* m_scrollView = nullptr;
+    QVBoxLayout* m_contentLayout = nullptr;
+    QBoxLayout* m_headerLayout = nullptr;
+    fluent::basicinput::ComboBox* m_themeCombo = nullptr;
+    fluent::basicinput::ComboBox* m_densityCombo = nullptr;
+    fluent::basicinput::ToggleSwitch* m_autoSaveSwitch = nullptr;
+    fluent::basicinput::ToggleSwitch* m_notificationsSwitch = nullptr;
+    fluent::layout::Expander* m_advancedExpander = nullptr;
+    fluent::basicinput::Slider* m_cacheSlider = nullptr;
+    fluent::textfields::Label* m_cacheValueLabel = nullptr;
+    fluent::basicinput::Button* m_resetButton = nullptr;
+    fluent::basicinput::Button* m_saveButton = nullptr;
+};
+
+} // namespace @CPP_NAMESPACE@
