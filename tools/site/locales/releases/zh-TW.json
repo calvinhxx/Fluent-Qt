@@ -1,4 +1,12 @@
 {
+"1c560571":"C++ 與 PySide6 現可繪製矩陣熱圖，並建立會隨寬度調整版面的設定頁。",
+"f7316679":"以 `ChartModel::setMaximumPoints()` 或 `HeatMapModel::setMaximumRows()` 限制串流資料量。新增資料時，會先移除最舊的點或列。",
+"cb10e7fc":"`SettingCard` 變窄時會將操作控制項移到說明下方。將一列移入另一個 `SettingGroup` 時，原群組會自動移除該列。",
+"0b3d789d":"視窗失去焦點時，不定進度指示器與微光效果會暫停播放。",
+"8981cc31":"C++ 與 PySide6 Gallery 均可體驗熱圖及設定控制項。Page Studio 可匯出對應的 C++、PySide6 程式碼和 Qt Designer 表單。",
+"66b25c45":"Linux 版 Gallery 套件會安裝標準桌面尺寸的啟動圖示。",
+"5d44035d":"使用 `fluentqt add` 可將六種 C++ 或 PySide6 介面範本複製到專案，包括設定頁和記錄主控台。",
+"15fb603b":"SDK 與獨立技能套件中的目錄 MCP 服務均可用中文搜尋控制項。",
 "ba0bab8b":"Ubuntu、Debian、Arch Linux、Fedora 和 openSUSE 均可單獨安裝 C++ SDK，也可一併安裝 Gallery 與對應的 SDK。",
 "cb9ab5e0":"`DateTimeRangePicker` 可選取完整的日曆週或季度，週範圍依設定的每週首日計算。",
 "93a5ddb4":"`NumberBox` 可用 `setNumericInputOnly(true)` 過濾輸入，並優先使用自訂驗證器。",

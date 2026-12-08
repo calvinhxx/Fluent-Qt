@@ -1,4 +1,12 @@
 {
+"1c560571":"C++와 PySide6에서 행렬 히트맵과 화면 폭에 맞춰 배치가 바뀌는 설정 페이지를 만들 수 있습니다.",
+"f7316679":"`ChartModel::setMaximumPoints()` 또는 `HeatMapModel::setMaximumRows()`로 스트리밍 데이터의 양을 제한합니다. 새 데이터가 들어오면 가장 오래된 점이나 행부터 제거합니다.",
+"cb10e7fc":"`SettingCard`의 너비가 좁아지면 동작 컨트롤이 설명 아래로 이동합니다. 행을 다른 `SettingGroup`으로 옮기면 기존 그룹에서 제거됩니다.",
+"0b3d789d":"비활성 창에서는 진행률을 알 수 없는 표시기와 시머 효과의 애니메이션이 일시 중지됩니다.",
+"8981cc31":"두 Gallery에서 히트맵과 설정 컨트롤을 사용해 볼 수 있습니다. Page Studio는 이 예제를 C++, PySide6 및 Qt Designer 폼으로 내보냅니다.",
+"66b25c45":"Linux용 Gallery 패키지는 데스크톱 표준 크기의 실행 아이콘을 설치합니다.",
+"5d44035d":"`fluentqt add`로 설정 페이지와 로그 콘솔을 비롯한 여섯 가지 C++ 또는 PySide6 UI 템플릿을 프로젝트에 복사할 수 있습니다.",
+"15fb603b":"SDK와 독립형 Skill 패키지의 카탈로그 MCP 서버에서 중국어로 컴포넌트를 검색할 수 있습니다.",
 "ba0bab8b":"Ubuntu, Debian, Arch Linux, Fedora, openSUSE에서 C++ SDK만 설치하거나 Gallery와 함께 설치할 수 있습니다.",
 "cb9ab5e0":"`DateTimeRangePicker`에서 한 주 또는 한 분기 전체를 선택할 수 있습니다. 주의 시작은 설정된 요일을 따릅니다.",
 "93a5ddb4":"`NumberBox`는 `setNumericInputOnly(true)`로 입력을 필터링합니다. 사용자 정의 유효성 검사기가 우선합니다.",

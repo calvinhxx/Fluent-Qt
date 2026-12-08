@@ -1,4 +1,12 @@
 {
+"1c560571":"Matrix-Heatmaps und responsive Einstellungsseiten lassen sich in C++ und PySide6 erstellen.",
+"f7316679":"Mit `ChartModel::setMaximumPoints()` oder `HeatMapModel::setMaximumRows()` begrenzen Sie Datenströme. Bei neuen Daten entfallen zuerst die ältesten Punkte oder Zeilen.",
+"cb10e7fc":"In einer schmalen `SettingCard` rutscht das Bedienelement unter die Beschreibung. Beim Verschieben in eine andere `SettingGroup` wird die Zeile aus der bisherigen Gruppe entfernt.",
+"0b3d789d":"Unbestimmte Fortschrittsanzeigen und Schimmereffekte pausieren in inaktiven Fenstern.",
+"8981cc31":"Beide Galerien zeigen Heatmaps und Einstellungssteuerelemente. Page Studio exportiert die Beispiele als C++, PySide6 oder Qt-Designer-Formulare.",
+"66b25c45":"Die Linux-Pakete der Gallery installieren Startsymbole in den Standardgrößen des Desktops.",
+"5d44035d":"Mit `fluentqt add` kopieren Sie sechs UI-Vorlagen für C++ oder PySide6 in Ihr Projekt, darunter eine Einstellungsseite und eine Protokollkonsole.",
+"15fb603b":"Der MCP-Katalogserver im SDK und im eigenständigen Skill-Paket unterstützt die Komponentensuche auf Chinesisch.",
 "ba0bab8b":"Unter Ubuntu, Debian, Arch Linux, Fedora und openSUSE lässt sich das C++-SDK einzeln oder zusammen mit der Gallery installieren.",
 "cb9ab5e0":"`DateTimeRangePicker` wählt ganze Kalenderwochen und Quartale aus. Wochen beginnen am eingestellten ersten Wochentag.",
 "93a5ddb4":"`NumberBox` kann Eingaben mit `setNumericInputOnly(true)` filtern. Ein eigener Validator hat Vorrang.",
