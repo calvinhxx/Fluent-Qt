@@ -25,3 +25,14 @@ class FormCompilerTest(unittest.TestCase):
         self.assertIn(b"setCoordinateMode(Chart.CoordinateMode.Cartesian)", result)
         self.assertIn(b"label = 'fluent.charts.HeatMapChart.ColorScale.Viridis'", result)
         self.assertEqual(portable_uic_source(result), result)
+
+    def test_designer_setting_card_enums_use_the_imported_widget_and_preserve_text(self):
+        source = (b"from fluentqt_designer import FluentSettingCard as SettingCardWidget\n"
+                  b"label = 'fluent.layout.SettingCard.LayoutMode.Stacked'\n"
+                  b"card.setLayoutMode(fluent.layout.SettingCard.LayoutMode.Stacked)\n"
+                  b"card.setAppearance(fluent.layout.Card.Appearance.Canvas)\n")
+        result = portable_uic_source(source)
+        self.assertIn(b"setLayoutMode(SettingCardWidget.LayoutMode.Stacked)", result)
+        self.assertIn(b"setAppearance(SettingCardWidget.Appearance.Canvas)", result)
+        self.assertIn(b"label = 'fluent.layout.SettingCard.LayoutMode.Stacked'", result)
+        self.assertEqual(portable_uic_source(result), result)

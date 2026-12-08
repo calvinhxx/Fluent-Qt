@@ -100,5 +100,7 @@
 "window":{"name":"ウィンドウ","description":"カスタムウィンドウ装飾とテーマ対応を備えた Fluent トップレベルウィンドウです。","example":"ウィンドウコンテンツの設定","usage":"setContentWidget() でウィンドウ内容を設定し、setBackdropEffect() で Mica や Acrylic などの背景効果を要求し、backdropState() でプラットフォーム上で有効な背景状態を取得できます。"},
 "font-icon":{"name":"フォントアイコン","description":"同梱の Fluent アイコンまたはアプリケーションが提供するフォントファミリのグリフを表示するテーマ対応ウィジェットです。","example":"オプティカルサイズ","usage":"FontIcon は指定されたアイコンサイズに最適な同梱グリフバリアントを自動選択します。setFontFamily() でカスタムアイコンフォントに切り替えられ、空文字列を渡すと既定に戻ります。"},
 "flex-layout":{"name":"フレックスレイアウト","description":"CSS Flexbox に着想を得た QLayout マネージャーで、主軸・交差軸の配置、折り返し、flexGrow 配分を行います。","example":"折り返しと伸縮配分","usage":"親ウィジェットに設定し、wrap・justifyContent・gap や項目ごとの ItemOptions を構成します。"},
+"setting-card":{"name":"設定カード","description":"先頭アイコン、説明文、末尾アクションウィジェット、クリック可能なナビゲーション、狭幅での縦積みに対応した Windows 11 風の単一行設定カードです。","example":"操作行とクリックナビゲーション","usage":"setActionWidget() に WidgetOwnership を指定して末尾ウィジェットを配置するか、setClickable(true) でカード全体の押下反応と右端シェブロンを有効にします。操作用ウィジェットの親を変更すると、元のカードから外れます。"},
+"setting-group":{"name":"設定グループ","description":"セクション見出し、省略可能な説明文、4 px 間隔で分離された角丸カードで構成される Windows 11 風の垂直設定セクションです。","example":"グループ化されたカードと展開パネル","usage":"addCard() または insertCard() を使って WidgetOwnership の所有権ポリシーで SettingCard や Expander 行を追加します。行の親を変更すると、元のグループからも削除されます。"},
 "diff-view":{"name":"差分ビュー","description":"並列表示と統合表示、単語単位のインライン強調、構文ハイライト、コンテキスト折りたたみ、ハンク移動を備えた差分ビューアーです。","example":"並列表示と統合表示の差分","usage":"setOriginalText() と setModifiedText() でテキストを設定し、変更ハンクの移動や統一パッチのコピーを行えます。コピーしたパッチは末尾の改行の有無を保持します。大きな範囲を近似比較した場合は概要に表示されます。"}
 }

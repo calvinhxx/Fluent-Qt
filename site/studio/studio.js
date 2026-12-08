@@ -3174,9 +3174,25 @@ function calendarPreview(props) {
   return copy;
 }
 
+const settingCardSizeObserver = new ResizeObserver(entries => {
+  for (const entry of entries) {
+    const width = entry.borderBoxSize?.[0]?.inlineSize ?? entry.target.offsetWidth;
+    entry.target.classList.toggle('is-stacked', width > 0 && width < Number(entry.target.dataset.stackThreshold));
+  }
+});
+
+customElements.define('studio-setting-card', class extends HTMLElement {
+  connectedCallback() {
+    if (this.hasAttribute('data-stack-threshold')) settingCardSizeObserver.observe(this, { box: 'border-box' });
+  }
+  disconnectedCallback() {
+    settingCardSizeObserver.unobserve(this);
+  }
+});
+
 function renderSchematicNode(node, { interactive = true } = {}) {
   const p = node.props || {};
-  const wrap = document.createElement('div');
+  const wrap = document.createElement(node.type === 'SettingCard' ? 'studio-setting-card' : 'div');
   wrap.className = 'sch-node';
   wrap.dataset.schId = node.id;
 
@@ -3330,6 +3346,92 @@ function renderSchematicNode(node, { interactive = true } = {}) {
         fireSchematicEvent(node.id, 'expandedChanged', expanded);
       });
       wrap.append(hd, body);
+      return wrap;
+    }
+    case 'SettingCard': {
+      wrap.classList.add('sch-card', 'sch-setting-card');
+      if (p.borderVisible === false) wrap.classList.add('is-borderless');
+      if (p.appearance === 'LayerAlt') wrap.classList.add('is-alt');
+      else if (p.appearance === 'Canvas') wrap.classList.add('is-canvas');
+      if (p.clickable) wrap.classList.add('is-clickable');
+      const child = node.children?.[0];
+      if (child && p.layoutMode === 'Stacked') wrap.classList.add('is-stacked');
+      if (child && (!p.layoutMode || p.layoutMode === 'Automatic')) {
+        wrap.dataset.stackThreshold = String(p.stackThreshold ?? 520);
+      }
+      const lead = document.createElement('div');
+      lead.className = 'sch-setting-card-lead';
+      if (typeof p.iconGlyph === 'string' && p.iconGlyph && p.iconGlyph !== 'None') {
+        const iconWrap = document.createElement('span');
+        iconWrap.className = 'sch-setting-card-icon';
+        iconWrap.appendChild(createGlyphSvg(p.iconGlyph, 18));
+        lead.appendChild(iconWrap);
+      }
+      const textCol = document.createElement('div');
+      textCol.className = 'sch-setting-card-text';
+      const titleEl = document.createElement('div');
+      titleEl.className = 'sch-setting-card-title';
+      titleEl.textContent = p.title ?? '';
+      textCol.appendChild(titleEl);
+      if (p.description) {
+        const descEl = document.createElement('div');
+        descEl.className = 'sch-setting-card-desc';
+        descEl.textContent = p.description;
+        textCol.appendChild(descEl);
+      }
+      lead.appendChild(textCol);
+      wrap.appendChild(lead);
+      const trail = document.createElement('div');
+      trail.className = 'sch-setting-card-trail';
+      if (child) {
+        trail.appendChild(renderSchematicNode(child, { interactive }));
+      } else if (!p.clickable) {
+        const empty = document.createElement('div');
+        empty.className = 'sch-empty-slot';
+        empty.textContent = t('emptyContainer');
+        trail.appendChild(empty);
+      }
+      if (p.clickable) {
+        const chev = document.createElement('span');
+        chev.className = 'sch-setting-card-chev';
+        chev.textContent = '›';
+        trail.appendChild(chev);
+        if (interactive) {
+          wrap.addEventListener('click', (event) => {
+            if (event.target.closest('button, input, select, textarea')) return;
+            fireSchematicEvent(node.id, 'clicked', true);
+          });
+        }
+      }
+      wrap.appendChild(trail);
+      return wrap;
+    }
+    case 'SettingGroup': {
+      wrap.classList.add('sch-setting-group');
+      if (p.title) {
+        const titleEl = document.createElement('div');
+        titleEl.className = 'sch-setting-group-title';
+        titleEl.textContent = p.title;
+        wrap.appendChild(titleEl);
+      }
+      if (p.description) {
+        const descEl = document.createElement('div');
+        descEl.className = 'sch-setting-group-desc';
+        descEl.textContent = p.description;
+        wrap.appendChild(descEl);
+      }
+      const list = document.createElement('div');
+      list.className = 'sch-setting-group-cards';
+      list.style.gap = `${Math.max(0, Number(p.cardSpacing ?? 4))}px`;
+      if ((node.children || []).length > 0) {
+        renderChildrenInto(list);
+      } else {
+        const empty = document.createElement('div');
+        empty.className = 'sch-empty-slot';
+        empty.textContent = t('emptyContainer');
+        list.appendChild(empty);
+      }
+      wrap.appendChild(list);
       return wrap;
     }
     case 'Field': {

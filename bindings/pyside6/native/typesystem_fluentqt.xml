@@ -1079,6 +1079,48 @@ if (!paletteGuard) {
                 <!-- Theme refresh is driven by FluentQt's registry. -->
                 <modify-function signature="onThemeUpdated()" remove="all"/>
             </object-type>
+            <object-type name="SettingCard">
+                <enum-type name="LayoutMode"/>
+                <modify-function
+                    signature="setActionWidget(QWidget*,fluent::WidgetOwnership)"
+                    rename="_setActionWidgetWithOwnership"/>
+                <modify-function signature="actionWidget()const">
+                    <modify-argument index="return">
+                        <define-ownership class="target" owner="default"/>
+                    </modify-argument>
+                </modify-function>
+                <modify-function signature="takeActionWidget()">
+                    <modify-argument index="return">
+                        <define-ownership class="target" owner="target"/>
+                    </modify-argument>
+                </modify-function>
+                <modify-function signature="onThemeUpdated()" remove="all"/>
+            </object-type>
+            <object-type name="SettingGroup">
+                <modify-function
+                    signature="addCard(QWidget*)"
+                    remove="all"/>
+                <modify-function
+                    signature="addCard(QWidget*,fluent::WidgetOwnership)"
+                    rename="_addCardWithOwnership"/>
+                <modify-function
+                    signature="insertCard(int,QWidget*)"
+                    remove="all"/>
+                <modify-function
+                    signature="insertCard(int,QWidget*,fluent::WidgetOwnership)"
+                    rename="_insertCardWithOwnership"/>
+                <modify-function signature="cardAt(int)const">
+                    <modify-argument index="return">
+                        <define-ownership class="target" owner="default"/>
+                    </modify-argument>
+                </modify-function>
+                <modify-function signature="takeCard(int)">
+                    <modify-argument index="return">
+                        <define-ownership class="target" owner="target"/>
+                    </modify-argument>
+                </modify-function>
+                <modify-function signature="onThemeUpdated()" remove="all"/>
+            </object-type>
             <value-type name="FlexItemOptions"/>
             <object-type name="FlexLayout">
                 <enum-type name="Direction"/>

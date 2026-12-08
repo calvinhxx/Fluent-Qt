@@ -58,6 +58,8 @@
   {"name": "FluentPropertyPanel", "cpp": "fluent::layout::PropertyPanel", "python": "fluentqt.layout", "group": "Layout", "header": "<FluentQt/Layout.h>", "size": [220, 108]},
   {"name": "FluentListDetailView", "cpp": "fluent::layout::ListDetailView", "python": "fluentqt.layout", "group": "Layout", "header": "<FluentQt/Layout.h>", "size": [220, 108]},
   {"name": "FluentFlexLayout", "cpp": "fluent::layout::FlexLayout", "python": "fluentqt.layout", "group": "Layout", "header": "<FluentQt/Layout.h>", "size": [220, 108], "container": true},
+  {"name": "FluentSettingCard", "cpp": "fluent::layout::SettingCard", "python": "fluentqt.layout", "group": "Layout", "header": "<FluentQt/Layout.h>", "size": [280, 68], "property": "title", "value": "Setting title", "container": true},
+  {"name": "FluentSettingGroup", "cpp": "fluent::layout::SettingGroup", "python": "fluentqt.layout", "group": "Layout", "header": "<FluentQt/Layout.h>", "size": [320, 140], "property": "title", "value": "Section title", "container": true},
   {"name": "FluentParticleBackdrop", "cpp": "fluent::particles::ParticleBackdrop", "python": "fluentqt.particles", "group": "Particles", "header": "<FluentQt/Particles.h>", "size": [240, 150], "extension": "Particles"},
   {"name": "FluentSpatialView", "cpp": "fluent::spatial::SpatialView", "python": "fluentqt.spatial", "group": "Spatial", "header": "<FluentQt/Spatial.h>", "size": [240, 150], "extension": "Spatial"},
   {"name": "FluentQmlView", "cpp": "fluent::qmlbridge::QmlView", "python": "fluentqt.qmlbridge", "group": "QmlBridge", "header": "<FluentQt/QmlBridge.h>", "size": [240, 150], "extension": "QmlBridge"},

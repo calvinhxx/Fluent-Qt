@@ -23,6 +23,8 @@ public:
             return nullptr;
         if (auto* field = qobject_cast<fluent::layout::Field*>(m_host))
             return field->editor();
+        if (auto* settingCard = qobject_cast<fluent::layout::SettingCard*>(m_host))
+            return settingCard->actionWidget();
         if (auto* expander = qobject_cast<fluent::layout::Expander*>(m_host))
             return expander->contentWidget();
         return static_cast<fluent::scrolling::ScrollView*>(m_host)->contentWidget();
@@ -39,6 +41,8 @@ public:
             return;
         if (auto* field = qobject_cast<fluent::layout::Field*>(m_host))
             field->setEditor(page, fluent::WidgetOwnership::Owned);
+        else if (auto* settingCard = qobject_cast<fluent::layout::SettingCard*>(m_host))
+            settingCard->setActionWidget(page, fluent::WidgetOwnership::Owned);
         else if (auto* expander = qobject_cast<fluent::layout::Expander*>(m_host))
             expander->setContentWidget(page, fluent::WidgetOwnership::Owned);
         else
@@ -50,6 +54,8 @@ public:
             return;
         if (auto* field = qobject_cast<fluent::layout::Field*>(m_host))
             field->takeEditor();
+        else if (auto* settingCard = qobject_cast<fluent::layout::SettingCard*>(m_host))
+            settingCard->takeActionWidget();
         else if (auto* expander = qobject_cast<fluent::layout::Expander*>(m_host))
             expander->takeContentWidget();
         else
@@ -91,6 +97,23 @@ private:
     fluent::layout::Accordion* m_host;
 };
 
+class SettingGroupExtension final : public MultiChildExtension {
+public:
+    SettingGroupExtension(fluent::layout::SettingGroup* host, QObject* parent)
+        : MultiChildExtension(parent), m_host(host)
+    {}
+    QWidget* widget(int index) const override { return m_host->cardAt(index); }
+    int count() const override { return m_host->count(); }
+    void insertWidget(int index, QWidget* page) override
+    {
+        m_host->insertCard(index, page, fluent::WidgetOwnership::Owned);
+    }
+    void remove(int index) override { (void)m_host->takeCard(index); }
+
+private:
+    fluent::layout::SettingGroup* m_host;
+};
+
 class FlexExtension final : public MultiChildExtension {
 public:
     FlexExtension(FlexForm* host, QObject* parent) : MultiChildExtension(parent), m_host(host) {}
@@ -118,8 +141,10 @@ public:
             return new FlexExtension(flex, parent);
         if (auto* accordion = qobject_cast<fluent::layout::Accordion*>(object))
             return new AccordionExtension(accordion, parent);
-        if (qobject_cast<fluent::layout::Field*>(object) || qobject_cast<fluent::layout::Expander*>(object)
-            || qobject_cast<fluent::scrolling::ScrollView*>(object))
+        if (auto* settingGroup = qobject_cast<fluent::layout::SettingGroup*>(object))
+            return new SettingGroupExtension(settingGroup, parent);
+        if (qobject_cast<fluent::layout::Field*>(object) || qobject_cast<fluent::layout::SettingCard*>(object)
+            || qobject_cast<fluent::layout::Expander*>(object) || qobject_cast<fluent::scrolling::ScrollView*>(object))
             return new PageExtension(static_cast<QWidget*>(object), parent);
         return nullptr;
     }

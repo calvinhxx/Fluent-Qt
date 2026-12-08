@@ -937,6 +937,14 @@
 "952bc4dd":"La coloration syntaxique intégrée prend en charge C++, Python et QML ; les autres identifiants s'affichent en texte brut.",
 "9c8a9579":"Direction",
 "de13669a":"QLayout inspiré de CSS Flexbox gérant le passage à la ligne, les espacements, l'ordre des éléments et la répartition flexGrow.",
-"ee02c355":"Alignement principal"
+"ee02c355":"Alignement principal",
+"06e9aab4":"Seuil d'empilement",
+"3d03a18f":"Espacement des cartes",
+"7755f095":"Carte de paramètres sur une ligne avec icône optionnelle, description, contrôle final, navigation cliquable et empilement adaptatif.",
+"a4119d09":"Cliquable",
+"e99d01ad":"Active le survol de la carte, l'anneau de focus, le chevron final et clicked().",
+"fe0f0cf3":"Regroupe des lignes SettingCard ou Expander séparées sous un en-tête de section avec l'espacement Windows 11.",
+"0f39ca81":"En ligne maintient le contrôle à côté du texte ; Empilé le place dessous ; Automatique suit le Seuil d'empilement selon la largeur actuelle de la carte.",
+"11a5e331":"Place le contrôle sous le texte en mode Automatique lorsque la largeur de la carte est inférieure à ce seuil ; les valeurs du même côté que la largeur d'aperçu conservent la disposition."
 }
 }

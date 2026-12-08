@@ -19,12 +19,16 @@ class PageExtension(QPyDesignerContainerExtension):
     def __init__(self, host, parent):
         super().__init__(parent)
         self.host = host
-        self.field = PAGE_METHODS[host.metaObject().className()] == "setEditor"
+        self.kind = PAGE_METHODS[host.metaObject().className()]
 
     def widget(self, index):
-        if index == 0:
-            return self.host.editor() if self.field else self.host.contentWidget()
-        return None
+        if index != 0:
+            return None
+        if self.kind == "setEditor":
+            return self.host.editor()
+        if self.kind == "setActionWidget":
+            return self.host.actionWidget()
+        return self.host.contentWidget()
 
     def count(self):
         return int(self.widget(0) is not None)
@@ -48,7 +52,12 @@ class PageExtension(QPyDesignerContainerExtension):
 
     def remove(self, index):
         if self.canRemove(index):
-            (self.host.takeEditor if self.field else self.host.takeContentWidget)()
+            if self.kind == "setEditor":
+                self.host.takeEditor()
+            elif self.kind == "setActionWidget":
+                self.host.takeActionWidget()
+            else:
+                self.host.takeContentWidget()
 
     def setCurrentIndex(self, index):
         pass
@@ -93,12 +102,25 @@ class AccordionExtension(MultiChildExtension):
         if self.canRemove(index): self.host.removeFormSection(index)
 
 
+class SettingGroupExtension(MultiChildExtension):
+    def widget(self, index): return self.host.formCardAt(index)
+    def count(self): return self.host.count()
+
+    def insertWidget(self, index, page):
+        self.host.insertFormCard(index, page)
+
+    def remove(self, index):
+        if self.canRemove(index): self.host.removeFormCard(index)
+
+
 class PageFactory(QExtensionFactory):
     def createExtension(self, obj, iid, parent):
         if iid == "org.qt-project.Qt.Designer.Container" and obj.metaObject().className() == "FluentFlexLayout":
             return FlexExtension(obj, parent)
         if iid == "org.qt-project.Qt.Designer.Container" and obj.metaObject().className() == "FluentAccordion":
             return AccordionExtension(obj, parent)
+        if iid == "org.qt-project.Qt.Designer.Container" and obj.metaObject().className() == "FluentSettingGroup":
+            return SettingGroupExtension(obj, parent)
         if iid == "org.qt-project.Qt.Designer.Container" and obj.metaObject().className() in PAGE_METHODS:
             return PageExtension(obj, parent)
         return None

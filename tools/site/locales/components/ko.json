@@ -100,5 +100,7 @@
 "window":{"name":"창","description":"사용자 지정 제목 표시줄과 테마가 적용된 Fluent 최상위 창입니다.","example":"최상위 콘텐츠 호스트","usage":"setContentWidget()으로 창 콘텐츠를 설정하고 setBackdropEffect()로 Mica 또는 Acrylic을 요청한 뒤 backdropState()로 활성 플랫폼 배경 상태를 확인합니다."},
 "font-icon":{"name":"글꼴 아이콘","description":"기본 제공 Fluent 아이콘 또는 애플리케이션 제공 글꼴 패밀리의 글리프를 표시하는 테마 인식 위젯입니다.","example":"광학 크기","usage":"FontIcon은 요청된 각 아이콘 크기에 가장 적합한 기본 제공 글리프 변형을 선택하며, setFontFamily()로 애플리케이션의 사용자 지정 아이콘 글꼴을 사용할 수 있습니다."},
 "flex-layout":{"name":"플렉스 레이아웃","description":"CSS Flexbox에서 영감을 받은 QLayout 관리자로 주축/교차축 정렬, 줄바꿈 및 항목별 유연한 비율 배분을 지원합니다.","example":"반응형 줄바꿈 및 유연 확장","usage":"부모 위젯에 설치하고 wrap, justifyContent, 간격 및 ItemOptions를 구성하세요."},
+"setting-card":{"name":"설정 카드","description":"선택적 선행 아이콘, 설명, 후행 동작 위젯, 클릭 내비게이션 및 반응형 좁은 화면 줄바꿈을 지원하는 Windows 11 스타일 단일 행 설정 카드입니다.","example":"동작 행 및 클릭형 탐색","usage":"setActionWidget()으로 WidgetOwnership을 지정해 후행 컨트롤을 연결하거나 setClickable(true)로 카드 전체 피드백과 화살표 아이콘을 활성화하세요. 동작 위젯의 부모를 변경하면 기존 카드에서 분리됩니다."},
+"setting-group":{"name":"설정 그룹","description":"섹션 제목과 선택적 설명 아래에 4 px 간격으로 분리된 둥근 카드를 배치하는 Windows 11 스타일 수직 설정 그룹입니다.","example":"그룹화된 카드 및 확장 패널","usage":"addCard() 또는 insertCard()를 통해 WidgetOwnership 수명 주기에 따라 SettingCard와 Expander 행을 추가하세요. 행의 부모를 변경하면 이전 그룹에서도 제거됩니다."},
 "diff-view":{"name":"차이점 보기","description":"나란히 보기 및 통합 보기, 단어 수준 인라인 강조, 구문 강조, 컨텍스트 접기 및 헝크 탐색을 지원하는 텍스트 비교 컨트롤입니다.","example":"나란히 및 통합 차이 비교","usage":"setOriginalText()와 setModifiedText()로 텍스트를 전달하고 헝크 간 이동 및 통합 패치 복사를 사용하세요. 복사한 패치는 파일 끝의 줄바꿈을 보존합니다. 큰 구간을 근사 비교하면 요약에 표시됩니다."}
 }

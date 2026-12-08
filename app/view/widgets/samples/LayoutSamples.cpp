@@ -9,6 +9,8 @@
 
 #include "components/basicinput/Button.h"
 #include "components/basicinput/ComboBox.h"
+#include "components/basicinput/Slider.h"
+#include "components/basicinput/ToggleSwitch.h"
 #include "components/foundation/FontIcon.h"
 #include "components/foundation/WidgetOwnership.h"
 #include "components/layout/Accordion.h"
@@ -16,6 +18,8 @@
 #include "components/layout/Divider.h"
 #include "components/layout/Expander.h"
 #include "components/layout/Field.h"
+#include "components/layout/SettingCard.h"
+#include "components/layout/SettingGroup.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
 #include "design/Typography.h"
@@ -31,11 +35,15 @@ namespace {
 
 using fluent::basicinput::Button;
 using fluent::basicinput::ComboBox;
+using fluent::basicinput::Slider;
+using fluent::basicinput::ToggleSwitch;
 using fluent::layout::Accordion;
 using fluent::layout::Card;
 using fluent::layout::Divider;
 using fluent::layout::Expander;
 using fluent::layout::Field;
+using fluent::layout::SettingCard;
+using fluent::layout::SettingGroup;
 using fluent::textfields::Label;
 using fluent::textfields::LineEdit;
 using samples::horizontalGroup;
@@ -845,10 +853,308 @@ QVector<GallerySample> flexLayoutSamples()
     return {basic};
 }
 
+QVector<GallerySample> settingCardSamples()
+{
+    auto basic = makeSample(
+        QStringLiteral("setting-card-basic"), QStringLiteral("Action rows with and without icons"),
+        QStringLiteral(
+            "Host trailing controls inside single-row SettingCard surfaces. Rows without an icon align flush left."),
+        QStringLiteral(
+            "auto* toggleCard = new SettingCard(\n"
+            "    Typography::Icons::Brush, \"Animations\", \"Play smooth Fluent transitions across views and overlays.\", this);\n"
+            "auto* animations = new ToggleSwitch(toggleCard);\n"
+            "animations->setIsOn(true);\n"
+            "toggleCard->setActionWidget(animations, WidgetOwnership::Owned);\n"
+            "\n"
+            "auto* textOnlyCard = new SettingCard(\n"
+            "    QString(), \"Startup workspace\", \"Text aligns flush left when iconGlyph is empty.\", this);\n"
+            "textOnlyCard->setActionWidget(new Button(\"Reset\", textOnlyCard), WidgetOwnership::Owned);"),
+        [](QWidget* parent) {
+            QWidget* stack = verticalGroup(parent, 8);
+            auto* layout = boxLayout(stack);
+
+            auto* toggleCard = new SettingCard(Typography::Icons::Brush, QStringLiteral("Animations"),
+                QStringLiteral("Play smooth Fluent transitions across views and overlays."), stack);
+            auto* toggle = new ToggleSwitch(toggleCard);
+            toggle->setIsOn(true);
+            toggleCard->setActionWidget(toggle, WidgetOwnership::Owned);
+
+            auto* choiceCard = new SettingCard(Typography::Icons::Volume, QStringLiteral("Sound output"),
+                QStringLiteral("Select the default playback device for alerts."), stack);
+            auto* outputBox = new ComboBox(choiceCard);
+            outputBox->addItems({QStringLiteral("Studio Speakers"), QStringLiteral("Desk Headphones")});
+            choiceCard->setActionWidget(outputBox, WidgetOwnership::Owned);
+
+            auto* textOnlyCard = new SettingCard(QString(), QStringLiteral("Startup workspace"),
+                QStringLiteral("Text aligns flush left when iconGlyph is empty."), stack);
+            auto* reset = new Button(QStringLiteral("Reset"), textOnlyCard);
+            textOnlyCard->setActionWidget(reset, WidgetOwnership::Owned);
+
+            layout->addWidget(toggleCard);
+            layout->addWidget(choiceCard);
+            layout->addWidget(textOnlyCard);
+            return stack;
+        },
+        true);
+
+    auto clickable = makeSample(
+        QStringLiteral("setting-card-clickable"), QStringLiteral("Clickable navigation cards"),
+        QStringLiteral(
+            "Enable clickable for full-card hover, press, keyboard activation, a trailing chevron, and clicked()."),
+        QStringLiteral(
+            "auto* nav = new SettingCard(\n"
+            "    Typography::Icons::Accounts, \"Account & sync\", \"Review active sessions, passkeys, and cloud backup status.\", this);\n"
+            "nav->setClickable(true);\n"
+            "nav->setActionWidget(new Label(\"Signed in\", nav), WidgetOwnership::Owned);\n"
+            "connect(nav, &SettingCard::clicked, this, [] { /* open sub-page */ });"),
+        [](QWidget* parent) {
+            QWidget* stack = verticalGroup(parent, 8);
+            auto* layout = boxLayout(stack);
+
+            auto* status = sampleLabel(stack, QStringLiteral("Click any enabled card or press Enter/Space."),
+                Typography::FontRole::Caption, Label::TextColorRole::Secondary);
+
+            auto* accountCard = new SettingCard(Typography::Icons::Accounts, QStringLiteral("Account & sync"),
+                QStringLiteral("Review active sessions, passkeys, and cloud backup status."), stack);
+            accountCard->setClickable(true);
+            auto* signedInLabel = sampleLabel(accountCard, QStringLiteral("Signed in"), Typography::FontRole::Caption,
+                Label::TextColorRole::Secondary);
+            accountCard->setActionWidget(signedInLabel, WidgetOwnership::Owned);
+
+            auto* docsCard = new SettingCard(Typography::Icons::Link, QStringLiteral("Release notes"),
+                QStringLiteral("Uses a custom actionIconGlyph next to the summary label."), stack);
+            docsCard->setClickable(true);
+            docsCard->setActionIconGlyph(Typography::Icons::Forward);
+            auto* versionLabel = sampleLabel(docsCard, QStringLiteral("v1.13"), Typography::FontRole::Caption,
+                Label::TextColorRole::Secondary);
+            docsCard->setActionWidget(versionLabel, WidgetOwnership::Owned);
+
+            auto* disabledCard = new SettingCard(Typography::Icons::Shield, QStringLiteral("Organization policy"),
+                QStringLiteral("Disabled clickable cards keep focus and pointer activation off."), stack);
+            disabledCard->setClickable(true);
+            disabledCard->setEnabled(false);
+
+            QObject::connect(accountCard, &SettingCard::clicked, status, [status]() {
+                status->setText(QStringLiteral("Activated: Account & sync"));
+            });
+            QObject::connect(docsCard, &SettingCard::clicked, status, [status]() {
+                status->setText(QStringLiteral("Activated: Release notes"));
+            });
+
+            layout->addWidget(accountCard);
+            layout->addWidget(docsCard);
+            layout->addWidget(disabledCard);
+            layout->addWidget(status);
+            return stack;
+        },
+        true);
+
+    auto responsive = makeSample(
+        QStringLiteral("setting-card-responsive"), QStringLiteral("Responsive narrow-width stacking"),
+        QStringLiteral(
+            "In Automatic mode, the trailing action control moves below the description when width drops under stackThreshold."),
+        QStringLiteral(
+            "auto* card = new SettingCard(\n"
+            "    Typography::Icons::Settings, \"Telemetry pipeline\", \"Route diagnostics to a local collector or secure regional relay.\", this);\n"
+            "card->setStackThreshold(520);\n"
+            "card->setLayoutMode(SettingCard::LayoutMode::Automatic);\n"
+            "card->setActionWidget(new ComboBox(card), WidgetOwnership::Owned);"),
+        [](QWidget* parent) {
+            QWidget* root = verticalGroup(parent, 12);
+            auto* rootLayout = boxLayout(root);
+
+            QWidget* controls = horizontalGroup(root, 12);
+            auto* controlsLayout = boxLayout(controls);
+            auto* widthSlider = new Slider(Qt::Horizontal, controls);
+            widthSlider->setRange(340, 680);
+            widthSlider->setValue(580);
+            widthSlider->setMaximumWidth(180);
+            widthSlider->setAccessibleName(QStringLiteral("Maximum card width"));
+
+            auto* modeBox = new ComboBox(controls);
+            modeBox->addItems(
+                {QStringLiteral("Automatic (< 520px)"), QStringLiteral("Inline"), QStringLiteral("Stacked")});
+
+            auto* widthLabel = sampleLabel(controls, QString(), Typography::FontRole::Caption,
+                Label::TextColorRole::Secondary);
+            controlsLayout->addWidget(widthSlider);
+            controlsLayout->addWidget(modeBox);
+            controlsLayout->addWidget(widthLabel, 1);
+
+            auto* frameHost = new QWidget(root);
+            auto* frameLayout = new QVBoxLayout(frameHost);
+            frameLayout->setContentsMargins(0, 0, 0, 0);
+            auto* card = new SettingCard(Typography::Icons::Settings, QStringLiteral("Telemetry pipeline"),
+                QStringLiteral("Route diagnostics to a local collector or secure regional relay."), frameHost);
+            auto* collectorBox = new ComboBox(card);
+            collectorBox->addItems({QStringLiteral("Local collector"), QStringLiteral("Regional relay")});
+            card->setActionWidget(collectorBox, WidgetOwnership::Owned);
+            frameLayout->addWidget(card);
+            frameHost->setMaximumWidth(widthSlider->value());
+
+            auto syncStatus = [card, widthLabel, widthSlider]() {
+                widthLabel->setText(QStringLiteral("≤ %1 px · %2")
+                        .arg(widthSlider->value())
+                        .arg(card->isStacked() ? QStringLiteral("Stacked") : QStringLiteral("Inline")));
+            };
+            QObject::connect(widthSlider, &Slider::valueChanged, frameHost, [frameHost, syncStatus](int value) {
+                frameHost->setMaximumWidth(value);
+                syncStatus();
+            });
+            QObject::connect(modeBox, qOverload<int>(&ComboBox::currentIndexChanged), card,
+                [card, syncStatus](int idx) {
+                    const SettingCard::LayoutMode modes[] = {SettingCard::LayoutMode::Automatic,
+                        SettingCard::LayoutMode::Inline, SettingCard::LayoutMode::Stacked};
+                    card->setLayoutMode(modes[idx]);
+                    syncStatus();
+                });
+            QObject::connect(card, &SettingCard::stackedChanged, widthLabel, [syncStatus](bool) { syncStatus(); });
+            syncStatus();
+
+            rootLayout->addWidget(controls);
+            rootLayout->addWidget(frameHost);
+            return root;
+        },
+        true);
+
+    return {basic, clickable, responsive};
+}
+
+QVector<GallerySample> settingGroupSamples()
+{
+    auto basic = makeSample(
+        QStringLiteral("setting-group-basic"), QStringLiteral("Separated Windows 11 settings sections"),
+        QStringLiteral(
+            "Group related SettingCard items beneath a section heading and description with 4px vertical card spacing."),
+        QStringLiteral(
+            "auto* appearance = new SettingGroup(\"Appearance\", \"Configure window chrome, surface contrast, and visual density.\", this);\n"
+            "auto* compactCard = new SettingCard(Typography::Icons::Settings, \"Dense layout spacing\");\n"
+            "compactCard->setActionWidget(new ToggleSwitch(compactCard), WidgetOwnership::Owned);\n"
+            "appearance->addCard(compactCard, WidgetOwnership::Owned);"),
+        [](QWidget* parent) {
+            QWidget* stack = verticalGroup(parent, 18);
+            auto* layout = boxLayout(stack);
+
+            auto* appearance = new SettingGroup(QStringLiteral("Appearance"),
+                QStringLiteral("Configure window chrome, surface contrast, and visual density."), stack);
+            auto* colorCard = new SettingCard(Typography::Icons::Brush, QStringLiteral("App theme"),
+                QStringLiteral("Follow system appearance or pin Light/Dark tokens."));
+            auto* colorBox = new ComboBox(colorCard);
+            colorBox->addItems({QStringLiteral("Use system setting"), QStringLiteral("Light"), QStringLiteral("Dark")});
+            colorCard->setActionWidget(colorBox, WidgetOwnership::Owned);
+
+            auto* compactCard = new SettingCard(Typography::Icons::Settings, QStringLiteral("Dense layout spacing"),
+                QStringLiteral("Reduce row padding across high-density workspaces."));
+            auto* compactToggle = new ToggleSwitch(compactCard);
+            compactCard->setActionWidget(compactToggle, WidgetOwnership::Owned);
+
+            appearance->addCard(colorCard, WidgetOwnership::Owned);
+            appearance->addCard(compactCard, WidgetOwnership::Owned);
+
+            auto* updates = new SettingGroup(QStringLiteral("Network & updates"),
+                QStringLiteral("Choose how updates sync over metered connections."), stack);
+            auto* meteredCard = new SettingCard(Typography::Icons::Download,
+                QStringLiteral("Download over metered connections"));
+            auto* meteredToggle = new ToggleSwitch(meteredCard);
+            meteredToggle->setIsOn(true);
+            meteredCard->setActionWidget(meteredToggle, WidgetOwnership::Owned);
+
+            auto* checkCard = new SettingCard(Typography::Icons::Cloud, QStringLiteral("Check for updates"),
+                QStringLiteral("Last checked today at 09:40"));
+            checkCard->setClickable(true);
+
+            updates->addCard(meteredCard, WidgetOwnership::Owned);
+            updates->addCard(checkCard, WidgetOwnership::Owned);
+
+            layout->addWidget(appearance);
+            layout->addWidget(updates);
+            return stack;
+        },
+        true);
+
+    auto expanderSample = makeSample(
+        QStringLiteral("setting-group-expander"), QStringLiteral("Mixing SettingCard and Expander with live ownership"),
+        QStringLiteral(
+            "SettingGroup accepts any QWidget* row so Expander sections sit naturally beside SettingCard items."),
+        QStringLiteral(
+            "auto* group = new SettingGroup(\"Connectivity\", \"Combine SettingCard rows and collapsible Expander details in one group.\", this);\n"
+            "group->addCard(card, WidgetOwnership::Owned);\n"
+            "group->addCard(expander, WidgetOwnership::Owned);\n"
+            "group->setCardSpacing(4);"),
+        [](QWidget* parent) {
+            QWidget* stack = verticalGroup(parent, 12);
+            auto* layout = boxLayout(stack);
+
+            QWidget* toolbar = horizontalGroup(stack, 8);
+            auto* toolbarLayout = boxLayout(toolbar);
+            auto* spacingBox = new ComboBox(toolbar);
+            spacingBox->addItems({QStringLiteral("Spacing: 4 px (Win11)"), QStringLiteral("Spacing: 8 px")});
+            auto* addBtn = new Button(QStringLiteral("Add extra card"), toolbar);
+            auto* releaseBtn = new Button(QStringLiteral("Release last"), toolbar);
+            toolbarLayout->addWidget(spacingBox);
+            toolbarLayout->addWidget(addBtn);
+            toolbarLayout->addWidget(releaseBtn);
+
+            auto* group = new SettingGroup(QStringLiteral("Connectivity"),
+                QStringLiteral("Combine SettingCard rows and collapsible Expander details in one group."), stack);
+
+            auto* syncCard = new SettingCard(Typography::Icons::Sync, QStringLiteral("Background sync"),
+                QStringLiteral("Keep offline workspace caches fresh automatically."));
+            auto* syncToggle = new ToggleSwitch(syncCard);
+            syncToggle->setIsOn(true);
+            syncCard->setActionWidget(syncToggle, WidgetOwnership::Owned);
+
+            auto* proxyExpander = new Expander;
+            proxyExpander->setHeaderText(QStringLiteral("Manual proxy setup"));
+            auto* body = new QWidget;
+            auto* bodyLayout = new QVBoxLayout(body);
+            bodyLayout->setContentsMargins(16, 12, 16, 12);
+            bodyLayout->addWidget(sampleLabel(body,
+                QStringLiteral("Use PAC scripts or specify an HTTP/SOCKS gateway for outbound requests."),
+                Typography::FontRole::Caption, Label::TextColorRole::Secondary));
+            proxyExpander->setContentWidget(body, WidgetOwnership::Owned);
+
+            group->addCard(syncCard, WidgetOwnership::Owned);
+            group->addCard(proxyExpander, WidgetOwnership::Owned);
+
+            auto updateButtons = [group, releaseBtn]() { releaseBtn->setEnabled(group->count() > 2); };
+            updateButtons();
+
+            QObject::connect(spacingBox, qOverload<int>(&ComboBox::currentIndexChanged), group, [group](int idx) {
+                group->setCardSpacing(idx == 0 ? 4 : 8);
+            });
+            QObject::connect(addBtn, &Button::clicked, group, [group, updateButtons]() {
+                const int number = group->count() - 1;
+                auto* extra = new SettingCard(Typography::Icons::Info,
+                    QStringLiteral("Diagnostic endpoint #%1").arg(number),
+                    QStringLiteral("Managed via WidgetOwnership::Owned."));
+                extra->setClickable(true);
+                group->addCard(extra, WidgetOwnership::Owned);
+                updateButtons();
+            });
+            QObject::connect(releaseBtn, &Button::clicked, group, [group, updateButtons]() {
+                if (group->count() > 2)
+                    group->releaseCard(group->count() - 1);
+                updateButtons();
+            });
+
+            layout->addWidget(toolbar);
+            layout->addWidget(group);
+            return stack;
+        },
+        true);
+
+    return {basic, expanderSample};
+}
+
 } // namespace
 
 QVector<GallerySample> layoutSamples(const QString& routeId)
 {
+    if (routeId == QStringLiteral("setting-card"))
+        return settingCardSamples();
+    if (routeId == QStringLiteral("setting-group"))
+        return settingGroupSamples();
     if (routeId == QStringLiteral("flex-layout"))
         return flexLayoutSamples();
     if (routeId == QStringLiteral("property-panel"))

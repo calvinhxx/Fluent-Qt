@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <title>SettingCard</title>
+  <rect x="3" y="3" width="66" height="66" rx="16" fill="#f25c3d"/>
+  <rect x="13" y="24" width="46" height="24" rx="5" fill="white" fill-opacity="0.16" stroke="white" stroke-width="2"/>
+  <rect x="18" y="30" width="10" height="12" rx="2.5" fill="white" fill-opacity="0.88"/>
+  <line x1="32" y1="33" x2="43" y2="33" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+  <line x1="32" y1="39" x2="40" y2="39" stroke="white" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
+  <rect x="46" y="32.5" width="9" height="7" rx="3.5" fill="white"/>
+</svg>

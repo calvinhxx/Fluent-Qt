@@ -226,6 +226,12 @@ const QHash<QString, QString>& routeDescriptions()
             QStringLiteral(
                 "CSS Flexbox-style QLayout that arranges child widgets along a horizontal or vertical main "
                 "axis with line wrapping, spacing gaps, justification modes, and per-item flexGrow weights.")},
+        {QStringLiteral("setting-card"),
+            QStringLiteral("A single-row Windows 11 settings card with an optional leading icon, description, "
+                           "trailing action widget, clickable navigation mode, and narrow-width stacking.")},
+        {QStringLiteral("setting-group"),
+            QStringLiteral("Groups separated SettingCard or Expander rows beneath a section header and description "
+                           "using Windows 11 4px card spacing.")},
         // Menus & toolbars
         {QStringLiteral("command-palette"),
             QStringLiteral(

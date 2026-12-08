@@ -23,8 +23,8 @@
     "docs/ai/generated/fluentqt-ai-catalog.json"
   ],
   "summary": {
-    "components": 102,
-    "public_headers": 184,
+    "components": 104,
+    "public_headers": 186,
     "categories": 16
   },
   "categories": [
@@ -56,7 +56,7 @@
     {
       "id": "layout",
       "title": "Layout",
-      "component_count": 9
+      "component_count": 11
     },
     {
       "id": "particles",
@@ -3827,6 +3827,128 @@
           },
           "dark": {
             "url": "../assets/component-previews/flex-layout/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "setting-card",
+      "title": "SettingCard",
+      "category_id": "layout",
+      "description": "A single-row Windows 11 settings card with an optional leading icon, description, trailing action widget, clickable navigation mode, and narrow-width stacking.",
+      "capabilities": [
+        "layout-surfaces"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/Layout.h>",
+        "installed_declaration_header": "<FluentQt/components/layout/SettingCard.h>",
+        "qualified_type": "fluent::layout::SettingCard",
+        "target": "FluentQt::FluentQt",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/layout/SettingCard.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.layout",
+        "type": "SettingCard",
+        "import_statement": "from fluentqt.layout import SettingCard"
+      },
+      "gallery": {
+        "route_id": "setting-card",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=setting-card",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/LayoutSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_setting_card",
+          "ctest_label": "test_setting_card",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/layout/TestSettingCard.cpp"
+        }
+      ],
+      "sample_count": 3,
+      "documentation": {
+        "name": {
+          "en": "SettingCard",
+          "zh": "设置卡片"
+        },
+        "description": {
+          "en": "Windows 11-style single-row settings card with optional leading icon, description, trailing action widget, clickable navigation, and responsive narrow stacking.",
+          "zh": "Win11 风格单行设置项卡片，支持前置图标、标题与说明、尾随操作控件、可点击导航态及窄屏自动换行。"
+        },
+        "urls": {
+          "en": "setting-card/",
+          "zh": "../zh-CN/api/setting-card/"
+        },
+        "preview": {
+          "alt": {
+            "en": "SettingCard: Action rows with and without icons",
+            "zh": "设置卡片的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/setting-card/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/setting-card/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "setting-group",
+      "title": "SettingGroup",
+      "category_id": "layout",
+      "description": "Groups separated SettingCard or Expander rows beneath a section header and description using Windows 11 4px card spacing.",
+      "capabilities": [
+        "layout-surfaces"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/Layout.h>",
+        "installed_declaration_header": "<FluentQt/components/layout/SettingGroup.h>",
+        "qualified_type": "fluent::layout::SettingGroup",
+        "target": "FluentQt::FluentQt",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/layout/SettingGroup.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.layout",
+        "type": "SettingGroup",
+        "import_statement": "from fluentqt.layout import SettingGroup"
+      },
+      "gallery": {
+        "route_id": "setting-group",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=setting-group",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/LayoutSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_setting_group",
+          "ctest_label": "test_setting_group",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/layout/TestSettingGroup.cpp"
+        }
+      ],
+      "sample_count": 2,
+      "documentation": {
+        "name": {
+          "en": "SettingGroup",
+          "zh": "设置分组"
+        },
+        "description": {
+          "en": "Windows 11-style vertical settings section with a section header, optional description, and separated rounded cards spaced by 4 px.",
+          "zh": "Win11 风格垂直设置分组容器，显示分组标题与说明，并以默认 4px 间距堆叠独立圆角卡片。"
+        },
+        "urls": {
+          "en": "setting-group/",
+          "zh": "../zh-CN/api/setting-group/"
+        },
+        "preview": {
+          "alt": {
+            "en": "SettingGroup: Separated Windows 11 settings sections",
+            "zh": "设置分组的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/setting-group/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/setting-group/basic-dark.png"
           }
         }
       }
@@ -7643,6 +7765,26 @@
         "Pane"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/layout/ListDetailView.h"
+    },
+    {
+      "include": "<FluentQt/components/layout/SettingCard.h>",
+      "source": "src/components/layout/SettingCard.h",
+      "summary": "Windows 11-style single-row settings card with optional leading icon, description,",
+      "declarations": [
+        "SettingCard",
+        "LayoutMode"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/layout/SettingCard.h"
+    },
+    {
+      "include": "<FluentQt/components/layout/SettingGroup.h>",
+      "source": "src/components/layout/SettingGroup.h",
+      "summary": "Windows 11-style vertical settings section with header text and separated rounded cards.",
+      "declarations": [
+        "SettingGroup",
+        "CardRecord"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/layout/SettingGroup.h"
     },
     {
       "include": "<FluentQt/Particles.h>",

@@ -7,11 +7,16 @@ DIRECTORY = Path(__file__).resolve().parent
 WIDGETS = json.loads((DIRECTORY / "widgets.json").read_text(encoding="utf-8"))
 
 
-PAGE_METHODS = {"FluentField": "setEditor", "FluentExpander": "setContentWidget",
-                "FluentScrollView": "setContentWidget"}
+PAGE_METHODS = {"FluentField": "setEditor", "FluentSettingCard": "setActionWidget",
+                "FluentExpander": "setContentWidget", "FluentScrollView": "setContentWidget"}
 
 FLEX_PROPERTIES = {"direction": str, "wrap": str, "justifyContent": str, "alignItems": str,
                    "rowGap": int, "columnGap": int}
+
+FORM_ENUM_PROPERTIES = {
+    "FluentHeatMapChart": ("coordinateMode", "colorScale"),
+    "FluentSettingCard": ("appearance", "layoutMode"),
+}
 
 PROPERTY_TOOLTIPS = {
     "FluentTextEdit": {
@@ -47,7 +52,8 @@ def widget_xml(entry):
         prop = ET.SubElement(widget, "property", name=entry["property"])
         ET.SubElement(prop, "string").text = entry["value"]
     tooltips = PROPERTY_TOOLTIPS.get(entry["name"], {})
-    add_page = {"FluentAccordion": "addFormSection", "FluentFlexLayout": "addFormWidget"}.get(entry["name"])
+    add_page = {"FluentAccordion": "addFormSection", "FluentFlexLayout": "addFormWidget",
+                "FluentSettingGroup": "addFormCard"}.get(entry["name"])
     if entry["name"] in PAGE_METHODS:
         add_page = "setFormPage"
     if add_page or tooltips:

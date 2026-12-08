@@ -17,8 +17,11 @@ WidgetOwnership = _native.fluent.WidgetOwnership
 _NativeAccordion = _native.fluent.Accordion
 _NativeExpander = _native.fluent.Expander
 _NativeField = _native.fluent.Field
+_NativeSettingCard = _native.fluent.SettingCard
+_NativeSettingGroup = _native.fluent.SettingGroup
 _CONTENT_UNSET = object()
 _EDITOR_UNSET = object()
+_ACTION_UNSET = object()
 
 
 class Accordion(_NativeAccordion):
@@ -379,4 +382,297 @@ class Field(_NativeField):
         self._fluentqt_original_parent = None
 
 
-__all__ = ["Accordion", "Card", "Divider", "Expander", "Field", "FlexItemOptions", "FlexLayout", "DataGridToolBar", "ListDetailView", "PropertyDefinition", "PropertyPanel"]
+class SettingCard(_NativeSettingCard):
+    """Single-row settings card with explicit trailing action widget ownership."""
+
+    _fluentqt_hosted_action = None
+    _fluentqt_original_parent = None
+
+    def __init__(self, *args, **kwargs):
+        action_widget = kwargs.pop("actionWidget", _ACTION_UNSET)
+        super().__init__(*args, **kwargs)
+        self._fluentqt_hosted_action = None
+        self._fluentqt_original_parent = None
+        self._fluentqt_action_destroyed_cb = None
+        host_ref = weakref.ref(self)
+
+        def forget_displaced_action(widget):
+            host = host_ref()
+            if host is not None and host._fluentqt_hosted_action is not widget:
+                host._clear_action_retention()
+
+        self.actionWidgetChanged.connect(forget_displaced_action)
+        if action_widget is not _ACTION_UNSET:
+            self.setActionWidget(action_widget)
+
+    def _clear_action_retention(self):
+        widget = self._fluentqt_hosted_action
+        cb = getattr(self, "_fluentqt_action_destroyed_cb", None)
+        if widget is not None and cb is not None:
+            try:
+                widget.destroyed.disconnect(cb)
+            except (RuntimeError, TypeError):
+                pass
+        self._fluentqt_hosted_action = None
+        self._fluentqt_original_parent = None
+        self._fluentqt_action_destroyed_cb = None
+
+    def _remember_action(self, widget, original_parent):
+        self._clear_action_retention()
+        if widget is None:
+            return
+        host_ref = weakref.ref(self)
+
+        def forget_destroyed_action(*_args):
+            host = host_ref()
+            if host is not None:
+                host._fluentqt_hosted_action = None
+                host._fluentqt_original_parent = None
+                host._fluentqt_action_destroyed_cb = None
+
+        widget.destroyed.connect(forget_destroyed_action)
+        self._fluentqt_hosted_action = widget
+        self._fluentqt_original_parent = original_parent
+        self._fluentqt_action_destroyed_cb = forget_destroyed_action
+
+    def _set_action_widget_with_ownership(self, widget, ownership):
+        effective_ownership = (
+            WidgetOwnership.Borrowed if widget is None else ownership
+        )
+        if widget is self or (
+            widget is not None and widget.isAncestorOf(self)
+        ):
+            raise ValueError(
+                "SettingCard actionWidget cannot be the host or its ancestor"
+            )
+
+        current = super().actionWidget()
+        if widget is current:
+            if widget is None:
+                self._clear_action_retention()
+                return
+            applied = super()._setActionWidgetWithOwnership(
+                widget,
+                effective_ownership,
+            )
+            if not applied:
+                raise RuntimeError("SettingCard rejected ownership switch")
+            self._fluentqt_hosted_action = widget
+            return
+
+        original_parent = None
+        if (
+            widget is not None
+            and effective_ownership == WidgetOwnership.Reparented
+        ):
+            original_parent = widget.parentWidget()
+        elif widget is not None and widget.parent() is not None:
+            widget.setParent(None)
+
+        applied = super()._setActionWidgetWithOwnership(
+            widget,
+            effective_ownership,
+        )
+        if not applied:
+            raise RuntimeError("SettingCard rejected actionWidget contract")
+
+        self._remember_action(widget, original_parent)
+
+    def setOwnedActionWidget(self, widget):
+        """Install a trailing widget deleted with the card."""
+
+        self._set_action_widget_with_ownership(widget, WidgetOwnership.Owned)
+
+    def setBorrowedActionWidget(self, widget):
+        """Install a trailing widget detached parentless on release."""
+
+        self._set_action_widget_with_ownership(widget, WidgetOwnership.Borrowed)
+
+    def setReparentedActionWidget(self, widget):
+        """Install a trailing widget restored to its prior parent on release."""
+
+        self._set_action_widget_with_ownership(
+            widget,
+            WidgetOwnership.Reparented,
+        )
+
+    def setActionWidget(self, widget):
+        self.setBorrowedActionWidget(widget)
+
+    def takeActionWidget(self):
+        # actionWidgetChanged is synchronous and releases the retained Python wrapper.
+        widget = super().actionWidget()
+        if widget is None or super().takeActionWidget() is None:
+            return None
+        widget.setParent(None)
+        self._clear_action_retention()
+        return widget
+
+    def releaseActionWidget(self):
+        super().releaseActionWidget()
+        self._clear_action_retention()
+
+
+class SettingGroup(_NativeSettingGroup):
+    """Vertical Win11 settings group with per-card ownership retention."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._fluentqt_card_records = {}
+        host_ref = weakref.ref(self)
+
+        def forget_removed_card(_index, card):
+            host = host_ref()
+            if host is not None and card is not None:
+                host._forget_card(card)
+
+        self.cardRemoved.connect(forget_removed_card)
+
+    def _remember_card(self, card, original_parent):
+        key = id(card)
+        host_ref = weakref.ref(self)
+
+        def forget_destroyed_card(*_args):
+            host = host_ref()
+            if host is not None:
+                host._fluentqt_card_records.pop(key, None)
+
+        card.destroyed.connect(forget_destroyed_card)
+        self._fluentqt_card_records[key] = (
+            card,
+            original_parent,
+            forget_destroyed_card,
+        )
+
+    def _forget_card(self, card):
+        record = self._fluentqt_card_records.pop(id(card), None)
+        if record is None:
+            return
+        try:
+            card.destroyed.disconnect(record[2])
+        except (RuntimeError, TypeError):
+            pass
+
+    @staticmethod
+    def _restore_rejected_parent(card, previous_parent, ownership):
+        if (
+            previous_parent is not None
+            and ownership != WidgetOwnership.Reparented
+        ):
+            try:
+                card.setParent(previous_parent)
+            except RuntimeError:
+                pass
+
+    def _install_card(self, card, ownership, index=None):
+        if card is None:
+            return False
+        if card is self or card.isAncestorOf(self) or super().indexOf(card) >= 0:
+            return False
+
+        previous_parent = card.parentWidget()
+        original_parent = (
+            previous_parent
+            if ownership == WidgetOwnership.Reparented
+            else None
+        )
+        if (
+            previous_parent is not None
+            and ownership != WidgetOwnership.Reparented
+        ):
+            card.setParent(None)
+
+        self._remember_card(card, original_parent)
+        try:
+            if index is None:
+                accepted = super()._addCardWithOwnership(card, ownership)
+            else:
+                accepted = super()._insertCardWithOwnership(
+                    index,
+                    card,
+                    ownership,
+                )
+        except Exception:
+            self._forget_card(card)
+            self._restore_rejected_parent(card, previous_parent, ownership)
+            raise
+
+        if not accepted:
+            self._forget_card(card)
+            self._restore_rejected_parent(card, previous_parent, ownership)
+        return accepted
+
+    def addOwnedCard(self, card):
+        """Append a card deleted with the SettingGroup."""
+
+        return self._install_card(card, WidgetOwnership.Owned)
+
+    def addBorrowedCard(self, card):
+        """Append a card detached parentless when released."""
+
+        return self._install_card(card, WidgetOwnership.Borrowed)
+
+    def addReparentedCard(self, card):
+        """Append a card restored to its current parent when released."""
+
+        return self._install_card(card, WidgetOwnership.Reparented)
+
+    def addCard(self, card):
+        return self.addBorrowedCard(card)
+
+    def insertOwnedCard(self, index, card):
+        """Insert a card deleted with the SettingGroup."""
+
+        return self._install_card(
+            card=card,
+            ownership=WidgetOwnership.Owned,
+            index=index,
+        )
+
+    def insertBorrowedCard(self, index, card):
+        """Insert a card detached parentless when released."""
+
+        return self._install_card(
+            card=card,
+            ownership=WidgetOwnership.Borrowed,
+            index=index,
+        )
+
+    def insertReparentedCard(self, index, card):
+        """Insert a card restored to its current parent when released."""
+
+        return self._install_card(
+            card=card,
+            ownership=WidgetOwnership.Reparented,
+            index=index,
+        )
+
+    def insertCard(self, index, card):
+        return self.insertBorrowedCard(index, card)
+
+    def releaseCard(self, index):
+        card = super().cardAt(index)
+        released = super().releaseCard(index)
+        if released and card is not None:
+            self._forget_card(card)
+        return released
+
+    def clearCards(self):
+        native_card_at = super().cardAt
+        cards = [native_card_at(i) for i in range(super().count())]
+        super().clearCards()
+        for card in cards:
+            if card is not None:
+                self._forget_card(card)
+
+    def takeCard(self, index):
+        # Keep the wrapper alive while native cardRemoved clears its host record.
+        card = super().cardAt(index)
+        if card is None or super().takeCard(index) is None:
+            return None
+        card.setParent(None)
+        self._forget_card(card)
+        return card
+
+
+__all__ = ["Accordion", "Card", "Divider", "Expander", "Field", "FlexItemOptions", "FlexLayout", "DataGridToolBar", "ListDetailView", "PropertyDefinition", "PropertyPanel", "SettingCard", "SettingGroup"]

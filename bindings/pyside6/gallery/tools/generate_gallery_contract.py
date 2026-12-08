@@ -868,7 +868,7 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
             .format(", ".join(missing_bindings))
         )
     support_types = sorted(manifest_classes - routed_types)
-    expected_counts = (102, 305, 128) if include_cpp_only else (98, 283, 120)
+    expected_counts = (104, 310, 130) if include_cpp_only else (100, 288, 122)
     for name, actual, expected in zip(
         ("component", "sample", "route"),
         (component_count, sample_count, len(routes)),

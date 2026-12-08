@@ -778,6 +778,16 @@
           "component_id": "flex-layout",
           "choose_when": "Child widgets need CSS Flexbox-like wrapping, order, flexGrow/flexShrink distribution, or main/cross-axis alignment without fixed grid columns.",
           "avoid_when": "Simple uniform lists/grids or parent-relative edge anchoring is clearer."
+        },
+        {
+          "component_id": "setting-card",
+          "choose_when": "A Windows 11 settings row pairs a title, optional icon and description with a trailing action widget or clickable navigation state that stacks on narrow widths.",
+          "avoid_when": "You need a multi-control freeform container (use Card), form validation feedback (use Field), or collapsible inline details (use Expander)."
+        },
+        {
+          "component_id": "setting-group",
+          "choose_when": "Related SettingCard or Expander rows need a section heading, optional description, and standard 4 px vertical card separation with WidgetOwnership lifecycle.",
+          "avoid_when": "Sections require coordinated exclusive accordion collapse (use Accordion) or a single visual surface with no header (use Card)."
         }
       ]
     },
@@ -1197,7 +1207,9 @@
         "data-grid-tool-bar",
         "property-panel",
         "list-detail-view",
-        "flex-layout"
+        "flex-layout",
+        "setting-card",
+        "setting-group"
       ],
       "cpp_header": "<FluentQt/Layout.h>",
       "python_module": "fluentqt.layout"
@@ -7394,6 +7406,226 @@
       ]
     },
     {
+      "id": "setting-card",
+      "title": "SettingCard",
+      "category_id": "layout",
+      "description": "A single-row Windows 11 settings card with an optional leading icon, description, trailing action widget, clickable navigation mode, and narrow-width stacking.",
+      "capabilities": [
+        "layout-surfaces"
+      ],
+      "search_terms": [
+        "action",
+        "activation",
+        "align",
+        "automatic",
+        "below",
+        "card",
+        "cards",
+        "chevron",
+        "clickable",
+        "clicked",
+        "control",
+        "controls",
+        "description",
+        "drops",
+        "enable",
+        "flush",
+        "full-card",
+        "host",
+        "hover",
+        "icon",
+        "icons",
+        "inside",
+        "keyboard",
+        "layout",
+        "layout-surfaces",
+        "leading",
+        "left.",
+        "mode",
+        "moves",
+        "narrow-width",
+        "navigation",
+        "optional",
+        "press",
+        "responsive",
+        "rows",
+        "setting-card",
+        "setting-card-basic",
+        "setting-card-clickable",
+        "setting-card-responsive",
+        "settingcard",
+        "settings",
+        "single-row",
+        "stacking",
+        "stacking.",
+        "stackthreshold.",
+        "surfaces.",
+        "trailing",
+        "under",
+        "when",
+        "widget",
+        "width",
+        "windows",
+        "without"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/Layout.h>",
+        "declaration": "src/components/layout/SettingCard.h",
+        "qualified_type": "fluent::layout::SettingCard",
+        "cmake_target": "FluentQt::FluentQt"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.layout",
+        "type": "SettingCard",
+        "import_statement": "from fluentqt.layout import SettingCard"
+      },
+      "tests": [
+        {
+          "target": "test_setting_card",
+          "source": "tests/components/layout/TestSettingCard.cpp",
+          "ctest_label": "test_setting_card"
+        }
+      ],
+      "gallery": {
+        "route_id": "setting-card",
+        "sample_source": "app/view/widgets/samples/LayoutSamples.cpp",
+        "control_image": "tools/gallery/artwork/layout/SettingCard.svg"
+      },
+      "samples": [
+        {
+          "id": "setting-card-basic",
+          "title": "Action rows with and without icons",
+          "description": "Host trailing controls inside single-row SettingCard surfaces. Rows without an icon align flush left.",
+          "cpp_snippet": "auto* toggleCard = new SettingCard(\n    Typography::Icons::Brush, \"Animations\", \"Play smooth Fluent transitions across views and overlays.\", this);\nauto* animations = new ToggleSwitch(toggleCard);\nanimations->setIsOn(true);\ntoggleCard->setActionWidget(animations, WidgetOwnership::Owned);\n\nauto* textOnlyCard = new SettingCard(\n    QString(), \"Startup workspace\", \"Text aligns flush left when iconGlyph is empty.\", this);\ntextOnlyCard->setActionWidget(new Button(\"Reset\", textOnlyCard), WidgetOwnership::Owned);",
+          "fill_available_width": true,
+          "preview_layout": {
+            "orientation": "vertical",
+            "spacing": 8
+          }
+        },
+        {
+          "id": "setting-card-clickable",
+          "title": "Clickable navigation cards",
+          "description": "Enable clickable for full-card hover, press, keyboard activation, a trailing chevron, and clicked().",
+          "cpp_snippet": "auto* nav = new SettingCard(\n    Typography::Icons::Accounts, \"Account & sync\", \"Review active sessions, passkeys, and cloud backup status.\", this);\nnav->setClickable(true);\nnav->setActionWidget(new Label(\"Signed in\", nav), WidgetOwnership::Owned);\nconnect(nav, &SettingCard::clicked, this, [] { /* open sub-page */ });",
+          "fill_available_width": true,
+          "preview_layout": {
+            "orientation": "vertical",
+            "spacing": 8
+          }
+        },
+        {
+          "id": "setting-card-responsive",
+          "title": "Responsive narrow-width stacking",
+          "description": "In Automatic mode, the trailing action control moves below the description when width drops under stackThreshold.",
+          "cpp_snippet": "auto* card = new SettingCard(\n    Typography::Icons::Settings, \"Telemetry pipeline\", \"Route diagnostics to a local collector or secure regional relay.\", this);\ncard->setStackThreshold(520);\ncard->setLayoutMode(SettingCard::LayoutMode::Automatic);\ncard->setActionWidget(new ComboBox(card), WidgetOwnership::Owned);",
+          "fill_available_width": true,
+          "preview_layout": {
+            "orientation": "vertical",
+            "spacing": 12
+          }
+        }
+      ]
+    },
+    {
+      "id": "setting-group",
+      "title": "SettingGroup",
+      "category_id": "layout",
+      "description": "Groups separated SettingCard or Expander rows beneath a section header and description using Windows 11 4px card spacing.",
+      "capabilities": [
+        "layout-surfaces"
+      ],
+      "search_terms": [
+        "4px",
+        "accepts",
+        "any",
+        "beneath",
+        "beside",
+        "card",
+        "description",
+        "expander",
+        "group",
+        "groups",
+        "header",
+        "heading",
+        "items",
+        "items.",
+        "layout",
+        "layout-surfaces",
+        "live",
+        "mixing",
+        "naturally",
+        "ownership",
+        "qwidget",
+        "related",
+        "row",
+        "rows",
+        "section",
+        "sections",
+        "separated",
+        "setting-group",
+        "setting-group-basic",
+        "setting-group-expander",
+        "settingcard",
+        "settinggroup",
+        "settings",
+        "sit",
+        "spacing.",
+        "using",
+        "vertical",
+        "windows"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/Layout.h>",
+        "declaration": "src/components/layout/SettingGroup.h",
+        "qualified_type": "fluent::layout::SettingGroup",
+        "cmake_target": "FluentQt::FluentQt"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.layout",
+        "type": "SettingGroup",
+        "import_statement": "from fluentqt.layout import SettingGroup"
+      },
+      "tests": [
+        {
+          "target": "test_setting_group",
+          "source": "tests/components/layout/TestSettingGroup.cpp",
+          "ctest_label": "test_setting_group"
+        }
+      ],
+      "gallery": {
+        "route_id": "setting-group",
+        "sample_source": "app/view/widgets/samples/LayoutSamples.cpp",
+        "control_image": "tools/gallery/artwork/layout/SettingGroup.svg"
+      },
+      "samples": [
+        {
+          "id": "setting-group-basic",
+          "title": "Separated Windows 11 settings sections",
+          "description": "Group related SettingCard items beneath a section heading and description with 4px vertical card spacing.",
+          "cpp_snippet": "auto* appearance = new SettingGroup(\"Appearance\", \"Configure window chrome, surface contrast, and visual density.\", this);\nauto* compactCard = new SettingCard(Typography::Icons::Settings, \"Dense layout spacing\");\ncompactCard->setActionWidget(new ToggleSwitch(compactCard), WidgetOwnership::Owned);\nappearance->addCard(compactCard, WidgetOwnership::Owned);",
+          "fill_available_width": true,
+          "preview_layout": {
+            "orientation": "vertical",
+            "spacing": 18
+          }
+        },
+        {
+          "id": "setting-group-expander",
+          "title": "Mixing SettingCard and Expander with live ownership",
+          "description": "SettingGroup accepts any QWidget* row so Expander sections sit naturally beside SettingCard items.",
+          "cpp_snippet": "auto* group = new SettingGroup(\"Connectivity\", \"Combine SettingCard rows and collapsible Expander details in one group.\", this);\ngroup->addCard(card, WidgetOwnership::Owned);\ngroup->addCard(expander, WidgetOwnership::Owned);\ngroup->setCardSpacing(4);",
+          "fill_available_width": true,
+          "preview_layout": {
+            "orientation": "vertical",
+            "spacing": 12
+          }
+        }
+      ]
+    },
+    {
       "id": "particle-backdrop",
       "title": "ParticleBackdrop",
       "category_id": "particles",
@@ -12887,6 +13119,24 @@
       "description": "CSS Flexbox-style QLayout that arranges child widgets along a horizontal or vertical main axis with line wrapping, spacing gaps, justification modes, and per-item flexGrow weights."
     },
     {
+      "id": "setting-card",
+      "title": "SettingCard",
+      "kind": "component",
+      "parent_id": "layout",
+      "group": "Layout",
+      "depth": 1,
+      "description": "A single-row Windows 11 settings card with an optional leading icon, description, trailing action widget, clickable navigation mode, and narrow-width stacking."
+    },
+    {
+      "id": "setting-group",
+      "title": "SettingGroup",
+      "kind": "component",
+      "parent_id": "layout",
+      "group": "Layout",
+      "depth": 1,
+      "description": "Groups separated SettingCard or Expander rows beneath a section header and description using Windows 11 4px card spacing."
+    },
+    {
       "id": "menus-toolbars",
       "title": "Menus & toolbars",
       "kind": "category",
@@ -13308,12 +13558,12 @@
     "Typography"
   ],
   "summary": {
-    "route_count": 128,
-    "component_count": 102,
-    "sample_count": 305,
+    "route_count": 130,
+    "component_count": 104,
+    "sample_count": 310,
     "integration_pattern_count": 6,
     "application_pattern_count": 17,
     "selection_guide_count": 15,
-    "guided_component_count": 102
+    "guided_component_count": 104
   }
 }

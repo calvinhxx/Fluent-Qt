@@ -1060,7 +1060,7 @@ test('studio-ai static system prompt maximizes cache hit rate, rescues stray bra
   const mZh = buildAiMessages({ prompt: '做一个文本编辑器', lang: 'zh' });
   const mEn = buildAiMessages({ prompt: 'Create a dashboard', lang: 'en' });
   assert.equal(mZh[0].content, mEn[0].content);
-  assert.ok(mZh[0].content.length >= 4200 && mZh[0].content.length <= 9200, `Unexpected prompt length: ${mZh[0].content.length}`);
+  assert.ok(mZh[0].content.length >= 4200 && mZh[0].content.length <= 9600, `Unexpected prompt length: ${mZh[0].content.length}`);
   for (const type of Object.keys(STUDIO_CATALOG)) {
     assert.ok(mZh[0].content.includes(type), `System prompt missing ${type}`);
   }
@@ -1582,4 +1582,54 @@ test('local view container isolation resolves containers and viewport framing', 
   assert.equal(framing.sceneW, 300);
   assert.equal(framing.sceneH, 160);
   assert.ok(framing.zoom > 1.0 && framing.zoom <= 2.2);
+});
+
+test('SettingCard and SettingGroup enforce capacity and export C++, PySide6, and .ui cleanly', () => {
+  const doc = { schemaVersion: 1, root: { id: 'root', type: 'VBox', props: {}, children: [] } };
+  const group = createNode('SettingGroup', doc);
+  const card = createNode('SettingCard', doc);
+  const toggle = createNode('ToggleSwitch', doc);
+  const expander = createNode('Expander', doc);
+  card.props.title = 'Telemetry';
+  card.props.clickable = true;
+  card.props.layoutMode = 'Stacked';
+  card.props.appearance = 'Canvas';
+  card.props.iconGlyph = 'Info';
+  card.children = [toggle];
+  group.props.title = 'Diagnostics';
+  group.props.cardSpacing = 6;
+  group.children = [card, expander];
+  doc.root.children.push(group);
+
+  assert.equal(canAcceptChild(card, 1), false);
+  assert.equal(canAcceptChild(group, 2), true);
+  assert.equal(validateDocument(doc).ok, true);
+
+  const invalidDoc = cloneDoc(doc);
+  invalidDoc.root.children[0].children[0].children.push(createNode('Button', invalidDoc));
+  assert.equal(validateDocument(invalidDoc).ok, false);
+
+  const cpp = generateCpp(doc);
+  assert.match(cpp, /new SettingGroup/);
+  assert.match(cpp, /->setCardSpacing\(6\)/);
+  assert.match(cpp, /new SettingCard/);
+  assert.match(cpp, /->setLayoutMode\(SettingCard::LayoutMode::Stacked\)/);
+  assert.match(cpp, /->setIconGlyph\(Typography::Icons::Info\)/);
+  assert.match(cpp, /->setActionWidget\(/);
+  assert.match(cpp, /->addCard\(/);
+
+  const py = generatePython(doc);
+  assert.match(py, /from fluentqt\.layout import .*SettingCard.*SettingGroup|SettingGroup/);
+  assert.match(py, /\.setLayoutMode\(SettingCard\.LayoutMode\.Stacked\)/);
+  assert.match(py, /\.setOwnedActionWidget\(/);
+  assert.match(py, /\.addOwnedCard\(/);
+
+  const ui = generateDesignerUi(doc);
+  assert.match(ui, /<widget class="FluentSettingGroup"/);
+  assert.match(ui, /<addpagemethod>addFormCard<\/addpagemethod>/);
+  assert.match(ui, /<widget class="FluentSettingCard"/);
+  assert.match(ui, /<addpagemethod>setFormPage<\/addpagemethod>/);
+  assert.match(ui, /name="formLayoutMode" stdset="0"><string notr="true">Stacked/);
+  assert.match(ui, /name="formAppearance" stdset="0"><string notr="true">Canvas/);
+  assert.match(ui, /<property name="iconGlyph" stdset="0"><string>ic_fluent_info_20_regular<\/string><\/property>/);
 });

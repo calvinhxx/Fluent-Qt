@@ -130,6 +130,8 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/layout/FlexLayout.h
     src/components/layout/PropertyPanel.h
     src/components/layout/ListDetailView.h
+    src/components/layout/SettingCard.h
+    src/components/layout/SettingGroup.h
     include/FluentQt/Particles.h
     src/components/particles/ParticleBackdrop.h
     src/components/particles/ParticlesPlugin.h

@@ -104,6 +104,8 @@ const QSet<QString>& containerTypes()
         QStringLiteral("Expander"),
         QStringLiteral("Accordion"),
         QStringLiteral("Field"),
+        QStringLiteral("SettingCard"),
+        QStringLiteral("SettingGroup"),
         QStringLiteral("ScrollView"),
         QStringLiteral("SplitView"),
         QStringLiteral("FlipView"),
@@ -326,6 +328,8 @@ void ensureAnchorChildMinSize(QWidget* child, const QString& childType, const QJ
         QStringLiteral("InfoBar"),
         QStringLiteral("Expander"),
         QStringLiteral("Accordion"),
+        QStringLiteral("SettingCard"),
+        QStringLiteral("SettingGroup"),
         QStringLiteral("DataGrid"),
         QStringLiteral("ListView"),
         QStringLiteral("TableView"),
@@ -1649,7 +1653,9 @@ bool validateNodeRecursive(const QJsonValue& value,
             *error = QStringLiteral("Leaf node '%1' (%2) cannot contain children.").arg(id, type);
         return false;
     }
-    if ((type == QStringLiteral("Field") || type == QStringLiteral("SpatialItem")) && children.size() > 1) {
+    if ((type == QStringLiteral("Field") || type == QStringLiteral("SettingCard")
+            || type == QStringLiteral("SpatialItem"))
+        && children.size() > 1) {
         if (error)
             *error = QStringLiteral("%1 '%2' accepts at most one child.").arg(type, id);
         return false;
@@ -1912,6 +1918,8 @@ QStringList GalleryStudioCanvas::supportedTypes()
         QStringLiteral("Accordion"),
         QStringLiteral("Field"),
         QStringLiteral("Divider"),
+        QStringLiteral("SettingCard"),
+        QStringLiteral("SettingGroup"),
         QStringLiteral("DataGridToolBar"),
         QStringLiteral("PropertyPanel"),
         QStringLiteral("ListDetailView"),
@@ -2797,6 +2805,49 @@ QWidget* GalleryStudioCanvas::buildContainer(const QString& id,
         if (m_stagingResponsive)
             m_stagingResponsive->fields.append({field, configuredPosition});
         return field;
+    }
+
+    if (type == QStringLiteral("SettingCard")) {
+        auto* card = new SettingCard(parentWidget);
+        card->setMinimumWidth(0);
+        const QString glyphName = props.value(QStringLiteral("iconGlyph")).toString().trimmed();
+        if (!glyphName.isEmpty() && glyphName != QLatin1String("None"))
+            card->setIconGlyph(resolveIconGlyph(glyphName));
+        card->setTitle(props.value(QStringLiteral("title")).toString());
+        card->setDescription(props.value(QStringLiteral("description")).toString());
+        card->setClickable(props.value(QStringLiteral("clickable")).toBool(false));
+        card->setLayoutMode(lookupEnum<SettingCard::LayoutMode>(props.value(QStringLiteral("layoutMode")).toString(),
+            {{"Automatic", SettingCard::LayoutMode::Automatic}, {"Inline", SettingCard::LayoutMode::Inline},
+                {"Stacked", SettingCard::LayoutMode::Stacked}},
+            SettingCard::LayoutMode::Automatic));
+        card->setStackThreshold(qMax(0, props.value(QStringLiteral("stackThreshold")).toInt(520)));
+        card->setAppearance(lookupEnum<Card::Appearance>(props.value(QStringLiteral("appearance")).toString(),
+            {{"Layer", Card::Layer}, {"LayerAlt", Card::LayerAlt}, {"Canvas", Card::Canvas}}, Card::Layer));
+        card->setBorderVisible(props.value(QStringLiteral("borderVisible")).toBool(true));
+        if (!children.isEmpty()) {
+            if (QWidget* action = buildNode(children.first().toObject(), nullptr, build))
+                card->setActionWidget(action, WidgetOwnership::Owned);
+        }
+        connect(card, &SettingCard::clicked, this, [this, id]() {
+            emit interactionEvent(id, QStringLiteral("clicked"), true);
+        });
+        return card;
+    }
+
+    if (type == QStringLiteral("SettingGroup")) {
+        auto* group = new SettingGroup(parentWidget);
+        group->setMinimumWidth(0);
+        group->setTitle(props.value(QStringLiteral("title")).toString());
+        group->setDescription(props.value(QStringLiteral("description")).toString());
+        group->setCardSpacing(qMax(0, props.value(QStringLiteral("cardSpacing")).toInt(4)));
+        // An empty section still needs a selectable drop target in the editor.
+        if (children.isEmpty() && group->title().isEmpty() && group->description().isEmpty())
+            group->layout()->setContentsMargins(0, 0, 0, 32);
+        for (const QJsonValue& childVal : children) {
+            if (QWidget* child = buildNode(childVal.toObject(), nullptr, build))
+                group->addCard(child, WidgetOwnership::Owned);
+        }
+        return group;
     }
 
     if (type == QStringLiteral("ScrollView")) {

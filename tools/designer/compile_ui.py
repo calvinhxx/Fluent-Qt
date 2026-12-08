@@ -11,12 +11,19 @@ import sysconfig
 
 def portable_uic_source(source):
     """Resolve the uic expressions whose C++ spellings differ from the Python API."""
-    if b"QStringList()" not in source and b"fluent.charts.HeatMapChart." not in source:
+    if (b"QStringList()" not in source and b"fluent.charts.HeatMapChart." not in source
+            and b"fluent.layout.SettingCard." not in source and b"fluent.layout.Card." not in source):
         return source
     tree = ast.parse(source)
-    heatmap_name = next((alias.asname or alias.name for node in tree.body
-                         if isinstance(node, ast.ImportFrom) and node.module == "fluentqt_designer"
-                         for alias in node.names if alias.name == "FluentHeatMapChart"), None)
+    aliases = {alias.name: alias.asname or alias.name for node in tree.body
+               if isinstance(node, ast.ImportFrom) and node.module == "fluentqt_designer"
+               for alias in node.names}
+    enum_owners = {
+        (b"fluent.charts.HeatMapChart", "CoordinateMode"): aliases.get("FluentHeatMapChart"),
+        (b"fluent.charts.HeatMapChart", "ColorScale"): aliases.get("FluentHeatMapChart"),
+        (b"fluent.layout.SettingCard", "LayoutMode"): aliases.get("FluentSettingCard"),
+        (b"fluent.layout.Card", "Appearance"): aliases.get("FluentCard") or aliases.get("FluentSettingCard"),
+    }
     offsets = list(accumulate(map(len, source.splitlines(keepends=True)), initial=0))
     replacements = []
 
@@ -24,12 +31,11 @@ def portable_uic_source(source):
         return offsets[node.lineno - 1] + node.col_offset, offsets[node.end_lineno - 1] + node.end_col_offset
 
     def visit(node):
-        if (heatmap_name and isinstance(node, ast.Attribute)
-                and node.attr in ("CoordinateMode", "ColorScale")
-                and isinstance(node.value, ast.Attribute)):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute):
             start, end = span(node.value)
-            if source[start:end] == b"fluent.charts.HeatMapChart":
-                replacements.append((start, end, heatmap_name.encode()))
+            owner = enum_owners.get((source[start:end], node.attr))
+            if owner:
+                replacements.append((start, end, owner.encode()))
                 return
         head = node
         values = []

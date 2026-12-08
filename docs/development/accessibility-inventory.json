@@ -852,6 +852,28 @@
       "gap": ""
     },
     {
+      "id": "setting-card",
+      "classification": "adapter",
+      "risk": "medium",
+      "status": "covered",
+      "evidence": [
+        "src/components/layout/SettingCard.cpp",
+        "tests/components/layout/TestSettingCard.cpp"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "setting-group",
+      "classification": "adapter",
+      "risk": "low",
+      "status": "covered",
+      "evidence": [
+        "src/components/layout/SettingGroup.cpp",
+        "tests/components/layout/TestSettingGroup.cpp"
+      ],
+      "gap": ""
+    },
+    {
       "id": "shimmer",
       "classification": "adapter",
       "risk": "medium",

@@ -436,6 +436,25 @@
     "usage": "为父控件安装 FlexLayout，并用 ItemOptions 配置 flexGrow、order 与对齐方式。",
     "usage_en": "Install FlexLayout on a parent widget and configure wrap, justifyContent, gaps, and per-item ItemOptions."
   },
+  "setting-card": {
+    "name": "设置卡片",
+    "description": "Win11 风格单行设置项卡片，支持前置图标、标题与说明、尾随操作控件、可点击导航态及窄屏自动换行。",
+    "description_en": "Windows 11-style single-row settings card with optional leading icon, description, trailing action widget, clickable navigation, and responsive narrow stacking.",
+    "example": "操作行与可点击导航",
+    "example_en": "Action rows and clickable navigation",
+    "usage": "通过 setActionWidget() 按 WidgetOwnership 挂载尾随控件，或开启 setClickable(true) 获取整卡悬停按压、键盘激活与右侧指示图标。将尾随控件移入其他容器时，原卡片自动释放它。",
+    "usage_en": "Attach a trailing control via setActionWidget() with explicit WidgetOwnership, or enable setClickable(true) for full-card press feedback and trailing navigation chevron. Moving the action widget to another parent releases it from the original card."
+  },
+  "setting-group": {
+    "name": "设置分组",
+    "capture_size": "920x680",
+    "description": "Win11 风格垂直设置分组容器，显示分组标题与说明，并以默认 4px 间距堆叠独立圆角卡片。",
+    "description_en": "Windows 11-style vertical settings section with a section header, optional description, and separated rounded cards spaced by 4 px.",
+    "example": "分组卡片与折叠区混排",
+    "example_en": "Grouped cards and expanders",
+    "usage": "通过 addCard() 或 insertCard() 加入 SettingCard 与 Expander，并按 WidgetOwnership 管理生命周期。卡片更换父控件时会自动移出旧分组。",
+    "usage_en": "Add SettingCard or Expander rows with addCard() or insertCard() using explicit WidgetOwnership lifecycle semantics. Moving a row to another parent also removes it from its previous group."
+  },
   "particle-backdrop": {
     "name": "粒子背景",
     "description": "可配置的粒子动画背景。",

@@ -100,5 +100,7 @@
 "window":{"name":"視窗","description":"具備自訂標題列、主題樣式與 Mica / Acrylic 背景效果的頂層視窗。","example":"設定視窗內容","usage":"使用 setContentWidget() 設定視窗內容，透過 setBackdropEffect() 請求 Mica 或 Acrylic 背景效果，並以 backdropState() 讀取目前平台生效的背景狀態。"},
 "font-icon":{"name":"字型圖示","description":"可隨主題切換的元件，用於顯示內建 Fluent 圖示或應用程式提供字型中的字形。","example":"視覺尺寸","usage":"FontIcon 會依請求的圖示尺寸自動選用最適合的內建 Fluent 字形變體；呼叫 setFontFamily() 可改用應用程式註冊的自訂圖示字型（傳入空字串即可恢復預設）。"},
 "flex-layout":{"name":"彈性版面配置","description":"受 CSS Flexbox 啟發的 QLayout 版面管理員，支援主軸與交叉軸對齊、自動換行及彈性分配。","example":"換行與彈性伸縮","usage":"安裝至容器控制項後，可透過 ItemOptions 設定 flexGrow、排序與對齊方式。"},
+"setting-card":{"name":"設定卡片","description":"Win11 風格單列設定卡片，支援前置圖示、標題與說明、尾端控制項、可點擊導覽態及窄螢幕自動換行。","example":"操作列與可點擊導覽","usage":"透過 setActionWidget() 依 WidgetOwnership 掛載尾端控制項，或開啟 setClickable(true) 啟用整卡按壓回饋與右側導覽箭號。變更尾端控制項的父控制項時，原卡片會將它移除。"},
+"setting-group":{"name":"設定分組","description":"Win11 風格垂直設定分組容器，顯示分組標題與說明，並以預設 4px 間距堆疊獨立圓角卡片。","example":"分組卡片與展開面板混排","usage":"透過 addCard() 或 insertCard() 加入 SettingCard 與 Expander，並依 WidgetOwnership 管理生命週期。變更卡片的父控制項時，卡片也會從原群組移除。"},
 "diff-view":{"name":"差異對比檢視","description":"支援並排與統一檢視、詞級行內反白、語法上色、內容摺疊與變更區塊跳轉的文字差異檢視器。","example":"並排與統一差異對比","usage":"以 setOriginalText() 與 setModifiedText() 傳入前後文字，切換並排或統一模式並複製標準補丁。複製的補丁會保留檔案末尾的換行。大型區段超出精確比較的預算時，摘要會標示為近似結果。"}
 }
