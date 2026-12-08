@@ -77,7 +77,7 @@ exportPage('heat-map-export-edges', {
   root: { id: 'root', type: 'VBox', children: [
     { id: 'heatModel', type: 'VBox', children: [
       { id: 'heat_model', type: 'VBox', children: [
-        { id: 'heat', type: 'HeatMapChart', props: { matrixRows: ['1e20,-1e20,5e-309'] } },
+        { id: 'heat', type: 'HeatMapChart', props: { matrixRows: ['1e20,-1e20,5e-309,2147483648,-2147483649'] } },
       ] },
     ] },
   ] },
