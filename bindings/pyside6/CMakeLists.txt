@@ -910,6 +910,14 @@ if(BUILD_TESTING)
         ENVIRONMENT "PYTHONPATH=${PROJECT_BINARY_DIR}/python;QT_QPA_PLATFORM=offscreen"
         LABELS "pyside;integration;ci_fast" TIMEOUT 60)
 
+    add_test(NAME test_pyside6_onboarding_blocks
+        COMMAND "${Python_EXECUTABLE}" -X faulthandler "${PROJECT_SOURCE_DIR}/tools/onboarding/test_fluentqt_blocks.py"
+            FluentQtBlocksTest.test_settings_page_can_be_opened_and_closed_repeatedly
+            FluentQtBlocksTest.test_log_console_keeps_retained_selection_across_multiline_eviction)
+    set_tests_properties(test_pyside6_onboarding_blocks PROPERTIES
+        ENVIRONMENT "PYTHONPATH=${PROJECT_BINARY_DIR}/python;QT_QPA_PLATFORM=offscreen"
+        LABELS "pyside;integration;ci_fast" TIMEOUT 60)
+
     add_test(
         NAME test_pyside6_onboarding_workbench_inspector
         COMMAND "${Python_EXECUTABLE}"

@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import compileall
+from contextlib import contextmanager
 import importlib.util
 import json
 from pathlib import Path
@@ -29,6 +30,25 @@ assert SPEC is not None and SPEC.loader is not None
 MODULE = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
+
+
+@contextmanager
+def fixture_symlink(path: Path, target: Path):
+    try:
+        path.symlink_to(target, target_is_directory=target.is_dir())
+    except OSError as error:
+        if getattr(error, "winerror", None) != 1314:
+            raise
+        # Without the Windows symlink privilege, exercise the same rejection with a marked fixture.
+        if target.is_dir():
+            path.mkdir()
+        else:
+            path.touch()
+        is_symlink = Path.is_symlink
+        with mock.patch.object(Path, "is_symlink", lambda entry: entry == path or is_symlink(entry)):
+            yield
+    else:
+        yield
 
 
 class FluentQtBlocksTest(unittest.TestCase):
@@ -142,7 +162,9 @@ class FluentQtBlocksTest(unittest.TestCase):
         panel.append_entry(level.INFO, "first 🌐\nsecond line", "1")
         panel.append_entry(level.WARNING, "keep this", "2")
         panel.append_entry(level.INFO, "third", "3")
-        selected = panel.log_view.textCursor().document().find("keep this")
+        cursor = panel.log_view.textCursor()
+        self.assertFalse(cursor.document().isUndoRedoEnabled())
+        selected = cursor.document().find("keep this")
         panel.log_view.setTextCursor(selected)
         panel.append_entry(level.ERROR, "fourth", "4")
         self.assertEqual(panel.log_view.textCursor().selectedText(), "keep this")
@@ -299,7 +321,6 @@ class FluentQtBlocksTest(unittest.TestCase):
         variant_dir.mkdir(parents=True)
         real_tpl = self.root / "outside.txt"
         real_tpl.write_text("hi", encoding="utf-8")
-        (variant_dir / "Sample.h.in").symlink_to(real_tpl)
         custom_manifest = custom_root / "manifest.json"
         custom_manifest.write_text(
             json.dumps(
@@ -325,7 +346,7 @@ class FluentQtBlocksTest(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        with self.assertRaisesRegex(MODULE.BlockError, "symlink"):
+        with fixture_symlink(variant_dir / "Sample.h.in", real_tpl), self.assertRaisesRegex(MODULE.BlockError, "symlink"):
             MODULE.add_block(
                 block_id="custom",
                 target=self.root / "sym-out",
@@ -349,12 +370,11 @@ class FluentQtBlocksTest(unittest.TestCase):
         escape_dest.mkdir()
         outside_dir = self.root / "outside-dir"
         outside_dir.mkdir()
-        (escape_dest / "sub").symlink_to(outside_dir)
         (variant_dir / "Sample.h.in").unlink()
         sub_tpl = variant_dir / "sub"
         sub_tpl.mkdir()
         (sub_tpl / "Sample.h.in").write_text("// ok\n", encoding="utf-8")
-        with self.assertRaisesRegex(MODULE.BlockError, "symlink"):
+        with fixture_symlink(escape_dest / "sub", outside_dir), self.assertRaisesRegex(MODULE.BlockError, "symlink"):
             MODULE.add_block(
                 block_id="custom",
                 target=escape_dest,

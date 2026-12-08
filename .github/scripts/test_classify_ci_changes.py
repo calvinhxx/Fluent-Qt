@@ -288,6 +288,17 @@ class ClassifyCiChangesTest(unittest.TestCase):
             wasm=False,
         )
 
+    def test_source_blocks_run_the_owning_language_matrix(self):
+        for path, pyside in (
+            ("tools/onboarding/blocks/log-console/pyside6/@FILE_PREFIX@log_console_panel.py.in", True),
+            ("tools/onboarding/blocks/log-console/cpp/@FILE_PREFIX@LogConsolePanel.cpp.in", False),
+            ("tools/onboarding/blocks/manifest.json", True),
+            ("tools/onboarding/fluentqt_blocks.py", True),
+            ("tools/onboarding/test_fluentqt_blocks.py", True),
+        ):
+            with self.subTest(path=path):
+                self.assert_classification([path], native=True, pyside=pyside, wasm=False)
+
     def test_unrelated_workflow_change_skips_pyside_matrix(self):
         self.assert_classification(
             [".github/workflows/site.yml"],

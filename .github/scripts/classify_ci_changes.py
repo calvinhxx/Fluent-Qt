@@ -80,12 +80,15 @@ PYSIDE_CI_FILES = {
 }
 
 PYSIDE_ONBOARDING_FILES = {
+    "tools/onboarding/blocks/manifest.json",
     "tools/onboarding/create-report.schema.json",
     "tools/onboarding/first-window-report.schema.json",
     "tools/onboarding/fluentqt",
+    "tools/onboarding/fluentqt_blocks.py",
     "tools/onboarding/fluentqt_create.py",
     "tools/onboarding/fluentqt_trial.py",
     STARTER_MANIFEST,
+    "tools/onboarding/test_fluentqt_blocks.py",
     "tools/onboarding/test_fluentqt_create.py",
     "tools/onboarding/test_fluentqt_trial.py",
 }
@@ -296,6 +299,7 @@ def affects_pyside(path: str) -> bool:
         or path in (DESIGNER_CATALOG, "tools/gallery/export_control_images.py")
         or path in PYSIDE_CI_FILES
         or path in PYSIDE_ONBOARDING_FILES
+        or (path.startswith("tools/onboarding/blocks/") and "/pyside6/" in path)
         or path.startswith(PYSIDE_PREFIXES)
         or path.startswith(PYSIDE_ONBOARDING_PREFIXES)
         or path.endswith(".qrc")
