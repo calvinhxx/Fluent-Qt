@@ -983,6 +983,8 @@ jobs:
               llms.txt \
               src/utils/Inspector.h \
               tools/ai/evaluate_ai_catalog.py \
+              tools/ai/fluentqt_catalog_mcp.py \
+              tools/ai/mcp_stdio.py \
               tools/ai/package_fluentqt_skill.py \
               tools/ai/query_ai_catalog.py \
               tools/onboarding/README.md \

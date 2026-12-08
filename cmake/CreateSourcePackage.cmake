@@ -76,6 +76,8 @@ file(COPY "${FLUENT_QT_SOURCE_DIR}/cmake/wasm-accessibility/CMakeLists.txt"
 file(COPY
     "${FLUENT_QT_SOURCE_DIR}/tools/ai/query_ai_catalog.py"
     "${FLUENT_QT_SOURCE_DIR}/tools/ai/evaluate_ai_catalog.py"
+    "${FLUENT_QT_SOURCE_DIR}/tools/ai/fluentqt_catalog_mcp.py"
+    "${FLUENT_QT_SOURCE_DIR}/tools/ai/mcp_stdio.py"
     "${FLUENT_QT_SOURCE_DIR}/tools/ai/package_fluentqt_skill.py"
     DESTINATION "${_package_root}/tools/ai")
 file(COPY
