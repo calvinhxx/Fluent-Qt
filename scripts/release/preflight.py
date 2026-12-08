@@ -166,6 +166,7 @@ def integration_checks(output_dir: Path) -> list[tuple[str, list[str]]]:
         ("Python platform artifact coverage", [python, ".github/scripts/test_verify_pyside_platform_artifacts.py"]),
         ("binding verifier tests", [python, "bindings/pyside6/tests/test_generated_contract_verifier.py"]),
         ("binding test partition", [python, "bindings/pyside6/tests/test_binding_test_partition.py"]),
+        ("catalog MCP protocol and package", [python, "tools/ai/test_fluentqt_catalog_mcp.py"]),
         ("Gallery wheel builder", [python, "bindings/pyside6/gallery/tests/test_wheel_builder.py"]),
         ("Gallery smoke contracts", [python, "bindings/pyside6/gallery/tests/test_gallery_wheel_smoke_contracts.py"]),
         ("homepage asset versions", [python, "tools/site/test_generate_localized_site.py"]),

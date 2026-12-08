@@ -36,6 +36,14 @@
       "role": "Versioned Python API surface"
     },
     {
+      "path": "tools/site/component-docs.json",
+      "role": "Curated Chinese component names and descriptions"
+    },
+    {
+      "path": "tools/site/component-translations.json",
+      "role": "Chinese component text for the remaining Gallery entries"
+    },
+    {
       "path": "cmake/FluentQtInstallHeaders.cmake",
       "role": "Installed public-header allowlist"
     },
@@ -1350,8 +1358,10 @@
     {
       "id": "button",
       "title": "Button",
+      "name_zh": "按钮",
       "category_id": "basic-input",
       "description": "A control that responds to user input and raises a click event.",
+      "description_zh": "触发一个操作，例如保存或提交表单。",
       "capabilities": [
         "actions"
       ],
@@ -1535,8 +1545,10 @@
     {
       "id": "compound-button",
       "title": "CompoundButton",
+      "name_zh": "复合按钮",
       "category_id": "basic-input",
       "description": "A button with primary text and a second line that explains the action.",
+      "description_zh": "在按钮中显示主标题和一行副标题说明。",
       "capabilities": [
         "actions"
       ],
@@ -1624,8 +1636,10 @@
     {
       "id": "checkbox",
       "title": "CheckBox",
+      "name_zh": "复选框",
       "category_id": "basic-input",
       "description": "Lets people select or clear an option, with an optional indeterminate state.",
+      "description_zh": "选择一个或多个选项；半选状态表示只选中了一部分。",
       "capabilities": [
         "choices"
       ],
@@ -1752,8 +1766,10 @@
     {
       "id": "color-picker",
       "title": "ColorPicker",
+      "name_zh": "颜色选择器",
       "category_id": "basic-input",
       "description": "A spectrum surface for picking a color, with RGB, hex, and optional alpha editing.",
+      "description_zh": "选择颜色，支持编辑 RGB、Hex 与透明度。",
       "capabilities": [
         "choices"
       ],
@@ -1835,8 +1851,10 @@
     {
       "id": "combobox",
       "title": "ComboBox",
+      "name_zh": "下拉选择框",
       "category_id": "basic-input",
       "description": "A drop-down list for selecting one item from a set of options.",
+      "description_zh": "从下拉列表中选择一项。",
       "capabilities": [
         "choices"
       ],
@@ -1956,8 +1974,10 @@
     {
       "id": "dropdown-button",
       "title": "DropDownButton",
+      "name_zh": "下拉按钮",
       "category_id": "basic-input",
       "description": "A button that reveals a menu of related commands when invoked.",
+      "description_zh": "点击后展开一组相关命令。",
       "capabilities": [
         "actions"
       ],
@@ -2073,8 +2093,10 @@
     {
       "id": "file-drop-zone",
       "title": "FileDropZone",
+      "name_zh": "文件拖放区",
       "category_id": "basic-input",
       "description": "A file entry surface with drag feedback, keyboard access, and a separate browse action.",
+      "description_zh": "接收本地文件拖放，点击浏览按钮时请求应用打开选择器。",
       "capabilities": [
         "actions"
       ],
@@ -2165,8 +2187,10 @@
     {
       "id": "hyperlink-button",
       "title": "HyperlinkButton",
+      "name_zh": "链接按钮",
       "category_id": "basic-input",
       "description": "A button styled like a hyperlink that opens a URL when clicked.",
+      "description_zh": "超链接样式的按钮，点击后打开目标网址。",
       "capabilities": [
         "actions"
       ],
@@ -2241,8 +2265,10 @@
     {
       "id": "multi-select-combobox",
       "title": "MultiSelectComboBox",
+      "name_zh": "多选下拉框",
       "category_id": "basic-input",
       "description": "A model-backed drop-down list for selecting, filtering, and clearing several options.",
+      "description_zh": "支持搜索和勾选多项的下拉列表。",
       "capabilities": [
         "choices"
       ],
@@ -2355,8 +2381,10 @@
     {
       "id": "radio-button",
       "title": "RadioButton",
+      "name_zh": "单选按钮",
       "category_id": "basic-input",
       "description": "Lets people select one option from a mutually exclusive group.",
+      "description_zh": "在一组互斥选项中选择一项。",
       "capabilities": [
         "choices"
       ],
@@ -2466,8 +2494,10 @@
     {
       "id": "tree-select",
       "title": "TreeSelect",
+      "name_zh": "树形选择器",
       "category_id": "basic-input",
       "description": "Search a hierarchy and select one or more items while retaining their parent paths.",
+      "description_zh": "在树形层级中搜索并选择条目。",
       "capabilities": [
         "choices"
       ],
@@ -2555,8 +2585,10 @@
     {
       "id": "range-slider",
       "title": "RangeSlider",
+      "name_zh": "区间滑块",
       "category_id": "basic-input",
       "description": "Lets people select a lower and an upper value by dragging two thumbs along a track.",
+      "description_zh": "通过两个滑块分别选择下限与上限数值。",
       "capabilities": [
         "choices"
       ],
@@ -2674,8 +2706,10 @@
     {
       "id": "rating-control",
       "title": "RatingControl",
+      "name_zh": "评分控件",
       "category_id": "basic-input",
       "description": "Lets people view, set, or clear star ratings.",
+      "description_zh": "展示、设置或清除星级评分。",
       "capabilities": [
         "choices"
       ],
@@ -2795,8 +2829,10 @@
     {
       "id": "repeat-button",
       "title": "RepeatButton",
+      "name_zh": "重复按钮",
       "category_id": "basic-input",
       "description": "A button that raises its click event repeatedly while it stays pressed.",
+      "description_zh": "按住期间连续触发点击。",
       "capabilities": [
         "actions"
       ],
@@ -2888,8 +2924,10 @@
     {
       "id": "slider",
       "title": "Slider",
+      "name_zh": "滑块",
       "category_id": "basic-input",
       "description": "Lets people select a value from a range by dragging a handle along a track.",
+      "description_zh": "拖动滑块在范围内选择数值。",
       "capabilities": [
         "choices"
       ],
@@ -3008,8 +3046,10 @@
     {
       "id": "split-button",
       "title": "SplitButton",
+      "name_zh": "分裂按钮",
       "category_id": "basic-input",
       "description": "A two-part button: a primary action plus a chevron that opens a menu.",
+      "description_zh": "左侧直接执行默认操作，右侧箭头展开更多菜单。",
       "capabilities": [
         "actions"
       ],
@@ -3105,8 +3145,10 @@
     {
       "id": "toggle-button",
       "title": "ToggleButton",
+      "name_zh": "切换按钮",
       "category_id": "basic-input",
       "description": "A button that switches between checked and unchecked states.",
+      "description_zh": "点击后保持选中或取消状态。",
       "capabilities": [
         "choices"
       ],
@@ -3203,8 +3245,10 @@
     {
       "id": "toggle-split-button",
       "title": "ToggleSplitButton",
+      "name_zh": "切换分裂按钮",
       "category_id": "basic-input",
       "description": "A split button whose primary half toggles on and off.",
+      "description_zh": "左侧切换选中状态，右侧展开相关菜单。",
       "capabilities": [
         "actions"
       ],
@@ -3287,8 +3331,10 @@
     {
       "id": "toggle-switch",
       "title": "ToggleSwitch",
+      "name_zh": "开关",
       "category_id": "basic-input",
       "description": "A switch that flips between on and off states.",
+      "description_zh": "打开或关闭一项设置。",
       "capabilities": [
         "choices"
       ],
@@ -3410,8 +3456,10 @@
     {
       "id": "chart-view",
       "title": "ChartView",
+      "name_zh": "图表视图",
       "category_id": "charts",
       "description": "Native charts share caller-owned models, preserve extrema and keep projections bounded by the viewport.",
+      "description_zh": "用 ChartModel 绘制图表，可复制为图片或 CSV。",
       "capabilities": [
         "charts"
       ],
@@ -3564,8 +3612,10 @@
     {
       "id": "line-chart",
       "title": "LineChart",
+      "name_zh": "折线图",
       "category_id": "charts",
       "description": "LineChart shares indexed, caller-owned models with a dedicated bounded renderer.",
+      "description_zh": "用折线显示数值随时间或顺序的变化。",
       "capabilities": [
         "charts"
       ],
@@ -3627,8 +3677,10 @@
     {
       "id": "area-chart",
       "title": "AreaChart",
+      "name_zh": "面积图",
       "category_id": "charts",
       "description": "AreaChart shares indexed, caller-owned models with a dedicated bounded renderer.",
+      "description_zh": "用填充区域显示数值的变化趋势。",
       "capabilities": [
         "charts"
       ],
@@ -3690,8 +3742,10 @@
     {
       "id": "bar-chart",
       "title": "BarChart",
+      "name_zh": "柱状图",
       "category_id": "charts",
       "description": "BarChart shares indexed, caller-owned models with a dedicated bounded renderer.",
+      "description_zh": "用竖直柱形比较各类别的数值。",
       "capabilities": [
         "charts"
       ],
@@ -3753,8 +3807,10 @@
     {
       "id": "horizontal-bar-chart",
       "title": "HorizontalBarChart",
+      "name_zh": "条形图",
       "category_id": "charts",
       "description": "HorizontalBarChart shares indexed, caller-owned models with a dedicated bounded renderer.",
+      "description_zh": "用水平条形比较类别，为类别标签留出更多空间。",
       "capabilities": [
         "charts"
       ],
@@ -3816,8 +3872,10 @@
     {
       "id": "pie-chart",
       "title": "PieChart",
+      "name_zh": "饼图",
       "category_id": "charts",
       "description": "PieChart shares indexed, caller-owned models with a dedicated bounded renderer.",
+      "description_zh": "显示各部分占总量的比例。",
       "capabilities": [
         "charts"
       ],
@@ -3879,8 +3937,10 @@
     {
       "id": "donut-chart",
       "title": "DonutChart",
+      "name_zh": "环形图",
       "category_id": "charts",
       "description": "DonutChart shares indexed, caller-owned models with a dedicated bounded renderer.",
+      "description_zh": "用圆环显示各部分占比，中心区域可显示总量或说明。",
       "capabilities": [
         "charts"
       ],
@@ -3942,8 +4002,10 @@
     {
       "id": "scatter-chart",
       "title": "ScatterChart",
+      "name_zh": "散点图",
       "category_id": "charts",
       "description": "ScatterChart shares indexed, caller-owned models with a dedicated bounded renderer.",
+      "description_zh": "用散点显示两个数值之间的关系。",
       "capabilities": [
         "charts"
       ],
@@ -4005,8 +4067,10 @@
     {
       "id": "sparkline",
       "title": "Sparkline",
+      "name_zh": "迷你趋势图",
       "category_id": "charts",
       "description": "Sparkline shares indexed, caller-owned models with a dedicated bounded renderer.",
+      "description_zh": "不带坐标轴的小型趋势线，适合嵌入卡片或表格。",
       "capabilities": [
         "charts"
       ],
@@ -4066,8 +4130,10 @@
     {
       "id": "heat-map-chart",
       "title": "HeatMapChart",
+      "name_zh": "热力图",
       "category_id": "charts",
       "description": "Discrete 2D heat map backed by a caller-owned HeatMapModel with cached LUT rasterization up to 1,000 x 1,000 cells.",
+      "description_zh": "用颜色呈现二维矩阵的数值，支持行列标签、笛卡尔坐标轴和可选色标。",
       "capabilities": [
         "charts"
       ],
@@ -4197,8 +4263,10 @@
     {
       "id": "data-grid",
       "title": "DataGrid",
+      "name_zh": "数据表格",
       "category_id": "collections",
       "description": "Presents large model-backed rows and columns with headers, sorting, selection, and delegate editing.",
+      "description_zh": "显示、选择和编辑表格数据。",
       "capabilities": [
         "collections"
       ],
@@ -4422,8 +4490,10 @@
     {
       "id": "drawer-view",
       "title": "DrawerView",
+      "name_zh": "抽屉视图",
       "category_id": "collections",
       "description": "A panel that slides in from a window edge over the content.",
+      "description_zh": "从窗口边缘滑出的面板。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -4550,8 +4620,10 @@
     {
       "id": "file-list-view",
       "title": "FileListView",
+      "name_zh": "文件列表",
       "category_id": "collections",
       "description": "A model-backed file list with complete names, transfer progress, and recovery actions.",
+      "description_zh": "显示文件列表、传输进度和处理状态。",
       "capabilities": [
         "collections"
       ],
@@ -4615,8 +4687,10 @@
     {
       "id": "flip-view",
       "title": "FlipView",
+      "name_zh": "翻页视图",
       "category_id": "collections",
       "description": "Lets people flip through a collection of pages one at a time.",
+      "description_zh": "一次显示一页，逐页浏览图片或其他内容。",
       "capabilities": [
         "collections"
       ],
@@ -4715,8 +4789,10 @@
     {
       "id": "flow-view",
       "title": "FlowView",
+      "name_zh": "流式视图",
       "category_id": "collections",
       "description": "Lays out variable-sized items in wrapping rows, like a tag cloud.",
+      "description_zh": "按可用宽度自动换行排列条目。",
       "capabilities": [
         "collections"
       ],
@@ -4839,8 +4915,10 @@
     {
       "id": "grid-view",
       "title": "GridView",
+      "name_zh": "网格视图",
       "category_id": "collections",
       "description": "Presents items in a grid of uniform cells with selection.",
+      "description_zh": "按统一尺寸的网格排列和选择条目。",
       "capabilities": [
         "collections"
       ],
@@ -4986,8 +5064,10 @@
     {
       "id": "list-view",
       "title": "ListView",
+      "name_zh": "列表视图",
       "category_id": "collections",
       "description": "Presents a vertical list of interactive items with selection.",
+      "description_zh": "显示一列可选择的条目。",
       "capabilities": [
         "collections"
       ],
@@ -5151,8 +5231,10 @@
     {
       "id": "timeline",
       "title": "Timeline",
+      "name_zh": "时间线",
       "category_id": "collections",
       "description": "Presents caller-owned model rows as a timeline with text, time labels and node states.",
+      "description_zh": "按时间顺序展示事件与状态节点。",
       "capabilities": [
         "collections"
       ],
@@ -5234,8 +5316,10 @@
     {
       "id": "transfer",
       "title": "Transfer",
+      "name_zh": "双栏选择",
       "category_id": "collections",
       "description": "Search and move items between two lists without changing the source model.",
+      "description_zh": "搜索条目，并在可选和已选列表间批量移动。",
       "capabilities": [
         "collections"
       ],
@@ -5303,8 +5387,10 @@
     {
       "id": "split-view",
       "title": "SplitView",
+      "name_zh": "分隔视图",
       "category_id": "collections",
       "description": "Hosts resizable panes separated by draggable handles.",
+      "description_zh": "将区域划分成多个可拖动调整大小的窗格。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -5402,8 +5488,10 @@
     {
       "id": "stack-view",
       "title": "StackView",
+      "name_zh": "堆叠视图",
       "category_id": "collections",
       "description": "A stack-based container that pushes and pops pages with transitions.",
+      "description_zh": "在同一区域内以堆栈方式推入和弹出页面。",
       "capabilities": [
         "collections"
       ],
@@ -5506,8 +5594,10 @@
     {
       "id": "tree-view",
       "title": "TreeView",
+      "name_zh": "树形视图",
       "category_id": "collections",
       "description": "A control that presents hierarchical data with expandable nodes.",
+      "description_zh": "浏览、展开和选择树形层级数据。",
       "capabilities": [
         "collections"
       ],
@@ -5684,8 +5774,10 @@
     {
       "id": "calendar-date-picker",
       "title": "CalendarDatePicker",
+      "name_zh": "日历日期选择器",
       "category_id": "date-time",
       "description": "A drop-down calendar for picking a single date.",
+      "description_zh": "点击弹出月历面板以选择单个日期。",
       "capabilities": [
         "date-time"
       ],
@@ -5745,8 +5837,10 @@
     {
       "id": "calendar-view",
       "title": "CalendarView",
+      "name_zh": "日历视图",
       "category_id": "date-time",
       "description": "A calendar surface for browsing months and selecting dates.",
+      "description_zh": "按月/年浏览并选择日期。",
       "capabilities": [
         "date-time"
       ],
@@ -5808,8 +5902,10 @@
     {
       "id": "date-picker",
       "title": "DatePicker",
+      "name_zh": "日期选择器",
       "category_id": "date-time",
       "description": "A spinning-field picker for choosing a day, month, and year.",
+      "description_zh": "以滚轮列分别选择年、月、日。",
       "capabilities": [
         "date-time"
       ],
@@ -5868,8 +5964,10 @@
     {
       "id": "date-time-range-picker",
       "title": "DateTimeRangePicker",
+      "name_zh": "日期时间范围选择器",
       "category_id": "date-time",
       "description": "A compact range entry with a calendar popup, minute precision, quick presets, and independently optional bounds.",
+      "description_zh": "选择起止日期区间（可选包含时间）。",
       "capabilities": [
         "date-time"
       ],
@@ -6006,8 +6104,10 @@
     {
       "id": "time-picker",
       "title": "TimePicker",
+      "name_zh": "时间选择器",
       "category_id": "date-time",
       "description": "A spinning-field picker for choosing a time of day.",
+      "description_zh": "以滚轮列分别选择小时和分钟。",
       "capabilities": [
         "date-time"
       ],
@@ -6065,8 +6165,10 @@
     {
       "id": "content-dialog",
       "title": "ContentDialog",
+      "name_zh": "内容对话框",
       "category_id": "dialogs-flyouts",
       "description": "A modal dialog with title, content, and up to three commit buttons.",
+      "description_zh": "带最多三个操作按钮的模态确认框。",
       "capabilities": [
         "transient-surfaces"
       ],
@@ -6152,8 +6254,10 @@
     {
       "id": "dialog",
       "title": "Dialog",
+      "name_zh": "对话框",
       "category_id": "dialogs-flyouts",
       "description": "A same-window dialog surface with configurable modality and application-provided content.",
+      "description_zh": "嵌入在当前窗口内的可配置对话框，支持模态与自定义内容。",
       "capabilities": [
         "transient-surfaces"
       ],
@@ -6246,8 +6350,10 @@
     {
       "id": "flyout",
       "title": "Flyout",
+      "name_zh": "浮出面板",
       "category_id": "dialogs-flyouts",
       "description": "A light-dismiss container anchored to the control that opened it.",
+      "description_zh": "在目标控件旁弹出的轻量面板，点击外部自动关闭。",
       "capabilities": [
         "transient-surfaces"
       ],
@@ -6327,8 +6433,10 @@
     {
       "id": "popup",
       "title": "Popup",
+      "name_zh": "弹出层",
       "category_id": "dialogs-flyouts",
       "description": "A floating surface positioned over app content.",
+      "description_zh": "覆盖在应用内容上方的通用浮动容器。",
       "capabilities": [
         "transient-surfaces"
       ],
@@ -6428,8 +6536,10 @@
     {
       "id": "teaching-tip",
       "title": "TeachingTip",
+      "name_zh": "教学提示",
       "category_id": "dialogs-flyouts",
       "description": "An anchored tip that draws attention to a feature without blocking interaction.",
+      "description_zh": "指向特定控件的引导卡片，不阻断页面交互。",
       "capabilities": [
         "transient-surfaces"
       ],
@@ -6514,8 +6624,10 @@
     {
       "id": "coach-mark",
       "title": "CoachMark",
+      "name_zh": "引导标记",
       "category_id": "dialogs-flyouts",
       "description": "A same-window teaching tip that points a tail at a target and can glide between targets.",
+      "description_zh": "指向目标控件、并可在步骤间平滑切换位置的引导卡片。",
       "capabilities": [
         "transient-surfaces"
       ],
@@ -6585,8 +6697,10 @@
     {
       "id": "accordion",
       "title": "Accordion",
+      "name_zh": "折叠面板组",
       "category_id": "layout",
       "description": "Coordinates a vertical group of expandable sections with single or multiple expansion.",
+      "description_zh": "一组可展开的分区，可以设为一次只展开一个。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -6676,8 +6790,10 @@
     {
       "id": "card",
       "title": "Card",
+      "name_zh": "卡片",
       "category_id": "layout",
       "description": "A rounded, token-backed surface for grouping related content.",
+      "description_zh": "圆角背景面板，用来把相关内容放在一起。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -6765,8 +6881,10 @@
     {
       "id": "divider",
       "title": "Divider",
+      "name_zh": "分隔线",
       "category_id": "layout",
       "description": "A DPI-aligned horizontal or vertical separator with optional insets.",
+      "description_zh": "水平或垂直的分隔线。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -6842,8 +6960,10 @@
     {
       "id": "expander",
       "title": "Expander",
+      "name_zh": "展开面板",
       "category_id": "layout",
       "description": "A disclosure surface that reveals caller-supplied content with an optional animation.",
+      "description_zh": "点击标题展开或收起内容。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -6932,8 +7052,10 @@
     {
       "id": "field",
       "title": "Field",
+      "name_zh": "表单字段",
       "category_id": "layout",
       "description": "Adds a label, required marker, helper text, and validation feedback to any input control.",
+      "description_zh": "为输入控件加上标签、必填标记、说明和校验提示。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -7058,8 +7180,10 @@
     {
       "id": "data-grid-tool-bar",
       "title": "DataGridToolBar",
+      "name_zh": "表格工具栏",
       "category_id": "layout",
       "description": "Search and combine filters, then show, pin or reorder DataGrid columns.",
+      "description_zh": "提供搜索、多维筛选，以及 DataGrid 列的显隐、排序和固定控制。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -7130,8 +7254,10 @@
     {
       "id": "property-panel",
       "title": "PropertyPanel",
+      "name_zh": "属性面板",
       "category_id": "layout",
       "description": "Generate Fluent property editors from explicit definitions, with groups, search, reset and validation.",
+      "description_zh": "根据属性定义自动生成分组编辑表单。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -7217,8 +7343,10 @@
     {
       "id": "list-detail-view",
       "title": "ListDetailView",
+      "name_zh": "列表详情视图",
       "category_id": "layout",
       "description": "Shows a list and detail side by side, or one pane at a time in a narrow space. The same content widgets stay alive across layout changes.",
+      "description_zh": "宽屏时并排显示列表与详情，窄屏时自动切为单栏切换。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -7323,8 +7451,10 @@
     {
       "id": "flex-layout",
       "title": "FlexLayout",
+      "name_zh": "弹性布局",
       "category_id": "layout",
       "description": "CSS Flexbox-style QLayout that arranges child widgets along a horizontal or vertical main axis with line wrapping, spacing gaps, justification modes, and per-item flexGrow weights.",
+      "description_zh": "受 CSS Flexbox 启发的 QLayout 布局管理器，支持主轴/交叉轴对齐、自动换行及按项弹性伸缩。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -7408,8 +7538,10 @@
     {
       "id": "setting-card",
       "title": "SettingCard",
+      "name_zh": "设置卡片",
       "category_id": "layout",
       "description": "A single-row Windows 11 settings card with an optional leading icon, description, trailing action widget, clickable navigation mode, and narrow-width stacking.",
+      "description_zh": "Win11 风格单行设置项卡片，支持前置图标、标题与说明、尾随操作控件、可点击导航态及窄屏自动换行。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -7531,8 +7663,10 @@
     {
       "id": "setting-group",
       "title": "SettingGroup",
+      "name_zh": "设置分组",
       "category_id": "layout",
       "description": "Groups separated SettingCard or Expander rows beneath a section header and description using Windows 11 4px card spacing.",
+      "description_zh": "Win11 风格垂直设置分组容器，显示分组标题与说明，并以默认 4px 间距堆叠独立圆角卡片。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -7628,8 +7762,10 @@
     {
       "id": "particle-backdrop",
       "title": "ParticleBackdrop",
+      "name_zh": "粒子背景",
       "category_id": "particles",
       "description": "Flowing ribbons, floating dots and a starfield with pointer ripples, theme-aware colors, and controls for motion and density.",
+      "description_zh": "可配置的粒子动画背景。",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -7741,8 +7877,10 @@
     {
       "id": "spatial-view",
       "title": "SpatialView",
+      "name_zh": "空间视图",
       "category_id": "spatial",
       "description": "Give existing widgets perspective and pointer tilt. Keep text editing and popups in the normal layout; native-window and OpenGL children cannot be embedded.",
+      "description_zh": "以 3D 透视效果展示已有控件，并随指针产生轻微倾斜。",
       "capabilities": [
         "spatial-composition"
       ],
@@ -7979,8 +8117,10 @@
     {
       "id": "spatial-item",
       "title": "SpatialItem",
+      "name_zh": "空间项",
       "category_id": "spatial",
       "description": "Position, rotate and scale a widget inside SpatialView.",
+      "description_zh": "控制 SpatialView 中单个控件的位移、旋转与缩放。",
       "capabilities": [
         "spatial-composition"
       ],
@@ -8070,8 +8210,10 @@
     {
       "id": "qml-view",
       "title": "QmlView",
+      "name_zh": "QML 视图",
       "category_id": "qml-bridge",
       "description": "A QML surface that shares application models and Fluent theme tokens with the surrounding Widgets.",
+      "description_zh": "在 Widgets 界面中嵌入 QML 页面，并共享数据与 Fluent 主题。",
       "capabilities": [
         "qml-content"
       ],
@@ -8365,8 +8507,10 @@
     {
       "id": "menu",
       "title": "Menu",
+      "name_zh": "菜单",
       "category_id": "menus-toolbars",
       "description": "A list of commands shown in a transient surface.",
+      "description_zh": "弹出式命令菜单，支持分组、快捷键、勾选项和多级子菜单。",
       "capabilities": [
         "command-surfaces"
       ],
@@ -8449,8 +8593,10 @@
     {
       "id": "menu-bar",
       "title": "MenuBar",
+      "name_zh": "菜单栏",
       "category_id": "menus-toolbars",
       "description": "A horizontal bar of top-level menus, each hosting commands.",
+      "description_zh": "位于窗口顶部的横向菜单栏，空间不足时自动折叠进溢出菜单。",
       "capabilities": [
         "command-surfaces"
       ],
@@ -8531,8 +8677,10 @@
     {
       "id": "command-bar",
       "title": "CommandBar",
+      "name_zh": "命令栏",
       "category_id": "menus-toolbars",
       "description": "A responsive command strip with primary and overflow actions.",
+      "description_zh": "排列常用操作按钮，宽度不足时自动收起到溢出菜单。",
       "capabilities": [
         "command-surfaces"
       ],
@@ -8644,8 +8792,10 @@
     {
       "id": "command-palette",
       "title": "CommandPalette",
+      "name_zh": "命令面板",
       "category_id": "menus-toolbars",
       "description": "Find and run an action by typing its name. Use the keyboard to choose a result and press Enter to execute it.",
+      "description_zh": "输入关键词快速检索并执行命令。",
       "capabilities": [
         "command-surfaces"
       ],
@@ -8762,8 +8912,10 @@
     {
       "id": "command-bar-flyout",
       "title": "CommandBarFlyout",
+      "name_zh": "浮动命令栏",
       "category_id": "menus-toolbars",
       "description": "A contextual command surface with primary and secondary actions.",
+      "description_zh": "在目标控件附近弹出的快捷操作栏，可按需展开更多命令。",
       "capabilities": [
         "command-surfaces"
       ],
@@ -8873,8 +9025,10 @@
     {
       "id": "breadcrumb",
       "title": "Breadcrumb",
+      "name_zh": "面包屑导航",
       "category_id": "navigation",
       "description": "Shows the trail to the current location and lets people go back up the hierarchy.",
+      "description_zh": "展示当前页面层级路径，点击节点可快速跳转。",
       "capabilities": [
         "navigation"
       ],
@@ -9029,8 +9183,10 @@
     {
       "id": "navigation-view",
       "title": "NavigationView",
+      "name_zh": "导航视图",
       "category_id": "navigation",
       "description": "An adaptive left pane plus content area for top-level navigation.",
+      "description_zh": "提供左侧（或顶部）导航面板与右侧内容区的页面框架。",
       "capabilities": [
         "navigation"
       ],
@@ -9146,8 +9302,10 @@
     {
       "id": "pivot",
       "title": "Pivot",
+      "name_zh": "枢轴导航",
       "category_id": "navigation",
       "description": "Header-based navigation between peer views with an animated indicator.",
+      "description_zh": "用于在同级页面间切换的标签式导航栏。",
       "capabilities": [
         "navigation"
       ],
@@ -9261,8 +9419,10 @@
     {
       "id": "selector-bar",
       "title": "SelectorBar",
+      "name_zh": "选择栏",
       "category_id": "navigation",
       "description": "A row of selectable items for switching between views.",
+      "description_zh": "用横向选项卡切换当前视图或筛选分类。",
       "capabilities": [
         "navigation"
       ],
@@ -9368,8 +9528,10 @@
     {
       "id": "stepper",
       "title": "Stepper",
+      "name_zh": "步骤导航",
       "category_id": "navigation",
       "description": "Presents application-controlled steps with completion, error and availability states.",
+      "description_zh": "展示多步骤任务的步骤序号、完成进度与异常状态。",
       "capabilities": [
         "navigation"
       ],
@@ -9450,8 +9612,10 @@
     {
       "id": "tab-view",
       "title": "TabView",
+      "name_zh": "标签页视图",
       "category_id": "navigation",
       "description": "A tab strip with selection, closing and reordering; the application hosts and switches the pages.",
+      "description_zh": "支持新增、关闭和拖拽重排的标签页栏，各页内容由应用自己管理。",
       "capabilities": [
         "navigation"
       ],
@@ -9629,8 +9793,10 @@
     {
       "id": "annotated-scrollbar",
       "title": "AnnotatedScrollBar",
+      "name_zh": "标注滚动条",
       "category_id": "scrolling",
       "description": "A scrollbar with labels that make long content easier to navigate.",
+      "description_zh": "带书签标记与悬停提示的滚动条，便于在长内容中快速定位。",
       "capabilities": [
         "scrolling-and-paging"
       ],
@@ -9733,8 +9899,10 @@
     {
       "id": "image-viewer",
       "title": "ImageViewer",
+      "name_zh": "图片查看器",
       "category_id": "scrolling",
       "description": "Lets people zoom around the pointer and pan a single image, with fit and actual-size views.",
+      "description_zh": "支持以指针为中心缩放与拖拽平移的图片视图。",
       "capabilities": [
         "scrolling-and-paging"
       ],
@@ -9868,8 +10036,10 @@
     {
       "id": "pips-pager",
       "title": "PipsPager",
+      "name_zh": "圆点分页器",
       "category_id": "scrolling",
       "description": "Dot-style pagination for moving through a small set of pages.",
+      "description_zh": "用分页圆点展示总页数并切换页面。",
       "capabilities": [
         "scrolling-and-paging"
       ],
@@ -10011,8 +10181,10 @@
     {
       "id": "scrollbar",
       "title": "ScrollBar",
+      "name_zh": "滚动条",
       "category_id": "scrolling",
       "description": "A Fluent-styled scrollbar with hover expansion.",
+      "description_zh": "Fluent 样式滚动条，空闲时自动收窄为细条，悬停时自动加宽。",
       "capabilities": [
         "scrolling-and-paging"
       ],
@@ -10107,8 +10279,10 @@
     {
       "id": "scroll-view",
       "title": "ScrollView",
+      "name_zh": "滚动视图",
       "category_id": "scrolling",
       "description": "A scrollable viewport with Fluent scrollbars and optional zoom.",
+      "description_zh": "支持平滑滚动与缩放的内容容器。",
       "capabilities": [
         "scrolling-and-paging"
       ],
@@ -10253,8 +10427,10 @@
     {
       "id": "avatar",
       "title": "Avatar",
+      "name_zh": "头像",
       "category_id": "status-info",
       "description": "Represents a person or identity with an image, initials fallback, shape, size, and presence.",
+      "description_zh": "用照片、首字母或状态角标表示用户或联系人。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -10337,8 +10513,10 @@
     {
       "id": "info-badge",
       "title": "InfoBadge",
+      "name_zh": "信息徽章",
       "category_id": "status-info",
       "description": "A small badge that shows counts, icons, or attention dots.",
+      "description_zh": "用数字、图标或小圆点表示提醒数量或状态。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -10451,8 +10629,10 @@
     {
       "id": "info-bar",
       "title": "InfoBar",
+      "name_zh": "信息栏",
       "category_id": "status-info",
       "description": "An inline bar for status messages with severity and optional actions.",
+      "description_zh": "在页面内嵌展示提示、成功、警告或错误消息。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -10544,8 +10724,10 @@
     {
       "id": "progress-bar",
       "title": "ProgressBar",
+      "name_zh": "进度条",
       "category_id": "status-info",
       "description": "Shows determinate or indeterminate progress along a line.",
+      "description_zh": "条形展示任务完成比例或不确定加载态。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -10638,8 +10820,10 @@
     {
       "id": "progress-ring",
       "title": "ProgressRing",
+      "name_zh": "进度环",
       "category_id": "status-info",
       "description": "Shows determinate or indeterminate progress around a ring.",
+      "description_zh": "环形展示已知百分比进度或不确定加载动画。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -10729,8 +10913,10 @@
     {
       "id": "splash-screen",
       "title": "SplashScreen",
+      "name_zh": "启动屏幕",
       "category_id": "status-info",
       "description": "Cover a content area during startup, report progress, and dismiss when ready.",
+      "description_zh": "应用启动期间覆盖主区域，显示图标与加载进度。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -10800,8 +10986,10 @@
     {
       "id": "shimmer",
       "title": "Shimmer",
+      "name_zh": "加载占位",
       "category_id": "status-info",
       "description": "Shows a skeleton placeholder while content is loading.",
+      "description_zh": "内容尚未就绪时显示的骨架屏闪烁动画。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -10892,8 +11080,10 @@
     {
       "id": "toast",
       "title": "Toast",
+      "name_zh": "轻提示",
       "category_id": "status-info",
       "description": "Shows a brief same-window notification without interrupting the current task.",
+      "description_zh": "不打断当前操作的轻量浮动通知，可附带一个快捷操作按钮。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -11053,8 +11243,10 @@
     {
       "id": "tooltip",
       "title": "ToolTip",
+      "name_zh": "工具提示",
       "category_id": "status-info",
       "description": "A popup label that shows extra information about a control on hover.",
+      "description_zh": "鼠标悬停时在控件旁显示的简短说明气泡。",
       "capabilities": [
         "status-and-identity"
       ],
@@ -11142,8 +11334,10 @@
     {
       "id": "auto-suggest-box",
       "title": "AutoSuggestBox",
+      "name_zh": "建议输入框",
       "category_id": "text-fields",
       "description": "A search input with local or asynchronous suggestions, loading, pagination and retry.",
+      "description_zh": "输入关键词时弹出候选列表的搜索框。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -11241,8 +11435,10 @@
     {
       "id": "tag-input",
       "title": "TagInput",
+      "name_zh": "标签输入框",
       "category_id": "text-fields",
       "description": "Choose several values as compact tags with asynchronous suggestions and native text input.",
+      "description_zh": "将多个选项展示为可编辑、可删除的标签胶囊。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -11329,8 +11525,10 @@
     {
       "id": "code-block",
       "title": "CodeBlock",
+      "name_zh": "代码块",
       "category_id": "text-fields",
       "description": "Read-only code with syntax colors, exact copying, folding and bounded scrolling.",
+      "description_zh": "只读语法高亮代码展示组件，支持折叠与一键复制。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -11419,8 +11617,10 @@
     {
       "id": "diff-view",
       "title": "DiffView",
+      "name_zh": "差异对比视图",
       "category_id": "text-fields",
       "description": "Side-by-side and unified text diff viewer with addition/removal highlights, line numbers, and hunk navigation.",
+      "description_zh": "支持并排/统一对比、词级行内高亮、语法着色、上下文折叠与变更块跳转的文本对比控件。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -11489,8 +11689,10 @@
     {
       "id": "label",
       "title": "Label",
+      "name_zh": "文本标签",
       "category_id": "text-fields",
       "description": "Static text rendered with Fluent typography roles and elision.",
+      "description_zh": "支持 Fluent 预设字号的文本标签。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -11572,8 +11774,10 @@
     {
       "id": "line-edit",
       "title": "LineEdit",
+      "name_zh": "单行输入框",
       "category_id": "text-fields",
       "description": "A single-line text box with Fluent styling and a clear button.",
+      "description_zh": "Fluent 样式单行文本框，支持清空按钮与后缀图标/文本。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -11712,8 +11916,10 @@
     {
       "id": "number-box",
       "title": "NumberBox",
+      "name_zh": "数值输入框",
       "category_id": "text-fields",
       "description": "A numeric input with spin buttons and inline expression support.",
+      "description_zh": "支持步进调节、表达式计算与拖拽调值的数值框。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -11826,8 +12032,10 @@
     {
       "id": "password-box",
       "title": "PasswordBox",
+      "name_zh": "密码输入框",
       "category_id": "text-fields",
       "description": "A text box that conceals input with an optional reveal button.",
+      "description_zh": "支持按需明文查看的密码输入框。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -11921,8 +12129,10 @@
     {
       "id": "text-edit",
       "title": "TextEdit",
+      "name_zh": "多行输入框",
       "category_id": "text-fields",
       "description": "A multi-line text surface for longer-form input.",
+      "description_zh": "支持按行数自动增高与滚动的多行文本框。",
       "capabilities": [
         "text-and-numeric-input"
       ],
@@ -12057,8 +12267,10 @@
     {
       "id": "title-bar",
       "title": "TitleBar",
+      "name_zh": "标题栏",
       "category_id": "windowing",
       "description": "A custom window title bar with drag regions and themed chrome.",
+      "description_zh": "支持自定义内容与拖拽区域的窗口标题栏。",
       "capabilities": [
         "window-and-icons"
       ],
@@ -12149,8 +12361,10 @@
     {
       "id": "window",
       "title": "Window",
+      "name_zh": "窗口",
       "category_id": "windowing",
       "description": "A Fluent top-level window with custom chrome and theming.",
+      "description_zh": "带自定义标题栏和 Mica / Acrylic 背景效果的顶层窗口。",
       "capabilities": [
         "window-and-icons"
       ],
@@ -12237,8 +12451,10 @@
     {
       "id": "font-icon",
       "title": "FontIcon",
+      "name_zh": "字体图标",
       "category_id": "foundation",
       "description": "A theme-aware widget for bundled Fluent icons or glyphs from an application-provided font family.",
+      "description_zh": "显示内置 Fluent 图标或自定义字体里的图标。",
       "capabilities": [
         "window-and-icons"
       ],

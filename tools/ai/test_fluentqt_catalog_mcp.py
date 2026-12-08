@@ -144,7 +144,7 @@ class CatalogMcpTest(unittest.TestCase):
             {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "catalog_overview"}},
             {
                 "jsonrpc": "2.0",
-                "id": 3,
+                "id": "查询",
                 "method": "tools/call",
                 "params": {"name": "catalog_search_components", "arguments": {"query": "热力图"}},
             },
@@ -152,16 +152,18 @@ class CatalogMcpTest(unittest.TestCase):
         proc = subprocess.run(
             [sys.executable, str(AI_TOOLS / "fluentqt_catalog_mcp.py"), "--project-root", str(PROJECT_ROOT)],
             input="\n".join(json.dumps(m, ensure_ascii=False) for m in messages) + "\n",
-            text=True,
+            encoding="utf-8",
+            env={**os.environ, "PYTHONIOENCODING": "cp1252"},
             capture_output=True,
             timeout=10,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         replies = [json.loads(line) for line in proc.stdout.splitlines()]
-        self.assertEqual([r["id"] for r in replies], [1, 2, 3])
+        self.assertEqual([r["id"] for r in replies], [1, 2, "查询"])
         overview = parse_tool_json(replies[1]["result"])
         self.assertGreaterEqual(overview["counts"]["components"], 102)
         search_zh = parse_tool_json(replies[2]["result"])
+        self.assertTrue(search_zh["results"], search_zh)
         self.assertEqual(search_zh["results"][0]["id"], "heat-map-chart")
 
     def test_overview_search_component_and_guidance(self) -> None:
@@ -283,17 +285,19 @@ class CatalogMcpTest(unittest.TestCase):
                 {"jsonrpc": "2.0", "method": "notifications/initialized"},
                 {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "catalog_overview"}},
                 {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "catalog_get_blocks", "arguments": {"block_id": "log-console"}}},
+                {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "catalog_search_components", "arguments": {"query": "热力图"}}},
             ]
             proc = subprocess.run(
                 [sys.executable, "-I", str(root / "tools/ai/fluentqt_catalog_mcp.py"), "--catalog",
-                 str(root / "assets/fluentqt-ai-catalog.json")], cwd=dest, text=True, capture_output=True,
+                 str(root / "assets/fluentqt-ai-catalog.json")], cwd=dest, encoding="utf-8", capture_output=True,
                 input="\n".join(map(json.dumps, messages)) + "\n", timeout=15, check=True,
             )
-            init, overview, block = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
+            init, overview, block, search = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
             self.assertIn("serverInfo", init)
             self.assertTrue(parse_tool_json(overview)["sources"]["blocks_manifest"])
             self.assertFalse(block.get("isError"), block)
             self.assertIn("log-console", block["content"][0]["text"])
+            self.assertEqual(parse_tool_json(search)["results"][0]["id"], "heat-map-chart")
 
     def test_validate_usage_cpp_and_python_contracts(self) -> None:
         server = self.new_server()
@@ -404,6 +408,10 @@ class CatalogMcpTest(unittest.TestCase):
             standalone_server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
             _, ov = self.call(standalone_server, "catalog_overview", {})
+            _, search = self.call(standalone_server, "catalog_search_components", {"query": "热力图"})
+            self.assertEqual(search["results"][0]["name_zh"], "热力图")
+            _, setting = self.call(standalone_server, "catalog_get_component", {"component": "设置分组"})
+            self.assertEqual(setting["id"], "setting-group")
             self.assertTrue(ov["sources"]["ai_catalog"])
             self.assertFalse(ov["sources"]["public_headers"])
 

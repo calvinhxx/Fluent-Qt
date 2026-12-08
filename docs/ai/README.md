@@ -86,6 +86,11 @@ After extracting the Skill ZIP, start the included server from the
 `python3 tools/ai/fluentqt_catalog_mcp.py --catalog assets/fluentqt-ai-catalog.json`.
 The bundled templates are available through `catalog_get_blocks`.
 
+The catalog snapshot carries the Chinese component names and descriptions used by
+the website, so Chinese searches also work when the JSON file is copied on its
+own. The installed SDK and Skill ZIP expose the six source blocks when the server
+uses their bundled catalog.
+
 In a standalone SDK layout without C++ headers, pass
 `--catalog /path/to/fluentqt-ai-catalog.json` instead. Catalog search,
 component summaries, sample snippets, and guidance work without headers;
