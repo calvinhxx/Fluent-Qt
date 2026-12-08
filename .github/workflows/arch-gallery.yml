@@ -158,7 +158,9 @@ jobs:
           printf '\n[fluentqt-ci]\nSigLevel = Optional\nServer = file://%s/dist\n' "$PWD" >> /tmp/fluentqt-ci.conf
           pacman --config /tmp/fluentqt-ci.conf -Sy --noconfirm fluent-qt-gallery 2>&1 | tee evidence/install.log
           gallery_version=$(pacman -Q fluent-qt-gallery | cut -d' ' -f2)
-          bsdtar -xOf dist/fluent-qt-gallery-*.pkg.tar.zst .PKGINFO | grep -Fx "depend = fluent-qt=$gallery_version"
+          bsdtar -xOf dist/fluent-qt-gallery-*.pkg.tar.zst .PKGINFO > evidence/gallery.PKGINFO
+          grep -Fx "depend = fluent-qt=$gallery_version" evidence/gallery.PKGINFO
+          grep -Fx 'depend = hicolor-icon-theme' evidence/gallery.PKGINFO
           pacman -T "fluent-qt=$gallery_version"
           icon=/usr/share/icons/hicolor/1024x1024/apps/com.fluentqt.gallery.png
           launcher=/usr/share/applications/com.fluentqt.gallery.desktop

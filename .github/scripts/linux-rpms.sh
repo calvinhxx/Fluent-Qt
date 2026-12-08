@@ -52,7 +52,9 @@ if [[ $mode == build ]]; then
         test "$(rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}.rpm' "$file")" = "$filename"
         cp "$file" /out/
     done
-    rpm -qp --requires "/out/$gallery" | grep -Fx "fluent-qt-devel$(rpm --eval '%{?_isa}') = $evr"
+    rpm -qp --requires "/out/$gallery" > /evidence/gallery-requires.txt
+    grep -Fx "fluent-qt-devel$(rpm --eval '%{?_isa}') = $evr" /evidence/gallery-requires.txt
+    grep -Fx 'hicolor-icon-theme' /evidence/gallery-requires.txt
     rpm -qp --requires "/out/$sdk" | grep -Fx "cmake(Qt6Widgets) >= $qt_version"
     (cd /out && sha256sum "$sdk" "$gallery") > /evidence/RPM_SHA256SUMS.txt
     createrepo_c /out
