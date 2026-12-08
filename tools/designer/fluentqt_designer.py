@@ -1,7 +1,7 @@
 """Form classes shared by generated Python, QUiLoader and Qt Designer."""
 from importlib import import_module
 
-from fluentqt_designer_catalog import FLEX_PROPERTIES, PAGE_METHODS, WIDGETS, form_data_property
+from fluentqt_designer_catalog import FLEX_PROPERTIES, FORM_ENUM_PROPERTIES, PAGE_METHODS, WIDGETS, form_data_property
 
 _ENTRIES = {entry["name"]: entry for entry in WIDGETS}
 
@@ -91,6 +91,25 @@ def __getattr__(name):
 
         attributes.update(insertFormSection=insertFormSection, addFormSection=addFormSection,
                           formSectionPage=formSectionPage, removeFormSection=removeFormSection)
+    if name == "FluentSettingGroup":
+        from PySide6.QtCore import Slot
+        from PySide6.QtWidgets import QWidget
+
+        def insertFormCard(self, index, page):
+            self.insertOwnedCard(index, page)
+
+        @Slot(QWidget)
+        def addFormCard(self, page):
+            self.addOwnedCard(page)
+
+        def formCardAt(self, index):
+            return self.cardAt(index)
+
+        def removeFormCard(self, index):
+            self.takeCard(index)
+
+        attributes.update(insertFormCard=insertFormCard, addFormCard=addFormCard,
+                          formCardAt=formCardAt, removeFormCard=removeFormCard)
     if name in PAGE_METHODS:
         from PySide6.QtCore import Slot
         from PySide6.QtWidgets import QWidget
@@ -99,6 +118,16 @@ def __getattr__(name):
         def setFormPage(self, page):
             getattr(self, PAGE_METHODS[name].replace("set", "setOwned", 1))(page)
         attributes["setFormPage"] = setFormPage
+    if name in FORM_ENUM_PROPERTIES:
+        from PySide6.QtCore import Property
+        from fluentqt._qt_widgets import enum_name
+
+        def enum_property(key):
+            return Property(str, lambda self: enum_name(getattr(self, key)()),
+                            lambda self, text: self.setProperty(key, text))
+
+        for key in FORM_ENUM_PROPERTIES[name]:
+            attributes["form" + key[0].upper() + key[1:]] = enum_property(key)
     data_property = form_data_property(entry)
     if data_property == "formTable":
         import json
@@ -131,14 +160,6 @@ def __getattr__(name):
         import math
         from PySide6.QtCore import Property
         from fluentqt.charts import HeatMapData, HeatMapModel
-        from fluentqt._qt_widgets import enum_name
-
-        def enum_property(key):
-            return Property(str, lambda self: enum_name(getattr(self, key)()),
-                            lambda self, text: self.setProperty(key, text))
-
-        attributes["formCoordinateMode"] = enum_property("coordinateMode")
-        attributes["formColorScale"] = enum_property("colorScale")
 
         def set_matrix(self, data):
             model = getattr(self, "_form_model", None)

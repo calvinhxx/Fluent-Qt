@@ -24,6 +24,8 @@
 #include "components/layout/Field.h"
 #include "components/layout/ListDetailView.h"
 #include "components/layout/PropertyPanel.h"
+#include "components/layout/SettingCard.h"
+#include "components/layout/SettingGroup.h"
 #include "components/menus_toolbars/CommandBar.h"
 #include "components/navigation/NavigationView.h"
 #include "components/navigation/StackContentHost.h"
@@ -74,7 +76,7 @@ TEST_F(GalleryStudioCanvasTest, BuildsAllSupportedTypesAndReportsLayoutBounds)
     canvas.show();
 
     const QStringList allTypes = GalleryStudioCanvas::supportedTypes();
-    EXPECT_EQ(allTypes.size(), 106);
+    EXPECT_EQ(allTypes.size(), 108);
     QJsonArray rootChildren;
     QSet<QString> coveredTypes{QStringLiteral("VBox"), QStringLiteral("HBox"), QStringLiteral("Grid"),
         QStringLiteral("AnchorBox"), QStringLiteral("Card"), QStringLiteral("Expander"), QStringLiteral("Field"),
@@ -1323,6 +1325,96 @@ TEST_F(GalleryStudioCanvasTest, HeatMapMatrixValidationPreservesTheLiveDocument)
         EXPECT_EQ(model, chart->model());
         EXPECT_EQ(model->valueAt(0, 1), 3.0);
     }
+}
+
+TEST_F(GalleryStudioCanvasTest, EmptySettingsNodesPreserveAuthoredChildrenAndTitles)
+{
+    GalleryStudioCanvas canvas;
+    canvas.resize(620, 400);
+    canvas.show();
+    QJsonObject doc{{QStringLiteral("schemaVersion"), 1},
+        {QStringLiteral("root"),
+            node("root", "VBox", {}, {node("group", "SettingGroup"), node("card", "SettingCard")})}};
+    ASSERT_TRUE(canvas.applyDocument(doc));
+    auto* group = qobject_cast<fluent::layout::SettingGroup*>(canvas.widgetForNode("group"));
+    auto* card = qobject_cast<fluent::layout::SettingCard*>(canvas.widgetForNode("card"));
+    ASSERT_NE(group, nullptr);
+    ASSERT_NE(card, nullptr);
+    EXPECT_EQ(group->count(), 0);
+    QApplication::processEvents();
+    EXPECT_GE(group->height(), 32);
+    EXPECT_TRUE(group->title().isEmpty());
+    EXPECT_TRUE(card->title().isEmpty());
+    EXPECT_EQ(card->actionWidget(), nullptr);
+}
+
+TEST_F(GalleryStudioCanvasTest, BuildsSettingGroupWithSettingCardExpanderAndCapacityGuard)
+{
+    GalleryStudioCanvas canvas;
+    canvas.resize(760, 620);
+    canvas.show();
+
+    const QJsonObject doc{
+        {QStringLiteral("schemaVersion"), 1},
+        {QStringLiteral("root"),
+            node(QStringLiteral("root"), QStringLiteral("VBox"), {},
+                {
+                    node(QStringLiteral("sg_1"), QStringLiteral("SettingGroup"),
+                        {{QStringLiteral("title"), QStringLiteral("Diagnostics")},
+                            {QStringLiteral("description"), QStringLiteral("Runtime telemetry")},
+                            {QStringLiteral("cardSpacing"), 6}},
+                        {
+                            node(QStringLiteral("sc_1"), QStringLiteral("SettingCard"),
+                                {{QStringLiteral("title"), QStringLiteral("Live stream")},
+                                    {QStringLiteral("description"), QStringLiteral("Send trace samples.")},
+                                    {QStringLiteral("iconGlyph"), QStringLiteral("Settings")},
+                                    {QStringLiteral("clickable"), true},
+                                    {QStringLiteral("layoutMode"), QStringLiteral("Stacked")},
+                                    {QStringLiteral("stackThreshold"), 480}},
+                                {node(QStringLiteral("sw_1"), QStringLiteral("ToggleSwitch"),
+                                    {{QStringLiteral("isOn"), true}})}),
+                            node(QStringLiteral("exp_1"), QStringLiteral("Expander"),
+                                {{QStringLiteral("headerText"), QStringLiteral("Endpoint rules")}}),
+                        }),
+                })},
+    };
+
+    QString error;
+    ASSERT_TRUE(canvas.applyDocument(doc, &error)) << error.toStdString();
+    QApplication::processEvents();
+
+    auto* group = qobject_cast<fluent::layout::SettingGroup*>(canvas.widgetForNode(QStringLiteral("sg_1")));
+    auto* card = qobject_cast<fluent::layout::SettingCard*>(canvas.widgetForNode(QStringLiteral("sc_1")));
+    ASSERT_NE(group, nullptr);
+    ASSERT_NE(card, nullptr);
+    EXPECT_EQ(group->title(), QStringLiteral("Diagnostics"));
+    EXPECT_EQ(group->cardSpacing(), 6);
+    EXPECT_EQ(group->count(), 2);
+    EXPECT_EQ(card->title(), QStringLiteral("Live stream"));
+    EXPECT_TRUE(card->isClickable());
+    EXPECT_TRUE(card->isStacked());
+    EXPECT_EQ(card->stackThreshold(), 480);
+    EXPECT_NE(card->actionWidget(), nullptr);
+
+    ASSERT_TRUE(canvas.patchNodeProperties(QStringLiteral("sg_1"), {{QStringLiteral("cardSpacing"), 10}}));
+    EXPECT_EQ(group->cardSpacing(), 10);
+    ASSERT_TRUE(
+        canvas.patchNodeProperties(QStringLiteral("sc_1"), {{QStringLiteral("layoutMode"), QStringLiteral("Inline")}}));
+    EXPECT_FALSE(card->isStacked());
+
+    const QJsonObject invalidDoc{
+        {QStringLiteral("schemaVersion"), 1},
+        {QStringLiteral("root"),
+            node(QStringLiteral("root"), QStringLiteral("VBox"), {},
+                {
+                    node(QStringLiteral("sc_bad"), QStringLiteral("SettingCard"), {},
+                        {node(QStringLiteral("a"), QStringLiteral("ToggleSwitch")),
+                            node(QStringLiteral("b"), QStringLiteral("Button"))}),
+                })},
+    };
+    QString rejectError;
+    EXPECT_FALSE(canvas.applyDocument(invalidDoc, &rejectError));
+    EXPECT_TRUE(rejectError.contains(QStringLiteral("at most one child")));
 }
 
 } // namespace

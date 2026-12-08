@@ -2231,6 +2231,31 @@ body.is-studio-dragging .edit-overlay {
   text-align: left;
 }
 .sch-expander-body { padding: 10px 14px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.sch-setting-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+}
+.sch-setting-card.is-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.sch-setting-card.is-clickable { cursor: pointer; }
+.sch-setting-card-lead { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+.sch-setting-card-icon { display: inline-flex; align-items: center; justify-content: center; color: var(--ink); flex-shrink: 0; }
+.sch-setting-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sch-setting-card-title { font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.sch-setting-card-desc { font-size: 12px; color: var(--muted); }
+.sch-setting-card-trail { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.sch-setting-card-chev { font-size: 16px; color: var(--muted); line-height: 1; }
+.sch-setting-group { display: flex; flex-direction: column; gap: 4px; }
+.sch-setting-group-title { font-size: 14px; font-weight: 600; color: var(--ink); padding: 0 2px; }
+.sch-setting-group-desc { font-size: 12px; color: var(--muted); padding: 0 2px 4px; }
+.sch-setting-group-cards { display: flex; flex-direction: column; gap: 4px; }
 .sch-field { display: flex; flex-direction: column; gap: 4px; }
 .sch-field.is-leading { flex-direction: row; align-items: center; gap: 12px; }
 .sch-field-label { font-size: 12.5px; font-weight: 600; }

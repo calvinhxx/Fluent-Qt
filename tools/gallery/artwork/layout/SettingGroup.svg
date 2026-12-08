@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <title>SettingGroup</title>
+  <rect x="3" y="3" width="66" height="66" rx="16" fill="#f25c3d"/>
+  <line x1="15" y1="18" x2="36" y2="18" stroke="white" stroke-width="2.4" stroke-linecap="round"/>
+  <rect x="14" y="24" width="44" height="9" rx="3" fill="white" fill-opacity="0.22" stroke="white" stroke-width="1.8"/>
+  <rect x="14" y="36" width="44" height="9" rx="3" fill="white" fill-opacity="0.22" stroke="white" stroke-width="1.8"/>
+  <rect x="14" y="48" width="44" height="9" rx="3" fill="white" fill-opacity="0.22" stroke="white" stroke-width="1.8"/>
+</svg>

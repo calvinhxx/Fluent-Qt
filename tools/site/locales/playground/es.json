@@ -937,6 +937,14 @@
 "952bc4dd":"El resaltado de sintaxis integrado admite C++, Python y QML; otros identificadores se muestran como texto sin formato.",
 "9c8a9579":"Dirección",
 "de13669a":"QLayout inspirado en CSS Flexbox que gestiona ajuste de línea, separaciones, orden de elementos y distribución flexGrow.",
-"ee02c355":"Justificar contenido"
+"ee02c355":"Justificar contenido",
+"06e9aab4":"Umbral de apilado",
+"3d03a18f":"Espaciado de tarjetas",
+"7755f095":"Tarjeta de ajustes de una sola fila con icono inicial opcional, descripción, control final, navegación clicable y apilado adaptable.",
+"a4119d09":"Clicable",
+"e99d01ad":"Habilita respuesta al pasar el ratón, anillo de foco, chevrón final y clicked().",
+"fe0f0cf3":"Agrupa filas separadas de SettingCard o Expander bajo un encabezado con el espaciado de tarjetas de Windows 11.",
+"0f39ca81":"En línea mantiene el control junto al texto; Apilado lo coloca debajo; Automático sigue el Umbral de apilado para el ancho actual de la tarjeta.",
+"11a5e331":"Coloca el control debajo del texto en modo Automático cuando el ancho de la tarjeta es menor que este umbral; los valores del mismo lado del ancho de vista previa mantienen la disposición."
 }
 }

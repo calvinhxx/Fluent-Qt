@@ -1027,6 +1027,28 @@ def verify_cancelled_marquee(browser, base_url):
         page.close()
 
 
+def verify_responsive_setting_card(page, base_url: str, wasm: bool) -> None:
+    doc = {"schemaVersion": 1, "root": {"id": "root", "type": "VBox", "children": [
+        {"id": "settings", "type": "SettingCard", "props": {"title": "Preferences", "stackThreshold": 520},
+         "children": [{"id": "action", "type": "Button", "props": {"text": "Apply"}}]}
+    ]}}
+    token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+    renderer = "" if wasm else "&renderer=schematic"
+    page.goto(f"{base_url}studio/?lang=en{renderer}#state=v1.{token}")
+    if wasm:
+        wait_wasm_settled(page)
+    attribute = "data-canvas-node" if wasm else "data-sch-id"
+    for width in (860, 400, 860):
+        page.locator(f'button[data-width="{width}"]').click()
+        page.wait_for_function("""({attribute, narrow}) => {
+            const card = document.querySelector(`[${attribute}="settings"]`)?.getBoundingClientRect();
+            const action = document.querySelector(`[${attribute}="action"]`)?.getBoundingClientRect();
+            if (!card?.width || !action?.width) return false;
+            return narrow ? action.x - card.x < card.width / 3 && action.y - card.y > 24
+                          : action.x - card.x > card.width / 2;
+        }""", arg={"attribute": attribute, "narrow": width == 400})
+
+
 def verify_heat_map_editor(page, base_url: str, output_dir: Path, wasm: bool) -> None:
     renderer = "" if wasm else "&renderer=schematic"
     doc = {"schemaVersion": 1, "root": {"id": "root", "type": "VBox", "children": [
@@ -1820,6 +1842,7 @@ def main() -> int:
 
         verify_layer_isolation(page, url, args.wasm)
         verify_heat_map_editor(page, url, args.output, args.wasm)
+        verify_responsive_setting_card(page, url, args.wasm)
         browser.close()
 
     if errors:

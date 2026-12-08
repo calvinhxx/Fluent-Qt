@@ -11982,6 +11982,154 @@ class FluentQtBindingTest(unittest.TestCase):
         delete_qobject(grid)
         delete_qobject(viewer)
 
+    def test_moving_setting_children_releases_old_host_and_python_retention(self):
+        first = fluentqt.SettingGroup()
+        second = fluentqt.SettingGroup()
+        action_host = fluentqt.SettingCard()
+        next_host = fluentqt.SettingCard()
+        external = QWidget()
+        widget = fluentqt.Button("Move")
+        try:
+            self.assertTrue(first.addOwnedCard(widget))
+            self.assertTrue(second.addBorrowedCard(widget))
+            self.assertEqual(first.count(), 0)
+            self.assertFalse(first.releaseCard(0))
+            self.assertIs(second.cardAt(0), widget)
+            self.assertNotIn(id(widget), first._fluentqt_card_records)
+            action_host.setOwnedActionWidget(widget)
+            self.assertEqual(second.count(), 0)
+            self.assertNotIn(id(widget), second._fluentqt_card_records)
+            next_host.setBorrowedActionWidget(widget)
+            self.assertIsNone(action_host.takeActionWidget())
+            self.assertIsNone(action_host._fluentqt_hosted_action)
+            self.assertIs(widget.parentWidget(), next_host)
+            widget.setParent(external)
+            self.assertIsNone(next_host.actionWidget())
+            self.assertIsNone(next_host._fluentqt_hosted_action)
+        finally:
+            for host in (first, second, action_host, next_host, external):
+                delete_qobject(host)
+
+    def test_setting_card_and_setting_group_contracts_and_lifecycles(self):
+        from fluentqt import layout
+
+        self.assertIs(layout.SettingCard, fluentqt.SettingCard)
+        self.assertIs(layout.SettingGroup, fluentqt.SettingGroup)
+
+        parent_host = QWidget()
+        parent_host.resize(620, 120)
+        parent_host.show()
+        card = fluentqt.SettingCard(
+            fluentqt.Typography.Icons.Settings,
+            "Telemetry",
+            "Control diagnostics collection.",
+            parent_host,
+        )
+        card.resize(620, 72)
+        card.show()
+        self.app.processEvents()
+        self.assertFalse(card.isClickable())
+        clicks = []
+        card.clicked.connect(lambda: clicks.append(True))
+        card.click()
+        self.assertEqual(clicks, [])
+        card.setClickable(True)
+        card.click()
+        self.assertEqual(clicks, [True])
+
+        self.assertEqual(card.layoutMode(), fluentqt.SettingCard.LayoutMode.Automatic)
+        self.assertEqual(card.stackThreshold(), 520)
+        self.assertFalse(card.isStacked())
+        with self.assertRaisesRegex(ValueError, "host or its ancestor"):
+            card.setBorrowedActionWidget(card)
+        with self.assertRaisesRegex(ValueError, "host or its ancestor"):
+            card.setBorrowedActionWidget(parent_host)
+
+        class PythonSwitch(fluentqt.ToggleSwitch):
+            marker = "python-action"
+
+        borrowed_action = PythonSwitch()
+        borrowed_ref = weakref.ref(borrowed_action)
+        card.setActionWidget(borrowed_action)
+        self.assertEqual(card.actionOwnership(), fluentqt.WidgetOwnership.Borrowed)
+        card.resize(400, 120)
+        self.app.processEvents()
+        self.assertTrue(card.isStacked())
+        card.setLayoutMode(fluentqt.SettingCard.LayoutMode.Inline)
+        self.assertFalse(card.isStacked())
+        card.setLayoutMode(fluentqt.SettingCard.LayoutMode.Stacked)
+        self.assertTrue(card.isStacked())
+
+        del borrowed_action
+        gc.collect()
+        hosted_action = card.actionWidget()
+        self.assertIs(hosted_action, borrowed_ref())
+        self.assertEqual(hosted_action.marker, "python-action")
+        card.releaseActionWidget()
+        self.assertTrue(Shiboken.isValid(hosted_action))
+        self.assertIsNone(hosted_action.parent())
+
+        restore_parent = QWidget()
+        reparented_action = fluentqt.Button("Action", restore_parent)
+        card.setReparentedActionWidget(reparented_action)
+        self.assertIs(card.actionOwnership(), fluentqt.WidgetOwnership.Reparented)
+        self.assertIsNot(reparented_action.parentWidget(), restore_parent)
+        taken_action = card.takeActionWidget()
+        self.assertIs(taken_action, reparented_action)
+        self.assertIsNone(taken_action.parent())
+        self.assertTrue(Shiboken.ownedByPython(taken_action))
+
+        second_reparented = fluentqt.Button("Second", restore_parent)
+        card.setReparentedActionWidget(second_reparented)
+        owned_action = fluentqt.ToggleSwitch()
+        card.setOwnedActionWidget(owned_action)
+        self.assertIs(second_reparented.parentWidget(), restore_parent)
+        self.assertIs(card.actionOwnership(), fluentqt.WidgetOwnership.Owned)
+        delete_qobject(card)
+        self.assertFalse(Shiboken.isValid(owned_action))
+        delete_qobject(restore_parent)
+        delete_qobject(taken_action)
+        delete_qobject(parent_host)
+        delete_qobject(hosted_action)
+
+        group = fluentqt.SettingGroup("General", "Section description.")
+        self.assertEqual(group.cardSpacing(), 4)
+        self.assertFalse(group.addCard(None))
+        self.assertFalse(group.addCard(group))
+
+        class PythonCard(fluentqt.SettingCard):
+            tag = "borrowed-setting-card"
+
+        borrowed_card = PythonCard("", "Borrowed row")
+        borrowed_card_ref = weakref.ref(borrowed_card)
+        self.assertTrue(group.addBorrowedCard(borrowed_card))
+        self.assertEqual(group.indexOf(borrowed_card), 0)
+        self.assertFalse(group.addOwnedCard(borrowed_card))
+        owned_card = fluentqt.SettingCard("", "Owned row")
+        self.assertTrue(group.insertOwnedCard(0, owned_card))
+        original_card_parent = QWidget()
+        reparented_card = fluentqt.Expander(original_card_parent)
+        self.assertTrue(group.addReparentedCard(reparented_card))
+        self.assertEqual(group.count(), 3)
+
+        del borrowed_card
+        gc.collect()
+        self.assertIs(group.cardAt(1), borrowed_card_ref())
+        self.assertEqual(group.cardAt(1).tag, "borrowed-setting-card")
+
+        self.assertTrue(group.releaseCard(0))
+        self.assertFalse(Shiboken.isValid(owned_card))
+        taken_card = group.takeCard(0)
+        self.assertIs(taken_card, borrowed_card_ref())
+        self.assertIsNone(taken_card.parent())
+        group.clearCards()
+        self.assertEqual(group.count(), 0)
+        self.assertTrue(Shiboken.isValid(reparented_card))
+        self.assertIs(reparented_card.parentWidget(), original_card_parent)
+        delete_qobject(group)
+        delete_qobject(original_card_parent)
+        delete_qobject(taken_card)
+
 
 if __name__ == "__main__":
     unittest.main()

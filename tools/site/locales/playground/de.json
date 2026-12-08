@@ -937,6 +937,14 @@
 "952bc4dd":"Integrierte Syntaxhervorhebung unterstützt C++, Python und QML; andere Kennungen werden als Klartext dargestellt.",
 "9c8a9579":"Richtung",
 "de13669a":"Von CSS Flexbox inspiriertes QLayout zur Verwaltung von Umbruch, Abständen, Elementreihenfolge und flexGrow-Verteilung.",
-"ee02c355":"Hauptachsenausrichtung"
+"ee02c355":"Hauptachsenausrichtung",
+"06e9aab4":"Umbruchschwelle",
+"3d03a18f":"Kartenabstand",
+"7755f095":"Einzeilige Einstellungskarte mit optionalem Symbol, Beschreibung, nachgestelltem Steuerelement, klickbarer Navigation und Umbruch.",
+"a4119d09":"Klickbar",
+"e99d01ad":"Aktiviert Karten-Hover-Feedback, Fokusring, Pfeilsymbol rechts und clicked().",
+"fe0f0cf3":"Gruppiert getrennte SettingCard- oder Expander-Zeilen unter einer Abschnittsüberschrift mit Windows-11-Kartenabstand.",
+"0f39ca81":"Inline hält das Steuerelement neben dem Text; Gestapelt platziert es darunter; Automatisch richtet sich nach der Umbruchschwelle für die aktuelle Kartenbreite.",
+"11a5e331":"Verschiebt das Steuerelement im Modus Automatisch unter den Text, wenn die Kartenbreite kleiner als diese Schwelle ist; Werte auf derselben Seite der Vorschaubreite behalten das Layout."
 }
 }

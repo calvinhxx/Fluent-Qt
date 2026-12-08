@@ -136,7 +136,7 @@ from .foundation import (
 )
 from .charts import ChartData, ChartModel, ChartView, LineChart, AreaChart, BarChart, HorizontalBarChart, PieChart, DonutChart, ScatterChart, Sparkline, HeatMapData, HeatMapModel, HeatMapChart
 from .layout import Accordion, Card, DataGridToolBar, Divider, Expander, Field, FlexItemOptions, FlexLayout, ListDetailView
-from .layout import PropertyDefinition, PropertyPanel
+from .layout import PropertyDefinition, PropertyPanel, SettingCard, SettingGroup
 from .menus_toolbars import (
     CommandBar,
     CommandBarFlyout,
@@ -408,6 +408,8 @@ __all__ = [
     "ScrollViewZoomAwareWidget",
     "SelectorBar",
     "SelectorBarItem",
+    "SettingCard",
+    "SettingGroup",
     "Stepper",
     "StepperItem",
     "SelectionMode",

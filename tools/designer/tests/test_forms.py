@@ -148,6 +148,38 @@ class DesignerForms(unittest.TestCase):
         self.dispose(host)
         self.dispose(page)
 
+    def test_setting_card_and_group_keep_designer_widgets_when_removed(self):
+        from fluentqt.layout import SettingCard
+
+        card = self.widgets["FluentSettingCard"]()
+        toggle = self.widgets["FluentToggleSwitch"]()
+        card.setFormPage(toggle)
+        self.assertIs(card.actionWidget(), toggle)
+        self.assertTrue(card.setProperty("formAppearance", "Canvas"))
+        self.assertEqual(card.appearance(), SettingCard.Appearance.Canvas)
+        self.assertEqual(card.property("formAppearance"), "Canvas")
+        self.assertTrue(card.setProperty("formLayoutMode", "Stacked"))
+        self.assertEqual(card.property("formLayoutMode"), "Stacked")
+        self.assertEqual(card.layoutMode(), SettingCard.LayoutMode.Stacked)
+        self.assertTrue(card.isStacked())
+        self.assertIs(card.takeActionWidget(), toggle)
+        self.assertTrue(shiboken6.isValid(toggle))
+        card.setFormPage(toggle)
+
+        group = self.widgets["FluentSettingGroup"]()
+        expander = self.widgets["FluentExpander"]()
+        group.addFormCard(expander)
+        group.insertFormCard(0, card)
+        self.assertEqual(group.count(), 2)
+        self.assertIs(group.formCardAt(0), card)
+        self.assertIs(group.formCardAt(1), expander)
+        group.removeFormCard(0)
+        self.assertEqual(group.count(), 1)
+        self.assertIs(group.formCardAt(0), expander)
+        self.assertTrue(shiboken6.isValid(card))
+        self.dispose(group)
+        self.dispose(card)
+
     def test_overlay_anchors(self):
         for entry, widget_type in available_widgets():
             if "surface" not in entry:

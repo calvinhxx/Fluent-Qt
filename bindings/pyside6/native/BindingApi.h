@@ -82,6 +82,8 @@
 #include <components/layout/ListDetailView.h>
 #include <components/layout/DataGridToolBar.h>
 #include <components/layout/PropertyPanel.h>
+#include <components/layout/SettingCard.h>
+#include <components/layout/SettingGroup.h>
 #include <components/foundation/FormController.h>
 #include <components/menus_toolbars/CommandBar.h>
 #include <components/menus_toolbars/CommandBarFlyout.h>

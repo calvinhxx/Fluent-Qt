@@ -8,3 +8,5 @@ add_qt_test_module(test_list_detail_view TestListDetailView.cpp)
 
 add_qt_test_module(test_data_grid_tool_bar TestDataGridToolBar.cpp)
 add_qt_test_module(test_property_panel TestPropertyPanel.cpp)
+add_qt_test_module(test_setting_card TestSettingCard.cpp)
+add_qt_test_module(test_setting_group TestSettingGroup.cpp)

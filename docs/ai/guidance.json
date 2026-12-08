@@ -734,6 +734,16 @@
           "component_id": "flex-layout",
           "choose_when": "Child widgets need CSS Flexbox-like wrapping, order, flexGrow/flexShrink distribution, or main/cross-axis alignment without fixed grid columns.",
           "avoid_when": "Simple uniform lists/grids or parent-relative edge anchoring is clearer."
+        },
+        {
+          "component_id": "setting-card",
+          "choose_when": "A Windows 11 settings row pairs a title, optional icon and description with a trailing action widget or clickable navigation state that stacks on narrow widths.",
+          "avoid_when": "You need a multi-control freeform container (use Card), form validation feedback (use Field), or collapsible inline details (use Expander)."
+        },
+        {
+          "component_id": "setting-group",
+          "choose_when": "Related SettingCard or Expander rows need a section heading, optional description, and standard 4 px vertical card separation with WidgetOwnership lifecycle.",
+          "avoid_when": "Sections require coordinated exclusive accordion collapse (use Accordion) or a single visual surface with no header (use Card)."
         }
       ]
     },

@@ -10,5 +10,7 @@
 #include "components/layout/FlexLayout.h"
 #include "components/layout/PropertyPanel.h"
 #include "components/layout/ListDetailView.h"
+#include "components/layout/SettingCard.h"
+#include "components/layout/SettingGroup.h"
 
 #endif // FLUENTQT_LAYOUT_H

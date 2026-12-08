@@ -167,6 +167,41 @@ export const STUDIO_CATALOG = {
       { key: 'minHeight', kind: 'number', min: 80, max: 640, label: { zh: '最小高度', en: 'Min Height' } },
     ],
     { container: true }),
+  SettingCard: def('SettingCard', 'layout', '设置卡片', 'SettingCard', '<FluentQt/Layout.h>', 'fluent::layout::SettingCard', 'fluentqt.layout', 'SettingCard',
+    {
+      title: 'Animations',
+      description: 'Play smooth Fluent transitions across views.',
+      iconGlyph: 'Settings',
+      clickable: false,
+      layoutMode: 'Automatic',
+      stackThreshold: 520,
+      appearance: 'Layer',
+      borderVisible: true,
+    },
+    [
+      { key: 'title', kind: 'text', label: { zh: '标题', en: 'Title' } },
+      { key: 'description', kind: 'text', label: { zh: '说明', en: 'Description' } },
+      {
+        key: 'iconGlyph',
+        kind: 'select',
+        options: ['None', 'Settings', 'Home', 'Search', 'Mail', 'Document', 'Info', 'Warning', 'FavoriteStar'],
+        label: { zh: '图标字形', en: 'Glyph' },
+      },
+      { key: 'clickable', kind: 'boolean', label: { zh: '可点击导航', en: 'Clickable' } },
+      { key: 'layoutMode', kind: 'select', options: ['Automatic', 'Inline', 'Stacked'], label: { zh: '布局模式', en: 'Layout Mode' } },
+      { key: 'stackThreshold', kind: 'number', min: 240, max: 680, label: { zh: '折行阈值', en: 'Stack threshold' } },
+      { key: 'appearance', kind: 'select', options: ['Layer', 'LayerAlt', 'Canvas'], label: { zh: '表面层级', en: 'Appearance' } },
+      { key: 'borderVisible', kind: 'boolean', label: { zh: '显示边框', en: 'Border Visible' } },
+    ],
+    { container: true, maxChildren: 1 }),
+  SettingGroup: def('SettingGroup', 'layout', '设置分组', 'SettingGroup', '<FluentQt/Layout.h>', 'fluent::layout::SettingGroup', 'fluentqt.layout', 'SettingGroup',
+    { title: 'Appearance', description: 'Theme and motion preferences.', cardSpacing: 4 },
+    [
+      { key: 'title', kind: 'text', label: { zh: '标题', en: 'Title' } },
+      { key: 'description', kind: 'text', label: { zh: '说明', en: 'Description' } },
+      { key: 'cardSpacing', kind: 'number', min: 0, max: 24, label: { zh: '卡片间距', en: 'Card spacing' } },
+    ],
+    { container: true }),
 
   // === Basic input (19) ===
   Button: def('Button', 'basic-input', '按钮', 'Button', '<FluentQt/BasicInput.h>', 'fluent::basicinput::Button', 'fluentqt.basicinput', 'Button',
@@ -2474,6 +2509,53 @@ export function generateCpp(doc, extraSchemas = {}) {
       return v;
     }
 
+    if (node.type === 'SettingCard') {
+      headers.add('<FluentQt/Foundation.h>');
+      lines.push(`auto* ${v} = new SettingCard(${parentArg});`);
+      lines.push(`${v}->setTitle(${cppStr(p.title ?? '')});`);
+      if (p.description) lines.push(`${v}->setDescription(${cppStr(p.description)});`);
+      if (typeof p.iconGlyph === 'string' && safeKey(p.iconGlyph) && p.iconGlyph !== 'None') {
+        headers.add('<FluentQt/Design.h>');
+        lines.push(`${v}->setIconGlyph(${cppIconExpr(p.iconGlyph)});`);
+      }
+      if (p.clickable) lines.push(`${v}->setClickable(true);`);
+      if (p.layoutMode && p.layoutMode !== 'Automatic') {
+        lines.push(`${v}->setLayoutMode(SettingCard::LayoutMode::${p.layoutMode});`);
+      }
+      if (p.stackThreshold !== undefined && Number(p.stackThreshold) !== 520) {
+        lines.push(`${v}->setStackThreshold(${Math.max(0, Math.round(Number(p.stackThreshold)))});`);
+      }
+      if (p.appearance && p.appearance !== 'Layer') {
+        lines.push(`${v}->setAppearance(SettingCard::${p.appearance});`);
+      }
+      if (p.borderVisible === false) lines.push(`${v}->setBorderVisible(false);`);
+      emitSchemaPropsCpp(v, node, new Set(['title', 'description', 'iconGlyph', 'clickable', 'layoutMode', 'stackThreshold', 'appearance', 'borderVisible']));
+      if ((node.children || []).length > 0) {
+        const action = node.children[0];
+        const av = safeIdent(action.id, usedVars);
+        scanAndEmit(action, av, { parentArg: 'nullptr' });
+        lines.push(`${v}->setActionWidget(${av}, fluent::WidgetOwnership::Owned);`);
+      }
+      return v;
+    }
+
+    if (node.type === 'SettingGroup') {
+      headers.add('<FluentQt/Foundation.h>');
+      lines.push(`auto* ${v} = new SettingGroup(${parentArg});`);
+      lines.push(`${v}->setTitle(${cppStr(p.title ?? '')});`);
+      if (p.description) lines.push(`${v}->setDescription(${cppStr(p.description)});`);
+      if (p.cardSpacing !== undefined && Number(p.cardSpacing) !== 4) {
+        lines.push(`${v}->setCardSpacing(${Math.max(0, Math.round(Number(p.cardSpacing)))});`);
+      }
+      emitSchemaPropsCpp(v, node, new Set(['title', 'description', 'cardSpacing']));
+      for (const child of node.children || []) {
+        const cv = safeIdent(child.id, usedVars);
+        scanAndEmit(child, cv, { parentArg: 'nullptr' });
+        lines.push(`${v}->addCard(${cv}, fluent::WidgetOwnership::Owned);`);
+      }
+      return v;
+    }
+
     if (node.type === 'Accordion' || node.type === 'ScrollView' || node.type === 'SplitView' || node.type === 'FlipView' || node.type === 'StackView') {
       headers.add('<FluentQt/Foundation.h>');
       lines.push(`auto* ${v} = new ${node.type}(${parentArg});`);
@@ -2992,7 +3074,7 @@ export function generatePython(doc, extraSchemas = {}) {
     } else if (prefix.startsWith('fluentqt.')) {
       const parts = prefix.split('.');
       if (parts.length >= 3) {
-        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'FlexLayout', 'HeatMapChart', 'SelectionMode'].includes(parts[1])) {
+        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'FlexLayout', 'SettingCard', 'HeatMapChart', 'SelectionMode'].includes(parts[1])) {
           needFluent('fluentqt', parts[1]);
         } else {
           needFluent(`${parts[0]}.${parts[1]}`, parts[2]);
@@ -3342,6 +3424,51 @@ export function generatePython(doc, extraSchemas = {}) {
         const ev = safeIdent(ed.id, usedVars);
         emitNode(ed, ev, 'None');
         lines.push(`${v}.setOwnedEditor(${ev})`);
+      }
+      return v;
+    }
+
+    if (node.type === 'SettingCard') {
+      lines.push(`${v} = SettingCard(${parentArg})`);
+      lines.push(`${v}.setTitle(${pyStr(p.title ?? '')})`);
+      if (p.description) lines.push(`${v}.setDescription(${pyStr(p.description)})`);
+      if (typeof p.iconGlyph === 'string' && safeKey(p.iconGlyph) && p.iconGlyph !== 'None') {
+        needFluent('fluentqt.design', 'Typography');
+        lines.push(`${v}.setIconGlyph(${pyIconExpr(p.iconGlyph)})`);
+      }
+      if (p.clickable) lines.push(`${v}.setClickable(True)`);
+      if (p.layoutMode && p.layoutMode !== 'Automatic') {
+        lines.push(`${v}.setLayoutMode(SettingCard.LayoutMode.${p.layoutMode})`);
+      }
+      if (p.stackThreshold !== undefined && Number(p.stackThreshold) !== 520) {
+        lines.push(`${v}.setStackThreshold(${Math.max(0, Math.round(Number(p.stackThreshold)))})`);
+      }
+      if (p.appearance && p.appearance !== 'Layer') {
+        lines.push(`${v}.setAppearance(SettingCard.Appearance.${p.appearance})`);
+      }
+      if (p.borderVisible === false) lines.push(`${v}.setBorderVisible(False)`);
+      emitSchemaPropsPython(v, node, new Set(['title', 'description', 'iconGlyph', 'clickable', 'layoutMode', 'stackThreshold', 'appearance', 'borderVisible']));
+      if ((node.children || []).length > 0) {
+        const action = node.children[0];
+        const av = safeIdent(action.id, usedVars);
+        emitNode(action, av, 'None');
+        lines.push(`${v}.setOwnedActionWidget(${av})`);
+      }
+      return v;
+    }
+
+    if (node.type === 'SettingGroup') {
+      lines.push(`${v} = SettingGroup(${parentArg})`);
+      lines.push(`${v}.setTitle(${pyStr(p.title ?? '')})`);
+      if (p.description) lines.push(`${v}.setDescription(${pyStr(p.description)})`);
+      if (p.cardSpacing !== undefined && Number(p.cardSpacing) !== 4) {
+        lines.push(`${v}.setCardSpacing(${Math.max(0, Math.round(Number(p.cardSpacing)))})`);
+      }
+      emitSchemaPropsPython(v, node, new Set(['title', 'description', 'cardSpacing']));
+      for (const child of node.children || []) {
+        const cv = safeIdent(child.id, usedVars);
+        emitNode(child, cv, 'None');
+        lines.push(`${v}.addOwnedCard(${cv})`);
       }
       return v;
     }
@@ -3724,7 +3851,17 @@ export function generateDesignerUi(doc) {
 
   const layoutTypes = ['VBox', 'HBox', 'Grid', 'AnchorBox'];
   const hostForms = ['Window', 'Dialog', 'ContentDialog', 'SpatialItem'];
-  const pageMethods = {FlexLayout: 'addFormWidget', Accordion: 'addFormSection', Field: 'setFormPage', Expander: 'setFormPage', ScrollView: 'setFormPage'};
+  const pageMethods = {FlexLayout: 'addFormWidget', Accordion: 'addFormSection', Field: 'setFormPage', SettingCard: 'setFormPage', SettingGroup: 'addFormCard', Expander: 'setFormPage', ScrollView: 'setFormPage'};
+  const studioIconCatalog = {
+    Settings: 'ic_fluent_settings_20_regular',
+    Home: 'ic_fluent_home_20_regular',
+    Search: 'ic_fluent_search_20_regular',
+    Mail: 'ic_fluent_mail_20_regular',
+    Document: 'ic_fluent_document_20_regular',
+    Info: 'ic_fluent_info_20_regular',
+    Warning: 'ic_fluent_warning_20_regular',
+    FavoriteStar: 'ic_fluent_star_20_regular',
+  };
   const aliases = {minHeight: 'minimumHeight', typography: 'fluentTypography', colorRole: 'textColorRole'};
 
   function property(name, value, indent, translatable = true) {
@@ -3857,6 +3994,10 @@ export function generateDesignerUi(doc) {
     for (const [key, value] of Object.entries(p)) {
       if (node.type === 'CheckBox' && ['checked', 'checkState', 'tristate'].includes(key)) continue;
       if (node.type === 'RatingControl' && ['maxRating', 'value'].includes(key)) continue;
+      if (node.type === 'SettingCard' && key === 'iconGlyph') {
+        property('iconGlyph', value === 'None' ? '' : (studioIconCatalog[value] || value), indent);
+        continue;
+      }
       if (node.type === 'FlexLayout' && key !== 'minHeight') continue;
       if (node.type === 'DiffView' && key === 'viewMode') {
         property('formUnified', value === 'Unified', indent);
@@ -3869,8 +4010,9 @@ export function generateDesignerUi(doc) {
         property(parts, value.split('\r'), indent, false);
         continue;
       }
-      if (node.type === 'HeatMapChart' && (key === 'coordinateMode' || key === 'colorScale')) {
-        const formKey = key === 'coordinateMode' ? 'formCoordinateMode' : 'formColorScale';
+      if ((node.type === 'HeatMapChart' && (key === 'coordinateMode' || key === 'colorScale'))
+          || (node.type === 'SettingCard' && (key === 'appearance' || key === 'layoutMode'))) {
+        const formKey = 'form' + key[0].toUpperCase() + key.slice(1);
         lines.push(`${indent}<property name="${formKey}" stdset="0"><string notr="true">${xmlEscape(value)}</string></property>`);
         continue;
       }
@@ -3913,8 +4055,8 @@ export function generateDesignerUi(doc) {
     if (isLayout || node.type === 'Card' || isHost) {
       emitLayout(node, indent + ' ', margins);
     } else if (pageMethod && node.children?.length) {
-      if (node.type === 'Accordion' || node.type === 'FlexLayout') node.children.forEach(child => emitWidget(child, indent + ' '));
-      else if (node.type === 'Field' || node[implicitSection]) emitWidget(node.children[0], indent + ' ');
+      if (node.type === 'Accordion' || node.type === 'FlexLayout' || node.type === 'SettingGroup') node.children.forEach(child => emitWidget(child, indent + ' '));
+      else if (node.type === 'Field' || node.type === 'SettingCard' || node[implicitSection]) emitWidget(node.children[0], indent + ' ');
       else if (node.type === 'Expander') emitWidget({ id: node.id + '_body', type: 'VBox', props: { spacing: 10 }, children: node.children }, indent + ' ', [16, 12, 16, 14]);
       else emitWidget({id: node.id + '_body', type: 'VBox', props: {padding: 0}, children: node.children}, indent + ' ');
     } else if (node.children?.length) {

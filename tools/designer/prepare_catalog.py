@@ -33,6 +33,7 @@ DEFAULT_STRINGS = {
     **{name: ("text", text) for name, text in TEXT_PROPERTY.items()},
     "LineEdit": ("placeholderText", "Enter text"), "PasswordBox": ("placeholderText", "Password"),
     "AutoSuggestBox": ("placeholderText", "Search"), "Expander": ("headerText", "Details"),
+    "SettingCard": ("title", "Setting title"), "SettingGroup": ("title", "Section title"),
     "InfoBar": ("title", "Information"), "FontIcon": ("glyph", "Home"), "CodeBlock": ("code", "print(42)"),
 }
 # A widget without model data still needs a usable drop target in an unlaid-out form.
@@ -45,6 +46,7 @@ SIZES = {
     "FontIcon": (24, 24), "ColorPicker": (260, 260), "CalendarView": (320, 320),
     "DateTimeRangePicker": (320, 40), "RangeSlider": (180, 36), "ToggleSwitch": (90, 32),
     "CheckBox": (110, 32), "Card": (200, 100), "Divider": (160, 8), "Field": (220, 64),
+    "SettingCard": (280, 68), "SettingGroup": (320, 140),
     "DataGridToolBar": (280, 44), "MenuBar": (260, 30), "CommandBar": (260, 44),
     "NavigationView": (360, 220), "TabView": (260, 46), "Stepper": (260, 68),
     "ScrollBar": (16, 100), "AnnotatedScrollBar": (36, 100), "PipsPager": (140, 32),
@@ -77,7 +79,7 @@ def palette(gallery):
             record["property"], record["value"] = DEFAULT_STRINGS[name]
         if name in {"HyperlinkButton", "SplitButton", "ToggleSplitButton"}:
             record["textConstructor"] = True
-        if name in {"Card", "Field", "Expander", "ScrollView", "Accordion", "FlexLayout"}:
+        if name in {"Card", "Field", "Expander", "ScrollView", "Accordion", "FlexLayout", "SettingCard", "SettingGroup"}:
             record["container"] = True
         records.append((record, ROOT / item["gallery"]["control_image"]))
     return records

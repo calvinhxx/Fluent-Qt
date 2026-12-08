@@ -1124,6 +1124,60 @@ class PythonGalleryTest(unittest.TestCase):
         copied.close()
         panel.close()
 
+    def test_setting_card_and_setting_group_samples_drive_responsive_stacking_and_ownership(self):
+        responsive = build_sample("setting-card", "setting-card-responsive")
+        root = responsive.widget
+        root.resize(640, 200)
+        root.show()
+        QApplication.processEvents()
+        card = root.findChild(fluentqt.SettingCard, "settingCardResponsiveTarget")
+        slider = root.findChild(fluentqt.Slider, "settingCardWidthSlider")
+        mode_box = root.findChild(fluentqt.ComboBox, "settingCardModeCombo")
+        width_label = root.findChild(fluentqt.Label, "settingCardWidthLabel")
+        self.assertIsNotNone(card)
+        self.assertIsNotNone(slider)
+        self.assertIsNotNone(mode_box)
+        self.assertIsNotNone(width_label)
+        self.assertFalse(card.isStacked())
+        root.resize(450, 200)
+        QApplication.processEvents()
+        self.assertEqual(slider.value(), 580)
+        self.assertLessEqual(card.width(), root.width())
+        self.assertTrue(card.isStacked())
+        self.assertIn("Stacked", width_label.text())
+        root.resize(640, 200)
+        QApplication.processEvents()
+        self.assertFalse(card.isStacked())
+        slider.setValue(420)
+        QApplication.processEvents()
+        self.assertTrue(card.isStacked())
+        self.assertIn("Stacked", width_label.text())
+        mode_box.setCurrentIndex(1)
+        QApplication.processEvents()
+        self.assertFalse(card.isStacked())
+        root.close()
+
+        grouped = build_sample("setting-group", "setting-group-expander")
+        stack = grouped.widget
+        stack.resize(640, 400)
+        stack.show()
+        QApplication.processEvents()
+        group = stack.findChild(fluentqt.SettingGroup, "settingGroupConnectivity")
+        spacing_box = stack.findChild(fluentqt.ComboBox, "settingGroupSpacingCombo")
+        add_btn = stack.findChild(fluentqt.Button, "settingGroupAddBtn")
+        release_btn = stack.findChild(fluentqt.Button, "settingGroupReleaseBtn")
+        self.assertEqual(group.count(), 2)
+        self.assertFalse(release_btn.isEnabled())
+        spacing_box.setCurrentIndex(1)
+        self.assertEqual(group.cardSpacing(), 8)
+        add_btn.click()
+        self.assertEqual(group.count(), 3)
+        self.assertTrue(release_btn.isEnabled())
+        release_btn.click()
+        self.assertEqual(group.count(), 2)
+        self.assertFalse(release_btn.isEnabled())
+        stack.close()
+
     def test_chart_workbench_edits_reset_and_raw_export(self):
         result = build_sample("property-panel", "property-panel-chart-workbench")
         panel = result.widget
@@ -3742,7 +3796,17 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
             for key, sample in SAMPLE_BY_KEY.items()
             if sample.preview_orientation is not None
         }
-        self.assertEqual(len(grouped_samples), 80)
+        expected_keys = {
+            (component["id"], sample["id"])
+            for component in CONTRACT["components"] if component["id"] in ENTRY_BY_ROUTE_ID
+            for sample in component["samples"] if (sample.get("preview_layout") or {}).get("orientation")
+        }
+        self.assertEqual(set(grouped_samples), expected_keys)
+        self.assertTrue({
+            ("setting-card", "setting-card-basic"), ("setting-card", "setting-card-clickable"),
+            ("setting-card", "setting-card-responsive"), ("setting-group", "setting-group-basic"),
+            ("setting-group", "setting-group-expander"),
+        } <= expected_keys)
         expected_types = {
             "horizontal": QHBoxLayout,
             "vertical": QVBoxLayout,

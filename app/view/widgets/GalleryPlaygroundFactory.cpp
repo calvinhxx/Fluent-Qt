@@ -115,6 +115,8 @@ QStringList playgroundRoutes()
         QStringLiteral("property-panel"),
         QStringLiteral("list-detail-view"),
         QStringLiteral("flex-layout"),
+        QStringLiteral("setting-card"),
+        QStringLiteral("setting-group"),
         QStringLiteral("breadcrumb"),
         QStringLiteral("navigation-view"),
         QStringLiteral("pivot"),
@@ -643,6 +645,31 @@ PlaygroundControl createPlaygroundControl(const QString& route, QWidget* parent)
         rootLay->setContentsMargins(0, 0, 0, 0);
         rootLay->addWidget(panel);
         return {host, control};
+    }
+    if (route == QStringLiteral("setting-card")) {
+        auto* control = new fluent::layout::SettingCard(parent);
+        control->setIconGlyph(Typography::Icons::Settings);
+        control->setTitle(QStringLiteral("Animations"));
+        control->setDescription(QStringLiteral("Play smooth Fluent transitions across views."));
+        auto* toggle = new fluent::basicinput::ToggleSwitch(control);
+        toggle->setIsOn(true);
+        control->setActionWidget(toggle, fluent::WidgetOwnership::Owned);
+        return {control, control};
+    }
+    if (route == QStringLiteral("setting-group")) {
+        auto* control = new fluent::layout::SettingGroup(QStringLiteral("Appearance"),
+            QStringLiteral("Theme and motion preferences."), parent);
+        auto* first = new fluent::layout::SettingCard(Typography::Icons::Settings, QStringLiteral("Animations"),
+            QStringLiteral("Play smooth transitions."));
+        auto* toggle = new fluent::basicinput::ToggleSwitch(first);
+        toggle->setIsOn(true);
+        first->setActionWidget(toggle, fluent::WidgetOwnership::Owned);
+        auto* second = new fluent::layout::SettingCard(Typography::Icons::Info, QStringLiteral("About release"),
+            QStringLiteral("Inspect version details."));
+        second->setClickable(true);
+        control->addCard(first, fluent::WidgetOwnership::Owned);
+        control->addCard(second, fluent::WidgetOwnership::Owned);
+        return {control, control};
     }
     if (route == QStringLiteral("breadcrumb")) {
         auto* host = new QWidget(parent, Qt::Window | Qt::FramelessWindowHint);

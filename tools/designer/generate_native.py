@@ -3,7 +3,7 @@ import argparse
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from fluentqt_designer_catalog import DIRECTORY, FLEX_PROPERTIES, PAGE_METHODS, WIDGETS, form_data_property, widget_xml
+from fluentqt_designer_catalog import DIRECTORY, FLEX_PROPERTIES, FORM_ENUM_PROPERTIES, PAGE_METHODS, WIDGETS, form_data_property, widget_xml
 
 
 def write(path, content):
@@ -46,6 +46,8 @@ def main():
                                f'    void {setter}({typ} value) {{ flexLayout()->setProperty("{key}", value); }}'])
         if name == "FluentAccordion":
             header.append("    Q_INVOKABLE void addFormSection(QWidget* page) { fluentqt_designer::insertFormSection(this, count(), page); }")
+        if name == "FluentSettingGroup":
+            header.append("    Q_INVOKABLE void addFormCard(QWidget* page) { addCard(page, fluent::WidgetOwnership::Owned); }")
         if name == "FluentCheckBox":
             header.extend([
                 "    Q_PROPERTY(int formCheckState READ formCheckState WRITE setFormCheckState)",
@@ -79,6 +81,13 @@ def main():
                 ])
         if name in PAGE_METHODS:
             header.append(f"    Q_INVOKABLE void setFormPage(QWidget* page) {{ {PAGE_METHODS[name]}(page, fluent::WidgetOwnership::Owned); }}")
+        for key in FORM_ENUM_PROPERTIES.get(name, ()):
+            suffix = key[0].upper() + key[1:]
+            header.extend([
+                f"    Q_PROPERTY(QString form{suffix} READ form{suffix} WRITE setForm{suffix})",
+                f'    QString form{suffix}() const {{ return property("{key}").toString(); }}',
+                f'    void setForm{suffix}(const QString& value) {{ setProperty("{key}", value); }}',
+            ])
         prop = form_data_property(widget)
         if prop == "formTable":
             header.extend(["    Q_PROPERTY(QString formTable READ formTable WRITE setFormTable)",
@@ -87,13 +96,6 @@ def main():
                            "        if (fluentqt_designer::setFormTable(this, data)) m_formTable = data;",
                            "    }", "private:", "    QString m_formTable;"])
         elif prop == "formMatrix":
-            for key in ("coordinateMode", "colorScale"):
-                suffix = key[0].upper() + key[1:]
-                header.extend([
-                    f"    Q_PROPERTY(QString form{suffix} READ form{suffix} WRITE setForm{suffix})",
-                    f'    QString form{suffix}() const {{ return property("{key}").toString(); }}',
-                    f'    void setForm{suffix}(const QString& value) {{ setProperty("{key}", value); }}',
-                ])
             header.extend(["    Q_PROPERTY(QString formMatrix READ formMatrix WRITE setFormMatrix)",
                            "    QString formMatrix() const { return m_formMatrix; }",
                            "    void setFormMatrix(const QString& data) {",

@@ -721,3 +721,332 @@ register_source_samples(
         ),
     },
 )
+
+
+register_source_samples(
+    "setting-card",
+    ("SettingCard", "ToggleSwitch", "ComboBox", "Button", "Label", "Slider"),
+    {
+        "setting-card-basic": (
+            "stack",
+            _script('''
+                stack = QWidget()
+                layout = QVBoxLayout(stack)
+
+                toggle_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Brush,
+                    "Animations",
+                    "Play smooth Fluent transitions across views and overlays.",
+                    stack,
+                )
+                toggle = fluentqt.ToggleSwitch(toggle_card)
+                toggle.setIsOn(True)
+                toggle_card.setOwnedActionWidget(toggle)
+
+                choice_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Volume,
+                    "Sound output",
+                    "Select the default playback device for alerts.",
+                    stack,
+                )
+                output_box = fluentqt.ComboBox(choice_card)
+                output_box.addItems(["Studio Speakers", "Desk Headphones"])
+                choice_card.setOwnedActionWidget(output_box)
+
+                text_only_card = fluentqt.SettingCard(
+                    "",
+                    "Startup workspace",
+                    "Text aligns flush left when iconGlyph is empty.",
+                    stack,
+                )
+                reset = fluentqt.Button("Reset", text_only_card)
+                text_only_card.setOwnedActionWidget(reset)
+
+                layout.addWidget(toggle_card)
+                layout.addWidget(choice_card)
+                layout.addWidget(text_only_card)
+            '''),
+        ),
+        "setting-card-clickable": (
+            "stack",
+            _script('''
+                stack = QWidget()
+                layout = QVBoxLayout(stack)
+
+                status = fluentqt.Label("Click any enabled card or press Enter/Space.", stack)
+                status.setObjectName("settingCardClickableStatus")
+                status.setFluentTypography(fluentqt.Typography.FontRole.Caption)
+                status.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+                status.setWordWrap(True)
+
+                account_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Accounts,
+                    "Account & sync",
+                    "Review active sessions, passkeys, and cloud backup status.",
+                    stack,
+                )
+                account_card.setObjectName("settingCardAccount")
+                account_card.setClickable(True)
+                signed_in_label = fluentqt.Label("Signed in", account_card)
+                signed_in_label.setFluentTypography(fluentqt.Typography.FontRole.Caption)
+                signed_in_label.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+                account_card.setOwnedActionWidget(signed_in_label)
+
+                docs_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Link,
+                    "Release notes",
+                    "Uses a custom actionIconGlyph next to the summary label.",
+                    stack,
+                )
+                docs_card.setObjectName("settingCardDocs")
+                docs_card.setClickable(True)
+                docs_card.setActionIconGlyph(fluentqt.Typography.Icons.Forward)
+                version_label = fluentqt.Label("v1.13", docs_card)
+                version_label.setFluentTypography(fluentqt.Typography.FontRole.Caption)
+                version_label.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+                docs_card.setOwnedActionWidget(version_label)
+
+                disabled_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Shield,
+                    "Organization policy",
+                    "Disabled clickable cards keep focus and pointer activation off.",
+                    stack,
+                )
+                disabled_card.setClickable(True)
+                disabled_card.setEnabled(False)
+
+                account_card.clicked.connect(lambda: status.setText("Activated: Account & sync"))
+                docs_card.clicked.connect(lambda: status.setText("Activated: Release notes"))
+
+                layout.addWidget(account_card)
+                layout.addWidget(docs_card)
+                layout.addWidget(disabled_card)
+                layout.addWidget(status)
+            '''),
+        ),
+        "setting-card-responsive": (
+            "root",
+            _script('''
+                root = QWidget()
+                root_layout = QVBoxLayout(root)
+
+                controls = QWidget(root)
+                controls_layout = QHBoxLayout(controls)
+                controls_layout.setContentsMargins(0, 0, 0, 0)
+                controls_layout.setSpacing(12)
+                width_slider = fluentqt.Slider(Qt.Horizontal, controls)
+                width_slider.setObjectName("settingCardWidthSlider")
+                width_slider.setAccessibleName("Maximum card width")
+                width_slider.setRange(340, 680)
+                width_slider.setValue(580)
+                width_slider.setMaximumWidth(180)
+
+                mode_box = fluentqt.ComboBox(controls)
+                mode_box.setObjectName("settingCardModeCombo")
+                mode_box.setAccessibleName("Layout mode")
+                mode_box.addItems(["Automatic (< 520px)", "Inline", "Stacked"])
+
+                width_label = fluentqt.Label("", controls)
+                width_label.setObjectName("settingCardWidthLabel")
+                width_label.setFluentTypography(fluentqt.Typography.FontRole.Caption)
+                width_label.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+                controls_layout.addWidget(width_slider)
+                controls_layout.addWidget(mode_box)
+                controls_layout.addWidget(width_label, 1)
+
+                frame_host = QWidget(root)
+                frame_layout = QVBoxLayout(frame_host)
+                frame_layout.setContentsMargins(0, 0, 0, 0)
+                card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Settings,
+                    "Telemetry pipeline",
+                    "Route diagnostics to a local collector or secure regional relay.",
+                    frame_host,
+                )
+                card.setObjectName("settingCardResponsiveTarget")
+                card.setStackThreshold(520)
+                card.setLayoutMode(fluentqt.SettingCard.LayoutMode.Automatic)
+                collector_box = fluentqt.ComboBox(card)
+                collector_box.addItems(["Local collector", "Regional relay"])
+                card.setOwnedActionWidget(collector_box)
+                frame_layout.addWidget(card)
+                frame_host.setMaximumWidth(width_slider.value())
+
+                modes = (
+                    fluentqt.SettingCard.LayoutMode.Automatic,
+                    fluentqt.SettingCard.LayoutMode.Inline,
+                    fluentqt.SettingCard.LayoutMode.Stacked,
+                )
+                def sync_status(*_args):
+                    state = "Stacked" if card.isStacked() else "Inline"
+                    width_label.setText(f"≤ {width_slider.value()} px · {state}")
+                def on_width(value):
+                    frame_host.setMaximumWidth(value)
+                    sync_status()
+                def on_mode(idx):
+                    if 0 <= idx < len(modes):
+                        card.setLayoutMode(modes[idx])
+                        sync_status()
+                width_slider.valueChanged.connect(on_width)
+                mode_box.currentIndexChanged.connect(on_mode)
+                card.stackedChanged.connect(sync_status)
+                sync_status()
+
+                root_layout.addWidget(controls)
+                root_layout.addWidget(frame_host)
+            '''),
+        ),
+    },
+)
+
+
+register_source_samples(
+    "setting-group",
+    ("SettingGroup", "SettingCard", "Expander", "ToggleSwitch", "ComboBox", "Button", "Label"),
+    {
+        "setting-group-basic": (
+            "stack",
+            _script('''
+                stack = QWidget()
+                layout = QVBoxLayout(stack)
+
+                appearance = fluentqt.SettingGroup(
+                    "Appearance",
+                    "Configure window chrome, surface contrast, and visual density.",
+                    stack,
+                )
+                color_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Brush,
+                    "App theme",
+                    "Follow system appearance or pin Light/Dark tokens.",
+                )
+                color_box = fluentqt.ComboBox(color_card)
+                color_box.addItems(["Use system setting", "Light", "Dark"])
+                color_card.setOwnedActionWidget(color_box)
+
+                compact_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Settings,
+                    "Dense layout spacing",
+                    "Reduce row padding across high-density workspaces.",
+                )
+                compact_toggle = fluentqt.ToggleSwitch(compact_card)
+                compact_card.setOwnedActionWidget(compact_toggle)
+
+                appearance.addOwnedCard(color_card)
+                appearance.addOwnedCard(compact_card)
+
+                updates = fluentqt.SettingGroup(
+                    "Network & updates",
+                    "Choose how updates sync over metered connections.",
+                    stack,
+                )
+                metered_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Download,
+                    "Download over metered connections",
+                )
+                metered_toggle = fluentqt.ToggleSwitch(metered_card)
+                metered_toggle.setIsOn(True)
+                metered_card.setOwnedActionWidget(metered_toggle)
+
+                check_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Cloud,
+                    "Check for updates",
+                    "Last checked today at 09:40",
+                )
+                check_card.setClickable(True)
+
+                updates.addOwnedCard(metered_card)
+                updates.addOwnedCard(check_card)
+
+                layout.addWidget(appearance)
+                layout.addWidget(updates)
+            '''),
+        ),
+        "setting-group-expander": (
+            "stack",
+            _script('''
+                stack = QWidget()
+                layout = QVBoxLayout(stack)
+
+                toolbar = QWidget(stack)
+                toolbar_layout = QHBoxLayout(toolbar)
+                toolbar_layout.setContentsMargins(0, 0, 0, 0)
+                toolbar_layout.setSpacing(8)
+                spacing_box = fluentqt.ComboBox(toolbar)
+                spacing_box.setObjectName("settingGroupSpacingCombo")
+                spacing_box.setAccessibleName("Card spacing")
+                spacing_box.addItems(["Spacing: 4 px (Win11)", "Spacing: 8 px"])
+                add_btn = fluentqt.Button("Add extra card", toolbar)
+                add_btn.setObjectName("settingGroupAddBtn")
+                release_btn = fluentqt.Button("Release last", toolbar)
+                release_btn.setObjectName("settingGroupReleaseBtn")
+                toolbar_layout.addWidget(spacing_box)
+                toolbar_layout.addWidget(add_btn)
+                toolbar_layout.addWidget(release_btn)
+
+                group = fluentqt.SettingGroup(
+                    "Connectivity",
+                    "Combine SettingCard rows and collapsible Expander details in one group.",
+                    stack,
+                )
+                group.setObjectName("settingGroupConnectivity")
+                group.setCardSpacing(4)
+
+                sync_card = fluentqt.SettingCard(
+                    fluentqt.Typography.Icons.Sync,
+                    "Background sync",
+                    "Keep offline workspace caches fresh automatically.",
+                )
+                sync_toggle = fluentqt.ToggleSwitch(sync_card)
+                sync_toggle.setIsOn(True)
+                sync_card.setOwnedActionWidget(sync_toggle)
+
+                proxy_expander = fluentqt.Expander()
+                proxy_expander.setHeaderText("Manual proxy setup")
+                body = QWidget()
+                body_layout = QVBoxLayout(body)
+                body_layout.setContentsMargins(16, 12, 16, 12)
+                detail = fluentqt.Label(
+                    "Use PAC scripts or specify an HTTP/SOCKS gateway for outbound requests.",
+                    body,
+                )
+                detail.setFluentTypography(fluentqt.Typography.FontRole.Caption)
+                detail.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+                detail.setWordWrap(True)
+                body_layout.addWidget(detail)
+                proxy_expander.setOwnedContentWidget(body)
+
+                group.addOwnedCard(sync_card)
+                group.addOwnedCard(proxy_expander)
+
+                def update_buttons():
+                    release_btn.setEnabled(group.count() > 2)
+                update_buttons()
+
+                def on_spacing(idx):
+                    group.setCardSpacing(4 if idx == 0 else 8)
+                def on_add():
+                    number = group.count() - 1
+                    extra = fluentqt.SettingCard(
+                        fluentqt.Typography.Icons.Info,
+                        f"Diagnostic endpoint #{number}",
+                        "Managed via WidgetOwnership::Owned.",
+                    )
+                    extra.setClickable(True)
+                    group.addOwnedCard(extra)
+                    update_buttons()
+                def on_release():
+                    if group.count() > 2:
+                        group.releaseCard(group.count() - 1)
+                    update_buttons()
+
+                spacing_box.currentIndexChanged.connect(on_spacing)
+                add_btn.clicked.connect(on_add)
+                release_btn.clicked.connect(on_release)
+
+                layout.addWidget(toolbar)
+                layout.addWidget(group)
+            '''),
+        ),
+    },
+)
