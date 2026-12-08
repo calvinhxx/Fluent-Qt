@@ -64,6 +64,52 @@ Confirm candidates against their public headers or Python imports, Gallery
 examples, and tests. A catalog result does not establish the target project's
 ownership, event loop, cancellation, or persistence behavior.
 
+### Query the catalog through MCP
+
+For AI coding clients (Claude Code, Cursor, Codex, or Antigravity) that prefer
+tool discovery over manual CLI calls, start the read-only catalog MCP server
+from a FluentQt checkout:
+
+```json
+{
+  "command": "python3",
+  "args": [
+    "/absolute/Fluent-QT/tools/ai/fluentqt_catalog_mcp.py",
+    "--project-root",
+    "/absolute/Fluent-QT"
+  ]
+}
+```
+
+After extracting the Skill ZIP, start the included server from the
+`build-fluentqt-gui` directory with
+`python3 tools/ai/fluentqt_catalog_mcp.py --catalog assets/fluentqt-ai-catalog.json`.
+The bundled templates are available through `catalog_get_blocks`.
+
+In a standalone SDK layout without C++ headers, pass
+`--catalog /path/to/fluentqt-ai-catalog.json` instead. Catalog search,
+component summaries, sample snippets, and guidance work without headers;
+C++ header inspection (`catalog_get_api`) reports an explicit error and
+`catalog_validate_usage` returns a partial result warning when headers are
+absent.
+
+| Tool | Read-only purpose |
+|---|---|
+| `catalog_overview` | Catalog counts, source availability, categories, and pattern/guide indexes |
+| `catalog_search_components` | Search components by English or Chinese keywords, category, CMake target, or PySide6 support |
+| `catalog_get_component` | Full component metadata, accessibility coverage, playground schema, and sample summaries |
+| `catalog_get_api` | Parsed C++ public header declarations, enums, inheritance, and PySide6 manifest/typesystem status |
+| `catalog_get_samples` | Bounded Gallery C++ and PySide6 source snippets by component or sample ID |
+| `catalog_get_guidance` | Application patterns, integration ownership rules, and component selection guides |
+| `catalog_validate_usage` | Check property names/types, members, and enum values against headers and PySide6 metadata |
+| `catalog_get_blocks` | List, inspect, or fetch rendered copy-and-own C++ and PySide6 starter blocks (`fluentqt add`) |
+
+Qt base-class checks in `catalog_validate_usage` cover a curated subset of common
+`QObject`, `QWidget`, and `QAbstractButton` members rather than an exhaustive Qt
+header inventory. All eight tools declare MCP read-only annotations and make no
+writes or Qt runtime imports. See [Source blocks](../../tools/onboarding/README.md#source-blocks)
+to copy rendered blocks directly into a consumer project via `fluentqt add`.
+
 ## Inspect the result
 
 For a running development preview, use the
