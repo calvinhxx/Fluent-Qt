@@ -197,8 +197,8 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
     if seen_images != set(images):
         errors.append("additional_debs must cover Ubuntu 26.04 LTS and Debian 13")
     targets = {
-        "fedora45-x64": ("quay.io/fedora/fedora:45", "fc45"),
-        "opensuse-leap161-x64": ("registry.opensuse.org/opensuse/leap:16.1", "lp161"),
+        "fedora45-x64": ("quay.io/fedora/fedora:45", "fc45", False),
+        "opensuse-leap161-x64": ("registry.opensuse.org/opensuse/leap:16.1", "lp161", True),
     }
     rpms = catalog.get("rpms")
     if not isinstance(rpms, list):
@@ -211,11 +211,14 @@ def validate_catalog(catalog: dict[str, Any]) -> list[str]:
             continue
         ids.add(target)
         seen.add(target)
-        image, dist = targets[target]
-        image_pattern = re.escape(image) + r"(?:@sha256:[0-9a-f]{64})?"
-        if (not re.fullmatch(image_pattern, str(entry.get("image", "")))
-                or not re.fullmatch(rf"[1-9][0-9]*\.{dist}", str(entry.get("release", "")))):
-            errors.append(f"{target} requires its matching image and distribution-specific RPM release")
+        image, dist, requires_digest = targets[target]
+        name, separator, digest = str(entry.get("image", "")).partition("@")
+        if name != image:
+            errors.append(f"{target} requires the {image} image")
+        if (requires_digest or separator) and not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            errors.append(f"{target} requires a valid SHA-256 image digest")
+        if not re.fullmatch(rf"[1-9][0-9]*\.{dist}", str(entry.get("release", ""))):
+            errors.append(f"{target} requires its distribution-specific RPM release")
     if seen != set(targets):
         errors.append("rpms must cover Fedora 45 and openSUSE Leap 16.1")
     return errors

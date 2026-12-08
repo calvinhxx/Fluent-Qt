@@ -58,6 +58,7 @@ jobs:
         shell: bash
         run: |
           python3 .github/scripts/test_validate_ci_cpp_matrix.py
+          python3 .github/scripts/test_validate_package_matrix.py
           python3 .github/scripts/validate-package-matrix.py
           python3 .github/scripts/validate-project-metadata.py
           python3 tools/quality/test_check_cpp_format.py
