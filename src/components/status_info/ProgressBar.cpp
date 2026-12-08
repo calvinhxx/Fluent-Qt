@@ -15,6 +15,7 @@
 
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/private/ValueAccessibility_p.h"
+#include "components/foundation/private/WindowActivityGate_p.h"
 #include "components/status_info/private/ProgressAccessibility_p.h"
 
 namespace fluent::status_info {
@@ -57,10 +58,21 @@ ProgressBar::ProgressBar(QWidget* parent) : QWidget(parent)
             accessibility::detail::notifyValueAccessibilityState(this, changed);
         }
     });
+
+    fluent::detail::WindowActivityGate::attach(this, fluent::detail::WindowActivityGate::Mode::EventDriven, [this] {
+        const bool wasRunning = isAnimationRunning();
+        updateAnimationState();
+        if (wasRunning != isAnimationRunning()) {
+            QAccessible::State changed;
+            changed.animated = true;
+            accessibility::detail::notifyValueAccessibilityState(this, changed);
+        }
+    });
 }
 
 ProgressBar::~ProgressBar()
 {
+    fluent::detail::WindowActivityGate::detach(this);
     m_animationTimer.stop();
 }
 
@@ -369,7 +381,8 @@ void ProgressBar::updateAnimationState()
 bool ProgressBar::shouldAnimate() const
 {
     return MotionPolicy::instance().shouldAnimate(true, MotionPolicy::Kind::Continuous) && m_isIndeterminate
-        && !m_showPaused && !m_showError && isEnabled() && isVisible();
+        && !m_showPaused && !m_showError && isEnabled() && isVisible()
+        && !fluent::detail::WindowActivityGate::isPausedFor(this);
 }
 
 bool ProgressBar::isRunningState() const

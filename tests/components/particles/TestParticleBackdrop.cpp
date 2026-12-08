@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
 #include <QApplication>
+#include <QEvent>
+#include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
 #include <QPointer>
@@ -15,6 +17,30 @@
 #include "QtTestEnvironment.h"
 
 using fluent::particles::ParticleBackdrop;
+
+namespace {
+
+struct RestoreApplicationState {
+    Qt::ApplicationState previous = qGuiApp ? qGuiApp->applicationState() : Qt::ApplicationActive;
+    ~RestoreApplicationState()
+    {
+        if (qGuiApp)
+            emit qGuiApp->applicationStateChanged(previous);
+    }
+};
+
+struct RestoreMinimizedState {
+    QPointer<QWidget> window;
+    ~RestoreMinimizedState()
+    {
+        if (window && (window->isMinimized() || (window->windowState() & Qt::WindowMinimized))) {
+            window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
+            QApplication::processEvents();
+        }
+    }
+};
+
+} // namespace
 
 class ParticleBackdropTest : public ::testing::Test {
 protected:
@@ -473,6 +499,119 @@ TEST_F(ParticleBackdropTest, Contract_LifecycleSuspensionKeepsSettingsAndFollows
     Access::resume(&backdrop, &first);
     EXPECT_TRUE(backdrop.isAnimating());
     EXPECT_EQ(preference.count(), 2);
+}
+
+TEST_F(ParticleBackdropTest, Contract_MultiWindowDeactivateAndMinimizeControlPlayback)
+{
+    RestoreApplicationState restoreAppState;
+    QWidget winA;
+    QWidget winB;
+    RestoreMinimizedState restoreA{&winA};
+    RestoreMinimizedState restoreB{&winB};
+    winA.resize(240, 180);
+    winB.resize(240, 180);
+
+    auto* backdropA = new ParticleBackdrop(&winA);
+    auto* backdropB = new ParticleBackdrop(&winB);
+    backdropA->resize(winA.size());
+    backdropB->resize(winB.size());
+
+    winA.show();
+    winB.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&winA));
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&winB));
+    QApplication::processEvents();
+    if (qGuiApp)
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    QEvent activateA(QEvent::WindowActivate);
+    QEvent activateB(QEvent::WindowActivate);
+    QApplication::sendEvent(&winA, &activateA);
+    QApplication::sendEvent(&winB, &activateB);
+    ASSERT_TRUE(backdropA->isAnimating());
+    ASSERT_TRUE(backdropB->isAnimating());
+
+    QSignalSpy spyA(backdropA, &ParticleBackdrop::animatingChanged);
+    QEvent deactivateA(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_FALSE(backdropA->isAnimating());
+    EXPECT_TRUE(backdropB->isAnimating());
+    ASSERT_EQ(spyA.count(), 1);
+    EXPECT_FALSE(spyA.takeFirst().first().toBool());
+
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_TRUE(backdropA->isAnimating());
+    ASSERT_EQ(spyA.count(), 1);
+    EXPECT_TRUE(spyA.takeFirst().first().toBool());
+
+    backdropA->setPauseWhenInactive(false);
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_TRUE(backdropA->isAnimating());
+
+    if (qGuiApp) {
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationInactive);
+        EXPECT_TRUE(backdropA->isAnimating());
+        EXPECT_FALSE(backdropB->isAnimating());
+
+        QEvent deactivateB(QEvent::WindowDeactivate);
+        QApplication::sendEvent(&winB, &deactivateB);
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+        EXPECT_FALSE(backdropB->isAnimating());
+        QApplication::sendEvent(&winB, &activateB);
+        EXPECT_TRUE(backdropB->isAnimating());
+    }
+
+    // Even when pauseWhenInactive is false, minimizing an inactive or active window stops the timer.
+    winA.setWindowState(winA.windowState() | Qt::WindowMinimized);
+    QTest::qWait(25);
+    QApplication::processEvents();
+    EXPECT_FALSE(backdropA->isAnimating());
+
+    winA.setWindowState(winA.windowState() & ~Qt::WindowMinimized);
+    QTest::qWait(25);
+    QApplication::processEvents();
+    EXPECT_TRUE(backdropA->isAnimating());
+}
+
+TEST_F(ParticleBackdropTest, Contract_ReparentingTracksTargetWindowActivation)
+{
+    RestoreApplicationState restoreAppState;
+    QWidget winA;
+    QWidget winB;
+    winA.resize(240, 180);
+    winB.resize(240, 180);
+
+    auto* container = new QWidget(&winA);
+    container->resize(winA.size());
+    auto* backdrop = new ParticleBackdrop(container);
+    backdrop->resize(container->size());
+
+    winA.show();
+    winB.show();
+    if (qGuiApp)
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    QEvent activateA(QEvent::WindowActivate);
+    QApplication::sendEvent(&winA, &activateA);
+    ASSERT_TRUE(backdrop->isAnimating());
+
+    container->setParent(&winB);
+    container->show();
+    QEvent activateB(QEvent::WindowActivate);
+    QApplication::sendEvent(&winB, &activateB);
+    QApplication::processEvents();
+    ASSERT_TRUE(backdrop->isAnimating());
+
+    QEvent deactivateA(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_TRUE(backdrop->isAnimating());
+
+    QPointer<ParticleBackdrop> guard(backdrop);
+    QObject::connect(backdrop, &ParticleBackdrop::animatingChanged, &winB, [backdrop](bool running) {
+        if (!running)
+            delete backdrop;
+    });
+    QEvent deactivateB(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winB, &deactivateB);
+    EXPECT_TRUE(guard.isNull());
 }
 
 TEST_F(ParticleBackdropTest, VisualCheck_ParticlesAndChildControls)

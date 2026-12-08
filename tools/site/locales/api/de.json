@@ -1419,7 +1419,7 @@
 "2d430ad4":"Ob das Jahresfeld sichtbar ist.",
 "ba2069d5":"Ob diese Plattform einen lichtdurchlässigen Systemhintergrund unterstützt.",
 "7f10720c":"Ob dieses Fenster ein undurchsichtiges Software-Material statt eines nativen Hintergrunds zeichnet.",
-"b995e9fb":"Ob die Animation pausiert wird, wenn die Anwendung inaktiv wird.",
+"1b78b21d":"Ob die Animation pausiert wird, wenn die Anwendung oder das Host-Fenster inaktiv wird.",
 "4c191706":"Ob Ein- und Ausblendübergänge von Tooltips animiert werden.",
 "32f2f16c":"Ob die Bewegungsanimation des Baumindikators aktiviert ist.",
 "f7cd119c":"Ob eingegebene arithmetische Ausdrücke vor der Übernahme ausgewertet werden.",

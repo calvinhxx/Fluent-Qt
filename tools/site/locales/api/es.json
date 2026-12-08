@@ -1419,7 +1419,7 @@
 "2d430ad4":"Indica si el campo de año es visible.",
 "ba2069d5":"Indica si esta plataforma admite un fondo del sistema translúcido.",
 "7f10720c":"Indica si esta ventana pinta un material opaco por software en lugar de usar un fondo nativo.",
-"b995e9fb":"Indica si se debe pausar la animación cuando la aplicación pasa a estar inactiva.",
+"1b78b21d":"Indica si se debe pausar la animación cuando la aplicación o la ventana anfitriona pasa a estar inactiva.",
 "4c191706":"Indica si se animan las transiciones de aparición y ocultación de la información sobre herramientas.",
 "32f2f16c":"Indica si está habilitada la animación de movimiento del indicador de árbol.",
 "f7cd119c":"Indica si las expresiones aritméticas escritas se evalúan antes de confirmar.",
