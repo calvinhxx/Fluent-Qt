@@ -40,14 +40,71 @@ QString validate(const QVector<QPointF>& points,
     }
     return {};
 }
+
+ChartData sliceTail(const ChartData& snapshot, int keepCount)
+{
+    const int total = snapshot.size();
+    keepCount = std::clamp(keepCount, 0, total);
+    if (keepCount == 0)
+        return ChartData();
+    const int skip = total - keepCount;
+    QVector<QPointF> tailPoints;
+    tailPoints.reserve(keepCount);
+    QStringList tailLabels;
+    bool hasAnyLabel = false;
+    for (int i = skip; i < total; ++i) {
+        tailPoints.append(snapshot.pointAt(i));
+        if (!snapshot.labelAt(i).isEmpty())
+            hasAnyLabel = true;
+    }
+    if (hasAnyLabel) {
+        tailLabels.reserve(keepCount);
+        for (int i = skip; i < total; ++i)
+            tailLabels.append(snapshot.labelAt(i));
+    }
+    return ChartData::fromPoints(tailPoints, tailLabels);
+}
 } // namespace
 
 class ChartDataPrivate : public QSharedData {
 public:
+    int head = 0;
     QVector<QPointF> points;
     QStringList labels;
     QVector<QVector<Summary>> levels;
     QString error;
+
+    int liveSize() const { return int(points.size()) - head; }
+
+    void compact()
+    {
+        if (head <= 0)
+            return;
+        const int removeCount = std::min(head, int(points.size()));
+        points.erase(points.begin(), points.begin() + removeCount);
+        if (!labels.isEmpty()) {
+            const int labelRemove = std::min(removeCount, int(labels.size()));
+            labels.erase(labels.begin(), labels.begin() + labelRemove);
+        }
+        head = 0;
+        rebuildTail(0);
+    }
+
+    void trimFront(int count)
+    {
+        count = std::clamp(count, 0, liveSize());
+        if (count <= 0)
+            return;
+        head += count;
+        if (head >= int(points.size())) {
+            points.clear();
+            labels.clear();
+            levels.clear();
+            head = 0;
+        } else if (head >= 4096 && head * 2 >= int(points.size())) {
+            compact();
+        }
+    }
 
     Summary merge(const Summary& a, const Summary& b) const
     {
@@ -139,7 +196,14 @@ public:
         return merge(out, scan(first, last));
     }
 
-    Summary all() const { return levels.isEmpty() ? Summary() : levels.last().first(); }
+    Summary all() const
+    {
+        if (liveSize() <= 0)
+            return Summary();
+        if (head == 0)
+            return levels.isEmpty() ? Summary() : levels.last().first();
+        return range(head, int(points.size()));
+    }
 };
 
 ChartData::ChartData() : d(new ChartDataPrivate) {}
@@ -168,19 +232,22 @@ QString ChartData::errorString() const
 }
 int ChartData::size() const
 {
-    return d->points.size();
+    return d->liveSize();
 }
 QPointF ChartData::pointAt(int row) const
 {
-    return row >= 0 && row < size() ? d->points[row] : QPointF(missing(), missing());
+    return row >= 0 && row < size() ? d->points[d->head + row] : QPointF(missing(), missing());
 }
 QString ChartData::labelAt(int row) const
 {
-    return row >= 0 && row < d->labels.size() ? d->labels[row] : QString();
+    if (row < 0 || row >= size())
+        return QString();
+    const int idx = d->head + row;
+    return idx < d->labels.size() ? d->labels[idx] : QString();
 }
 double ChartData::minimumX() const
 {
-    return size() ? d->points.first().x() : 0;
+    return size() ? d->points[d->head].x() : 0;
 }
 double ChartData::maximumX() const
 {
@@ -198,15 +265,17 @@ double ChartData::maximumY() const
 }
 int ChartData::lowerBound(double x) const
 {
-    return int(std::lower_bound(d->points.cbegin(), d->points.cend(), x, [](const QPointF& p, double value) {
+    const auto begin = d->points.cbegin() + d->head;
+    return int(std::lower_bound(begin, d->points.cend(), x, [](const QPointF& p, double value) {
         return p.x() < value;
-    }) - d->points.cbegin());
+    }) - begin);
 }
 int ChartData::upperBound(double x) const
 {
-    return int(std::upper_bound(d->points.cbegin(), d->points.cend(), x, [](double value, const QPointF& p) {
+    const auto begin = d->points.cbegin() + d->head;
+    return int(std::upper_bound(begin, d->points.cend(), x, [](double value, const QPointF& p) {
         return value < p.x();
-    }) - d->points.cbegin());
+    }) - begin);
 }
 
 QVector<int> ChartData::sampledRows(int first, int last, int budget) const
@@ -219,18 +288,20 @@ QVector<int> ChartData::sampledRows(int first, int last, int budget) const
     if (last - first <= budget) {
         rows.reserve(last - first);
         for (int i = first; i < last; ++i)
-            rows.append(std::isfinite(d->points[i].y()) ? i : -1);
+            rows.append(std::isfinite(d->points[d->head + i].y()) ? i : -1);
         return rows;
     }
+    const int pFirst = d->head + first;
+    const int pLast = d->head + last;
     // Reserve separators around all four representatives; never bridge missing data.
     const int buckets = std::max(1, budget / 10);
     qint64 span = BlockSize;
-    while ((last - 1) / span - first / span + 1 > buckets)
+    while ((pLast - 1) / span - pFirst / span + 1 > buckets)
         span *= 2;
     rows.reserve(buckets * 10);
-    for (qint64 begin = (first / span) * span; begin < last; begin += span) {
-        const int lo = int(std::max<qint64>(begin, first));
-        const int hi = int(std::min<qint64>(begin + span, last));
+    for (qint64 begin = (pFirst / span) * span; begin < pLast; begin += span) {
+        const int lo = int(std::max<qint64>(begin, pFirst));
+        const int hi = int(std::min<qint64>(begin + span, pLast));
         const Summary summary = d->range(lo, hi);
         QVector<int> candidates{lo, summary.minimum, summary.maximum, hi - 1};
         std::sort(candidates.begin(), candidates.end());
@@ -240,7 +311,7 @@ QVector<int> ChartData::sampledRows(int first, int last, int budget) const
                 continue;
             if (summary.gap)
                 rows.append(-1);
-            rows.append(row);
+            rows.append(row - d->head);
         }
         if (summary.gap && (rows.isEmpty() || rows.last() != -1))
             rows.append(-1);
@@ -249,7 +320,9 @@ QVector<int> ChartData::sampledRows(int first, int last, int budget) const
 }
 double ChartData::mean(int first, int last) const
 {
-    const Summary s = d->range(first, last);
+    first = std::clamp(first, 0, size());
+    last = std::clamp(last, first, size());
+    const Summary s = d->range(d->head + first, d->head + last);
     return s.count ? (s.sum / s.count) * s.scale : missing();
 }
 double ChartData::positiveFraction(int first, int last) const
@@ -257,7 +330,9 @@ double ChartData::positiveFraction(int first, int last) const
     const Summary total = d->all();
     if (total.positive <= 0)
         return 0;
-    const Summary part = d->range(first, last);
+    first = std::clamp(first, 0, size());
+    last = std::clamp(last, first, size());
+    const Summary part = d->range(d->head + first, d->head + last);
     return (part.scale / total.scale) * (part.positive / total.positive);
 }
 
@@ -302,18 +377,49 @@ void ChartModel::setName(const QString& name)
         return;
     emit nameChanged(name);
 }
+int ChartModel::maximumPoints() const
+{
+    return m_maximumPoints;
+}
+void ChartModel::setMaximumPoints(int maximumPoints)
+{
+    const int normalized = maximumPoints > 0 ? maximumPoints : 0;
+    if (QThread::currentThread() != thread() || m_mutating || normalized == m_maximumPoints)
+        return;
+    m_maximumPoints = normalized;
+    QPointer<ChartModel> guard(this);
+    if (m_maximumPoints > 0 && rowCount() > m_maximumPoints) {
+        const int excess = rowCount() - m_maximumPoints;
+        m_mutating = true;
+        beginRemoveRows(QModelIndex(), 0, excess - 1);
+        if (!guard)
+            return;
+        m_data.d.data()->trimFront(excess);
+        endRemoveRows();
+        if (!guard)
+            return;
+        m_mutating = false;
+    }
+    emit maximumPointsChanged(m_maximumPoints);
+}
 bool ChartModel::setDataSnapshot(const ChartData& snapshot)
 {
     if (QThread::currentThread() != thread() || m_mutating || !snapshot.isValid())
         return false;
-    if (m_data.d.constData() == snapshot.d.constData())
+    if (m_data.d.constData() == snapshot.d.constData() && (m_maximumPoints == 0 || snapshot.size() <= m_maximumPoints))
         return true;
+    ChartData effective = snapshot;
+    if (m_maximumPoints > 0 && snapshot.size() > m_maximumPoints) {
+        effective = sliceTail(snapshot, m_maximumPoints);
+        if (!effective.isValid())
+            return false;
+    }
     m_mutating = true;
     QPointer<ChartModel> guard(this);
     beginResetModel();
     if (!guard)
         return false;
-    m_data = snapshot;
+    m_data = effective;
     endResetModel();
     if (guard)
         m_mutating = false;
@@ -335,28 +441,85 @@ bool ChartModel::appendPoints(const QVector<QPointF>& points, const QStringList&
         return false;
     if (points.isEmpty())
         return labels.isEmpty();
-    if (qint64(rowCount()) + points.size() > std::numeric_limits<int>::max()
-        || !validate(points, labels, rowCount() ? maximumX() : -std::numeric_limits<double>::infinity()).isEmpty())
+    if (!validate(points, labels, rowCount() ? maximumX() : -std::numeric_limits<double>::infinity()).isEmpty())
         return false;
-    const int first = rowCount();
+    if (m_maximumPoints == 0 && qint64(rowCount()) + points.size() > std::numeric_limits<int>::max())
+        return false;
+
+    if (m_maximumPoints > 0 && points.size() >= m_maximumPoints) {
+        const int keep = m_maximumPoints;
+        const int skip = int(points.size()) - keep;
+        QVector<QPointF> tailPoints;
+        tailPoints.reserve(keep);
+        for (int i = skip; i < int(points.size()); ++i)
+            tailPoints.append(points[i]);
+        QStringList tailLabels;
+        if (!labels.isEmpty()) {
+            tailLabels.reserve(keep);
+            for (int i = skip; i < int(labels.size()); ++i)
+                tailLabels.append(labels[i]);
+        }
+        const ChartData next = ChartData::fromPoints(tailPoints, tailLabels);
+        if (!next.isValid())
+            return false;
+
+        m_mutating = true;
+        QPointer<ChartModel> guard(this);
+        if (rowCount() > 0) {
+            beginResetModel();
+            if (!guard)
+                return false;
+            m_data = next;
+            endResetModel();
+        } else {
+            beginInsertRows(QModelIndex(), 0, keep - 1);
+            if (!guard)
+                return false;
+            m_data = next;
+            endInsertRows();
+        }
+        if (guard)
+            m_mutating = false;
+        return true;
+    }
+
+    const qint64 drop =
+        m_maximumPoints > 0 ? std::max<qint64>(0, qint64(rowCount()) + points.size() - m_maximumPoints) : 0;
     m_mutating = true;
     QPointer<ChartModel> guard(this);
-    beginInsertRows(QModelIndex(), first, first + points.size() - 1);
+    if (drop > 0) {
+        beginRemoveRows(QModelIndex(), 0, int(drop) - 1);
+        if (!guard)
+            return false;
+        m_data.d.data()->trimFront(int(drop));
+        endRemoveRows();
+        if (!guard)
+            return false;
+    }
+
+    const int first = rowCount();
+    beginInsertRows(QModelIndex(), first, first + int(points.size()) - 1);
     if (!guard)
         return false;
     auto* storage = m_data.d.data();
+    if (storage->head > 0
+        && (qint64(storage->points.size()) + points.size() > std::numeric_limits<int>::max()
+            || (!labels.isEmpty() && storage->labels.isEmpty()))) {
+        storage->compact();
+    }
+    const int physicalFirst = int(storage->points.size());
     storage->points += points;
     if (!storage->labels.isEmpty() || !labels.isEmpty()) {
-        while (storage->labels.size() < first)
+        while (storage->labels.size() < physicalFirst)
             storage->labels.append(QString());
         if (labels.isEmpty()) {
-            for (int i = 0; i < points.size(); ++i)
+            for (int i = 0; i < int(points.size()); ++i)
                 storage->labels.append(QString());
         } else {
             storage->labels += labels;
         }
     }
-    storage->rebuildTail(first);
+    storage->rebuildTail(physicalFirst);
     endInsertRows();
     if (guard)
         m_mutating = false;

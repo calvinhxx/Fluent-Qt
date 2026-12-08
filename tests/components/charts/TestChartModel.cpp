@@ -99,8 +99,7 @@ TEST(ChartModelTest, Contract_GapsExtremeValuesAndAggregates)
 {
     QVector<QPointF> points;
     for (int i = 0; i < 10000; ++i)
-        points.append(
-            {double(i), i % 31 ? double(i % 7) : std::numeric_limits<double>::quiet_NaN()});
+        points.append({double(i), i % 31 ? double(i % 7) : std::numeric_limits<double>::quiet_NaN()});
     const auto data = ChartData::fromPoints(points);
     for (int budget : {16, 24, 32, 128, 1024}) {
         const auto rows = data.sampledRows(0, data.size(), budget);
@@ -137,4 +136,132 @@ TEST(ChartModelTest, Contract_ReentrantMutationsCannotNestQtModelTransactions)
     model.setName("Values");
     EXPECT_EQ(headers.count(), 1);
     EXPECT_EQ(model.headerData(1, Qt::Horizontal).toString(), "Values");
+}
+
+TEST(ChartModelTest, Contract_SlidingWindowEvictionSnapshotsAndCompaction)
+{
+    ChartModel model;
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Fatal);
+    QSignalSpy maxSpy(&model, &ChartModel::maximumPointsChanged);
+    QSignalSpy removes(&model, &QAbstractItemModel::rowsRemoved);
+    QSignalSpy inserts(&model, &QAbstractItemModel::rowsInserted);
+    QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+
+    model.setMaximumPoints(-5);
+    model.setMaximumPoints(0);
+    EXPECT_EQ(model.maximumPoints(), 0);
+    EXPECT_EQ(maxSpy.count(), 0);
+
+    model.setMaximumPoints(4);
+    EXPECT_EQ(model.maximumPoints(), 4);
+    EXPECT_EQ(maxSpy.count(), 1);
+    model.setMaximumPoints(4);
+    EXPECT_EQ(maxSpy.count(), 1);
+
+    // Non-empty single batch >= maximumPoints on empty model uses rowsInserted for initial tail.
+    QVector<QPointF> batch6;
+    QStringList labels6;
+    for (int i = 0; i < 6; ++i) {
+        batch6.append({double(i), double((i + 1) * 10)});
+        labels6.append(QStringLiteral("L%1").arg(i));
+    }
+    ASSERT_TRUE(model.appendPoints(batch6, labels6));
+    EXPECT_EQ(resets.count(), 0);
+    EXPECT_EQ(inserts.count(), 1);
+    EXPECT_EQ(model.rowCount(), 4);
+    EXPECT_DOUBLE_EQ(model.minimumX(), 2.0);
+    EXPECT_DOUBLE_EQ(model.maximumX(), 5.0);
+    EXPECT_EQ(model.labelAt(0), QStringLiteral("L2"));
+    EXPECT_EQ(model.labelAt(3), QStringLiteral("L5"));
+
+    // Lowering maximumPoints on populated model trims leading rows immediately.
+    model.setMaximumPoints(3);
+    EXPECT_EQ(model.rowCount(), 3);
+    EXPECT_EQ(removes.count(), 1);
+    EXPECT_DOUBLE_EQ(model.minimumX(), 3.0);
+    EXPECT_EQ(model.labelAt(0), QStringLiteral("L3"));
+
+    // Rolling append emits rowsRemoved then rowsInserted cleanly.
+    ASSERT_TRUE(model.appendPoints({{6.0, 99.0}, {7.0, -4.0}}));
+    EXPECT_EQ(model.rowCount(), 3);
+    EXPECT_EQ(removes.count(), 2);
+    EXPECT_EQ(inserts.count(), 2);
+    EXPECT_EQ(resets.count(), 0);
+    EXPECT_DOUBLE_EQ(model.minimumX(), 5.0);
+    EXPECT_DOUBLE_EQ(model.maximumX(), 7.0);
+    EXPECT_EQ(model.labelAt(0), QStringLiteral("L5"));
+    EXPECT_TRUE(model.labelAt(1).isEmpty());
+    EXPECT_TRUE(model.labelAt(2).isEmpty());
+
+    // Appending mixed labels after empty padding aligns tail labels cleanly.
+    ASSERT_TRUE(model.appendPoints({{8.0, 5.0}}, {QStringLiteral("L8")}));
+    EXPECT_EQ(model.rowCount(), 3);
+    EXPECT_TRUE(model.labelAt(0).isEmpty());
+    EXPECT_TRUE(model.labelAt(1).isEmpty());
+    EXPECT_EQ(model.labelAt(2), QStringLiteral("L8"));
+
+    // Non-monotonic X is rejected without altering existing model state or emitting signals.
+    const int remBefore = removes.count();
+    const int insBefore = inserts.count();
+    EXPECT_FALSE(model.appendPoints({{7.5, 1.0}}));
+    EXPECT_EQ(removes.count(), remBefore);
+    EXPECT_EQ(inserts.count(), insBefore);
+    EXPECT_DOUBLE_EQ(model.maximumX(), 8.0);
+
+    // Single batch >= maximumPoints on non-empty model resets to tail.
+    ASSERT_TRUE(model.appendPoints({{9.0, 1.0}, {10.0, 2.0}, {11.0, 3.0}}));
+    EXPECT_EQ(resets.count(), 1);
+    EXPECT_EQ(model.rowCount(), 3);
+    EXPECT_DOUBLE_EQ(model.minimumX(), 9.0);
+    EXPECT_DOUBLE_EQ(model.maximumX(), 11.0);
+
+    // setDataSnapshot / setPoints respects maximumPoints without mutating caller's snapshot.
+    const ChartData fullSnap = ChartData::fromPoints({{0.0, 10.0}, {1.0, 20.0}, {2.0, 30.0}, {3.0, 40.0}, {4.0, 50.0}},
+        {"A", "B", "C", "D", "E"});
+    ASSERT_TRUE(model.setDataSnapshot(fullSnap));
+    EXPECT_EQ(fullSnap.size(), 5);
+    EXPECT_EQ(fullSnap.labelAt(0), QStringLiteral("A"));
+    EXPECT_EQ(model.rowCount(), 3);
+    EXPECT_DOUBLE_EQ(model.minimumX(), 2.0);
+    EXPECT_EQ(model.labelAt(0), QStringLiteral("C"));
+
+    // Re-entrant mutation inside rowsAboutToBeRemoved is blocked.
+    bool nestedDuringRemove = true;
+    auto conn = QObject::connect(&model, &QAbstractItemModel::rowsAboutToBeRemoved, &model, [&] {
+        nestedDuringRemove = model.appendPoints({{99.0, 1.0}});
+    });
+    ASSERT_TRUE(model.appendPoints({{5.0, 60.0}}));
+    EXPECT_FALSE(nestedDuringRemove);
+    QObject::disconnect(conn);
+
+    // Cross head compaction threshold (4096) and verify exact numerical parity against fresh ChartData.
+    ChartModel streaming;
+    streaming.setMaximumPoints(5000);
+    QVector<QPointF> allPoints;
+    allPoints.reserve(10500);
+    for (int i = 0; i < 10500; ++i)
+        allPoints.append({double(i), (i == 9200 ? 1234.5 : (i == 8100 ? -432.25 : std::sin(i * 0.05)))});
+    ASSERT_TRUE(streaming.appendPoints(allPoints.mid(0, 4900)));
+    for (int offset = 4900; offset < 10500; offset += 250)
+        ASSERT_TRUE(streaming.appendPoints(allPoints.mid(offset, 250)));
+
+    ASSERT_EQ(streaming.rowCount(), 5000);
+    const QVector<QPointF> expectedTail = allPoints.mid(allPoints.size() - 5000);
+    const ChartData reference = ChartData::fromPoints(expectedTail);
+    EXPECT_DOUBLE_EQ(streaming.minimumX(), reference.minimumX());
+    EXPECT_DOUBLE_EQ(streaming.maximumX(), reference.maximumX());
+    EXPECT_DOUBLE_EQ(streaming.minimumY(), reference.minimumY());
+    EXPECT_DOUBLE_EQ(streaming.maximumY(), reference.maximumY());
+    EXPECT_EQ(streaming.lowerBound(8100.0), reference.lowerBound(8100.0));
+    EXPECT_EQ(streaming.upperBound(9200.0), reference.upperBound(9200.0));
+    EXPECT_NEAR(streaming.mean(0, streaming.rowCount()), reference.mean(0, reference.size()), 1e-10);
+    EXPECT_NEAR(streaming.positiveFraction(500, 2500), reference.positiveFraction(500, 2500), 1e-10);
+    const auto smallSample = streaming.sampledRows(100, 140, 64);
+    EXPECT_EQ(smallSample, reference.sampledRows(100, 140, 64));
+    const auto largeSample = streaming.sampledRows(0, streaming.rowCount(), 200);
+    EXPECT_LE(largeSample.size(), 200);
+    EXPECT_EQ(largeSample.first(), 0);
+    EXPECT_EQ(largeSample.last(), 4999);
+    EXPECT_TRUE(largeSample.contains(8100 - 5500));
+    EXPECT_TRUE(largeSample.contains(9200 - 5500));
 }

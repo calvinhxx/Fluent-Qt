@@ -65,6 +65,11 @@ private:
 class ChartModel : public QAbstractTableModel {
     Q_OBJECT
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
+    /**
+     * @brief Maximum number of points retained in the model; 0 means unbounded.
+     * zh_CN: 模型保留的最大点数；0 表示不限制历史长度。
+     */
+    Q_PROPERTY(int maximumPoints READ maximumPoints WRITE setMaximumPoints NOTIFY maximumPointsChanged)
 public:
     explicit ChartModel(QObject* parent = nullptr);
     ~ChartModel() override;
@@ -75,6 +80,16 @@ public:
 
     QString name() const;
     void setName(const QString& name);
+    /**
+     * @brief Returns the sliding-window capacity in points, or 0 when unbounded.
+     * zh_CN: 返回滑动窗口点数上限；0 表示不限制。
+     */
+    int maximumPoints() const;
+    /**
+     * @brief Sets the sliding-window capacity; values <= 0 disable trimming and excess leading points are dropped immediately.
+     * zh_CN: 设置滑动窗口点数上限；<= 0 表示不限制，收窄上限时会立即移除最早的多余数据点。
+     */
+    void setMaximumPoints(int maximumPoints);
     /** @brief Replaces the model with a pre-indexed snapshot without rescanning. zh_CN: 发布已索引的数据快照，无需重新扫描。 */
     bool setDataSnapshot(const ChartData& snapshot);
     ChartData dataSnapshot() const;
@@ -84,9 +99,9 @@ public:
      */
     bool setPoints(const QVector<QPointF>& points, const QStringList& labels = QStringList());
     /**
-     * @brief Appends sorted points in one batch and emits a single rowsInserted.
+     * @brief Appends sorted points in one batch, evicting oldest rows first when maximumPoints() > 0.
      * Avoid holding old ChartData snapshots while streaming so storage updates in place.
-     * zh_CN: 批量追加有序数据点并触发一次 rowsInserted，流式场景避免长期保留旧快照。
+     * zh_CN: 批量追加有序数据点（开启 maximumPoints() 时先淘汰最早的数据点），流式场景避免长期保留旧快照。
      */
     bool appendPoints(const QVector<QPointF>& points, const QStringList& labels = QStringList());
     void clear();
@@ -105,10 +120,12 @@ public:
 
 signals:
     void nameChanged(const QString& name);
+    void maximumPointsChanged(int maximumPoints);
 
 private:
     ChartData m_data;
     QString m_name;
+    int m_maximumPoints = 0;
     bool m_mutating = false;
 };
 

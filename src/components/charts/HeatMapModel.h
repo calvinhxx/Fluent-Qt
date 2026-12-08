@@ -92,6 +92,11 @@ private:
 class HeatMapModel : public QAbstractTableModel {
     Q_OBJECT
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
+    /**
+     * @brief Maximum number of rows retained in the model; 0 means unbounded.
+     * zh_CN: 模型保留的最大行数；0 表示不限制历史行数。
+     */
+    Q_PROPERTY(int maximumRows READ maximumRows WRITE setMaximumRows NOTIFY maximumRowsChanged)
 public:
     explicit HeatMapModel(QObject* parent = nullptr);
     ~HeatMapModel() override;
@@ -103,6 +108,17 @@ public:
 
     QString name() const;
     void setName(const QString& name);
+
+    /**
+     * @brief Returns the rolling row capacity, or 0 when unbounded.
+     * zh_CN: 返回滚动行上限；0 表示不限制。
+     */
+    int maximumRows() const;
+    /**
+     * @brief Sets the rolling row capacity; values <= 0 disable eviction and excess leading rows are dropped immediately.
+     * zh_CN: 设置滚动行上限；<= 0 表示不限制，收窄上限时会立即移除最早的多余行。
+     */
+    void setMaximumRows(int maximumRows);
 
     /**
      * @brief Replaces the model contents with a pre-validated HeatMapData snapshot.
@@ -138,6 +154,32 @@ public:
         const QStringList& columnLabels = QStringList());
 
     /**
+     * @brief Appends a single row for rolling spectrogram or waterfall updates; resets when initializing an empty model and trims oldest rows first when maximumRows() > 0.
+     * zh_CN: 追加单行用于滚动频谱/瀑布图；空模型首次追加触发重置初始化，开启 maximumRows() 时会先淘汰最早的行。
+     */
+    bool appendRow(const QVector<double>& row,
+        const QString& rowLabel = QString(),
+        const QStringList& columnLabels = QStringList());
+
+    /**
+     * @brief Appends a batch of rectangular rows, evicting oldest rows first when maximumRows() > 0.
+     * zh_CN: 批量追加二维行数据；开启 maximumRows() 时先淘汰最早的多余行。
+     */
+    bool appendRows(const QVector<QVector<double>>& rows,
+        const QStringList& rowLabels = QStringList(),
+        const QStringList& columnLabels = QStringList());
+
+    /**
+     * @brief Appends row-major values matching the active column count (or defining columns on an empty model).
+     * zh_CN: 按当前列数批量追加行优先一维数值（空模型按传入列数初始化）。
+     */
+    bool appendValues(int rowCount,
+        int columns,
+        const QVector<double>& values,
+        const QStringList& rowLabels = QStringList(),
+        const QStringList& columnLabels = QStringList());
+
+    /**
      * @brief Updates a single cell on the model's thread and emits dataChanged; rejects infinities.
      * zh_CN: 在模型线程更新单个单元格并触发 dataChanged；拒绝无穷大值。
      */
@@ -159,10 +201,12 @@ public:
 
 signals:
     void nameChanged(const QString& name);
+    void maximumRowsChanged(int maximumRows);
 
 private:
     HeatMapData m_data;
     QString m_name;
+    int m_maximumRows = 0;
     bool m_mutating = false;
 };
 

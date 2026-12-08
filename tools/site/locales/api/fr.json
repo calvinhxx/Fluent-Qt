@@ -71,7 +71,6 @@
 "2fab5898":"Ajoute une action à la fin de la section principale sans en prendre la propriété.",
 "1785ee37":"Ajoute une action à la fin de la section secondaire (débordement) sans en prendre la propriété.",
 "be625a3a":"Ajoute une action à la fin de la section secondaire sans en prendre la propriété.",
-"9f233ebc":"Ajoute des points triés en un seul lot et émet un unique rowsInserted. Évitez de conserver d'anciens instantanés ChartData en streaming afin que le stockage soit mis à jour sur place.",
 "7f747d99":"Fenêtre principale d'application hébergeant une barre de titre et un contenu ; utilise la gestion de fenêtre native par défaut et des bordures côté client lorsque ce n'est pas pris en charge.",
 "4c7125df":"Stratégie à l'échelle de l'application pour les animations de transition et continues Fluent.",
 "f550182c":"Applique les attributs de démarrage High-DPI spécifiques à la version de Qt avant la création de QApplication.",
@@ -1612,5 +1611,15 @@
 "8cc4ecd8":"Exporte l’image du graphique à l’échelle de pixels demandée, sans curseur, affichage de valeur ni anneau de focus.",
 "f5ea8fee":"Exporte les valeurs brutes en CSV UTF-8 au format large avec des fins de ligne CRLF. L’export peut se limiter à la région agrandie.",
 "fc653a1f":"Copie exportImage(scale) dans le presse-papiers et émet imageCopied().",
-"ca95b836":"Copie exportCsv(visibleRegionOnly) dans le presse-papiers et émet dataCopied()."
+"ca95b836":"Copie exportCsv(visibleRegionOnly) dans le presse-papiers et émet dataCopied().",
+"0df5e614":"Définit la capacité de la fenêtre glissante ; les valeurs <= 0 désactivent la troncature et les points initiaux excédentaires sont supprimés immédiatement.",
+"0f00413f":"Définit la capacité de lignes glissantes ; les valeurs <= 0 désactivent l'éviction et les lignes de tête excédentaires sont supprimées immédiatement.",
+"757074a3":"Nombre maximal de points conservés dans le modèle ; 0 signifie sans limite.",
+"840ab8ac":"Ajoute un lot de lignes rectangulaires en évinçant d'abord les plus anciennes lorsque maximumRows() > 0.",
+"87456c57":"Nombre maximal de lignes conservées dans le modèle ; 0 signifie sans limite.",
+"947a5b37":"Retourne la capacité de lignes glissantes, ou 0 lorsqu'elle est illimitée.",
+"a086cd38":"Ajoute des valeurs en ordre ligne-majeur correspondant au nombre de colonnes actif (ou définit les colonnes sur un modèle vide).",
+"a6744bdd":"Retourne la capacité de la fenêtre glissante en points, ou 0 lorsqu'elle est illimitée.",
+"a939929c":"Ajoute des points triés en un lot en évinçant d'abord les lignes les plus anciennes lorsque maximumPoints() > 0. Évitez de conserver d'anciens instantanés ChartData en streaming afin que le stockage soit mis à jour sur place.",
+"f8136995":"Ajoute une seule ligne pour les mises à jour de spectrogramme ou cascade glissante ; réinitialise lors de l'initialisation d'un modèle vide et supprime d'abord les lignes les plus anciennes lorsque maximumRows() > 0."
 }

@@ -1007,6 +1007,44 @@ class FluentQtBindingTest(unittest.TestCase):
         chart.setModel(None)
         self.assertIsNone(chart.cellAt(point))
 
+    def test_streaming_sliding_window_and_waterfall_models(self):
+        cmodel = fluentqt.ChartModel()
+        max_points_spy = []
+        cmodel.maximumPointsChanged.connect(max_points_spy.append)
+        cmodel.setMaximumPoints(3)
+        self.assertEqual(cmodel.maximumPoints(), 3)
+        self.assertEqual(max_points_spy, [3])
+        self.assertTrue(cmodel.appendPoints([QPointF(i, float(i * 10)) for i in range(5)], ["p0", "p1", "p2", "p3", "p4"]))
+        self.assertEqual(cmodel.rowCount(), 3)
+        self.assertEqual(cmodel.minimumX(), 2.0)
+        self.assertEqual(cmodel.labelAt(0), "p2")
+        self.assertTrue(cmodel.appendPoints([QPointF(5.0, 50.0)], ["p5"]))
+        self.assertEqual(cmodel.rowCount(), 3)
+        self.assertEqual(cmodel.labelAt(0), "p3")
+        self.assertEqual(cmodel.labelAt(2), "p5")
+
+        hmodel = fluentqt.HeatMapModel()
+        max_rows_spy = []
+        hmodel.maximumRowsChanged.connect(max_rows_spy.append)
+        hmodel.setMaximumRows(3)
+        self.assertEqual(hmodel.maximumRows(), 3)
+        self.assertEqual(max_rows_spy, [3])
+        self.assertTrue(hmodel.appendRow([1.0, 2.0], "r0", ["c0", "c1"]))
+        self.assertTrue(hmodel.appendRows([[3.0, 4.0], [5.0, 6.0]], ["r1", "r2"]))
+        self.assertTrue(hmodel.appendValues(1, 2, [7.0, 8.0], ["r3"]))
+        self.assertEqual(hmodel.rowCount(), 3)
+        self.assertEqual(hmodel.columnCount(), 2)
+        self.assertEqual(hmodel.rowLabelAt(0), "r1")
+        self.assertEqual(hmodel.valueAt(2, 1), 8.0)
+
+        chart = fluentqt.HeatMapChart()
+        chart.resize(480, 320)
+        chart.setModel(hmodel)
+        self.assertFalse(chart.exportImage().isNull())
+        pt = chart.cellRect(2, 1).center()
+        self.assertEqual(chart.cellAt(pt), (2, 1))
+        chart.setModel(None)
+
     def test_charts_snapshots_shared_models_and_wrapper_lifetime(self):
         from fluentqt import charts
         self.assertIs(charts.ChartView, fluentqt.ChartView)

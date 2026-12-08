@@ -743,6 +743,95 @@ TEST(HeatMapChartTest, LargeClipboardCopiesCaptureTheRequestedSnapshot)
     EXPECT_EQ(QApplication::clipboard()->text().toUtf8(), chart.exportCsv());
 }
 
+TEST(HeatMapChartTest, Contract_RollingWaterfallCoalescingAndScanlineParity)
+{
+    ThemeRestorer restorer;
+    for (auto mode : {HeatMapChart::Matrix, HeatMapChart::Cartesian}) {
+        // 1. Fixed valueRange hits fast LUT raster scanline scroll across multiple coalesced pushes.
+        HeatMapModel streamModel;
+        streamModel.setMaximumRows(6);
+        streamModel.setMatrix(
+            {
+                {0.0, 10.0, 20.0, 30.0},
+                {15.0, 25.0, 35.0, 45.0},
+                {30.0, 40.0, 50.0, 60.0},
+                {45.0, 55.0, 65.0, 75.0},
+                {60.0, 70.0, 80.0, 90.0},
+                {10.0, 20.0, 30.0, 100.0},
+            },
+            {"r0", "r1", "r2", "r3", "r4", "r5"}, {"c0", "c1", "c2", "c3"});
+
+        QWidget window;
+        window.resize(640, 420);
+        auto* liveChart = new HeatMapChart(&window);
+        liveChart->setGeometry(0, 0, 640, 420);
+        liveChart->setCoordinateMode(mode);
+        liveChart->setColorScale(HeatMapChart::Thermal);
+        liveChart->setValueRange(0.0, 100.0);
+        liveChart->setGridLinesVisible(false);
+        liveChart->setModel(&streamModel);
+        const QImage initialImg = liveChart->exportImage(1.0);
+        ASSERT_FALSE(initialImg.isNull());
+
+        // Push single rolling rows and multiple coalesced rows back-to-back while shown.
+        window.show();
+        if (!tests::support::isHeadlessPlatform())
+            ASSERT_TRUE(QTest::qWaitForWindowExposed(&window));
+        liveChart->grab();
+
+        // Select row 2 and verify rolling shifts it down, then clears when scrolled off.
+        liveChart->setCurrentCell(2, 1);
+        ASSERT_EQ(liveChart->currentRow(), 2);
+        ASSERT_TRUE(streamModel.appendRow({12.0, 34.0, 56.0, 78.0}, QStringLiteral("r6")));
+        EXPECT_EQ(liveChart->currentRow(), 1);
+        ASSERT_TRUE(streamModel.appendRows({{22.0, 44.0, 66.0, 88.0}, {5.0, kNan, 95.0, 100.0}},
+            {QStringLiteral("r7"), QStringLiteral("r8")}));
+        EXPECT_EQ(liveChart->currentRow(), -1);
+
+        const QImage rolledImg = liveChart->exportImage(1.0);
+
+        HeatMapModel refModel;
+        ASSERT_TRUE(refModel.setDataSnapshot(streamModel.dataSnapshot()));
+        HeatMapChart refChart;
+        refChart.resize(640, 420);
+        refChart.setCoordinateMode(mode);
+        refChart.setColorScale(HeatMapChart::Thermal);
+        refChart.setValueRange(0.0, 100.0);
+        refChart.setGridLinesVisible(false);
+        refChart.setModel(&refModel);
+        const QImage refImg = refChart.exportImage(1.0);
+        EXPECT_EQ(rolledImg, refImg);
+        EXPECT_EQ(liveChart->exportCsv(), refChart.exportCsv());
+
+        // 2. Auto valueRange where global maximum row (r5 = 100) scrolls off cleanly + growing matrix safety.
+        HeatMapModel autoModel;
+        autoModel.setMaximumRows(4);
+        ASSERT_TRUE(autoModel.appendRow({10.0, 100.0, 20.0}, QStringLiteral("peak")));
+        HeatMapChart autoChart;
+        autoChart.resize(480, 320);
+        autoChart.setCoordinateMode(mode);
+        autoChart.setGridLinesVisible(false);
+        autoChart.setModel(&autoModel);
+        autoChart.show();
+        autoChart.grab();
+
+        // Grow without waiting for coalesce timer, then push past maximumRows to evict peak row.
+        ASSERT_TRUE(autoModel.appendRows({{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}, {7.0, 8.0, 9.0}}));
+        EXPECT_FALSE(autoChart.grab().toImage().isNull()); // dimensionMismatch rebuilds safely before constScanLine.
+        ASSERT_TRUE(autoModel.appendRow({10.0, 11.0, 12.0}));
+
+        HeatMapModel autoRefModel;
+        ASSERT_TRUE(autoRefModel.setDataSnapshot(autoModel.dataSnapshot()));
+        HeatMapChart autoRefChart;
+        autoRefChart.resize(480, 320);
+        autoRefChart.setCoordinateMode(mode);
+        autoRefChart.setGridLinesVisible(false);
+        autoRefChart.setModel(&autoRefModel);
+        EXPECT_DOUBLE_EQ(autoChart.maximumValue(), 12.0);
+        EXPECT_EQ(autoChart.exportImage(1.0), autoRefChart.exportImage(1.0));
+    }
+}
+
 TEST(HeatMapChartTest, VisualCheck)
 {
     if (qEnvironmentVariableIsSet("SKIP_VISUAL_TEST"))

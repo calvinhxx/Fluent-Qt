@@ -18,6 +18,7 @@
 #include <array>
 #include <charconv>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 #include "ChartReadout_p.h"
@@ -459,6 +460,9 @@ public:
     int maximumFrameRate = 30;
 
     bool rasterDirty = true;
+    bool fullRasterDirty = true;
+    int pendingDroppedRows = 0;
+    int pendingAppendedRows = 0;
     bool layoutDirty = true;
     bool keyboardFocusVisible = false;
     bool currentReadoutVisible = false;
@@ -619,6 +623,14 @@ public:
 
     void invalidateRaster(bool immediate)
     {
+        fullRasterDirty = true;
+        pendingDroppedRows = 0;
+        pendingAppendedRows = 0;
+        invalidateRasterIncremental(immediate);
+    }
+
+    void invalidateRasterIncremental(bool immediate)
+    {
         const bool firstChange = !rasterDirty;
         rasterDirty = true;
         layoutDirty = true;
@@ -630,6 +642,13 @@ public:
         } else if (firstChange && !timer.isActive()) {
             timer.start(std::max(1, 1000 / maximumFrameRate));
         }
+    }
+
+    bool dimensionMismatch() const
+    {
+        return hasData()
+            ? (raster.width() != modelDimensions.second || raster.height() != modelDimensions.first)
+            : !raster.isNull();
     }
 
     void resetModelState(bool modelReplaced)
@@ -816,6 +835,49 @@ public:
 
     void rebuildRaster()
     {
+        const auto vr = resolvedValueRange();
+        if (!fullRasterDirty && hasData() && !raster.isNull() && pendingDroppedRows > 0
+            && pendingAppendedRows == pendingDroppedRows && vr.first == cachedValMin && vr.second == cachedValMax
+            && model) {
+            const HeatMapData snapshot = model->dataSnapshot();
+            const int rows = snapshot.rowCount();
+            const int cols = snapshot.columnCount();
+            const double* raw = snapshot.rawValues();
+            const int k = pendingAppendedRows;
+            if (raw && rows == modelDimensions.first && cols == modelDimensions.second && raster.width() == cols
+                && raster.height() == rows && k < rows) {
+                uchar* base = raster.bits();
+                const int stride = raster.bytesPerLine();
+                if (base && stride > 0) {
+                    const bool cartesian = coordinateMode == HeatMapChart::Cartesian;
+                    const size_t rowBytes = size_t(cols) * sizeof(QRgb);
+                    if (!cartesian) {
+                        for (int y = 0; y < rows - k; ++y)
+                            std::memcpy(base + qint64(y) * stride, base + qint64(y + k) * stride, rowBytes);
+                    } else {
+                        for (int y = rows - 1; y >= k; --y)
+                            std::memcpy(base + qint64(y) * stride, base + qint64(y - k) * stride, rowBytes);
+                    }
+                    const ColorIndexRange range(cachedValMin, cachedValMax);
+                    for (int r = rows - k; r < rows; ++r) {
+                        const int imgY = cartesian ? (rows - 1 - r) : r;
+                        auto* dst = reinterpret_cast<QRgb*>(base + qint64(imgY) * stride);
+                        const double* src = raw + qint64(r) * cols;
+                        for (int c = 0; c < cols; ++c) {
+                            const double v = src[c];
+                            dst[c] = std::isfinite(v) ? lut[size_t(range.index(v))] : 0u;
+                        }
+                    }
+                    rasterDirty = false;
+                    fullRasterDirty = false;
+                    pendingDroppedRows = 0;
+                    pendingAppendedRows = 0;
+                    ++rasterBuilds;
+                    return;
+                }
+            }
+        }
+
         const QGradientStops stops = activeStops();
         for (int i = 0; i < kLutSize; ++i) {
             const QColor c = sampleStopsColor(stops, double(i) / double(kLutSize - 1));
@@ -830,13 +892,15 @@ public:
             }
         }
 
-        const auto vr = resolvedValueRange();
         cachedValMin = vr.first;
         cachedValMax = vr.second;
 
         if (!hasData()) {
             raster = {};
             rasterDirty = false;
+            fullRasterDirty = false;
+            pendingDroppedRows = 0;
+            pendingAppendedRows = 0;
             ++rasterBuilds;
             return;
         }
@@ -867,13 +931,18 @@ public:
             }
         }
         rasterDirty = false;
+        fullRasterDirty = false;
+        pendingDroppedRows = 0;
+        pendingAppendedRows = 0;
         ++rasterBuilds;
     }
 
     void prepareRenderState(bool requireCurrentRaster = false)
     {
-        if (rasterDirty && (requireCurrentRaster || !timer.isActive()))
+        if (rasterDirty && (requireCurrentRaster || !timer.isActive() || dimensionMismatch())) {
+            timer.stop();
             rebuildRaster();
+        }
         const qreal currentDpr = q->devicePixelRatioF();
         if (layoutDirty || dpr != currentDpr) {
             dpr = currentDpr;
@@ -1169,15 +1238,118 @@ void HeatMapChart::setModel(HeatMapModel* model)
     d->connections.clear();
     d->model = model;
     if (model) {
-        d->connections << connect(model, &QAbstractItemModel::modelReset, this, [this] {
-            d->resetModelState(false);
-        }) << connect(model, &QAbstractItemModel::dataChanged, this, [this] {
-            d->invalidateRaster(false);
-        }) << connect(model, &QObject::destroyed, this, [this] {
-            d->connections.clear();
-            d->model.clear();
-            d->resetModelState(true);
-        });
+        d->connections
+            << connect(model, &QAbstractItemModel::modelReset, this, [this] { d->resetModelState(false); })
+            << connect(model, &QAbstractItemModel::dataChanged, this, [this] { d->invalidateRaster(false); })
+            << connect(model, &QAbstractItemModel::headerDataChanged, this, [this] { d->invalidateLayoutOnly(); })
+            << connect(model, &QAbstractItemModel::rowsRemoved, this,
+                   [this, model](const QModelIndex&, int first, int last) {
+                       const QPointer<HeatMapChart> chart(this);
+                       const QPointer<HeatMapModel> attached(model);
+                       const auto prevDims = d->modelDimensions;
+                       int prevR0 = 0, prevRC = 0, prevC0 = 0, prevCC = 0;
+                       d->resolveVisibleRegion(prevR0, prevRC, prevC0, prevCC);
+
+                       const int removed = last >= first ? (last - first + 1) : 0;
+                       d->modelDimensions = {model->rowCount(), model->columnCount()};
+                       if (!d->fullRasterDirty && removed > 0 && first == 0)
+                           d->pendingDroppedRows += removed;
+                       else
+                           d->fullRasterDirty = true;
+
+                       if (!d->hasData()) {
+                           d->hasCustomRegion = false;
+                           d->regionFirstRow = d->regionRowCount = d->regionFirstCol = d->regionColCount = 0;
+                       } else if (d->hasCustomRegion && removed > 0) {
+                           const int regStart = d->regionFirstRow;
+                           const int regEnd = d->regionFirstRow + d->regionRowCount;
+                           const int remEnd = last + 1;
+                           const int removedBefore = std::max(0, std::min(regStart, remEnd) - first);
+                           const int overlapStart = std::max(regStart, first);
+                           const int overlapEnd = std::min(regEnd, remEnd);
+                           const int removedInside = std::max(0, overlapEnd - overlapStart);
+                           d->regionFirstRow = std::clamp(regStart - removedBefore, 0, d->modelDimensions.first - 1);
+                           d->regionRowCount -= removedInside;
+                           if (d->regionRowCount <= 0) {
+                               d->hasCustomRegion = false;
+                               d->regionFirstRow = d->regionRowCount = d->regionFirstCol = d->regionColCount = 0;
+                           } else {
+                               d->regionRowCount = std::clamp(d->regionRowCount, 1,
+                                   d->modelDimensions.first - d->regionFirstRow);
+                               if (d->regionFirstRow == 0 && d->regionRowCount == d->modelDimensions.first
+                                   && d->regionFirstCol == 0 && d->regionColCount == d->modelDimensions.second) {
+                                   d->hasCustomRegion = false;
+                               }
+                           }
+                       }
+
+                       d->invalidateRasterIncremental(false);
+                       if (!chart || d->model != attached)
+                           return;
+
+                       if (removed > 0 && d->currentRow >= 0) {
+                           if (d->currentRow >= first && d->currentRow <= last) {
+                               setCurrentCell(-1, -1);
+                           } else if (d->currentRow > last) {
+                               d->currentRow -= removed;
+                               QAccessibleValueChangeEvent event(this, currentCellText());
+                               QAccessible::updateAccessibility(&event);
+                               if (chart && d->model == attached)
+                                   emit currentCellChanged(d->currentRow, d->currentColumn);
+                           }
+                       }
+                       if (!chart || d->model != attached)
+                           return;
+
+                       int r0 = 0, rc = 0, c0 = 0, cc = 0;
+                       d->resolveVisibleRegion(r0, rc, c0, cc);
+                       if (d->modelDimensions != prevDims || r0 != prevR0 || rc != prevRC || c0 != prevC0
+                           || cc != prevCC)
+                           emit visibleRegionChanged();
+                   })
+            << connect(model, &QAbstractItemModel::rowsInserted, this,
+                   [this, model](const QModelIndex&, int first, int last) {
+                       const QPointer<HeatMapChart> chart(this);
+                       const QPointer<HeatMapModel> attached(model);
+                       const auto prevDims = d->modelDimensions;
+                       int prevR0 = 0, prevRC = 0, prevC0 = 0, prevCC = 0;
+                       d->resolveVisibleRegion(prevR0, prevRC, prevC0, prevCC);
+
+                       const int inserted = last >= first ? (last - first + 1) : 0;
+                       d->modelDimensions = {model->rowCount(), model->columnCount()};
+                       if (!d->fullRasterDirty && inserted > 0 && first == prevDims.first)
+                           d->pendingAppendedRows += inserted;
+                       else
+                           d->fullRasterDirty = true;
+
+                       if (d->hasCustomRegion && inserted > 0 && first <= d->regionFirstRow)
+                           d->regionFirstRow += inserted;
+
+                       d->invalidateRasterIncremental(false);
+                       if (!chart || d->model != attached)
+                           return;
+
+                       if (inserted > 0 && d->currentRow >= first) {
+                           d->currentRow += inserted;
+                           QAccessibleValueChangeEvent event(this, currentCellText());
+                           QAccessible::updateAccessibility(&event);
+                           if (chart && d->model == attached)
+                               emit currentCellChanged(d->currentRow, d->currentColumn);
+                       }
+                       if (!chart || d->model != attached)
+                           return;
+
+                       int r0 = 0, rc = 0, c0 = 0, cc = 0;
+                       d->resolveVisibleRegion(r0, rc, c0, cc);
+                       if (d->modelDimensions != prevDims || r0 != prevR0 || rc != prevRC || c0 != prevC0
+                           || cc != prevCC)
+                           emit visibleRegionChanged();
+                   })
+            << connect(model, &QObject::destroyed, this, [this] {
+                   d->connections.clear();
+                   d->model.clear();
+                   d->resetModelState(true);
+               });
     }
 
     d->resetModelState(true);
@@ -1847,7 +2019,8 @@ void HeatMapChart::onThemeUpdated()
 
 void HeatMapChart::paintEvent(QPaintEvent*)
 {
-    if ((d->rasterDirty && !d->timer.isActive()) || d->layoutDirty || d->dpr != devicePixelRatioF())
+    if ((d->rasterDirty && (!d->timer.isActive() || d->dimensionMismatch())) || d->layoutDirty
+        || d->dpr != devicePixelRatioF())
         d->prepareRenderState();
     QPainter painter(this);
     paintChart(painter, true);

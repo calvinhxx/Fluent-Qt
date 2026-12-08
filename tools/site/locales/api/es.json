@@ -71,7 +71,6 @@
 "2fab5898":"Añade una acción al final de la sección principal sin asumir su propiedad.",
 "1785ee37":"Añade una acción al final de la sección secundaria (desbordamiento) sin asumir su propiedad.",
 "be625a3a":"Añade una acción al final de la sección secundaria sin asumir su propiedad.",
-"9f233ebc":"Añade puntos ordenados en un solo lote y emite una única señal rowsInserted. Evite conservar instantáneas antiguas de ChartData durante la transmisión en flujo para que el almacenamiento se actualice en su lugar.",
 "7f747d99":"Ventana contenedora de aplicación con barra de título y alojamiento de contenido; usa gestión de ventanas nativa por defecto y marcos del lado del cliente donde no sea compatible.",
 "4c7125df":"Política global de aplicación para transiciones y movimiento continuo de Fluent.",
 "f550182c":"Aplica atributos de inicio High-DPI específicos de la versión de Qt antes de crear QApplication.",
@@ -1612,5 +1611,15 @@
 "8cc4ecd8":"Exporta la imagen del gráfico a la escala de píxeles solicitada, sin el cursor, la lectura ni el indicador de foco.",
 "f5ea8fee":"Exporta los valores de la matriz como CSV de formato ancho en UTF-8, con finales de línea CRLF. Puede limitarse a la región ampliada.",
 "fc653a1f":"Copia exportImage(scale) al portapapeles y emite imageCopied().",
-"ca95b836":"Copia exportCsv(visibleRegionOnly) al portapapeles y emite dataCopied()."
+"ca95b836":"Copia exportCsv(visibleRegionOnly) al portapapeles y emite dataCopied().",
+"0df5e614":"Establece la capacidad de la ventana deslizante; los valores <= 0 desactivan el recorte y los puntos iniciales sobrantes se descartan de inmediato.",
+"0f00413f":"Establece la capacidad de filas deslizantes; los valores <= 0 desactivan la expulsión y las filas iniciales sobrantes se eliminan de inmediato.",
+"757074a3":"Número máximo de puntos retenidos en el modelo; 0 significa sin límite.",
+"840ab8ac":"Añade un lote de filas rectangulares y descarta primero las filas más antiguas cuando maximumRows() > 0.",
+"87456c57":"Número máximo de filas retenidas en el modelo; 0 significa sin límite.",
+"947a5b37":"Devuelve la capacidad de filas deslizantes o 0 cuando no hay límite.",
+"a086cd38":"Añade valores por filas acordes con el número de columnas activo (o define las columnas en un modelo vacío).",
+"a6744bdd":"Devuelve la capacidad de la ventana deslizante en puntos o 0 cuando no hay límite.",
+"a939929c":"Añade puntos ordenados en un lote y descarta primero las filas más antiguas cuando maximumPoints() > 0. Evite conservar instantáneas antiguas de ChartData durante el streaming para que el almacenamiento se actualice en el sitio.",
+"f8136995":"Añade una sola fila para actualizaciones en cascada o espectrogramas continuos; reinicia al inicializar un modelo vacío y recorta primero las filas más antiguas cuando maximumRows() > 0."
 }

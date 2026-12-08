@@ -56,6 +56,28 @@ void movePointer(QWidget& target, const QPoint& position)
 }
 } // namespace
 
+TEST(ChartViewTest, RollingResetPreservesTheOtherSeriesSelection)
+{
+    fluent::charts::ChartModel first;
+    fluent::charts::ChartModel second;
+    ASSERT_TRUE(first.setPoints({{0, 1}, {1, 2}}));
+    second.setMaximumPoints(2);
+    ASSERT_TRUE(second.setPoints({{0, 5}, {1, 6}}));
+    fluent::charts::ChartView view;
+    ASSERT_TRUE(view.addSeries(&first));
+    ASSERT_TRUE(view.addSeries(&second));
+    view.setCurrentPoint(0, 1);
+    QSignalSpy changes(&view, &fluent::charts::ChartView::currentPointChanged);
+    ASSERT_TRUE(second.appendPoints({{2, 7}, {3, 8}}));
+    EXPECT_EQ(view.currentSeries(), 0);
+    EXPECT_EQ(view.currentRow(), 1);
+    EXPECT_EQ(changes.count(), 0);
+    view.setCurrentPoint(1, 0);
+    ASSERT_TRUE(second.appendPoints({{4, 9}, {5, 10}}));
+    EXPECT_EQ(view.currentSeries(), -1);
+    EXPECT_EQ(view.currentRow(), -1);
+}
+
 TEST(ChartViewTest, Contract_AreaHoverLayerRefreshesAfterDataAndRangeChanges)
 {
     ChartModel model;
@@ -1040,4 +1062,39 @@ TEST(ChartViewTest, Contract_SetValueSuffixUpdatesActiveReadout)
     EXPECT_TRUE(readout->isOpen());
     EXPECT_TRUE(hasLabelText(QStringLiteral("req/s")));
     EXPECT_FALSE(hasLabelText(QStringLiteral(" ms")));
+}
+
+TEST(ChartViewTest, Contract_SlidingWindowUpdatesRangeAndTracksCurrentRow)
+{
+    LineChart chart;
+    chart.resize(640, 360);
+    ChartModel model;
+    model.setMaximumPoints(4);
+    model.setPoints({{0.0, 10.0}, {1.0, 20.0}, {2.0, 30.0}, {3.0, 40.0}}, {"A", "B", "C", "D"});
+    chart.setModel(&model);
+    chart.grab();
+    EXPECT_DOUBLE_EQ(chart.minimumX(), 0.0);
+    EXPECT_DOUBLE_EQ(chart.maximumX(), 3.0);
+
+    // Select row 2 ("C"), push one new point -> row 0 ("A") slides off, row 2 shifts to row 1.
+    chart.setCurrentPoint(0, 2);
+    ASSERT_EQ(chart.currentRow(), 2);
+    QSignalSpy selected(&chart, &ChartView::currentPointChanged);
+    ASSERT_TRUE(model.appendPoints({{4.0, 50.0}}, {"E"}));
+    EXPECT_EQ(chart.currentSeries(), 0);
+    EXPECT_EQ(chart.currentRow(), 1);
+    EXPECT_EQ(selected.count(), 1);
+    EXPECT_TRUE(chart.currentPointText().contains(QStringLiteral("C")));
+    chart.grab();
+    EXPECT_DOUBLE_EQ(chart.minimumX(), 1.0);
+    EXPECT_DOUBLE_EQ(chart.maximumX(), 4.0);
+    EXPECT_DOUBLE_EQ(chart.maximumY(), 50.0);
+
+    // Push two more points -> row 1 ("C") itself slides off, clearing selection cleanly.
+    ASSERT_TRUE(model.appendPoints({{5.0, 60.0}, {6.0, 70.0}}, {"F", "G"}));
+    EXPECT_EQ(chart.currentSeries(), -1);
+    EXPECT_EQ(chart.currentRow(), -1);
+    chart.grab();
+    EXPECT_DOUBLE_EQ(chart.minimumX(), 3.0);
+    EXPECT_DOUBLE_EQ(chart.maximumX(), 6.0);
 }

@@ -71,7 +71,6 @@
 "2fab5898":"Hängt eine Aktion an den primären Abschnitt an, ohne die Eigentümerschaft zu übernehmen.",
 "1785ee37":"Hängt eine Aktion an den sekundären Abschnitt (Überlauf) an, ohne die Eigentümerschaft zu übernehmen.",
 "be625a3a":"Hängt eine Aktion an den sekundären Abschnitt an, ohne die Eigentümerschaft zu übernehmen.",
-"9f233ebc":"Hängt sortierte Punkte in einem Stapel an und sendet ein einzelnes rowsInserted. Vermeiden Sie es, während des Streamings alte ChartData-Snapshots vorzuhalten, damit der Speicher direkt aktualisiert wird.",
 "7f747d99":"Anwendungsrahmenfenster mit Titelleiste und Inhaltsbereich; verwendet standardmäßig die native Fensterverwaltung und clientseitige Rahmen, wo diese nicht unterstützt wird.",
 "4c7125df":"Anwendungsweite Richtlinie für Übergangs- und Daueranimationen in Fluent.",
 "f550182c":"Wendet vor der Erstellung von QApplication die für die jeweilige Qt-Version spezifischen High-DPI-Startattribute an.",
@@ -1612,5 +1611,15 @@
 "8cc4ecd8":"Exportiert das Diagrammbild im angegebenen Pixelmaßstab ohne Cursor, Wertanzeige und Fokusring.",
 "f5ea8fee":"Exportiert die Matrixwerte als breite UTF-8-CSV mit CRLF-Zeilenenden. Optional wird nur der sichtbare Ausschnitt exportiert.",
 "fc653a1f":"Kopiert exportImage(scale) in die Zwischenablage und sendet imageCopied().",
-"ca95b836":"Kopiert exportCsv(visibleRegionOnly) in die Zwischenablage und sendet dataCopied()."
+"ca95b836":"Kopiert exportCsv(visibleRegionOnly) in die Zwischenablage und sendet dataCopied().",
+"0df5e614":"Legt die Kapazität des Schiebefensters fest; Werte <= 0 deaktivieren die Begrenzung, und überschüssige älteste Punkte werden sofort verworfen.",
+"0f00413f":"Legt die rollierende Zeilenkapazität fest; Werte <= 0 deaktivieren das Verwerfen, und überschüssige führende Zeilen werden sofort entfernt.",
+"757074a3":"Maximale Anzahl im Modell gespeicherter Punkte; 0 bedeutet unbegrenzt.",
+"840ab8ac":"Hängt einen Stapel rechteckiger Zeilen an und verwirft bei maximumRows() > 0 zuerst die ältesten Zeilen.",
+"87456c57":"Maximale Anzahl im Modell gespeicherter Zeilen; 0 bedeutet unbegrenzt.",
+"947a5b37":"Gibt die rollierende Zeilenkapazität zurück, oder 0 bei unbegrenzter Historie.",
+"a086cd38":"Hängt zeilenweise geordnete Werte passend zur aktiven Spaltenzahl an (oder legt bei leerem Modell die Spaltenzahl fest).",
+"a6744bdd":"Gibt die Kapazität des Schiebefensters in Punkten zurück, oder 0 bei unbegrenzter Historie.",
+"a939929c":"Hängt sortierte Punkte in einem Stapel an und verwirft bei maximumPoints() > 0 zuerst die ältesten Zeilen. Vermeiden Sie während des Streamings alte ChartData-Snapshots, damit der Speicher direkt aktualisiert wird.",
+"f8136995":"Hängt eine einzelne Zeile für rollierende Spektrogramm- oder Wasserfall-Aktualisierungen an; setzt ein leeres Modell bei Initialisierung zurück und entfernt bei maximumRows() > 0 zuerst älteste Zeilen."
 }

@@ -542,12 +542,51 @@ bool ChartView::addSeries(ChartModel* model)
     ChartViewPrivate::Series entry;
     entry.model = model;
     auto changed = [this] { d->invalidate(); };
+    auto seriesIndexFor = [this](const ChartModel* target) -> int {
+        for (int i = 0; i < d->series.size(); ++i) {
+            if (d->series[i].model == target)
+                return i;
+        }
+        return -1;
+    };
     entry.connections
-        << connect(model, &QAbstractItemModel::rowsInserted, this, changed)
-        << connect(model, &QAbstractItemModel::modelReset, this,
-               [this] {
+        << connect(model, &QAbstractItemModel::rowsInserted, this,
+               [this, model, seriesIndexFor](const QModelIndex&, int first, int last) {
                    d->invalidate();
-                   setCurrentPoint(-1, -1);
+                   const int s = seriesIndexFor(model);
+                   const int inserted = last >= first ? (last - first + 1) : 0;
+                   if (inserted > 0 && s >= 0 && d->currentSeries == s && d->currentRow >= first) {
+                       d->currentRow += inserted;
+                       QPointer<ChartView> guard(this);
+                       QAccessibleValueChangeEvent event(this, currentPointText());
+                       QAccessible::updateAccessibility(&event);
+                       if (guard)
+                           emit currentPointChanged(d->currentSeries, d->currentRow);
+                   }
+               })
+        << connect(model, &QAbstractItemModel::rowsRemoved, this,
+               [this, model, seriesIndexFor](const QModelIndex&, int first, int last) {
+                   d->invalidate();
+                   const int s = seriesIndexFor(model);
+                   const int removed = last >= first ? (last - first + 1) : 0;
+                   if (removed > 0 && s >= 0 && d->currentSeries == s && d->currentRow >= 0) {
+                       if (d->currentRow >= first && d->currentRow <= last) {
+                           setCurrentPoint(-1, -1);
+                       } else if (d->currentRow > last) {
+                           d->currentRow -= removed;
+                           QPointer<ChartView> guard(this);
+                           QAccessibleValueChangeEvent event(this, currentPointText());
+                           QAccessible::updateAccessibility(&event);
+                           if (guard)
+                               emit currentPointChanged(d->currentSeries, d->currentRow);
+                       }
+                   }
+               })
+        << connect(model, &QAbstractItemModel::modelReset, this,
+               [this, model] {
+                   d->invalidate();
+                   if (seriesModel(d->currentSeries) == model)
+                       setCurrentPoint(-1, -1);
                })
         << connect(model, &QAbstractItemModel::dataChanged, this, changed)
         << connect(model, &ChartModel::nameChanged, this, changed) << connect(model, &QObject::destroyed, this, [this] {

@@ -81,6 +81,19 @@ hover and keyboard-selection states use the same component.
   notification, and updates the affected index tail. Append batches, not one
   point per event. Holding an old snapshot or input vector can force an O(N)
   copy on the next write. Release those references before streaming.
+- Set `ChartModel::maximumPoints` (default `0`, unbounded) to maintain a
+  bounded sliding window automatically. When capacity is exceeded during
+  `appendPoints()`, oldest leading rows are evicted first (`rowsRemoved`) before
+  appending (`rowsInserted`) using an amortized front offset inside `ChartData`
+  so existing multilevel index blocks stay intact without rebuilding the full
+  prefix; if a single batch already meets or exceeds `maximumPoints`, only the
+  newest tail is retained via `modelReset` (or `rowsInserted` on an empty
+  model). Calling `setDataSnapshot()` or `setPoints()` while capped trims to
+  the tail without mutating the caller's snapshot, and lowering
+  `maximumPoints` below `rowCount()` evicts excess leading rows immediately.
+  `ChartView` responds to `rowsRemoved` by invalidating cached projections and
+  updating or clearing its active `currentRow`. A model reset clears the cursor
+  only when that model supplies the selected series.
 - Line/area/scatter projections binary-search the visible X range and query
   indexed bucket endpoints and extrema. Query work is bounded by the projection
   budget and index depth, rather than a full history scan. One outside point on
@@ -114,8 +127,22 @@ up to 16M cells built off-thread via `HeatMapData::fromValues()`,
   color lookup table into one cached raster image (`rasterBuildCount()`),
   avoiding per-cell vector draw calls inside `paintEvent()`. Resize, hover,
   cursor moves, axis bounds, grid lines, and visible sub-region changes reuse
-  that cached raster without remapping values. Ordinary repaints coalesce single-cell edits
-  at `maximumFrameRate`. An explicit image export uses the latest snapshot immediately.
+  that cached raster without remapping values. Ordinary repaints coalesce single-cell
+  edits and incremental row updates at `maximumFrameRate`. An explicit image
+  export uses the latest snapshot immediately.
+- `HeatMapModel::maximumRows` (default `0`, unbounded), `appendRow()`,
+  `appendRows()`, and `appendValues()` support rolling spectrogram and
+  waterfall matrices without whole-matrix reallocations on every frame. Adding
+  rows to an empty model initializes columns via `modelReset`; appending while
+  capped emits `rowsRemoved` for evicted leading rows then `rowsInserted` for
+  the new batch (or `modelReset` when a single batch already fills
+  `maximumRows`). When a large window loses its last minimum or maximum, the
+  model caches finite ranges for blocks of 512 cells. Later rotations combine
+  those summaries and scan only the partial leading block.
+  When an active `valueRange` matches the cached raster and the
+  pushed window rolls steadily (`rowsRemoved(0..)` matched by appended bottom
+  rows), `HeatMapChart` shifts existing raster scanlines and LUT-maps only the
+  newly arrived rows while keeping selection and visible regions synchronized.
 - `coordinateMode` switches between `Matrix` (top-left origin, discrete labels)
   and `Cartesian` (bottom-left origin, Y increasing upward, physical `xBounds` /
   `yBounds` ticks). `colorBarVisible`, `gridLinesVisible`, `minimumCellSize`,

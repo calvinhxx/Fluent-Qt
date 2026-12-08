@@ -53,37 +53,207 @@ struct FiniteRange {
         ++count;
     }
 
-    void replace(double previous, double next, const QVector<double>& values)
+    void remove(double value)
     {
-        if (std::isfinite(previous)) {
+        if (std::isfinite(value)) {
             --count;
-            minimumCount -= previous == minimum;
-            maximumCount -= previous == maximum;
-        }
-        if (std::isfinite(next))
-            include(next);
-        if (count == 0) {
-            *this = {};
-        } else if (minimumCount == 0 || maximumCount == 0) {
-            *this = {};
-            for (double value : values) {
-                if (std::isfinite(value))
-                    include(value);
-            }
+            minimumCount -= value == minimum;
+            maximumCount -= value == maximum;
         }
     }
+
+    void merge(const FiniteRange& other)
+    {
+        if (!other.count)
+            return;
+        if (!count) {
+            *this = other;
+            return;
+        }
+        if (other.minimum < minimum) {
+            minimum = other.minimum;
+            minimumCount = other.minimumCount;
+        } else if (other.minimum == minimum) {
+            minimumCount += other.minimumCount;
+        }
+        if (other.maximum > maximum) {
+            maximum = other.maximum;
+            maximumCount = other.maximumCount;
+        } else if (other.maximum == maximum) {
+            maximumCount += other.maximumCount;
+        }
+        count += other.count;
+    }
+
+    static FiniteRange fromValues(const double* values, int size)
+    {
+        FiniteRange result;
+        for (int i = 0; i < size; ++i)
+            if (std::isfinite(values[i]))
+                result.include(values[i]);
+        return result;
+    }
 };
+
+HeatMapData sliceTailRows(const HeatMapData& snapshot, int keepRows)
+{
+    const int totalRows = snapshot.rowCount();
+    const int cols = snapshot.columnCount();
+    keepRows = std::clamp(keepRows, 0, totalRows);
+    if (keepRows == 0 || cols <= 0)
+        return HeatMapData();
+    const int skipRows = totalRows - keepRows;
+    const double* src = snapshot.rawValues() + qint64(skipRows) * cols;
+    QVector<double> tailValues(int(qint64(keepRows) * cols));
+    std::copy_n(src, qint64(keepRows) * cols, tailValues.data());
+
+    QStringList tailRowLabels;
+    bool hasRowLabels = false;
+    for (int r = skipRows; r < totalRows; ++r) {
+        if (!snapshot.rowLabelAt(r).isEmpty()) {
+            hasRowLabels = true;
+            break;
+        }
+    }
+    if (hasRowLabels) {
+        tailRowLabels.reserve(keepRows);
+        for (int r = skipRows; r < totalRows; ++r)
+            tailRowLabels.append(snapshot.rowLabelAt(r));
+    }
+
+    QStringList colLabels;
+    bool hasColLabels = false;
+    for (int c = 0; c < cols; ++c) {
+        if (!snapshot.columnLabelAt(c).isEmpty()) {
+            hasColLabels = true;
+            break;
+        }
+    }
+    if (hasColLabels) {
+        colLabels.reserve(cols);
+        for (int c = 0; c < cols; ++c)
+            colLabels.append(snapshot.columnLabelAt(c));
+    }
+    return HeatMapData::fromValues(keepRows, cols, tailValues, tailRowLabels, colLabels);
+}
 } // namespace
 
 class HeatMapDataPrivate : public QSharedData {
 public:
     int rows = 0;
     int columns = 0;
+    int rowOffset = 0;
     QVector<double> values;
     QStringList rowLabels;
     QStringList columnLabels;
     FiniteRange range;
+    // Allocate block summaries only after a large live range loses its last minimum or maximum.
+    static constexpr int kRangeBlockSize = 512;
+    QVector<FiniteRange> rangeBlocks;
     QString error;
+
+    const double* liveValues() const
+    {
+        return (rows > 0 && columns > 0) ? (values.constData() + qint64(rowOffset) * columns) : nullptr;
+    }
+
+    FiniteRange blockRange(int offset) const
+    {
+        return FiniteRange::fromValues(values.constData() + offset,
+            std::min(kRangeBlockSize, int(values.size()) - offset));
+    }
+
+    void refreshExtrema()
+    {
+        if (range.count == 0) {
+            range = {};
+            return;
+        }
+        if (range.minimumCount && range.maximumCount)
+            return;
+        const int first = rowOffset * columns;
+        const int end = int(values.size());
+        if (end - first < kRangeBlockSize) {
+            range = FiniteRange::fromValues(liveValues(), end - first);
+            return;
+        }
+        if (rangeBlocks.isEmpty()) {
+            rangeBlocks.reserve((end + kRangeBlockSize - 1) / kRangeBlockSize);
+            for (int offset = 0; offset < end; offset += kRangeBlockSize)
+                rangeBlocks.append(blockRange(offset));
+        }
+        const int aligned = std::min(end, ((first + kRangeBlockSize - 1) / kRangeBlockSize) * kRangeBlockSize);
+        range = FiniteRange::fromValues(liveValues(), aligned - first);
+        for (int offset = aligned; offset < end; offset += kRangeBlockSize)
+            range.merge(rangeBlocks.at(offset / kRangeBlockSize));
+    }
+
+    void appendCells(const QVector<double>& incoming)
+    {
+        const int first = int(values.size());
+        values += incoming;
+        FiniteRange* blocks = nullptr;
+        if (!rangeBlocks.isEmpty()) {
+            rangeBlocks.resize((int(values.size()) + kRangeBlockSize - 1) / kRangeBlockSize);
+            blocks = rangeBlocks.data();
+        }
+        for (int i = 0; i < incoming.size(); ++i) {
+            const double value = incoming.at(i);
+            if (std::isfinite(value)) {
+                range.include(value);
+                if (blocks)
+                    blocks[(first + i) / kRangeBlockSize].include(value);
+            }
+        }
+    }
+
+    void compact()
+    {
+        if (rowOffset <= 0)
+            return;
+        rangeBlocks.clear();
+        if (rows <= 0 || columns <= 0) {
+            values.clear();
+            rowLabels.clear();
+            rowOffset = 0;
+            return;
+        }
+        const qint64 eraseValues = std::min<qint64>(qint64(rowOffset) * columns, qint64(values.size()));
+        values.erase(values.begin(), values.begin() + int(eraseValues));
+        if (!rowLabels.isEmpty()) {
+            const int eraseLabels = std::min(rowOffset, int(rowLabels.size()));
+            rowLabels.erase(rowLabels.begin(), rowLabels.begin() + eraseLabels);
+        }
+        rowOffset = 0;
+    }
+
+    void trimFrontRows(int count)
+    {
+        count = std::clamp(count, 0, rows);
+        if (count <= 0)
+            return;
+        const double* removedBegin = liveValues();
+        const qint64 removedCount = qint64(count) * columns;
+        rowOffset += count;
+        rows -= count;
+        if (rows == 0) {
+            values.clear();
+            rowLabels.clear();
+            columnLabels.clear();
+            columns = 0;
+            rowOffset = 0;
+            range = {};
+            rangeBlocks.clear();
+            return;
+        }
+        for (qint64 i = 0; i < removedCount; ++i)
+            range.remove(removedBegin[i]);
+        refreshExtrema();
+        if ((qint64(rowOffset) * columns >= 262144 && rowOffset >= rows / 2)
+            || (rowOffset >= 64 && rowOffset >= rows)) {
+            compact();
+        }
+    }
 
     QString populateAndValidate(int rowCount,
         int colCount,
@@ -253,17 +423,20 @@ double HeatMapData::valueAt(int row, int column) const
 {
     if (row < 0 || row >= d->rows || column < 0 || column >= d->columns)
         return missingValue();
-    return d->values[static_cast<int>(qint64(row) * d->columns + column)];
+    return d->values[static_cast<int>(qint64(d->rowOffset + row) * d->columns + column)];
 }
 
 const double* HeatMapData::rawValues() const
 {
-    return isEmpty() ? nullptr : d->values.constData();
+    return d->liveValues();
 }
 
 QString HeatMapData::rowLabelAt(int row) const
 {
-    return row >= 0 && row < d->rowLabels.size() ? d->rowLabels[row] : QString();
+    if (row < 0 || row >= d->rows)
+        return QString();
+    const int idx = d->rowOffset + row;
+    return idx < d->rowLabels.size() ? d->rowLabels[idx] : QString();
 }
 
 QString HeatMapData::columnLabelAt(int column) const
@@ -326,18 +499,51 @@ void HeatMapModel::setName(const QString& name)
     emit nameChanged(name);
 }
 
+int HeatMapModel::maximumRows() const
+{
+    return m_maximumRows;
+}
+
+void HeatMapModel::setMaximumRows(int maximumRows)
+{
+    const int normalized = maximumRows > 0 ? maximumRows : 0;
+    if (QThread::currentThread() != thread() || m_mutating || normalized == m_maximumRows)
+        return;
+    m_maximumRows = normalized;
+    QPointer<HeatMapModel> guard(this);
+    if (m_maximumRows > 0 && rowCount() > m_maximumRows) {
+        const int excess = rowCount() - m_maximumRows;
+        m_mutating = true;
+        beginRemoveRows(QModelIndex(), 0, excess - 1);
+        if (!guard)
+            return;
+        m_data.d.data()->trimFrontRows(excess);
+        endRemoveRows();
+        if (!guard)
+            return;
+        m_mutating = false;
+    }
+    emit maximumRowsChanged(m_maximumRows);
+}
+
 bool HeatMapModel::setDataSnapshot(const HeatMapData& snapshot)
 {
     if (QThread::currentThread() != thread() || m_mutating || !snapshot.isValid())
         return false;
-    if (m_data.d.constData() == snapshot.d.constData())
+    if (m_data.d.constData() == snapshot.d.constData() && (m_maximumRows == 0 || snapshot.rowCount() <= m_maximumRows))
         return true;
+    HeatMapData effective = snapshot;
+    if (m_maximumRows > 0 && snapshot.rowCount() > m_maximumRows) {
+        effective = sliceTailRows(snapshot, m_maximumRows);
+        if (!effective.isValid())
+            return false;
+    }
     m_mutating = true;
     QPointer<HeatMapModel> guard(this);
     beginResetModel();
     if (!guard)
         return false;
-    m_data = snapshot;
+    m_data = effective;
     endResetModel();
     if (guard)
         m_mutating = false;
@@ -378,6 +584,159 @@ bool HeatMapModel::setStdMatrix(const std::vector<std::vector<double>>& matrix,
     return setDataSnapshot(HeatMapData::fromStdMatrix(matrix, rowLabels, columnLabels));
 }
 
+bool HeatMapModel::appendRow(const QVector<double>& row, const QString& rowLabel, const QStringList& columnLabels)
+{
+    if (row.isEmpty())
+        return false;
+    return appendValues(1, int(row.size()), row, rowLabel.isEmpty() ? QStringList() : QStringList{rowLabel},
+        columnLabels);
+}
+
+bool HeatMapModel::appendRows(const QVector<QVector<double>>& rows,
+    const QStringList& rowLabels,
+    const QStringList& columnLabels)
+{
+    if (QThread::currentThread() != thread() || m_mutating)
+        return false;
+    if (rows.isEmpty())
+        return rowLabels.isEmpty() && columnLabels.isEmpty();
+    const int cols = int(rows.first().size());
+    if (cols <= 0)
+        return false;
+    if (!rowLabels.isEmpty() && rowLabels.size() != rows.size())
+        return false;
+    if (!columnLabels.isEmpty() && columnLabels.size() != cols)
+        return false;
+    for (int r = 1; r < rows.size(); ++r) {
+        if (rows[r].size() != cols)
+            return false;
+    }
+    QVector<double> flat;
+    flat.reserve(rows.size() * cols);
+    for (const auto& r : rows)
+        flat += r;
+    return appendValues(int(rows.size()), cols, flat, rowLabels, columnLabels);
+}
+
+bool HeatMapModel::appendValues(int incomingRows,
+    int columns,
+    const QVector<double>& values,
+    const QStringList& rowLabels,
+    const QStringList& columnLabels)
+{
+    if (QThread::currentThread() != thread() || m_mutating)
+        return false;
+    if (incomingRows < 0 || columns < 0)
+        return false;
+    if (incomingRows == 0)
+        return values.isEmpty() && rowLabels.isEmpty() && columnLabels.isEmpty()
+            && (columns == 0 || columns == columnCount());
+    if (columns == 0)
+        return false;
+    if (qint64(values.size()) != qint64(incomingRows) * qint64(columns))
+        return false;
+    if (!rowLabels.isEmpty() && rowLabels.size() != incomingRows)
+        return false;
+    if (!columnLabels.isEmpty() && columnLabels.size() != columns)
+        return false;
+
+    const bool wasEmpty = (rowCount() == 0 && columnCount() == 0);
+    if (!wasEmpty && columns != columnCount())
+        return false;
+
+    const qint64 finalRows = m_maximumRows > 0
+        ? std::min<qint64>(qint64(rowCount()) + incomingRows, m_maximumRows)
+        : qint64(rowCount()) + incomingRows;
+    if (finalRows > std::numeric_limits<int>::max() || finalRows * columns > kMaxCellCount)
+        return false;
+
+    for (double value : values) {
+        if (std::isinf(value))
+            return false;
+    }
+
+    if (wasEmpty || (m_maximumRows > 0 && incomingRows >= m_maximumRows)) {
+        const int keep = (m_maximumRows > 0 && incomingRows > m_maximumRows) ? m_maximumRows : incomingRows;
+        const int startRow = incomingRows - keep;
+        QVector<double> tailValues(int(qint64(keep) * columns));
+        std::copy_n(values.constData() + qint64(startRow) * columns, qint64(keep) * columns, tailValues.data());
+
+        QStringList tailRowLabels;
+        if (!rowLabels.isEmpty()) {
+            tailRowLabels.reserve(keep);
+            for (int r = startRow; r < incomingRows; ++r)
+                tailRowLabels.append(rowLabels[r]);
+        }
+        const QStringList effectiveColLabels =
+            !columnLabels.isEmpty() ? columnLabels : (wasEmpty ? QStringList() : m_data.d->columnLabels);
+
+        const HeatMapData next = HeatMapData::fromValues(keep, columns, tailValues, tailRowLabels, effectiveColLabels);
+        if (!next.isValid())
+            return false;
+
+        m_mutating = true;
+        QPointer<HeatMapModel> guard(this);
+        beginResetModel();
+        if (!guard)
+            return false;
+        m_data = next;
+        endResetModel();
+        if (guard)
+            m_mutating = false;
+        return true;
+    }
+
+    const qint64 drop = m_maximumRows > 0 ? std::max<qint64>(0, qint64(rowCount()) + incomingRows - m_maximumRows) : 0;
+    m_mutating = true;
+    QPointer<HeatMapModel> guard(this);
+    if (drop > 0) {
+        beginRemoveRows(QModelIndex(), 0, int(drop) - 1);
+        if (!guard)
+            return false;
+        m_data.d.data()->trimFrontRows(int(drop));
+        endRemoveRows();
+        if (!guard)
+            return false;
+    }
+
+    const int first = rowCount();
+    beginInsertRows(QModelIndex(), first, first + incomingRows - 1);
+    if (!guard)
+        return false;
+    auto* storage = m_data.d.data();
+    if (storage->rowOffset > 0
+        && (qint64(storage->rowOffset + storage->rows + incomingRows) * columns > kMaxCellCount
+            || (!rowLabels.isEmpty() && storage->rowLabels.isEmpty()))) {
+        storage->compact();
+    }
+    storage->appendCells(values);
+    if (!storage->rowLabels.isEmpty() || !rowLabels.isEmpty()) {
+        const int alignedStart = storage->rowOffset + first;
+        while (storage->rowLabels.size() < alignedStart)
+            storage->rowLabels.append(QString());
+        if (rowLabels.isEmpty()) {
+            for (int r = 0; r < incomingRows; ++r)
+                storage->rowLabels.append(QString());
+        } else {
+            storage->rowLabels += rowLabels;
+        }
+    }
+    storage->rows += incomingRows;
+    endInsertRows();
+    if (!guard)
+        return false;
+
+    if (!columnLabels.isEmpty() && columnLabels != storage->columnLabels) {
+        m_data.d.data()->columnLabels = columnLabels;
+        emit headerDataChanged(Qt::Horizontal, 0, columns - 1);
+        if (!guard)
+            return false;
+    }
+
+    m_mutating = false;
+    return true;
+}
+
 bool HeatMapModel::setValue(int row, int column, double value)
 {
     if (QThread::currentThread() != thread() || m_mutating || std::isinf(value))
@@ -392,9 +751,16 @@ bool HeatMapModel::setValue(int row, int column, double value)
 
     m_mutating = true;
     auto* storage = m_data.d.data();
-    const qint64 offset = qint64(row) * storage->columns + column;
+    const qint64 offset = qint64(storage->rowOffset + row) * storage->columns + column;
     storage->values[static_cast<int>(offset)] = value;
-    storage->range.replace(current, value, storage->values);
+    if (!storage->rangeBlocks.isEmpty()) {
+        const int block = int(offset) / HeatMapDataPrivate::kRangeBlockSize;
+        storage->rangeBlocks[block] = storage->blockRange(block * HeatMapDataPrivate::kRangeBlockSize);
+    }
+    storage->range.remove(current);
+    if (std::isfinite(value))
+        storage->range.include(value);
+    storage->refreshExtrema();
 
     QPointer<HeatMapModel> guard(this);
     const QModelIndex cellIndex = index(row, column);
