@@ -152,8 +152,11 @@ Qt 6 SDKs also depend on `libgl-dev` because QtGui's CMake configuration
 looks for the system OpenGL headers when a consumer loads Qt Widgets.
 The GalleryRuntime component produces `fluent-qt-gallery` and installs the executable under `/usr/bin`, a freedesktop
 entry under `/usr/share/applications`, and 48px, 256px and 1024px PNGs in the
-hicolor icon theme. The DEB, RPM and Arch installation jobs resolve the icon
-named in the desktop entry through GTK and KDE. CPack runs `dpkg-shlibdeps` so
+hicolor icon theme. The DEB, RPM and Arch checks verify that the Gallery
+package declares `hicolor-icon-theme` as a direct dependency, then resolve
+the installed desktop entry's icon through GTK and KDE. The launch check uses a
+temporary Gallery profile so it can run alongside the user's existing session.
+CPack runs `dpkg-shlibdeps` so
 the package declares the Qt and system libraries required by the binary on the
 target distribution. See the [Linux installation guide](linux-workflow.md#ubuntu-and-debian-uilib-and-gallery) for filenames and APT commands. The Qt
 runtime is intentionally consumed from distribution packages rather than

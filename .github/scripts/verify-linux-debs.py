@@ -22,15 +22,18 @@ def verify(directory, qt_major):
     if field(gallery, "Version") != version or any(field(path, "Architecture") != arch for path in files):
         raise ValueError("The DEB pair must have matching versions and native architectures")
     depends = {part.strip() for part in field(gallery, "Depends").split(",")}
-    required = {f"fluent-qt-dev (= {version})"}
+    required = {f"fluent-qt-dev (= {version})", "hicolor-icon-theme"}
     if qt_major == 6:
         required.update(("qt6-qpa-plugins", "qml6-module-qtquick", "qml6-module-qtqml",
                          "qml6-module-qtqml-models", "qml6-module-qtqml-workerscript"))
     else:
         required.add("qml-module-qtquick2")
     widget_package = f"libqt{qt_major}widgets"
-    if required - depends or not any(dep.startswith(widget_package) for dep in depends):
-        raise ValueError(f"Invalid Gallery dependencies: {sorted(depends)}")
+    missing = required - depends
+    if not any(dep.startswith(widget_package) for dep in depends):
+        missing.add(widget_package)
+    if missing:
+        raise ValueError(f"Missing Gallery dependencies: {', '.join(sorted(missing))}")
     dev_package = "qt6-base-dev" if qt_major == 6 else "qtbase5-dev"
     sdk_depends = {part.strip() for part in field(sdk, "Depends").split(",")}
     if (not any(dep.startswith(f"{dev_package} (") for dep in sdk_depends)
