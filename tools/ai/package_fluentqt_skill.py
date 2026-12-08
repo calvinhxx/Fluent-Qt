@@ -191,6 +191,11 @@ def build_skill_package(
                 ),
                 source.read_bytes(),
             )
+        for name in ("fluentqt_catalog_mcp.py", "mcp_stdio.py"):
+            package.writestr(
+                _zip_info(f"{SKILL_NAME}/tools/ai/{name}", executable=name == "fluentqt_catalog_mcp.py"),
+                (project_root / "tools/ai" / name).read_bytes(),
+            )
         for source in onboarding_files(onboarding_root):
             relative = source.relative_to(onboarding_root).as_posix()
             contents = source.read_bytes()

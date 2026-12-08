@@ -247,6 +247,8 @@ if(FLUENT_QT_INSTALL)
     install(PROGRAMS
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/ai/query_ai_catalog.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/ai/evaluate_ai_catalog.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/ai/mcp_stdio.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/ai/fluentqt_catalog_mcp.py"
         DESTINATION "${_fluent_qt_ai_doc_root}/tools/ai"
         COMPONENT Development)
     install(PROGRAMS
