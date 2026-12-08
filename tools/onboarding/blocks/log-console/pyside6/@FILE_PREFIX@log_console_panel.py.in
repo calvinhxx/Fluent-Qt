@@ -117,7 +117,8 @@ class @CLASS_PREFIX@LogConsolePanel(QWidget):
 
         self.log_view = TextEdit(self)
         self.log_view.setReadOnly(True)
-        self.log_view.textCursor().document().setUndoRedoEnabled(False)
+        cursor = self.log_view.textCursor()
+        cursor.document().setUndoRedoEnabled(False)
         self.log_view.setAutoResizeEnabled(False)
         self.log_view.setFontRole(fluentqt.FontRole.Caption)
         self.log_view.setMinimumHeight(260)
@@ -142,7 +143,7 @@ class @CLASS_PREFIX@LogConsolePanel(QWidget):
         )
         entry = LogEntry(level=LogLevel(level), timestamp=stamp, message=message)
         previous_scroll = self.log_view.verticalScrollBar().value()
-        cursor = QTextCursor(self.log_view.textCursor().document())
+        cursor = self.log_view.textCursor()
         cursor.beginEditBlock()
         self._entries.append(entry)
         self._trim_to_capacity(cursor)
@@ -180,7 +181,7 @@ class @CLASS_PREFIX@LogConsolePanel(QWidget):
         if len(self._entries) <= self._max_entries:
             return
         previous_scroll = self.log_view.verticalScrollBar().value()
-        cursor = QTextCursor(self.log_view.textCursor().document())
+        cursor = self.log_view.textCursor()
         cursor.beginEditBlock()
         self._trim_to_capacity(cursor)
         cursor.endEditBlock()
@@ -207,7 +208,7 @@ class @CLASS_PREFIX@LogConsolePanel(QWidget):
     def _refresh_view(self) -> None:
         self.log_view.setPlainText("")
         self._visible_lengths.clear()
-        cursor = QTextCursor(self.log_view.textCursor().document())
+        cursor = self.log_view.textCursor()
         cursor.beginEditBlock()
         for entry in self._entries:
             if self._matches_filters(entry):
@@ -216,6 +217,7 @@ class @CLASS_PREFIX@LogConsolePanel(QWidget):
         self._update_count_and_scroll(0)
 
     def _append_visible(self, cursor: QTextCursor, entry: LogEntry) -> None:
+        cursor.clearSelection()
         cursor.movePosition(QTextCursor.MoveOperation.End)
         if self._visible_lengths:
             cursor.insertBlock()
