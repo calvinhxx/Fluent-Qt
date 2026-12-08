@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 from typing import Any, Iterable, TextIO
 
 
@@ -239,6 +240,12 @@ class StdioMcpServer:
                 "id": identity,
                 "error": {"code": error.code, "message": str(error)},
             }
+
+    def serve_stdio(self) -> None:
+        """Use the MCP wire encoding even when the host redirects pipes in a legacy code page."""
+        sys.stdin.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+        self.serve(sys.stdin, sys.stdout)
 
     def serve(self, incoming: Iterable[str], outgoing: TextIO) -> None:
         for line in incoming:

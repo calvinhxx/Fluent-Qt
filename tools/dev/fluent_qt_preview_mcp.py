@@ -80,7 +80,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--session-dir", type=Path, required=True)
     args = parser.parse_args(argv)
-    PreviewMcpServer(PreviewClient(args.session_dir)).serve(sys.stdin, sys.stdout)
+    PreviewMcpServer(PreviewClient(args.session_dir)).serve_stdio()
     return 0
 
 

@@ -402,6 +402,8 @@ def generate_catalog(project_root: Path) -> dict[str, object]:
             encoding="utf-8"
         )
     )
+    inventory = _load_module("fluentqt_component_inventory", project_root / "tools/site/component_inventory.py")
+    documents = {document["id"]: document for document in inventory.config(gallery["components"])}
     components = []
     for component in gallery["components"]:
         category_id = component["category_id"]
@@ -460,8 +462,10 @@ def generate_catalog(project_root: Path) -> dict[str, object]:
             {
                 "id": component["id"],
                 "title": component["title"],
+                "name_zh": documents[component["id"]]["name"]["zh"],
                 "category_id": category_id,
                 "description": component["description"],
+                "description_zh": documents[component["id"]]["description"]["zh"],
                 "capabilities": capability_ids,
                 "search_terms": _search_terms(
                     component, category_titles[category_id], capability_ids
@@ -542,6 +546,14 @@ def generate_catalog(project_root: Path) -> dict[str, object]:
             {
                 "path": "bindings/pyside6/api-manifest.json",
                 "role": "Versioned Python API surface",
+            },
+            {
+                "path": "tools/site/component-docs.json",
+                "role": "Curated Chinese component names and descriptions",
+            },
+            {
+                "path": "tools/site/component-translations.json",
+                "role": "Chinese component text for the remaining Gallery entries",
             },
             {
                 "path": "cmake/FluentQtInstallHeaders.cmake",

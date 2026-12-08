@@ -247,7 +247,11 @@ class CatalogIndex:
         self._query_catalog = _load_query_catalog(self.project_root)
         package_root = Path(__file__).resolve().parents[2]
         self._block_root = self.project_root
-        if self._block_root is None and (package_root / "scripts/query_catalog.py").is_file():
+        if self._block_root is None and (
+            (package_root / "scripts/query_catalog.py").is_file()
+            or self.ai_catalog_path in (self._query_catalog.BUNDLED_CATALOG,
+                                        package_root / "docs/ai/generated/fluentqt-ai-catalog.json")
+        ):
             self._block_root = package_root
         self._public_api = _load_public_api(self.project_root)
         self._ai_catalog_cache: dict[str, Any] | None = None
@@ -470,12 +474,10 @@ class CatalogIndex:
         for component in self.ai_catalog["components"]:
             if component["title"].casefold() == needle or component["cpp"]["qualified_type"].casefold() == needle:
                 return component
-        # Also allow matching Chinese component title if API catalog is present.
-        if self.api_catalog is not None:
-            for item in self.api_catalog.get("components", []):
-                zh_name = item.get("documentation", {}).get("name", {}).get("zh", "")
-                if zh_name and zh_name.casefold() == needle:
-                    return self._query_catalog.component_by_id(self.ai_catalog, item["id"])
+        for component in self.ai_catalog["components"]:
+            zh_name, _, _ = self._chinese_text(component)
+            if zh_name and zh_name.casefold() == needle:
+                return component
         return None
 
     def component_suggestions(self, query: str, limit: int = 5) -> list[str]:
@@ -767,22 +769,21 @@ class CatalogIndex:
             ]
         return result
 
+    def _chinese_text(self, component: dict[str, Any]) -> tuple[str, str, str]:
+        if "name_zh" in component and "description_zh" in component:
+            return component["name_zh"], component["description_zh"], ""
+        # Older catalog snapshots can still use the checkout's bilingual API reference.
+        doc = (self._api_component_doc(component["id"]) or {}).get("documentation", {})
+        usage = doc.get("usage")
+        return (doc.get("name", {}).get("zh", ""), doc.get("description", {}).get("zh", ""),
+                usage.get("zh", "") if isinstance(usage, dict) else "")
+
     def _cjk_search(self, query: str) -> list[dict[str, Any]]:
-        api = self.api_catalog
-        if api is None:
-            return []
         folded = query.strip().casefold()
         cjk_chunks = CJK_RE.findall(folded)
         scored: list[tuple[int, str, dict[str, Any]]] = []
-        for item in api.get("components", []):
-            cid = item["id"]
-            ai_comp = self._query_catalog.component_by_id(self.ai_catalog, cid)
-            if ai_comp is None:
-                continue
-            doc = item.get("documentation", {})
-            zh_name = str(doc.get("name", {}).get("zh", "")).casefold()
-            zh_desc = str(doc.get("description", {}).get("zh", "")).casefold()
-            zh_usage = str(doc.get("usage", {}).get("zh", "")).casefold() if isinstance(doc.get("usage"), dict) else ""
+        for ai_comp in self.ai_catalog["components"]:
+            zh_name, zh_desc, zh_usage = (s.casefold() for s in self._chinese_text(ai_comp))
             score = 0
             if folded == zh_name:
                 score += 2000
@@ -798,7 +799,7 @@ class CatalogIndex:
                 if hits == len(set(cjk_chunks)):
                     score += 40 + hits * 10
             if score > 0:
-                scored.append((score, cid, ai_comp))
+                scored.append((score, ai_comp["id"], ai_comp))
         scored.sort(key=lambda entry: (-entry[0], entry[1]))
         return [comp for _, _, comp in scored]
 
@@ -845,8 +846,6 @@ class CatalogIndex:
                 continue
             if python_only and comp["python"] is None:
                 continue
-            api_doc = self._api_component_doc(comp["id"])
-            zh_doc = api_doc.get("documentation", {}) if api_doc else {}
             card: dict[str, Any] = {
                 "id": comp["id"],
                 "title": comp["title"],
@@ -857,8 +856,7 @@ class CatalogIndex:
                 "capabilities": comp["capabilities"],
                 "sample_ids": [s["id"] for s in comp.get("samples", [])],
             }
-            zh_name = zh_doc.get("name", {}).get("zh")
-            zh_desc = zh_doc.get("description", {}).get("zh")
+            zh_name, zh_desc, _ = self._chinese_text(comp)
             if zh_name:
                 card["name_zh"] = zh_name
             if zh_desc:
@@ -1894,7 +1892,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     index = CatalogIndex(project_root=args.project_root, catalog_path=args.catalog)
-    CatalogMcpServer(index).serve(sys.stdin, sys.stdout)
+    CatalogMcpServer(index).serve_stdio()
     return 0
 
 

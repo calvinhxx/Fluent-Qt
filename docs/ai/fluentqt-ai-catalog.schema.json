@@ -269,6 +269,8 @@
         "title": { "$ref": "#/$defs/nonEmptyString" },
         "category_id": { "$ref": "#/$defs/nonEmptyString" },
         "description": { "$ref": "#/$defs/nonEmptyString" },
+          "name_zh": { "$ref": "#/$defs/nonEmptyString" },
+          "description_zh": { "$ref": "#/$defs/nonEmptyString" },
         "capabilities": { "$ref": "#/$defs/nonEmptyStringArray" },
         "search_terms": { "$ref": "#/$defs/nonEmptyStringArray" },
         "cpp": {

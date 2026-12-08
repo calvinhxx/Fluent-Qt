@@ -15,14 +15,15 @@ def catalog():
     return json.loads(CATALOG.read_text(encoding="utf-8"))
 
 
-def config():
+def config(components=None):
     value = json.loads(CONFIG.read_text(encoding="utf-8"))
     if value.get("schema_version") != 1:
         raise ValueError("Unsupported component documentation schema")
     curated = {item["id"]: item for item in value["components"]}
     if not value.get("include_catalog"):
         return copy.deepcopy(list(curated.values()))
-    components = catalog()["components"]
+    if components is None:
+        components = catalog()["components"]
     translations = json.loads(TRANSLATIONS.read_text(encoding="utf-8"))
     expected = {c["id"] for c in components} - curated.keys()
     if set(translations) != expected:
