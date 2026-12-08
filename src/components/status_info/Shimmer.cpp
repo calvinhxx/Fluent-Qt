@@ -16,6 +16,7 @@
 #include <cmath>
 
 #include "components/foundation/MotionPolicy.h"
+#include "components/foundation/private/WindowActivityGate_p.h"
 #include "design/Animation.h"
 #include "design/CornerRadius.h"
 #include "design/Spacing.h"
@@ -213,10 +214,18 @@ Shimmer::Shimmer(QWidget* parent) : QWidget(parent), m_cycleDuration(kDefaultCyc
         if (wasRunning != isAnimationRunning())
             detail::notifyShimmerAccessibilityAnimationChanged(this);
     });
+
+    fluent::detail::WindowActivityGate::attach(this, fluent::detail::WindowActivityGate::Mode::EventDriven, [this] {
+        const bool wasRunning = isAnimationRunning();
+        updateAnimationState();
+        if (wasRunning != isAnimationRunning())
+            detail::notifyShimmerAccessibilityAnimationChanged(this);
+    });
 }
 
 Shimmer::~Shimmer()
 {
+    fluent::detail::WindowActivityGate::detach(this);
     m_animationTimer.stop();
 }
 
@@ -347,6 +356,12 @@ void Shimmer::timerEvent(QTimerEvent* event)
         return;
     }
 
+    if (fluent::detail::WindowActivityGate::isPausedFor(this)) {
+        m_animationTimer.stop();
+        detail::notifyShimmerAccessibilityAnimationChanged(this);
+        return;
+    }
+
     m_progress = normalizedProgress(m_progress + static_cast<qreal>(kAnimationIntervalMs) / m_cycleDuration);
     update();
     emit shimmerProgressChanged(m_progress);
@@ -414,7 +429,7 @@ void Shimmer::updateAnimationState()
 {
     const bool shouldRun = m_active
         && MotionPolicy::instance().shouldAnimate(m_animationEnabled, MotionPolicy::Kind::Continuous) && isEnabled()
-        && isVisible();
+        && isVisible() && !fluent::detail::WindowActivityGate::isPausedFor(this);
     if (shouldRun) {
         if (!m_animationTimer.isActive())
             m_animationTimer.start(kAnimationIntervalMs, this);

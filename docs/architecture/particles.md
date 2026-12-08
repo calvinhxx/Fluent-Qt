@@ -64,8 +64,12 @@ multiple sessions track the same backdrop, all of them must be active for it
 to run). All lifecycle methods run on the GUI thread.
 
 Visibility, clipping, window activation, High Contrast, and motion policy
-settings continue to drive the particle timer as usual. Backdrops do not accept
-keyboard focus, leaving child controls' input and accessibility intact.
+settings continue to drive the particle timer as usual. Minimized host windows
+always pause the timer regardless of `pauseWhenInactive`, while
+`pauseWhenInactive` (default `true`) pauses playback on both application and
+per-window deactivation without losing simulation phase or settings. Backdrops
+do not accept keyboard focus, leaving child controls' input and accessibility
+intact.
 
 ## Dependencies
 

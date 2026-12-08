@@ -2,11 +2,14 @@
 
 #include <QApplication>
 #include <QAccessible>
+#include <QEvent>
+#include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPalette>
 #include <QPaintEvent>
+#include <QPointer>
 #include <QSignalSpy>
 #include <QTest>
 #include <QWidget>
@@ -22,6 +25,26 @@
 using namespace fluent::status_info;
 
 namespace {
+
+struct RestoreApplicationState {
+    Qt::ApplicationState previous = qGuiApp ? qGuiApp->applicationState() : Qt::ApplicationActive;
+    ~RestoreApplicationState()
+    {
+        if (qGuiApp)
+            emit qGuiApp->applicationStateChanged(previous);
+    }
+};
+
+struct RestoreMinimizedState {
+    QPointer<QWidget> window;
+    ~RestoreMinimizedState()
+    {
+        if (window && (window->isMinimized() || (window->windowState() & Qt::WindowMinimized))) {
+            window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
+            QApplication::processEvents();
+        }
+    }
+};
 
 QImage renderWidget(QWidget& widget, const QSize& size)
 {
@@ -347,6 +370,101 @@ TEST_F(ShimmerTest, Contract_GlobalMotionStopsSweepButPreservesBusyState)
     fluent::MotionPolicy::instance().setMode(fluent::MotionPolicy::Mode::Full);
     EXPECT_FALSE(shimmer.isAnimationRunning());
     EXPECT_TRUE(accessible->state().busy);
+}
+
+TEST_F(ShimmerTest, Contract_MultiWindowDeactivateAndMinimizePauseSweep)
+{
+    RestoreApplicationState restoreAppState;
+    QWidget winA;
+    QWidget winB;
+    RestoreMinimizedState restoreA{&winA};
+    RestoreMinimizedState restoreB{&winB};
+    winA.resize(280, 120);
+    winB.resize(280, 120);
+
+    auto* container = new QWidget(&winA);
+    container->resize(260, 96);
+    auto* shimmerA = new Shimmer(container);
+    shimmerA->resize(240, 72);
+    auto* shimmerB = new Shimmer(&winB);
+    shimmerB->resize(240, 72);
+
+    winA.show();
+    winB.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(shimmerA));
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(shimmerB));
+    QApplication::processEvents();
+    if (qGuiApp)
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    QEvent activateA(QEvent::WindowActivate);
+    QEvent activateB(QEvent::WindowActivate);
+    QApplication::sendEvent(&winA, &activateA);
+    QApplication::sendEvent(&winB, &activateB);
+    ASSERT_TRUE(shimmerA->isAnimationRunning());
+    ASSERT_TRUE(shimmerB->isAnimationRunning());
+
+    auto* accessibleA = QAccessible::queryAccessibleInterface(shimmerA);
+    ASSERT_NE(accessibleA, nullptr);
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_TRUE(accessibleA->state().animated);
+
+    QEvent deactivateA(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_FALSE(shimmerA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_FALSE(accessibleA->state().animated);
+    EXPECT_TRUE(shimmerB->isAnimationRunning());
+
+    // Hiding and re-showing a child widget inside a deactivated window stays paused.
+    shimmerA->hide();
+    shimmerA->show();
+    QApplication::processEvents();
+    EXPECT_FALSE(shimmerA->isAnimationRunning());
+
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_TRUE(shimmerA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().animated);
+
+    winA.setWindowState(winA.windowState() | Qt::WindowMinimized);
+    QTest::qWait(25);
+    QApplication::processEvents();
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_FALSE(shimmerA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_FALSE(accessibleA->state().animated);
+
+    winA.setWindowState(winA.windowState() & ~Qt::WindowMinimized);
+    QTest::qWait(25);
+    QApplication::processEvents();
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_TRUE(shimmerA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().animated);
+
+    if (qGuiApp) {
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationInactive);
+        EXPECT_FALSE(shimmerA->isAnimationRunning());
+        EXPECT_FALSE(shimmerB->isAnimationRunning());
+
+        QApplication::sendEvent(&winA, &deactivateA);
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+        EXPECT_FALSE(shimmerA->isAnimationRunning());
+        EXPECT_TRUE(shimmerB->isAnimationRunning());
+    }
+
+    // Reparenting the intermediate container transfers window focus tracking from winA to winB.
+    container->setParent(&winB);
+    container->show();
+    QApplication::sendEvent(&winB, &activateB);
+    QApplication::processEvents();
+    EXPECT_TRUE(shimmerA->isAnimationRunning());
+
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_TRUE(shimmerA->isAnimationRunning());
+
+    QEvent deactivateB(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winB, &deactivateB);
+    EXPECT_FALSE(shimmerA->isAnimationRunning());
+    EXPECT_FALSE(shimmerB->isAnimationRunning());
 }
 
 TEST_F(ShimmerTest, VisualCheck)

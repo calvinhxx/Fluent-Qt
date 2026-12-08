@@ -1419,7 +1419,7 @@
 "2d430ad4":"Indique si le champ de l'année est visible.",
 "ba2069d5":"Indique si cette plateforme prend en charge un arrière-plan système translucide.",
 "7f10720c":"Indique si cette fenêtre peint un matériau logiciel opaque au lieu d'utiliser un arrière-plan natif.",
-"b995e9fb":"Indique s'il faut mettre l'animation en pause lorsque l'application devient inactive.",
+"1b78b21d":"Indique s'il faut mettre l'animation en pause lorsque l'application ou la fenêtre hôte devient inactive.",
 "4c191706":"Indique si les transitions d'affichage et de masquage de l'infobulle sont animées.",
 "32f2f16c":"Indique si l'animation de mouvement de l'indicateur d'arborescence est activée.",
 "f7cd119c":"Indique si les expressions arithmétiques saisies sont évaluées avant la validation.",

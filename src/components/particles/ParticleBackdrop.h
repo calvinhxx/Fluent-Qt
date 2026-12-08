@@ -86,7 +86,7 @@ public:
     bool isInteractive() const;
     void setInteractive(bool interactive);
     bool isPauseWhenInactive() const;
-    /** @brief Whether to pause animation when the application becomes inactive. zh_CN: 应用切到后台时是否自动暂停动画。 */
+    /** @brief Whether to pause animation when the application or host window becomes inactive. zh_CN: 应用或所在窗口失焦时是否自动暂停动画。 */
     void setPauseWhenInactive(bool pause);
 
     BackgroundMode backgroundMode() const;

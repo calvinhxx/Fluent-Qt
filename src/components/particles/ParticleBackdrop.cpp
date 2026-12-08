@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "components/foundation/MotionPolicy.h"
+#include "components/foundation/private/WindowActivityGate_p.h"
 
 namespace fluent::particles {
 namespace {
@@ -67,7 +68,13 @@ public:
             }
         });
         QObject::connect(&MotionPolicy::instance(), &MotionPolicy::modeChanged, q, [this] { syncTimer(); });
-        QObject::connect(qApp, &QGuiApplication::applicationStateChanged, q, [this] { syncTimer(); });
+        windowActivityGate = fluent::detail::WindowActivityGate::attach(q,
+            fluent::detail::WindowActivityGate::Mode::Strict, [this] { syncTimer(); });
+    }
+    ~ParticleBackdropPrivate()
+    {
+        if (windowActivityGate)
+            windowActivityGate->detach();
     }
     struct Particle {
         double phase, spread, radius, opacity;
@@ -83,6 +90,7 @@ public:
         double x, y, phase, depth;
     };
     ParticleBackdrop* q;
+    QPointer<fluent::detail::WindowActivityGate> windowActivityGate;
     QTimer timer;
     QElapsedTimer clock;
     bool animationEnabled = true, interactive = false, pauseWhenInactive = true;
@@ -163,8 +171,9 @@ public:
     }
     void syncTimer()
     {
-        const bool run = motionAllowed() && inViewport()
-            && (!pauseWhenInactive || qApp->applicationState() == Qt::ApplicationActive);
+        const bool minimized = windowActivityGate && windowActivityGate->isWindowMinimized();
+        const bool inactivePaused = pauseWhenInactive && windowActivityGate && windowActivityGate->isInactive();
+        const bool run = motionAllowed() && !minimized && inViewport() && !inactivePaused;
         if (run == timer.isActive())
             return;
         if (run) {
@@ -512,7 +521,9 @@ ParticleBackdrop::ParticleBackdrop(QWidget* parent)
 }
 ParticleBackdrop::~ParticleBackdrop()
 {
-    // Disconnect external frame owner before QWidget teardown emits Hide/destroyed.
+    // Disconnect external frame owner and window gate before QWidget teardown emits Hide/destroyed.
+    if (d->windowActivityGate)
+        d->windowActivityGate->detach();
     d->timer.stop();
     QObject::disconnect(d->frameOwnerDestroyed);
     d->frameOwner.clear();

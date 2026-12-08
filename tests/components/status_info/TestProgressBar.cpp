@@ -2,13 +2,16 @@
 
 #include <QAccessible>
 #include <QApplication>
+#include <QEvent>
 #include <QFont>
 #include <QFrame>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QImage>
 #include <QLabel>
 #include <QPalette>
+#include <QPointer>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QSizePolicy>
@@ -29,6 +32,30 @@
 using namespace fluent::status_info;
 using fluent::basicinput::RepeatButton;
 using fluent::textfields::NumberBox;
+
+namespace {
+
+struct RestoreApplicationState {
+    Qt::ApplicationState previous = qGuiApp ? qGuiApp->applicationState() : Qt::ApplicationActive;
+    ~RestoreApplicationState()
+    {
+        if (qGuiApp)
+            emit qGuiApp->applicationStateChanged(previous);
+    }
+};
+
+struct RestoreMinimizedState {
+    QPointer<QWidget> window;
+    ~RestoreMinimizedState()
+    {
+        if (window && (window->isMinimized() || (window->windowState() & Qt::WindowMinimized))) {
+            window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
+            QApplication::processEvents();
+        }
+    }
+};
+
+} // namespace
 
 class ProgressBarTestWindow : public QWidget, public fluent::FluentElement {
 public:
@@ -348,6 +375,112 @@ TEST_F(ProgressBarTest, GlobalMotionConvergesLiveAndPreservesBusyState)
     EXPECT_TRUE(accessible->state().animated);
 }
 
+TEST_F(ProgressBarTest, Contract_MultiWindowDeactivateAndMinimizePauseIndeterminate)
+{
+    RestoreApplicationState restoreAppState;
+    QWidget winA;
+    QWidget winB;
+    RestoreMinimizedState restoreA{&winA};
+    RestoreMinimizedState restoreB{&winB};
+    winA.resize(320, 120);
+    winB.resize(320, 120);
+
+    auto* barA = new ProgressBar(&winA);
+    barA->setIsIndeterminate(true);
+    auto* detBar = new ProgressBar(&winA);
+    detBar->setIsIndeterminate(false);
+    detBar->move(0, 40);
+    auto* barB = new ProgressBar(&winB);
+    barB->setIsIndeterminate(true);
+
+    winA.show();
+    winB.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&winA));
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&winB));
+    QApplication::processEvents();
+    if (qGuiApp)
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    QEvent activateA(QEvent::WindowActivate);
+    QEvent activateB(QEvent::WindowActivate);
+    QApplication::sendEvent(&winA, &activateA);
+    QApplication::sendEvent(&winB, &activateB);
+    ASSERT_TRUE(barA->isAnimationRunning());
+    ASSERT_TRUE(barB->isAnimationRunning());
+    EXPECT_FALSE(detBar->isAnimationRunning());
+
+    auto* accessibleA = QAccessible::queryAccessibleInterface(barA);
+    ASSERT_NE(accessibleA, nullptr);
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_TRUE(accessibleA->state().animated);
+
+    QEvent deactivateA(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_FALSE(barA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_FALSE(accessibleA->state().animated);
+    EXPECT_TRUE(barB->isAnimationRunning());
+    EXPECT_FALSE(detBar->isAnimationRunning());
+
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_TRUE(barA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().animated);
+    EXPECT_FALSE(detBar->isAnimationRunning());
+
+    barA->setShowPaused(true);
+    QApplication::sendEvent(&winA, &deactivateA);
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_FALSE(barA->isAnimationRunning());
+    barA->setShowPaused(false);
+    EXPECT_TRUE(barA->isAnimationRunning());
+
+    barA->setShowError(true);
+    QApplication::sendEvent(&winA, &deactivateA);
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_FALSE(barA->isAnimationRunning());
+    barA->setShowError(false);
+    EXPECT_TRUE(barA->isAnimationRunning());
+
+    winA.setWindowState(winA.windowState() | Qt::WindowMinimized);
+    QTest::qWait(25);
+    QApplication::processEvents();
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_FALSE(barA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_FALSE(accessibleA->state().animated);
+
+    winA.setWindowState(winA.windowState() & ~Qt::WindowMinimized);
+    QTest::qWait(25);
+    QApplication::processEvents();
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_TRUE(barA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().animated);
+
+    if (qGuiApp) {
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationInactive);
+        EXPECT_FALSE(barA->isAnimationRunning());
+        EXPECT_FALSE(barB->isAnimationRunning());
+
+        QApplication::sendEvent(&winA, &deactivateA);
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+        EXPECT_FALSE(barA->isAnimationRunning());
+        EXPECT_TRUE(barB->isAnimationRunning());
+    }
+
+    barA->setParent(&winB);
+    barA->show();
+    QApplication::sendEvent(&winB, &activateB);
+    QApplication::processEvents();
+    EXPECT_TRUE(barA->isAnimationRunning());
+
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_TRUE(barA->isAnimationRunning());
+
+    QEvent deactivateB(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winB, &deactivateB);
+    EXPECT_FALSE(barA->isAnimationRunning());
+    EXPECT_FALSE(barB->isAnimationRunning());
+}
+
 TEST_F(ProgressBarTest, NumberBoxValueDrivesDeterminateBar)
 {
     window->resize(420, 120);
@@ -367,8 +500,9 @@ TEST_F(ProgressBarTest, NumberBoxValueDrivesDeterminateBar)
     progressBox->setDisplayPrecision(0);
     progressBox->setSpinButtonPlacementMode(NumberBox::SpinButtonPlacementMode::Inline);
 
-    QObject::connect(progressBox, &NumberBox::valueChanged, bar,
-                     [bar](double value) { bar->setValue(std::isfinite(value) ? value : 0.0); });
+    QObject::connect(progressBox, &NumberBox::valueChanged, bar, [bar](double value) {
+        bar->setValue(std::isfinite(value) ? value : 0.0);
+    });
 
     progressBox->setValue(1);
     EXPECT_DOUBLE_EQ(bar->value(), 1.0);
@@ -411,8 +545,7 @@ TEST_F(ProgressBarTest, VisualCheck)
     if (qEnvironmentVariableIsSet("SKIP_VISUAL_TEST")) {
         GTEST_SKIP() << "Set SKIP_VISUAL_TEST=1 to skip visual tests";
     }
-    if (qEnvironmentVariableIsSet("QT_QPA_PLATFORM") &&
-        qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen") {
+    if (qEnvironmentVariableIsSet("QT_QPA_PLATFORM") && qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen") {
         GTEST_SKIP() << "Skipping visual test in offscreen mode";
     }
 
@@ -434,17 +567,17 @@ TEST_F(ProgressBarTest, VisualCheck)
     header->addWidget(themeButton);
     root->addLayout(header);
 
-    auto* description = new QLabel("Indeterminate shows an ongoing operation. Determinate shows "
-                                   "progress for a known amount of work.",
-                                   window);
+    auto* description = new QLabel(
+        "Indeterminate shows an ongoing operation. Determinate shows "
+        "progress for a known amount of work.",
+        window);
     description->setWordWrap(true);
     root->addWidget(description);
 
     QObject::connect(themeButton, &QPushButton::clicked, []() {
-        fluent::FluentElement::setTheme(fluent::FluentElement::currentTheme() ==
-                                                fluent::FluentElement::Light
-                                            ? fluent::FluentElement::Dark
-                                            : fluent::FluentElement::Light);
+        fluent::FluentElement::setTheme(fluent::FluentElement::currentTheme() == fluent::FluentElement::Light
+                ? fluent::FluentElement::Dark
+                : fluent::FluentElement::Light);
     });
 
     auto makeSectionLabel = [this](const QString& text) {
@@ -492,10 +625,9 @@ TEST_F(ProgressBarTest, VisualCheck)
     progressBox->setLargeChange(10);
     progressBox->setDisplayPrecision(0);
     progressBox->setSpinButtonPlacementMode(NumberBox::SpinButtonPlacementMode::Inline);
-    QObject::connect(progressBox, &NumberBox::valueChanged, determinateBar,
-                     [determinateBar](double value) {
-                         determinateBar->setValue(std::isfinite(value) ? value : 0.0);
-                     });
+    QObject::connect(progressBox, &NumberBox::valueChanged, determinateBar, [determinateBar](double value) {
+        determinateBar->setValue(std::isfinite(value) ? value : 0.0);
+    });
     progressBox->setValue(32);
 
     determinateLayout->addWidget(determinateBar, 0, Qt::AlignLeft | Qt::AlignVCenter);
@@ -512,31 +644,30 @@ TEST_F(ProgressBarTest, VisualCheck)
     grid->setVerticalSpacing(18);
     root->addWidget(variantsPanel);
 
-    auto addExample = [grid, variantsPanel](int row, int column, const QString& labelText,
-                                            bool indeterminate, bool paused, bool error,
-                                            double value, int width, bool railVisible,
-                                            bool enabled) {
-        auto* cell = new QWidget(variantsPanel);
-        auto* cellLayout = new QVBoxLayout(cell);
-        cellLayout->setContentsMargins(0, 0, 0, 0);
-        cellLayout->setSpacing(8);
-        cellLayout->setAlignment(Qt::AlignHCenter);
+    auto addExample =
+        [grid, variantsPanel](int row, int column, const QString& labelText, bool indeterminate, bool paused,
+            bool error, double value, int width, bool railVisible, bool enabled) {
+            auto* cell = new QWidget(variantsPanel);
+            auto* cellLayout = new QVBoxLayout(cell);
+            cellLayout->setContentsMargins(0, 0, 0, 0);
+            cellLayout->setSpacing(8);
+            cellLayout->setAlignment(Qt::AlignHCenter);
 
-        auto* bar = new ProgressBar(cell);
-        bar->setIsIndeterminate(indeterminate);
-        bar->setShowPaused(paused);
-        bar->setShowError(error);
-        bar->setValue(value);
-        bar->setBarWidth(width);
-        bar->setRailVisible(railVisible);
-        bar->setEnabled(enabled);
+            auto* bar = new ProgressBar(cell);
+            bar->setIsIndeterminate(indeterminate);
+            bar->setShowPaused(paused);
+            bar->setShowError(error);
+            bar->setValue(value);
+            bar->setBarWidth(width);
+            bar->setRailVisible(railVisible);
+            bar->setEnabled(enabled);
 
-        auto* label = new QLabel(labelText, cell);
-        label->setAlignment(Qt::AlignCenter);
-        cellLayout->addWidget(bar, 0, Qt::AlignHCenter);
-        cellLayout->addWidget(label, 0, Qt::AlignHCenter);
-        grid->addWidget(cell, row, column);
-    };
+            auto* label = new QLabel(labelText, cell);
+            label->setAlignment(Qt::AlignCenter);
+            cellLayout->addWidget(bar, 0, Qt::AlignHCenter);
+            cellLayout->addWidget(label, 0, Qt::AlignHCenter);
+            grid->addWidget(cell, row, column);
+        };
 
     addExample(0, 0, "Determinate 68%", false, false, false, 68, 220, true, true);
     addExample(0, 1, "Paused", false, true, false, 68, 220, true, true);

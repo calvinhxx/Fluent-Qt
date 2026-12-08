@@ -6,12 +6,15 @@
 #include "components/textfields/NumberBox.h"
 #include <QApplication>
 #include <QAccessible>
+#include <QEvent>
 #include <QFont>
 #include <QFrame>
 #include <QGridLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPalette>
+#include <QPointer>
 #include <QPushButton>
 #include <QSignalSpy>
 #include <QSizePolicy>
@@ -22,6 +25,30 @@
 using namespace fluent::status_info;
 using fluent::basicinput::RepeatButton;
 using fluent::textfields::NumberBox;
+
+namespace {
+
+struct RestoreApplicationState {
+    Qt::ApplicationState previous = qGuiApp ? qGuiApp->applicationState() : Qt::ApplicationActive;
+    ~RestoreApplicationState()
+    {
+        if (qGuiApp)
+            emit qGuiApp->applicationStateChanged(previous);
+    }
+};
+
+struct RestoreMinimizedState {
+    QPointer<QWidget> window;
+    ~RestoreMinimizedState()
+    {
+        if (window && (window->isMinimized() || (window->windowState() & Qt::WindowMinimized))) {
+            window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
+            QApplication::processEvents();
+        }
+    }
+};
+
+} // namespace
 
 class ProgressRingTestWindow : public QWidget, public fluent::FluentElement {
 public:
@@ -272,6 +299,101 @@ TEST_F(ProgressRingTest, Contract_GlobalMotionStopsVisibleContinuousAnimation)
     EXPECT_FALSE(ring.isAnimationRunning());
 }
 
+TEST_F(ProgressRingTest, Contract_MultiWindowDeactivateAndMinimizePauseIndeterminate)
+{
+    RestoreApplicationState restoreAppState;
+    QWidget winA;
+    QWidget winB;
+    RestoreMinimizedState restoreA{&winA};
+    RestoreMinimizedState restoreB{&winB};
+    winA.resize(240, 120);
+    winB.resize(240, 120);
+
+    auto* ringA = new ProgressRing(&winA);
+    ringA->setIsIndeterminate(true);
+    ringA->setIsActive(true);
+    auto* ringB = new ProgressRing(&winB);
+    ringB->setIsIndeterminate(true);
+    ringB->setIsActive(true);
+
+    winA.show();
+    winB.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&winA));
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&winB));
+    QApplication::processEvents();
+    if (qGuiApp)
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+    QEvent activateA(QEvent::WindowActivate);
+    QEvent activateB(QEvent::WindowActivate);
+    QApplication::sendEvent(&winA, &activateA);
+    QApplication::sendEvent(&winB, &activateB);
+    ASSERT_TRUE(ringA->isAnimationRunning());
+    ASSERT_TRUE(ringB->isAnimationRunning());
+
+    auto* accessibleA = QAccessible::queryAccessibleInterface(ringA);
+    ASSERT_NE(accessibleA, nullptr);
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_TRUE(accessibleA->state().animated);
+
+    QEvent deactivateA(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_FALSE(ringA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_FALSE(accessibleA->state().animated);
+    EXPECT_TRUE(ringB->isAnimationRunning());
+
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_TRUE(ringA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().animated);
+
+    ringA->setAnimationEnabled(false);
+    QApplication::sendEvent(&winA, &deactivateA);
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_FALSE(ringA->isAnimationRunning());
+    ringA->setAnimationEnabled(true);
+    EXPECT_TRUE(ringA->isAnimationRunning());
+
+    winA.setWindowState(winA.windowState() | Qt::WindowMinimized);
+    QTest::qWait(25);
+    QApplication::processEvents();
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_FALSE(ringA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().busy);
+    EXPECT_FALSE(accessibleA->state().animated);
+
+    winA.setWindowState(winA.windowState() & ~Qt::WindowMinimized);
+    QTest::qWait(25);
+    QApplication::processEvents();
+    QApplication::sendEvent(&winA, &activateA);
+    EXPECT_TRUE(ringA->isAnimationRunning());
+    EXPECT_TRUE(accessibleA->state().animated);
+
+    if (qGuiApp) {
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationInactive);
+        EXPECT_FALSE(ringA->isAnimationRunning());
+        EXPECT_FALSE(ringB->isAnimationRunning());
+
+        QApplication::sendEvent(&winA, &deactivateA);
+        emit qGuiApp->applicationStateChanged(Qt::ApplicationActive);
+        EXPECT_FALSE(ringA->isAnimationRunning());
+        EXPECT_TRUE(ringB->isAnimationRunning());
+    }
+
+    ringA->setParent(&winB);
+    ringA->show();
+    QApplication::sendEvent(&winB, &activateB);
+    QApplication::processEvents();
+    EXPECT_TRUE(ringA->isAnimationRunning());
+
+    QApplication::sendEvent(&winA, &deactivateA);
+    EXPECT_TRUE(ringA->isAnimationRunning());
+
+    QEvent deactivateB(QEvent::WindowDeactivate);
+    QApplication::sendEvent(&winB, &deactivateB);
+    EXPECT_FALSE(ringA->isAnimationRunning());
+    EXPECT_FALSE(ringB->isAnimationRunning());
+}
+
 TEST_F(ProgressRingTest, NumberBoxValueDrivesDeterminateRing)
 {
     window->resize(360, 120);
@@ -293,8 +415,9 @@ TEST_F(ProgressRingTest, NumberBoxValueDrivesDeterminateRing)
     progressBox->setLargeChange(10);
     progressBox->setSpinButtonPlacementMode(NumberBox::SpinButtonPlacementMode::Inline);
 
-    QObject::connect(progressBox, &NumberBox::valueChanged, ring,
-                     [ring](double value) { ring->setValue(static_cast<int>(value)); });
+    QObject::connect(progressBox, &NumberBox::valueChanged, ring, [ring](double value) {
+        ring->setValue(static_cast<int>(value));
+    });
 
     progressBox->setValue(32);
     EXPECT_EQ(ring->value(), 32);
@@ -335,8 +458,7 @@ TEST_F(ProgressRingTest, VisualCheck)
     if (qEnvironmentVariableIsSet("SKIP_VISUAL_TEST")) {
         GTEST_SKIP() << "Set SKIP_VISUAL_TEST=1 to skip visual tests";
     }
-    if (qEnvironmentVariableIsSet("QT_QPA_PLATFORM") &&
-        qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen") {
+    if (qEnvironmentVariableIsSet("QT_QPA_PLATFORM") && qEnvironmentVariable("QT_QPA_PLATFORM") == "offscreen") {
         GTEST_SKIP() << "Skipping visual test in offscreen mode";
     }
 
@@ -365,20 +487,20 @@ TEST_F(ProgressRingTest, VisualCheck)
     actions->addStretch();
     root->addLayout(actions);
 
-    auto* description = new QLabel("The ProgressRing has two different visual representations:\n"
-                                   "Indeterminate - shows that a task is ongoing, but blocks "
-                                   "user interaction.\n"
-                                   "Determinate - shows how much progress has been made on a "
-                                   "known amount of work.",
-                                   window);
+    auto* description = new QLabel(
+        "The ProgressRing has two different visual representations:\n"
+        "Indeterminate - shows that a task is ongoing, but blocks "
+        "user interaction.\n"
+        "Determinate - shows how much progress has been made on a "
+        "known amount of work.",
+        window);
     description->setWordWrap(true);
     root->addWidget(description);
 
     QObject::connect(themeButton, &QPushButton::clicked, []() {
-        fluent::FluentElement::setTheme(fluent::FluentElement::currentTheme() ==
-                                                fluent::FluentElement::Light
-                                            ? fluent::FluentElement::Dark
-                                            : fluent::FluentElement::Light);
+        fluent::FluentElement::setTheme(fluent::FluentElement::currentTheme() == fluent::FluentElement::Light
+                ? fluent::FluentElement::Dark
+                : fluent::FluentElement::Light);
     });
 
     auto makeSectionLabel = [this](const QString& text) {
@@ -431,9 +553,9 @@ TEST_F(ProgressRingTest, VisualCheck)
     progressBox->setLargeChange(10);
     progressBox->setDisplayPrecision(0);
     progressBox->setSpinButtonPlacementMode(NumberBox::SpinButtonPlacementMode::Inline);
-    QObject::connect(
-        progressBox, &NumberBox::valueChanged, determinateRing,
-        [determinateRing](double value) { determinateRing->setValue(static_cast<int>(value)); });
+    QObject::connect(progressBox, &NumberBox::valueChanged, determinateRing, [determinateRing](double value) {
+        determinateRing->setValue(static_cast<int>(value));
+    });
     progressBox->setValue(32);
 
     determinateLayout->addWidget(determinateRing, 0, Qt::AlignLeft | Qt::AlignVCenter);
@@ -450,43 +572,42 @@ TEST_F(ProgressRingTest, VisualCheck)
     grid->setVerticalSpacing(16);
     root->addWidget(variantsPanel);
 
-    auto addExample = [grid, variantsPanel](int row, int column, const QString& labelText,
-                                            ProgressRing::ProgressRingSize size, bool indeterminate,
-                                            ProgressRing::ProgressRingStatus status, int value,
-                                            bool backgroundVisible) {
-        auto* cell = new QWidget(variantsPanel);
-        auto* cellLayout = new QVBoxLayout(cell);
-        cellLayout->setContentsMargins(0, 0, 0, 0);
-        cellLayout->setSpacing(8);
-        cellLayout->setAlignment(Qt::AlignHCenter);
+    auto addExample =
+        [grid, variantsPanel](int row, int column, const QString& labelText, ProgressRing::ProgressRingSize size,
+            bool indeterminate, ProgressRing::ProgressRingStatus status, int value, bool backgroundVisible) {
+            auto* cell = new QWidget(variantsPanel);
+            auto* cellLayout = new QVBoxLayout(cell);
+            cellLayout->setContentsMargins(0, 0, 0, 0);
+            cellLayout->setSpacing(8);
+            cellLayout->setAlignment(Qt::AlignHCenter);
 
-        auto* ring = new ProgressRing(cell);
-        ring->setRingSize(size);
-        ring->setIsIndeterminate(indeterminate);
-        ring->setStatus(status);
-        ring->setValue(value);
-        ring->setBackgroundVisible(backgroundVisible);
-        ring->setIsActive(true);
+            auto* ring = new ProgressRing(cell);
+            ring->setRingSize(size);
+            ring->setIsIndeterminate(indeterminate);
+            ring->setStatus(status);
+            ring->setValue(value);
+            ring->setBackgroundVisible(backgroundVisible);
+            ring->setIsActive(true);
 
-        auto* label = new QLabel(labelText, cell);
-        label->setAlignment(Qt::AlignCenter);
-        cellLayout->addWidget(ring, 0, Qt::AlignHCenter);
-        cellLayout->addWidget(label, 0, Qt::AlignHCenter);
-        grid->addWidget(cell, row, column);
-    };
+            auto* label = new QLabel(labelText, cell);
+            label->setAlignment(Qt::AlignCenter);
+            cellLayout->addWidget(ring, 0, Qt::AlignHCenter);
+            cellLayout->addWidget(label, 0, Qt::AlignHCenter);
+            grid->addWidget(cell, row, column);
+        };
 
     addExample(0, 0, "Small Indeterminate", ProgressRing::ProgressRingSize::Small, true,
-               ProgressRing::ProgressRingStatus::Running, 0, false);
+        ProgressRing::ProgressRingStatus::Running, 0, false);
     addExample(0, 1, "Medium Indeterminate", ProgressRing::ProgressRingSize::Medium, true,
-               ProgressRing::ProgressRingStatus::Running, 0, true);
+        ProgressRing::ProgressRingStatus::Running, 0, true);
     addExample(0, 2, "Large Indeterminate", ProgressRing::ProgressRingSize::Large, true,
-               ProgressRing::ProgressRingStatus::Running, 0, true);
+        ProgressRing::ProgressRingStatus::Running, 0, true);
     addExample(1, 0, "Determinate 40%", ProgressRing::ProgressRingSize::Medium, false,
-               ProgressRing::ProgressRingStatus::Running, 40, true);
-    addExample(1, 1, "Paused", ProgressRing::ProgressRingSize::Medium, false,
-               ProgressRing::ProgressRingStatus::Paused, 68, true);
-    addExample(1, 2, "Error", ProgressRing::ProgressRingSize::Medium, false,
-               ProgressRing::ProgressRingStatus::Error, 68, true);
+        ProgressRing::ProgressRingStatus::Running, 40, true);
+    addExample(1, 1, "Paused", ProgressRing::ProgressRingSize::Medium, false, ProgressRing::ProgressRingStatus::Paused,
+        68, true);
+    addExample(1, 2, "Error", ProgressRing::ProgressRingSize::Medium, false, ProgressRing::ProgressRingStatus::Error,
+        68, true);
 
     window->show();
     qApp->exec();

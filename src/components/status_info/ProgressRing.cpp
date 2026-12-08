@@ -14,6 +14,7 @@
 
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/private/ValueAccessibility_p.h"
+#include "components/foundation/private/WindowActivityGate_p.h"
 #include "components/status_info/private/ProgressAccessibility_p.h"
 
 namespace fluent::status_info {
@@ -50,10 +51,21 @@ ProgressRing::ProgressRing(QWidget* parent) : QWidget(parent)
             accessibility::detail::notifyValueAccessibilityState(this, changed);
         }
     });
+
+    fluent::detail::WindowActivityGate::attach(this, fluent::detail::WindowActivityGate::Mode::EventDriven, [this] {
+        const bool wasRunning = isAnimationRunning();
+        updateAnimationState();
+        if (wasRunning != isAnimationRunning()) {
+            QAccessible::State changed;
+            changed.animated = true;
+            accessibility::detail::notifyValueAccessibilityState(this, changed);
+        }
+    });
 }
 
 ProgressRing::~ProgressRing()
 {
+    fluent::detail::WindowActivityGate::detach(this);
     m_animationTimer.stop();
 }
 
@@ -382,7 +394,8 @@ void ProgressRing::updateAnimationState()
 bool ProgressRing::shouldAnimate() const
 {
     return m_isActive && MotionPolicy::instance().shouldAnimate(m_animationEnabled, MotionPolicy::Kind::Continuous)
-        && m_isIndeterminate && m_status == ProgressRingStatus::Running && isEnabled() && isVisible();
+        && m_isIndeterminate && m_status == ProgressRingStatus::Running && isEnabled() && isVisible()
+        && !fluent::detail::WindowActivityGate::isPausedFor(this);
 }
 
 } // namespace fluent::status_info
