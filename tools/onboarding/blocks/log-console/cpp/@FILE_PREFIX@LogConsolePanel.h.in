@@ -1,0 +1,80 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers produce log events externally and push them via appendEntry().
+#pragma once
+
+#include <QString>
+#include <deque>
+#include <QWidget>
+
+class QTextCursor;
+
+namespace fluent::basicinput {
+class Button;
+class ComboBox;
+class ToggleSwitch;
+}
+namespace fluent::status_info {
+class InfoBadge;
+}
+namespace fluent::textfields {
+class LineEdit;
+class TextEdit;
+}
+
+namespace @CPP_NAMESPACE@ {
+
+class @CLASS_PREFIX@LogConsolePanel final : public QWidget {
+public:
+    enum class Level { Info = 0, Warning = 1, Error = 2 };
+
+    struct Entry {
+        Level level = Level::Info;
+        QString timestamp;
+        QString message;
+    };
+
+    explicit @CLASS_PREFIX@LogConsolePanel(QWidget* parent = nullptr);
+
+    void appendEntry(Level level, const QString& message,
+                     const QString& timestamp = QString());
+    void clearEntries();
+
+    QString filteredText() const;
+    int entryCount() const;
+    int visibleEntryCount() const;
+
+    void setFilterText(const QString& text);
+    void setMinimumLevel(int minimumLevelIndex);
+    void setMaxEntries(int maxEntries);
+    int maxEntries() const;
+
+    fluent::textfields::LineEdit* searchInput() const;
+    fluent::basicinput::ComboBox* levelComboBox() const;
+    fluent::basicinput::ToggleSwitch* followSwitch() const;
+    fluent::basicinput::Button* copyButton() const;
+    fluent::basicinput::Button* clearButton() const;
+    fluent::textfields::TextEdit* logView() const;
+
+private:
+    void refreshView();
+    bool matchesFilters(const Entry& entry) const;
+    static QString formatEntry(const Entry& entry);
+
+    void trimToCapacity(QTextCursor& cursor);
+    void appendVisible(QTextCursor& cursor, const Entry& entry);
+    void updateCountAndScroll(int previousScroll);
+
+    std::deque<Entry> m_entries;
+    std::deque<int> m_visibleLengths;
+    int m_maxEntries = 1000;
+
+    fluent::status_info::InfoBadge* m_countBadge = nullptr;
+    fluent::textfields::LineEdit* m_searchInput = nullptr;
+    fluent::basicinput::ComboBox* m_levelCombo = nullptr;
+    fluent::basicinput::ToggleSwitch* m_followSwitch = nullptr;
+    fluent::basicinput::Button* m_copyButton = nullptr;
+    fluent::basicinput::Button* m_clearButton = nullptr;
+    fluent::textfields::TextEdit* m_logView = nullptr;
+};
+
+} // namespace @CPP_NAMESPACE@

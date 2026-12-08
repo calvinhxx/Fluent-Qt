@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import sys
 
+import fluentqt_blocks
 import fluentqt_create
 import fluentqt_doctor
 import fluentqt_trial
 
 
 def _usage() -> str:
-    return "Usage: fluentqt <doctor|create|trial> [options]"
+    return "Usage: fluentqt <doctor|create|trial|blocks|add> [options]"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
         print("  doctor  Check a C++ or Python consumer environment")
         print("  create  Generate a maintained FluentQt starter")
         print("  trial   Measure the path to a working starter window")
+        print("  blocks  List, inspect, or add copy-and-own FluentQt page blocks")
+        print("  add     Shortcut for 'fluentqt blocks add <block> <target>'")
         return 0
     command, remaining = arguments[0], arguments[1:]
     if command == "doctor":
@@ -30,6 +33,10 @@ def main(argv: list[str] | None = None) -> int:
         return fluentqt_create.main(remaining)
     if command == "trial":
         return fluentqt_trial.main(remaining)
+    if command == "blocks":
+        return fluentqt_blocks.main(remaining)
+    if command == "add":
+        return fluentqt_blocks.main(["add", *remaining])
     print(f"Unknown command: {command}", file=sys.stderr)
     print(_usage(), file=sys.stderr)
     return 2

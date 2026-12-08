@@ -55,10 +55,13 @@ REQUIRED_SKILL_FILES = (
 )
 REQUIRED_PACKAGED_ONBOARDING_FILES = (
     "README.md",
+    "block-report.schema.json",
+    "blocks/manifest.json",
     "create-report.schema.json",
     "doctor-report.schema.json",
     "first-window-report.schema.json",
     "fluentqt",
+    "fluentqt_blocks.py",
     "fluentqt_create.py",
     "fluentqt_doctor.py",
     "fluentqt_trial.py",

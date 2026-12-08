@@ -1,0 +1,312 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers own model inference, streaming transport, and conversation state.
+#include "@INCLUDE_PREFIX@@FILE_PREFIX@AiChatWorkspace.h"
+
+#include <FluentQt/FluentQt.h>
+
+#include <QHBoxLayout>
+#include <QScrollBar>
+#include <QStringList>
+#include <QVBoxLayout>
+
+namespace @CPP_NAMESPACE@ {
+namespace {
+
+QString roleTitle(@CLASS_PREFIX@AiChatWorkspace::Role role)
+{
+    using Role = @CLASS_PREFIX@AiChatWorkspace::Role;
+    switch (role) {
+    case Role::User:
+        return QStringLiteral("You");
+    case Role::System:
+        return QStringLiteral("System");
+    case Role::Assistant:
+    default:
+        return QStringLiteral("Assistant");
+    }
+}
+
+fluent::status_info::InfoBadge::InfoBadgeStatus roleBadgeStatus(
+    @CLASS_PREFIX@AiChatWorkspace::Role role)
+{
+    using Role = @CLASS_PREFIX@AiChatWorkspace::Role;
+    using Status = fluent::status_info::InfoBadge::InfoBadgeStatus;
+    switch (role) {
+    case Role::User:
+        return Status::Attention;
+    case Role::System:
+        return Status::Caution;
+    case Role::Assistant:
+    default:
+        return Status::Success;
+    }
+}
+
+} // namespace
+
+@CLASS_PREFIX@AiChatWorkspace::@CLASS_PREFIX@AiChatWorkspace(QWidget* parent)
+    : QWidget(parent)
+{
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(16, 16, 16, 16);
+    outer->setSpacing(10);
+
+    auto* headerRow = new QHBoxLayout;
+    headerRow->setContentsMargins(0, 0, 0, 0);
+    headerRow->setSpacing(10);
+
+    auto* titleLabel = new fluent::textfields::Label(
+        QStringLiteral("AI Workspace"), this);
+    titleLabel->setFluentTypography(Typography::FontRole::Subtitle);
+    headerRow->addWidget(titleLabel);
+
+    m_modelCombo = new fluent::basicinput::ComboBox(this);
+    m_modelCombo->setMinimumWidth(180);
+    m_modelCombo->addItems(QStringList{QStringLiteral("claude-sonnet-4"),
+                                       QStringLiteral("gpt-4.1"),
+                                       QStringLiteral("gemini-2.5-pro")});
+    m_modelCombo->setAccessibleName(QStringLiteral("Select model"));
+    headerRow->addWidget(m_modelCombo);
+
+    headerRow->addStretch(1);
+
+    m_busyRing = new fluent::status_info::ProgressRing(this);
+    m_busyRing->setRingSize(
+        fluent::status_info::ProgressRing::ProgressRingSize::Small);
+    m_busyRing->setIsIndeterminate(true);
+    m_busyRing->setIsActive(false);
+    m_busyRing->setVisible(false);
+    headerRow->addWidget(m_busyRing, 0, Qt::AlignVCenter);
+
+    m_statusLabel = new fluent::textfields::Label(
+        QStringLiteral("Ready"), this);
+    m_statusLabel->setTextColorRole(
+        fluent::textfields::Label::TextColorRole::Secondary);
+    headerRow->addWidget(m_statusLabel, 0, Qt::AlignVCenter);
+
+    m_newChatButton = new fluent::basicinput::Button(
+        QStringLiteral("New chat"), this);
+    m_newChatButton->setAccessibleName(QStringLiteral("Start new conversation"));
+    headerRow->addWidget(m_newChatButton);
+    outer->addLayout(headerRow);
+
+    outer->addWidget(new fluent::layout::Divider(Qt::Horizontal, this));
+
+    m_threadScroll = new fluent::scrolling::ScrollView(this);
+    m_threadScroll->setHorizontalScrollMode(
+        fluent::scrolling::ScrollView::ScrollMode::Disabled);
+    m_threadScroll->setWidgetResizable(true);
+
+    auto* threadContent = new QWidget(m_threadScroll);
+    m_messagesLayout = new QVBoxLayout(threadContent);
+    m_messagesLayout->setContentsMargins(4, 6, 4, 6);
+    m_messagesLayout->setSpacing(10);
+
+    m_emptyHint = new fluent::textfields::Label(
+        QStringLiteral("Start a conversation or attach context chips below."),
+        threadContent);
+    m_emptyHint->setTextColorRole(
+        fluent::textfields::Label::TextColorRole::Secondary);
+    m_emptyHint->setAlignment(Qt::AlignHCenter);
+    m_emptyHint->setWordWrap(true);
+    m_messagesLayout->addWidget(m_emptyHint);
+    m_messagesLayout->addStretch(1);
+
+    m_threadScroll->setWidget(threadContent);
+    outer->addWidget(m_threadScroll, 1);
+
+    auto* composerCard = new fluent::layout::Card(this);
+    composerCard->setAppearance(fluent::layout::Card::Layer);
+    auto* composerLayout = new QVBoxLayout(composerCard);
+    composerLayout->setContentsMargins(14, 12, 14, 12);
+    composerLayout->setSpacing(8);
+
+    m_contextTags = new fluent::textfields::TagInput(composerCard);
+    m_contextTags->setPlaceholderText(
+        QStringLiteral("Add context tags or constraints..."));
+    m_contextTags->setAccessibleName(QStringLiteral("Conversation context tags"));
+    composerLayout->addWidget(m_contextTags);
+
+    m_promptEdit = new fluent::textfields::TextEdit(composerCard);
+    m_promptEdit->setPlaceholderText(
+        QStringLiteral("Ask a question or paste a snippet..."));
+    m_promptEdit->setMinVisibleLines(2);
+    m_promptEdit->setMaxVisibleLines(6);
+    m_promptEdit->setAccessibleName(QStringLiteral("Prompt input"));
+    composerLayout->addWidget(m_promptEdit);
+
+    auto* composerActions = new QHBoxLayout;
+    composerActions->setContentsMargins(0, 0, 0, 0);
+    composerActions->setSpacing(8);
+    composerActions->addStretch(1);
+
+    m_stopButton = new fluent::basicinput::Button(
+        QStringLiteral("Stop"), composerCard);
+    m_stopButton->setEnabled(false);
+    m_stopButton->setAccessibleName(QStringLiteral("Stop generation"));
+    composerActions->addWidget(m_stopButton);
+
+    m_sendButton = new fluent::basicinput::Button(
+        QStringLiteral("Send"), composerCard);
+    m_sendButton->setFluentStyle(fluent::basicinput::Button::Accent);
+    m_sendButton->setAccessibleName(QStringLiteral("Send prompt"));
+    composerActions->addWidget(m_sendButton);
+    composerLayout->addLayout(composerActions);
+
+    outer->addWidget(composerCard);
+
+    QObject::connect(m_newChatButton, &fluent::basicinput::Button::clicked,
+                     this, [this]() {
+        clearMessages();
+        clearPrompt();
+    });
+}
+
+int @CLASS_PREFIX@AiChatWorkspace::addMessage(Role role, const QString& text,
+                                            const QString& code,
+                                            const QString& codeLanguage)
+{
+    auto* container = m_threadScroll->widget();
+    auto* card = new fluent::layout::Card(container);
+    card->setAppearance(role == Role::User ? fluent::layout::Card::LayerAlt
+                                           : fluent::layout::Card::Canvas);
+
+    auto* cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(14, 12, 14, 12);
+    cardLayout->setSpacing(8);
+
+    auto* metaRow = new QHBoxLayout;
+    metaRow->setContentsMargins(0, 0, 0, 0);
+    metaRow->setSpacing(8);
+
+    auto* badge = new fluent::status_info::InfoBadge(card);
+    badge->setDisplayMode(
+        fluent::status_info::InfoBadge::InfoBadgeDisplayMode::Dot);
+    badge->setStatus(roleBadgeStatus(role));
+    metaRow->addWidget(badge, 0, Qt::AlignVCenter);
+
+    auto* roleLabel = new fluent::textfields::Label(roleTitle(role), card);
+    roleLabel->setFluentTypography(Typography::FontRole::BodyStrong);
+    metaRow->addWidget(roleLabel, 0, Qt::AlignVCenter);
+    metaRow->addStretch(1);
+    cardLayout->addLayout(metaRow);
+
+    if (!text.isEmpty()) {
+        auto* bodyLabel = new fluent::textfields::Label(text, card);
+        bodyLabel->setWordWrap(true);
+        bodyLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        cardLayout->addWidget(bodyLabel);
+    }
+
+    if (!code.isEmpty()) {
+        auto* codeBlock = new fluent::textfields::CodeBlock(code, card);
+        codeBlock->setLanguage(
+            codeLanguage.isEmpty() ? QStringLiteral("plain") : codeLanguage);
+        codeBlock->setWordWrap(true);
+        codeBlock->setMaxVisibleLines(16);
+        cardLayout->addWidget(codeBlock);
+    }
+
+    m_emptyHint->setVisible(false);
+    // Insert right before the trailing stretch item.
+    const int insertIndex = qMax(0, m_messagesLayout->count() - 1);
+    m_messagesLayout->insertWidget(insertIndex, card);
+    m_messageCards.append(card);
+
+    if (auto* bar = m_threadScroll->verticalScrollBar())
+        bar->setValue(bar->maximum());
+    return static_cast<int>(m_messageCards.size());
+}
+
+void @CLASS_PREFIX@AiChatWorkspace::clearMessages()
+{
+    for (auto* card : m_messageCards) {
+        m_messagesLayout->removeWidget(card);
+        card->deleteLater();
+    }
+    m_messageCards.clear();
+    m_emptyHint->setVisible(true);
+}
+
+int @CLASS_PREFIX@AiChatWorkspace::messageCount() const
+{
+    return static_cast<int>(m_messageCards.size());
+}
+
+void @CLASS_PREFIX@AiChatWorkspace::setGenerating(bool generating)
+{
+    m_generating = generating;
+    m_busyRing->setVisible(generating);
+    m_busyRing->setIsActive(generating);
+    m_statusLabel->setText(generating ? QStringLiteral("Generating response...")
+                                      : QStringLiteral("Ready"));
+    m_sendButton->setEnabled(!generating);
+    m_stopButton->setEnabled(generating);
+}
+
+bool @CLASS_PREFIX@AiChatWorkspace::isGenerating() const
+{
+    return m_generating;
+}
+
+QString @CLASS_PREFIX@AiChatWorkspace::promptText() const
+{
+    return m_promptEdit->toPlainText();
+}
+
+void @CLASS_PREFIX@AiChatWorkspace::clearPrompt()
+{
+    m_promptEdit->clear();
+}
+
+QString @CLASS_PREFIX@AiChatWorkspace::selectedModel() const
+{
+    return m_modelCombo->currentText();
+}
+
+bool @CLASS_PREFIX@AiChatWorkspace::addContextChip(const QString& key,
+                                                  const QString& label)
+{
+    return m_contextTags->addItem(key, label);
+}
+
+QStringList @CLASS_PREFIX@AiChatWorkspace::selectedContextKeys() const
+{
+    return m_contextTags->selectedKeys();
+}
+
+fluent::basicinput::Button* @CLASS_PREFIX@AiChatWorkspace::sendButton() const
+{
+    return m_sendButton;
+}
+
+fluent::basicinput::Button* @CLASS_PREFIX@AiChatWorkspace::stopButton() const
+{
+    return m_stopButton;
+}
+
+fluent::basicinput::Button*
+@CLASS_PREFIX@AiChatWorkspace::newChatButton() const
+{
+    return m_newChatButton;
+}
+
+fluent::basicinput::ComboBox*
+@CLASS_PREFIX@AiChatWorkspace::modelComboBox() const
+{
+    return m_modelCombo;
+}
+
+fluent::textfields::TagInput*
+@CLASS_PREFIX@AiChatWorkspace::contextTagsInput() const
+{
+    return m_contextTags;
+}
+
+fluent::textfields::TextEdit*
+@CLASS_PREFIX@AiChatWorkspace::promptEdit() const
+{
+    return m_promptEdit;
+}
+
+} // namespace @CPP_NAMESPACE@

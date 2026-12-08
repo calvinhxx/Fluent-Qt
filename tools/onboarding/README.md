@@ -86,6 +86,32 @@ Both `workbench` and `monitor` starters expose `--quality-report`. It lays out t
 window, prints a versioned FluentQt Inspector report, and exits without changing
 the interface.
 
+## Source blocks
+
+`fluentqt blocks` and `fluentqt add` copy maintained, copy-and-own C++ and PySide6
+page blocks into an existing project without creating a new repository wrapper or
+overwriting existing files unless `--force` is passed. A batch write failure restores the
+previous files and permissions. If restoration itself fails, the command reports
+the destination’s `.fluentqt-add.pending` directory containing the originals.
+
+The six maintained blocks are `settings-page`, `auth-sign-in`, `telemetry-monitor`,
+`log-console`, `ai-chat-workspace`, and `empty-error-state`.
+
+```bash
+python3 tools/onboarding/fluentqt blocks
+python3 tools/onboarding/fluentqt blocks show settings-page --include-files
+python3 tools/onboarding/fluentqt add settings-page path/to/src/ui/pages \
+  --language cpp --namespace acme::ui --class-prefix Acme --include-prefix ui/pages
+python3 tools/onboarding/fluentqt add auth-sign-in path/to/pkg/ui \
+  --language pyside6 --dry-run --format json
+```
+
+Use `--language` (`cpp` or `pyside6`), `--namespace`, `--class-prefix`, and
+`--include-prefix` to match your application's layout, and `--dry-run` before writing.
+The JSON report follows [block-report.schema.json](block-report.schema.json), lists
+required `FluentQt` CMake targets or Python modules, and never embeds absolute target
+paths in generated files.
+
 ## First-window trial
 
 `fluentqt trial` runs the same `doctor` and `create` commands a new user sees,

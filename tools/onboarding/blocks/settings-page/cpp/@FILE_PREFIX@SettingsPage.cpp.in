@@ -1,0 +1,275 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers own configuration persistence and apply/save side effects.
+#include "@INCLUDE_PREFIX@@FILE_PREFIX@SettingsPage.h"
+
+#include <FluentQt/FluentQt.h>
+
+#include <QBoxLayout>
+#include <QHBoxLayout>
+#include <QResizeEvent>
+#include <QStringList>
+#include <QVBoxLayout>
+
+namespace @CPP_NAMESPACE@ {
+namespace {
+
+constexpr int CompactBreakpointPx = 720;
+
+void addSettingRow(fluent::layout::SettingGroup* group, const QString& title,
+                   const QString& subtitle, QWidget* control)
+{
+    auto* row = new fluent::layout::SettingCard(QString(), title, subtitle);
+    row->setActionWidget(control, fluent::WidgetOwnership::Owned);
+    group->addCard(row, fluent::WidgetOwnership::Owned);
+}
+
+void selectComboValue(fluent::basicinput::ComboBox* combo, const QString& value)
+{
+    if (!combo)
+        return;
+    const int index = combo->findText(value);
+    if (index >= 0)
+        combo->setCurrentIndex(index);
+}
+
+} // namespace
+
+@CLASS_PREFIX@SettingsPage::@CLASS_PREFIX@SettingsPage(QWidget* parent)
+    : QWidget(parent)
+{
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+
+    m_scrollView = new fluent::scrolling::ScrollView(this);
+    m_scrollView->setHorizontalScrollMode(
+        fluent::scrolling::ScrollView::ScrollMode::Disabled);
+    m_scrollView->setWidgetResizable(true);
+    outer->addWidget(m_scrollView);
+
+    auto* content = new QWidget(m_scrollView);
+    m_contentLayout = new QVBoxLayout(content);
+    m_contentLayout->setContentsMargins(24, 18, 24, 24);
+    m_contentLayout->setSpacing(12);
+
+    m_headerLayout = new QBoxLayout(QBoxLayout::LeftToRight);
+    m_headerLayout->setContentsMargins(0, 0, 0, 0);
+    m_headerLayout->setSpacing(12);
+
+    auto* titleStack = new QVBoxLayout;
+    titleStack->setSpacing(2);
+    auto* titleLabel = new fluent::textfields::Label(
+        QStringLiteral("Workspace Settings"), content);
+    titleLabel->setFluentTypography(Typography::FontRole::Title);
+    titleStack->addWidget(titleLabel);
+
+    auto* subtitleLabel = new fluent::textfields::Label(
+        QStringLiteral("Configure appearance, editor defaults, and local storage."),
+        content);
+    subtitleLabel->setTextColorRole(
+        fluent::textfields::Label::TextColorRole::Secondary);
+    subtitleLabel->setWordWrap(true);
+    titleStack->addWidget(subtitleLabel);
+    m_headerLayout->addLayout(titleStack, 1);
+
+    auto* actionsRow = new QHBoxLayout;
+    actionsRow->setContentsMargins(0, 0, 0, 0);
+    actionsRow->setSpacing(8);
+
+    m_resetButton = new fluent::basicinput::Button(
+        QStringLiteral("Reset defaults"), content);
+    m_resetButton->setAccessibleName(QStringLiteral("Reset settings to defaults"));
+    actionsRow->addWidget(m_resetButton);
+
+    m_saveButton = new fluent::basicinput::Button(
+        QStringLiteral("Save changes"), content);
+    m_saveButton->setFluentStyle(fluent::basicinput::Button::Accent);
+    m_saveButton->setAccessibleName(QStringLiteral("Save settings changes"));
+    actionsRow->addWidget(m_saveButton);
+    m_headerLayout->addLayout(actionsRow);
+    m_contentLayout->addLayout(m_headerLayout);
+
+    m_contentLayout->addWidget(
+        new fluent::layout::Divider(Qt::Horizontal, content));
+
+    auto* appearanceGroup = new fluent::layout::SettingGroup(
+        QStringLiteral("Appearance"),
+        QStringLiteral("Theme mode and visual spacing density."),
+        content);
+
+    m_themeCombo = new fluent::basicinput::ComboBox(appearanceGroup);
+    m_themeCombo->setMinimumWidth(160);
+    m_themeCombo->addItems(
+        QStringList{QStringLiteral("System"), QStringLiteral("Light"),
+                    QStringLiteral("Dark")});
+    m_themeCombo->setAccessibleName(QStringLiteral("Color theme"));
+    addSettingRow(
+        appearanceGroup, QStringLiteral("Application theme"),
+        QStringLiteral("Follow system preference or pin Light/Dark mode."),
+        m_themeCombo);
+
+    m_densityCombo = new fluent::basicinput::ComboBox(appearanceGroup);
+    m_densityCombo->setMinimumWidth(160);
+    m_densityCombo->addItems(
+        QStringList{QStringLiteral("Compact"), QStringLiteral("Comfortable"),
+                    QStringLiteral("Spacious")});
+    m_densityCombo->setAccessibleName(QStringLiteral("Layout density"));
+    addSettingRow(
+        appearanceGroup, QStringLiteral("Interface density"),
+        QStringLiteral("Adjust control padding in dense workspaces."),
+        m_densityCombo);
+    m_contentLayout->addWidget(appearanceGroup);
+
+    auto* behaviorGroup = new fluent::layout::SettingGroup(
+        QStringLiteral("Behavior"),
+        QStringLiteral("Automatic saving and desktop notifications."),
+        content);
+
+    m_autoSaveSwitch = new fluent::basicinput::ToggleSwitch(behaviorGroup);
+    m_autoSaveSwitch->setOnContent(QStringLiteral("On"));
+    m_autoSaveSwitch->setOffContent(QStringLiteral("Off"));
+    m_autoSaveSwitch->setAccessibleName(QStringLiteral("Enable auto-save"));
+    addSettingRow(
+        behaviorGroup, QStringLiteral("Auto-save documents"),
+        QStringLiteral("Flush draft changes automatically when switching tabs."),
+        m_autoSaveSwitch);
+
+    m_notificationsSwitch = new fluent::basicinput::ToggleSwitch(behaviorGroup);
+    m_notificationsSwitch->setOnContent(QStringLiteral("On"));
+    m_notificationsSwitch->setOffContent(QStringLiteral("Off"));
+    m_notificationsSwitch->setAccessibleName(QStringLiteral("Enable notifications"));
+    addSettingRow(
+        behaviorGroup, QStringLiteral("Desktop status alerts"),
+        QStringLiteral("Surface background build and sync completions."),
+        m_notificationsSwitch);
+    m_contentLayout->addWidget(behaviorGroup);
+
+    m_advancedExpander = new fluent::layout::Expander(content);
+    m_advancedExpander->setHeaderText(QStringLiteral("Advanced storage & cache"));
+    m_advancedExpander->setAccessibleName(
+        QStringLiteral("Advanced storage and cache settings"));
+
+    auto* expanderBody = new QWidget(m_advancedExpander);
+    auto* expanderLayout = new QVBoxLayout(expanderBody);
+    expanderLayout->setContentsMargins(16, 12, 16, 14);
+    expanderLayout->setSpacing(8);
+
+    auto* cacheTopRow = new QHBoxLayout;
+    cacheTopRow->setContentsMargins(0, 0, 0, 0);
+    auto* cacheTitle = new fluent::textfields::Label(
+        QStringLiteral("Local asset cache limit"), expanderBody);
+    cacheTitle->setFluentTypography(Typography::FontRole::Body);
+    cacheTopRow->addWidget(cacheTitle, 1);
+
+    m_cacheValueLabel = new fluent::textfields::Label(expanderBody);
+    m_cacheValueLabel->setFluentTypography(Typography::FontRole::BodyStrong);
+    cacheTopRow->addWidget(m_cacheValueLabel);
+    expanderLayout->addLayout(cacheTopRow);
+
+    m_cacheSlider = new fluent::basicinput::Slider(Qt::Horizontal, expanderBody);
+    m_cacheSlider->setRange(64, 1024);
+    m_cacheSlider->setAccessibleName(QStringLiteral("Cache size in megabytes"));
+    expanderLayout->addWidget(m_cacheSlider);
+
+    m_advancedExpander->setContentWidget(expanderBody);
+    m_advancedExpander->setExpanded(true);
+    m_contentLayout->addWidget(m_advancedExpander);
+    m_contentLayout->addStretch(1);
+
+    m_scrollView->setWidget(content);
+
+    QObject::connect(m_cacheSlider, &fluent::basicinput::Slider::valueChanged,
+                     this, [this](int value) { updateCacheLabel(value); });
+    QObject::connect(m_resetButton, &fluent::basicinput::Button::clicked, this,
+                     [this]() { resetDefaults(); });
+
+    resetDefaults();
+    updateResponsiveLayout();
+}
+
+@CLASS_PREFIX@SettingsPage::State @CLASS_PREFIX@SettingsPage::state() const
+{
+    State current;
+    current.theme = m_themeCombo->currentText();
+    current.density = m_densityCombo->currentText();
+    current.autoSave = m_autoSaveSwitch->isOn();
+    current.notifications = m_notificationsSwitch->isOn();
+    current.cacheSizeMb = m_cacheSlider->value();
+    return current;
+}
+
+void @CLASS_PREFIX@SettingsPage::setState(const State& state)
+{
+    selectComboValue(m_themeCombo, state.theme);
+    selectComboValue(m_densityCombo, state.density);
+    m_autoSaveSwitch->setIsOn(state.autoSave);
+    m_notificationsSwitch->setIsOn(state.notifications);
+    const int clampedCache = qBound(m_cacheSlider->minimum(), state.cacheSizeMb,
+                                    m_cacheSlider->maximum());
+    m_cacheSlider->setValue(clampedCache);
+    updateCacheLabel(clampedCache);
+}
+
+void @CLASS_PREFIX@SettingsPage::resetDefaults()
+{
+    setState(State{});
+}
+
+fluent::basicinput::Button* @CLASS_PREFIX@SettingsPage::saveButton() const
+{
+    return m_saveButton;
+}
+
+fluent::basicinput::Button* @CLASS_PREFIX@SettingsPage::resetButton() const
+{
+    return m_resetButton;
+}
+
+fluent::basicinput::ComboBox* @CLASS_PREFIX@SettingsPage::themeComboBox() const
+{
+    return m_themeCombo;
+}
+
+fluent::basicinput::ComboBox* @CLASS_PREFIX@SettingsPage::densityComboBox() const
+{
+    return m_densityCombo;
+}
+
+fluent::basicinput::ToggleSwitch* @CLASS_PREFIX@SettingsPage::autoSaveSwitch() const
+{
+    return m_autoSaveSwitch;
+}
+
+fluent::basicinput::ToggleSwitch* @CLASS_PREFIX@SettingsPage::notificationsSwitch() const
+{
+    return m_notificationsSwitch;
+}
+
+fluent::basicinput::Slider* @CLASS_PREFIX@SettingsPage::cacheSlider() const
+{
+    return m_cacheSlider;
+}
+
+void @CLASS_PREFIX@SettingsPage::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    updateResponsiveLayout();
+}
+
+void @CLASS_PREFIX@SettingsPage::updateResponsiveLayout()
+{
+    if (!m_headerLayout)
+        return;
+    const bool compact = width() > 0 && width() < CompactBreakpointPx;
+    m_headerLayout->setDirection(
+        compact ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+}
+
+void @CLASS_PREFIX@SettingsPage::updateCacheLabel(int valueMb)
+{
+    if (!m_cacheValueLabel)
+        return;
+    m_cacheValueLabel->setText(QStringLiteral("%1 MB").arg(valueMb));
+}
+
+} // namespace @CPP_NAMESPACE@

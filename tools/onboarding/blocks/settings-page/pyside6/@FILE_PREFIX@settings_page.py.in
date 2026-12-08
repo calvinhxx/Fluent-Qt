@@ -1,0 +1,231 @@
+# FluentQt block: @BLOCK_ID@
+# Copy-and-own UI component. Callers own configuration persistence and apply/save side effects.
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QResizeEvent
+from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QVBoxLayout, QWidget
+
+import fluentqt
+from fluentqt.basicinput import Button, ComboBox, Slider, ToggleSwitch
+from fluentqt.layout import Divider, Expander, SettingCard, SettingGroup
+from fluentqt.scrolling import ScrollView
+from fluentqt.textfields import Label
+
+_COMPACT_BREAKPOINT_PX = 720
+
+
+@dataclass
+class SettingsState:
+    theme: str = "System"
+    density: str = "Comfortable"
+    auto_save: bool = True
+    notifications: bool = True
+    cache_size_mb: int = 256
+
+
+def _add_setting_row(group: SettingGroup, title: str, subtitle: str, control: QWidget) -> None:
+    row = SettingCard("", title, subtitle)
+    row.setOwnedActionWidget(control)
+    group.addOwnedCard(row)
+
+
+def _select_combo_value(combo: ComboBox, value: str) -> None:
+    index = combo.findText(value)
+    if index >= 0:
+        combo.setCurrentIndex(index)
+
+
+class @CLASS_PREFIX@SettingsPage(QWidget):
+    """Grouped settings view backed by a serializable SettingsState dataclass."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self._scroll_view = ScrollView(self)
+        self._scroll_view.setHorizontalScrollMode(ScrollView.ScrollMode.Disabled)
+        self._scroll_view.setWidgetResizable(True)
+        outer.addWidget(self._scroll_view)
+
+        content = QWidget(self._scroll_view)
+        self._content_layout = QVBoxLayout(content)
+        self._content_layout.setContentsMargins(24, 18, 24, 24)
+        self._content_layout.setSpacing(12)
+
+        self._header_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self._header_layout.setContentsMargins(0, 0, 0, 0)
+        self._header_layout.setSpacing(12)
+
+        title_stack = QVBoxLayout()
+        title_stack.setSpacing(2)
+        title_label = Label("Workspace Settings", content)
+        title_label.setFluentTypography(fluentqt.FontRole.Title)
+        title_stack.addWidget(title_label)
+
+        subtitle_label = Label(
+            "Configure appearance, editor defaults, and local storage.", content
+        )
+        subtitle_label.setTextColorRole(Label.TextColorRole.Secondary)
+        subtitle_label.setWordWrap(True)
+        title_stack.addWidget(subtitle_label)
+        self._header_layout.addLayout(title_stack, 1)
+
+        actions_row = QHBoxLayout()
+        actions_row.setContentsMargins(0, 0, 0, 0)
+        actions_row.setSpacing(8)
+
+        self.reset_button = Button("Reset defaults", content)
+        self.reset_button.setAccessibleName("Reset settings to defaults")
+        actions_row.addWidget(self.reset_button)
+
+        self.save_button = Button("Save changes", content)
+        self.save_button.setFluentStyle(Button.ButtonStyle.Accent)
+        self.save_button.setAccessibleName("Save settings changes")
+        actions_row.addWidget(self.save_button)
+        self._header_layout.addLayout(actions_row)
+        self._content_layout.addLayout(self._header_layout)
+
+        self._content_layout.addWidget(
+            Divider(Qt.Orientation.Horizontal, content)
+        )
+
+        appearance_group = SettingGroup(
+            "Appearance",
+            "Theme mode and visual spacing density.",
+            content,
+        )
+        self.theme_combo = ComboBox(appearance_group)
+        self.theme_combo.setMinimumWidth(160)
+        self.theme_combo.addItems(["System", "Light", "Dark"])
+        self.theme_combo.setAccessibleName("Color theme")
+        _add_setting_row(
+            appearance_group,
+            "Application theme",
+            "Follow system preference or pin Light/Dark mode.",
+            self.theme_combo,
+        )
+
+        self.density_combo = ComboBox(appearance_group)
+        self.density_combo.setMinimumWidth(160)
+        self.density_combo.addItems(["Compact", "Comfortable", "Spacious"])
+        self.density_combo.setAccessibleName("Layout density")
+        _add_setting_row(
+            appearance_group,
+            "Interface density",
+            "Adjust control padding in dense workspaces.",
+            self.density_combo,
+        )
+        self._content_layout.addWidget(appearance_group)
+
+        behavior_group = SettingGroup(
+            "Behavior",
+            "Automatic saving and desktop notifications.",
+            content,
+        )
+        self.auto_save_switch = ToggleSwitch(behavior_group)
+        self.auto_save_switch.setOnContent("On")
+        self.auto_save_switch.setOffContent("Off")
+        self.auto_save_switch.setAccessibleName("Enable auto-save")
+        _add_setting_row(
+            behavior_group,
+            "Auto-save documents",
+            "Flush draft changes automatically when switching tabs.",
+            self.auto_save_switch,
+        )
+
+        self.notifications_switch = ToggleSwitch(behavior_group)
+        self.notifications_switch.setOnContent("On")
+        self.notifications_switch.setOffContent("Off")
+        self.notifications_switch.setAccessibleName("Enable notifications")
+        _add_setting_row(
+            behavior_group,
+            "Desktop status alerts",
+            "Surface background build and sync completions.",
+            self.notifications_switch,
+        )
+        self._content_layout.addWidget(behavior_group)
+
+        self.advanced_expander = Expander(content)
+        self.advanced_expander.setHeaderText("Advanced storage & cache")
+        self.advanced_expander.setAccessibleName(
+            "Advanced storage and cache settings"
+        )
+
+        expander_body = QWidget(self.advanced_expander)
+        expander_layout = QVBoxLayout(expander_body)
+        expander_layout.setContentsMargins(16, 12, 16, 14)
+        expander_layout.setSpacing(8)
+
+        cache_top_row = QHBoxLayout()
+        cache_top_row.setContentsMargins(0, 0, 0, 0)
+        cache_title = Label("Local asset cache limit", expander_body)
+        cache_title.setFluentTypography(fluentqt.FontRole.Body)
+        cache_top_row.addWidget(cache_title, 1)
+
+        self._cache_value_label = Label(expander_body)
+        self._cache_value_label.setFluentTypography(fluentqt.FontRole.BodyStrong)
+        cache_top_row.addWidget(self._cache_value_label)
+        expander_layout.addLayout(cache_top_row)
+
+        self.cache_slider = Slider(Qt.Orientation.Horizontal, expander_body)
+        self.cache_slider.setRange(64, 1024)
+        self.cache_slider.setAccessibleName("Cache size in megabytes")
+        expander_layout.addWidget(self.cache_slider)
+
+        self.advanced_expander.setContentWidget(expander_body)
+        self.advanced_expander.setExpanded(True)
+        self._content_layout.addWidget(self.advanced_expander)
+        self._content_layout.addStretch(1)
+
+        self._scroll_view.setWidget(content)
+
+        self.cache_slider.valueChanged.connect(self._update_cache_label)
+        self.reset_button.clicked.connect(self.reset_defaults)
+
+        self.reset_defaults()
+        self._update_responsive_layout()
+
+    def state(self) -> SettingsState:
+        return SettingsState(
+            theme=self.theme_combo.currentText(),
+            density=self.density_combo.currentText(),
+            auto_save=self.auto_save_switch.isOn(),
+            notifications=self.notifications_switch.isOn(),
+            cache_size_mb=self.cache_slider.value(),
+        )
+
+    def set_state(self, state: SettingsState) -> None:
+        _select_combo_value(self.theme_combo, state.theme)
+        _select_combo_value(self.density_combo, state.density)
+        self.auto_save_switch.setIsOn(bool(state.auto_save))
+        self.notifications_switch.setIsOn(bool(state.notifications))
+        clamped = max(
+            self.cache_slider.minimum(),
+            min(self.cache_slider.maximum(), int(state.cache_size_mb)),
+        )
+        self.cache_slider.setValue(clamped)
+        self._update_cache_label(clamped)
+
+    def reset_defaults(self) -> None:
+        self.set_state(SettingsState())
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._update_responsive_layout()
+
+    def _update_responsive_layout(self) -> None:
+        compact = self.width() > 0 and self.width() < _COMPACT_BREAKPOINT_PX
+        self._header_layout.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if compact
+            else QBoxLayout.Direction.LeftToRight
+        )
+
+    def _update_cache_label(self, value_mb: int) -> None:
+        self._cache_value_label.setText(f"{value_mb} MB")

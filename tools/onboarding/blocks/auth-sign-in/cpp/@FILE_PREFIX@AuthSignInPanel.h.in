@@ -1,0 +1,61 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers own credential verification and session management.
+#pragma once
+
+#include <QString>
+#include <QWidget>
+
+namespace fluent::basicinput {
+class Button;
+class CheckBox;
+class HyperlinkButton;
+}
+namespace fluent::layout {
+class Field;
+}
+namespace fluent::status_info {
+class InfoBar;
+}
+namespace fluent::textfields {
+class LineEdit;
+class PasswordBox;
+}
+
+namespace @CPP_NAMESPACE@ {
+
+class @CLASS_PREFIX@AuthSignInPanel final : public QWidget {
+public:
+    enum class StatusSeverity { Informational, Success, Warning, Error };
+
+    explicit @CLASS_PREFIX@AuthSignInPanel(QWidget* parent = nullptr);
+
+    bool validate();
+    void setSubmitting(bool submitting);
+    void showStatus(StatusSeverity severity, const QString& title,
+                    const QString& message);
+    void clearStatus();
+
+    QString email() const;
+    void setEmail(const QString& email);
+    QString password() const;
+    bool rememberSession() const;
+    void setRememberSession(bool remember);
+
+    fluent::basicinput::Button* submitButton() const;
+    fluent::basicinput::HyperlinkButton* forgotPasswordButton() const;
+    fluent::textfields::LineEdit* emailLineEdit() const;
+    fluent::textfields::PasswordBox* passwordBox() const;
+    fluent::status_info::InfoBar* statusBanner() const;
+
+private:
+    fluent::status_info::InfoBar* m_statusBanner = nullptr;
+    fluent::layout::Field* m_emailField = nullptr;
+    fluent::textfields::LineEdit* m_emailEdit = nullptr;
+    fluent::layout::Field* m_passwordField = nullptr;
+    fluent::textfields::PasswordBox* m_passwordBox = nullptr;
+    fluent::basicinput::CheckBox* m_rememberCheckBox = nullptr;
+    fluent::basicinput::HyperlinkButton* m_forgotPasswordButton = nullptr;
+    fluent::basicinput::Button* m_submitButton = nullptr;
+};
+
+} // namespace @CPP_NAMESPACE@

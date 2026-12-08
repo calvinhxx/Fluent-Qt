@@ -1,0 +1,290 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers retain ownership of models passed to setLatencyModel()/setHeatMapModel().
+#include "@INCLUDE_PREFIX@@FILE_PREFIX@TelemetryMonitorBlock.h"
+
+#include <FluentQt/FluentQt.h>
+
+#include <QBoxLayout>
+#include <QHBoxLayout>
+#include <QPointF>
+#include <QResizeEvent>
+#include <QStringList>
+#include <QVBoxLayout>
+#include <QVector>
+
+namespace @CPP_NAMESPACE@ {
+namespace {
+
+constexpr int CompactKpiBreakpointPx = 820;
+constexpr int CompactChartsBreakpointPx = 960;
+
+fluent::layout::Card* createMetricCard(const QString& title,
+                                       const QString& caption, QWidget* parent,
+                                       fluent::textfields::Label*& valueLabel)
+{
+    auto* card = new fluent::layout::Card(parent);
+    card->setAppearance(fluent::layout::Card::LayerAlt);
+
+    auto* layout = new QVBoxLayout(card);
+    layout->setContentsMargins(14, 12, 14, 12);
+    layout->setSpacing(4);
+
+    auto* heading = new fluent::textfields::Label(title, card);
+    heading->setTextColorRole(
+        fluent::textfields::Label::TextColorRole::Secondary);
+    layout->addWidget(heading);
+
+    valueLabel = new fluent::textfields::Label(QStringLiteral("--"), card);
+    valueLabel->setFluentTypography(Typography::FontRole::Title);
+    layout->addWidget(valueLabel);
+
+    auto* note = new fluent::textfields::Label(caption, card);
+    note->setFluentTypography(Typography::FontRole::Caption);
+    note->setTextColorRole(fluent::textfields::Label::TextColorRole::Secondary);
+    note->setWordWrap(true);
+    layout->addWidget(note);
+    return card;
+}
+
+} // namespace
+
+@CLASS_PREFIX@TelemetryMonitorBlock::@CLASS_PREFIX@TelemetryMonitorBlock(
+    QWidget* parent)
+    : QWidget(parent)
+{
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(0, 0, 0, 0);
+    outer->setSpacing(0);
+
+    m_scrollView = new fluent::scrolling::ScrollView(this);
+    m_scrollView->setHorizontalScrollMode(
+        fluent::scrolling::ScrollView::ScrollMode::Disabled);
+    m_scrollView->setWidgetResizable(true);
+    outer->addWidget(m_scrollView);
+
+    auto* content = new QWidget(m_scrollView);
+    m_contentLayout = new QVBoxLayout(content);
+    m_contentLayout->setContentsMargins(24, 18, 24, 24);
+    m_contentLayout->setSpacing(12);
+
+    m_headerLayout = new QBoxLayout(QBoxLayout::LeftToRight);
+    m_headerLayout->setContentsMargins(0, 0, 0, 0);
+    m_headerLayout->setSpacing(12);
+
+    auto* titleStack = new QVBoxLayout;
+    titleStack->setSpacing(2);
+    auto* title = new fluent::textfields::Label(
+        QStringLiteral("Operations Telemetry"), content);
+    title->setFluentTypography(Typography::FontRole::Title);
+    titleStack->addWidget(title);
+
+    auto* subtitle = new fluent::textfields::Label(
+        QStringLiteral("Latency envelope paired with rack thermal distribution."),
+        content);
+    subtitle->setTextColorRole(
+        fluent::textfields::Label::TextColorRole::Secondary);
+    subtitle->setWordWrap(true);
+    titleStack->addWidget(subtitle);
+    m_headerLayout->addLayout(titleStack, 1);
+
+    auto* controlsRow = new QHBoxLayout;
+    controlsRow->setContentsMargins(0, 0, 0, 0);
+    controlsRow->setSpacing(8);
+
+    m_healthBadge = new fluent::status_info::InfoBadge(content);
+    m_healthBadge->setDisplayMode(
+        fluent::status_info::InfoBadge::InfoBadgeDisplayMode::Dot);
+    m_healthBadge->setStatus(
+        fluent::status_info::InfoBadge::InfoBadgeStatus::Success);
+    controlsRow->addWidget(m_healthBadge, 0, Qt::AlignVCenter);
+
+    m_healthLabel = new fluent::textfields::Label(
+        QStringLiteral("Nominal"), content);
+    m_healthLabel->setFluentTypography(Typography::FontRole::BodyStrong);
+    controlsRow->addWidget(m_healthLabel, 0, Qt::AlignVCenter);
+
+    m_refreshButton = new fluent::basicinput::Button(
+        QStringLiteral("Refresh"), content);
+    m_refreshButton->setFluentStyle(fluent::basicinput::Button::Accent);
+    m_refreshButton->setAccessibleName(QStringLiteral("Refresh telemetry charts"));
+    controlsRow->addWidget(m_refreshButton, 0, Qt::AlignVCenter);
+    m_headerLayout->addLayout(controlsRow);
+    m_contentLayout->addLayout(m_headerLayout);
+
+    m_contentLayout->addWidget(
+        new fluent::layout::Divider(Qt::Horizontal, content));
+
+    m_kpiLayout = new QBoxLayout(QBoxLayout::LeftToRight);
+    m_kpiLayout->setContentsMargins(0, 0, 0, 0);
+    m_kpiLayout->setSpacing(12);
+    m_kpiLayout->addWidget(
+        createMetricCard(QStringLiteral("Active nodes"),
+                         QStringLiteral("Healthy cluster endpoints"), content,
+                         m_nodesValue),
+        1);
+    m_kpiLayout->addWidget(
+        createMetricCard(QStringLiteral("P95 latency"),
+                         QStringLiteral("Rolling gateway sample window"),
+                         content, m_latencyValue),
+        1);
+    m_kpiLayout->addWidget(
+        createMetricCard(QStringLiteral("Peak thermal"),
+                         QStringLiteral("Hottest compute bay reading"), content,
+                         m_thermalValue),
+        1);
+    m_contentLayout->addLayout(m_kpiLayout);
+
+    m_chartsLayout = new QBoxLayout(QBoxLayout::LeftToRight);
+    m_chartsLayout->setContentsMargins(0, 0, 0, 0);
+    m_chartsLayout->setSpacing(12);
+
+    auto* lineCard = new fluent::layout::Card(content);
+    lineCard->setAppearance(fluent::layout::Card::Canvas);
+    auto* lineLayout = new QVBoxLayout(lineCard);
+    lineLayout->setContentsMargins(12, 10, 12, 10);
+    m_lineChart = new fluent::charts::LineChart(lineCard);
+    m_lineChart->setMinimumHeight(280);
+    m_lineChart->setTitle(QStringLiteral("Gateway P95 Latency"));
+    m_lineChart->setSubtitle(QStringLiteral("Last 6 sampling intervals"));
+    m_lineChart->setValueSuffix(QStringLiteral(" ms"));
+    m_lineChart->setYRange(0, 80);
+    m_lineChart->setAccessibleName(QStringLiteral("Gateway latency chart"));
+    m_defaultLatencyModel = new fluent::charts::ChartModel(m_lineChart);
+    m_defaultLatencyModel->setName(QStringLiteral("P95 latency"));
+    m_lineChart->setModel(m_defaultLatencyModel);
+    lineLayout->addWidget(m_lineChart);
+    m_chartsLayout->addWidget(lineCard, 1);
+
+    auto* heatCard = new fluent::layout::Card(content);
+    heatCard->setAppearance(fluent::layout::Card::Canvas);
+    auto* heatLayout = new QVBoxLayout(heatCard);
+    heatLayout->setContentsMargins(12, 10, 12, 10);
+    m_heatMapChart = new fluent::charts::HeatMapChart(heatCard);
+    m_heatMapChart->setMinimumHeight(280);
+    m_heatMapChart->setTitle(QStringLiteral("Compute Thermal Matrix"));
+    m_heatMapChart->setSubtitle(QStringLiteral("Rack rows by bay slots"));
+    m_heatMapChart->setColorScale(
+        fluent::charts::HeatMapChart::ColorScale::Thermal);
+    m_heatMapChart->setColorBarVisible(true);
+    m_heatMapChart->setValueSuffix(QStringLiteral(" C"));
+    m_heatMapChart->setAccessibleName(
+        QStringLiteral("Compute thermal heatmap"));
+    m_defaultHeatMapModel = new fluent::charts::HeatMapModel(m_heatMapChart);
+    m_defaultHeatMapModel->setName(QStringLiteral("Rack thermals"));
+    m_heatMapChart->setModel(m_defaultHeatMapModel);
+    heatLayout->addWidget(m_heatMapChart);
+    m_chartsLayout->addWidget(heatCard, 1);
+
+    m_contentLayout->addLayout(m_chartsLayout, 1);
+    m_scrollView->setWidget(content);
+
+    loadSampleData();
+    updateResponsiveLayout();
+}
+
+void @CLASS_PREFIX@TelemetryMonitorBlock::setSummaryMetrics(
+    int activeNodes, double p95LatencyMs, double peakThermalC, bool healthy)
+{
+    m_nodesValue->setText(QString::number(activeNodes));
+    m_latencyValue->setText(
+        QStringLiteral("%1 ms").arg(QString::number(p95LatencyMs, 'f', 1)));
+    m_thermalValue->setText(
+        QStringLiteral("%1 C").arg(QString::number(peakThermalC, 'f', 1)));
+    m_healthBadge->setStatus(
+        healthy ? fluent::status_info::InfoBadge::InfoBadgeStatus::Success
+                : fluent::status_info::InfoBadge::InfoBadgeStatus::Critical);
+    m_healthLabel->setText(
+        healthy ? QStringLiteral("Nominal") : QStringLiteral("Attention"));
+}
+
+void @CLASS_PREFIX@TelemetryMonitorBlock::setLatencyModel(
+    fluent::charts::ChartModel* model)
+{
+    m_lineChart->setModel(model ? model : m_defaultLatencyModel);
+}
+
+void @CLASS_PREFIX@TelemetryMonitorBlock::setHeatMapModel(
+    fluent::charts::HeatMapModel* model)
+{
+    m_heatMapChart->setModel(model ? model : m_defaultHeatMapModel);
+}
+
+void @CLASS_PREFIX@TelemetryMonitorBlock::loadSampleData()
+{
+    const QVector<QPointF> points{
+        {0.0, 24.0}, {1.0, 27.5}, {2.0, 31.2},
+        {3.0, 29.0}, {4.0, 36.4}, {5.0, 33.8},
+    };
+    const QStringList xLabels{
+        QStringLiteral("10:00"), QStringLiteral("10:05"), QStringLiteral("10:10"),
+        QStringLiteral("10:15"), QStringLiteral("10:20"), QStringLiteral("10:25"),
+    };
+    m_defaultLatencyModel->setPoints(points, xLabels);
+    m_lineChart->setModel(m_defaultLatencyModel);
+
+    const QVector<QVector<double>> matrix{
+        {42.0, 48.5, 53.0, 46.2},
+        {49.5, 61.0, 66.4, 54.0},
+        {44.0, 57.2, 71.8, 59.5},
+    };
+    const QStringList rowLabels{
+        QStringLiteral("Rack A"), QStringLiteral("Rack B"), QStringLiteral("Rack C"),
+    };
+    const QStringList colLabels{
+        QStringLiteral("Bay 1"), QStringLiteral("Bay 2"),
+        QStringLiteral("Bay 3"), QStringLiteral("Bay 4"),
+    };
+    m_defaultHeatMapModel->setMatrix(matrix, rowLabels, colLabels);
+    m_heatMapChart->setModel(m_defaultHeatMapModel);
+
+    setSummaryMetrics(18, 33.8, 71.8, true);
+}
+
+fluent::basicinput::Button*
+@CLASS_PREFIX@TelemetryMonitorBlock::refreshButton() const
+{
+    return m_refreshButton;
+}
+
+fluent::charts::LineChart*
+@CLASS_PREFIX@TelemetryMonitorBlock::lineChart() const
+{
+    return m_lineChart;
+}
+
+fluent::charts::HeatMapChart*
+@CLASS_PREFIX@TelemetryMonitorBlock::heatMapChart() const
+{
+    return m_heatMapChart;
+}
+
+void @CLASS_PREFIX@TelemetryMonitorBlock::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    updateResponsiveLayout();
+}
+
+void @CLASS_PREFIX@TelemetryMonitorBlock::updateResponsiveLayout()
+{
+    const int currentWidth = width();
+    if (m_headerLayout) {
+        m_headerLayout->setDirection(currentWidth > 0 &&
+                                               currentWidth < CompactKpiBreakpointPx
+                                           ? QBoxLayout::TopToBottom
+                                           : QBoxLayout::LeftToRight);
+    }
+    if (m_kpiLayout) {
+        m_kpiLayout->setDirection(currentWidth > 0 &&
+                                            currentWidth < CompactKpiBreakpointPx
+                                        ? QBoxLayout::TopToBottom
+                                        : QBoxLayout::LeftToRight);
+    }
+    if (m_chartsLayout) {
+        m_chartsLayout->setDirection(
+            currentWidth > 0 && currentWidth < CompactChartsBreakpointPx
+                ? QBoxLayout::TopToBottom
+                : QBoxLayout::LeftToRight);
+    }
+}
+
+} // namespace @CPP_NAMESPACE@

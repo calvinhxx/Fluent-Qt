@@ -1,0 +1,168 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component for empty, offline, error, and shimmer loading states.
+#include "@INCLUDE_PREFIX@@FILE_PREFIX@EmptyStatePanel.h"
+
+#include <FluentQt/FluentQt.h>
+
+#include <QHBoxLayout>
+#include <QVBoxLayout>
+
+namespace @CPP_NAMESPACE@ {
+
+@CLASS_PREFIX@EmptyStatePanel::@CLASS_PREFIX@EmptyStatePanel(QWidget* parent)
+    : QWidget(parent)
+{
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(24, 24, 24, 24);
+    outer->addStretch(1);
+
+    auto* centerRow = new QHBoxLayout;
+    centerRow->addStretch(1);
+
+    auto* card = new fluent::layout::Card(this);
+    card->setAppearance(fluent::layout::Card::LayerAlt);
+    card->setMinimumWidth(340);
+    card->setMaximumWidth(460);
+
+    auto* cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(28, 26, 28, 26);
+    cardLayout->setSpacing(12);
+
+    m_icon = new fluent::FontIcon(Typography::Icons::Document, card);
+    m_icon->setIconSize(32);
+    cardLayout->addWidget(m_icon, 0, Qt::AlignHCenter);
+
+    m_titleLabel = new fluent::textfields::Label(card);
+    m_titleLabel->setFluentTypography(Typography::FontRole::Subtitle);
+    m_titleLabel->setAlignment(Qt::AlignHCenter);
+    m_titleLabel->setWordWrap(true);
+    cardLayout->addWidget(m_titleLabel);
+
+    m_descriptionLabel = new fluent::textfields::Label(card);
+    m_descriptionLabel->setTextColorRole(
+        fluent::textfields::Label::TextColorRole::Secondary);
+    m_descriptionLabel->setAlignment(Qt::AlignHCenter);
+    m_descriptionLabel->setWordWrap(true);
+    cardLayout->addWidget(m_descriptionLabel);
+
+    m_shimmer = new fluent::status_info::Shimmer(card);
+    m_shimmer->setShimmerTemplate(
+        fluent::status_info::Shimmer::ShimmerTemplate::TextBlock);
+    m_shimmer->setMinimumHeight(72);
+    m_shimmer->setActive(false);
+    m_shimmer->setVisible(false);
+    cardLayout->addWidget(m_shimmer);
+
+    auto* buttonRow = new QHBoxLayout;
+    buttonRow->setContentsMargins(0, 6, 0, 0);
+    buttonRow->setSpacing(8);
+    buttonRow->addStretch(1);
+
+    m_secondaryButton = new fluent::basicinput::Button(card);
+    m_secondaryButton->setAccessibleName(QStringLiteral("Secondary state action"));
+    buttonRow->addWidget(m_secondaryButton);
+
+    m_primaryButton = new fluent::basicinput::Button(card);
+    m_primaryButton->setFluentStyle(fluent::basicinput::Button::Accent);
+    m_primaryButton->setAccessibleName(QStringLiteral("Primary state action"));
+    buttonRow->addWidget(m_primaryButton);
+
+    buttonRow->addStretch(1);
+    cardLayout->addLayout(buttonRow);
+
+    centerRow->addWidget(card, 1);
+    centerRow->addStretch(1);
+    outer->addLayout(centerRow);
+    outer->addStretch(1);
+
+    setMode(Mode::Empty);
+}
+
+void @CLASS_PREFIX@EmptyStatePanel::setMode(Mode mode)
+{
+    m_mode = mode;
+    const bool loading = (mode == Mode::Loading);
+    m_shimmer->setVisible(loading);
+    m_shimmer->setActive(loading);
+    m_icon->setVisible(!loading);
+
+    switch (mode) {
+    case Mode::Empty:
+        m_icon->setGlyph(Typography::Icons::Document);
+        setContent(
+            QStringLiteral("Nothing here yet"),
+            QStringLiteral("Create an item or import data to populate this view."),
+            QStringLiteral("Create item"), QStringLiteral("Learn more"));
+        break;
+    case Mode::Offline:
+        m_icon->setGlyph(Typography::Icons::Wifi);
+        setContent(
+            QStringLiteral("You are offline"),
+            QStringLiteral("Check your network connection and retry once connectivity returns."),
+            QStringLiteral("Retry connection"), QStringLiteral("Work offline"));
+        break;
+    case Mode::Error:
+        m_icon->setGlyph(Typography::Icons::ErrorIcon);
+        setContent(
+            QStringLiteral("Could not load data"),
+            QStringLiteral("The upstream request failed unexpectedly. Retry or inspect diagnostics."),
+            QStringLiteral("Try again"), QStringLiteral("Open logs"));
+        break;
+    case Mode::Loading:
+        m_icon->setGlyph(Typography::Icons::Sync);
+        setContent(
+            QStringLiteral("Loading workspace"),
+            QStringLiteral("Fetching recent records and refreshing cached views..."),
+            QString(), QString());
+        break;
+    }
+}
+
+@CLASS_PREFIX@EmptyStatePanel::Mode @CLASS_PREFIX@EmptyStatePanel::mode() const
+{
+    return m_mode;
+}
+
+void @CLASS_PREFIX@EmptyStatePanel::setContent(const QString& title,
+                                               const QString& description,
+                                               const QString& primaryText,
+                                               const QString& secondaryText)
+{
+    m_titleLabel->setText(title);
+    m_descriptionLabel->setText(description);
+
+    m_primaryButton->setText(primaryText);
+    m_primaryButton->setVisible(!primaryText.isEmpty());
+
+    m_secondaryButton->setText(secondaryText);
+    m_secondaryButton->setVisible(!secondaryText.isEmpty());
+}
+
+void @CLASS_PREFIX@EmptyStatePanel::setGlyph(const QString& glyph)
+{
+    m_icon->setGlyph(glyph);
+}
+
+fluent::basicinput::Button* @CLASS_PREFIX@EmptyStatePanel::primaryButton() const
+{
+    return m_primaryButton;
+}
+
+fluent::basicinput::Button*
+@CLASS_PREFIX@EmptyStatePanel::secondaryButton() const
+{
+    return m_secondaryButton;
+}
+
+fluent::FontIcon* @CLASS_PREFIX@EmptyStatePanel::iconWidget() const
+{
+    return m_icon;
+}
+
+fluent::status_info::Shimmer*
+@CLASS_PREFIX@EmptyStatePanel::shimmerWidget() const
+{
+    return m_shimmer;
+}
+
+} // namespace @CPP_NAMESPACE@

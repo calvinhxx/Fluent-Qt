@@ -1,0 +1,52 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component for empty, offline, error, and shimmer loading states.
+#pragma once
+
+#include <QString>
+#include <QWidget>
+
+namespace fluent {
+class FontIcon;
+}
+namespace fluent::basicinput {
+class Button;
+}
+namespace fluent::status_info {
+class Shimmer;
+}
+namespace fluent::textfields {
+class Label;
+}
+
+namespace @CPP_NAMESPACE@ {
+
+class @CLASS_PREFIX@EmptyStatePanel final : public QWidget {
+public:
+    enum class Mode { Empty, Offline, Error, Loading };
+
+    explicit @CLASS_PREFIX@EmptyStatePanel(QWidget* parent = nullptr);
+
+    void setMode(Mode mode);
+    Mode mode() const;
+
+    void setContent(const QString& title, const QString& description,
+                    const QString& primaryText = QString(),
+                    const QString& secondaryText = QString());
+    void setGlyph(const QString& glyph);
+
+    fluent::basicinput::Button* primaryButton() const;
+    fluent::basicinput::Button* secondaryButton() const;
+    fluent::FontIcon* iconWidget() const;
+    fluent::status_info::Shimmer* shimmerWidget() const;
+
+private:
+    Mode m_mode = Mode::Empty;
+    fluent::FontIcon* m_icon = nullptr;
+    fluent::textfields::Label* m_titleLabel = nullptr;
+    fluent::textfields::Label* m_descriptionLabel = nullptr;
+    fluent::status_info::Shimmer* m_shimmer = nullptr;
+    fluent::basicinput::Button* m_primaryButton = nullptr;
+    fluent::basicinput::Button* m_secondaryButton = nullptr;
+};
+
+} // namespace @CPP_NAMESPACE@

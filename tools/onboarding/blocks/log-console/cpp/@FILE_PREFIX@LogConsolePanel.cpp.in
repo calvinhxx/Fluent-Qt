@@ -1,0 +1,306 @@
+// FluentQt block: @BLOCK_ID@
+// Copy-and-own UI component. Callers produce log events externally and push them via appendEntry().
+#include "@INCLUDE_PREFIX@@FILE_PREFIX@LogConsolePanel.h"
+
+#include <FluentQt/FluentQt.h>
+
+#include <QClipboard>
+#include <QGuiApplication>
+#include <QHBoxLayout>
+#include <QStringList>
+#include <QTextCursor>
+#include <QTextDocument>
+#include <QTime>
+#include <QVBoxLayout>
+
+namespace @CPP_NAMESPACE@ {
+namespace {
+
+QString levelTag(@CLASS_PREFIX@LogConsolePanel::Level level)
+{
+    using Level = @CLASS_PREFIX@LogConsolePanel::Level;
+    switch (level) {
+    case Level::Warning:
+        return QStringLiteral("WARN");
+    case Level::Error:
+        return QStringLiteral("ERROR");
+    case Level::Info:
+    default:
+        return QStringLiteral("INFO");
+    }
+}
+
+} // namespace
+
+@CLASS_PREFIX@LogConsolePanel::@CLASS_PREFIX@LogConsolePanel(QWidget* parent)
+    : QWidget(parent)
+{
+    auto* outer = new QVBoxLayout(this);
+    outer->setContentsMargins(16, 16, 16, 16);
+    outer->setSpacing(10);
+
+    auto* headerRow = new QHBoxLayout;
+    headerRow->setContentsMargins(0, 0, 0, 0);
+    headerRow->setSpacing(8);
+
+    auto* titleLabel = new fluent::textfields::Label(
+        QStringLiteral("Diagnostics Console"), this);
+    titleLabel->setFluentTypography(Typography::FontRole::Subtitle);
+    headerRow->addWidget(titleLabel);
+
+    m_countBadge = new fluent::status_info::InfoBadge(this);
+    m_countBadge->setDisplayMode(
+        fluent::status_info::InfoBadge::InfoBadgeDisplayMode::Value);
+    m_countBadge->setStatus(
+        fluent::status_info::InfoBadge::InfoBadgeStatus::Informational);
+    m_countBadge->setValue(0);
+    m_countBadge->setAccessibleName(QStringLiteral("Visible log entries"));
+    headerRow->addWidget(m_countBadge, 0, Qt::AlignVCenter);
+    headerRow->addStretch(1);
+
+    m_followSwitch = new fluent::basicinput::ToggleSwitch(this);
+    m_followSwitch->setIsOn(true);
+    m_followSwitch->setOnContent(QStringLiteral("Follow"));
+    m_followSwitch->setOffContent(QStringLiteral("Paused"));
+    m_followSwitch->setAccessibleName(QStringLiteral("Auto-scroll to latest logs"));
+    headerRow->addWidget(m_followSwitch, 0, Qt::AlignVCenter);
+
+    m_copyButton = new fluent::basicinput::Button(QStringLiteral("Copy"), this);
+    m_copyButton->setAccessibleName(QStringLiteral("Copy filtered logs"));
+    headerRow->addWidget(m_copyButton);
+
+    m_clearButton = new fluent::basicinput::Button(QStringLiteral("Clear"), this);
+    m_clearButton->setAccessibleName(QStringLiteral("Clear log entries"));
+    headerRow->addWidget(m_clearButton);
+    outer->addLayout(headerRow);
+
+    auto* filterRow = new QHBoxLayout;
+    filterRow->setContentsMargins(0, 0, 0, 0);
+    filterRow->setSpacing(8);
+
+    m_searchInput = new fluent::textfields::LineEdit(this);
+    m_searchInput->setClearButtonEnabled(true);
+    m_searchInput->setPlaceholderText(
+        QStringLiteral("Filter log messages or timestamps..."));
+    m_searchInput->setAccessibleName(QStringLiteral("Filter log messages"));
+    filterRow->addWidget(m_searchInput, 1);
+
+    m_levelCombo = new fluent::basicinput::ComboBox(this);
+    m_levelCombo->setMinimumWidth(140);
+    m_levelCombo->addItems(QStringList{QStringLiteral("All levels"),
+                                       QStringLiteral("Info+"),
+                                       QStringLiteral("Warning+"),
+                                       QStringLiteral("Error only")});
+    m_levelCombo->setAccessibleName(QStringLiteral("Minimum log severity"));
+    filterRow->addWidget(m_levelCombo);
+    outer->addLayout(filterRow);
+
+    m_logView = new fluent::textfields::TextEdit(this);
+    m_logView->setReadOnly(true);
+    m_logView->textCursor().document()->setUndoRedoEnabled(false);
+    m_logView->setAutoResizeEnabled(false);
+    m_logView->setFontRole(Typography::FontRole::Caption);
+    m_logView->setMinimumHeight(260);
+    m_logView->setPlaceholderText(
+        QStringLiteral("No matching log entries."));
+    m_logView->setAccessibleName(QStringLiteral("Filtered diagnostics log output"));
+    outer->addWidget(m_logView, 1);
+
+    QObject::connect(m_searchInput, &fluent::textfields::LineEdit::textChanged,
+                     this, [this](const QString&) { refreshView(); });
+    QObject::connect(
+        m_levelCombo,
+        QOverload<int>::of(&fluent::basicinput::ComboBox::currentIndexChanged),
+        this, [this](int) { refreshView(); });
+    QObject::connect(m_clearButton, &fluent::basicinput::Button::clicked, this,
+                     [this]() { clearEntries(); });
+    QObject::connect(m_copyButton, &fluent::basicinput::Button::clicked, this,
+                     [this]() {
+        if (auto* clipboard = QGuiApplication::clipboard())
+            clipboard->setText(filteredText());
+    });
+}
+
+void @CLASS_PREFIX@LogConsolePanel::appendEntry(Level level,
+                                               const QString& message,
+                                               const QString& timestamp)
+{
+    Entry entry;
+    entry.level = level;
+    entry.timestamp =
+        timestamp.isEmpty()
+            ? QTime::currentTime().toString(QStringLiteral("HH:mm:ss.zzz"))
+            : timestamp;
+    entry.message = message;
+
+    const int previousScroll = m_logView->verticalScrollBar()->value();
+    QTextCursor cursor(m_logView->textCursor().document());
+    cursor.beginEditBlock();
+    m_entries.push_back(entry);
+    trimToCapacity(cursor);
+    if (matchesFilters(entry))
+        appendVisible(cursor, entry);
+    cursor.endEditBlock();
+    updateCountAndScroll(previousScroll);
+}
+
+void @CLASS_PREFIX@LogConsolePanel::clearEntries()
+{
+    m_entries.clear();
+    refreshView();
+}
+
+QString @CLASS_PREFIX@LogConsolePanel::filteredText() const
+{
+    QStringList lines;
+    lines.reserve(static_cast<int>(m_entries.size()));
+    for (const Entry& entry : m_entries) {
+        if (matchesFilters(entry))
+            lines.append(formatEntry(entry));
+    }
+    return lines.join(QLatin1Char('\n'));
+}
+
+int @CLASS_PREFIX@LogConsolePanel::entryCount() const
+{
+    return static_cast<int>(m_entries.size());
+}
+
+int @CLASS_PREFIX@LogConsolePanel::visibleEntryCount() const
+{
+    return static_cast<int>(m_visibleLengths.size());
+}
+
+void @CLASS_PREFIX@LogConsolePanel::setFilterText(const QString& text)
+{
+    m_searchInput->setText(text);
+}
+
+void @CLASS_PREFIX@LogConsolePanel::setMinimumLevel(int minimumLevelIndex)
+{
+    const int clamped =
+        qBound(0, minimumLevelIndex, m_levelCombo->count() - 1);
+    m_levelCombo->setCurrentIndex(clamped);
+}
+
+void @CLASS_PREFIX@LogConsolePanel::setMaxEntries(int maxEntries)
+{
+    m_maxEntries = qMax(1, maxEntries);
+    if (entryCount() <= m_maxEntries)
+        return;
+    const int previousScroll = m_logView->verticalScrollBar()->value();
+    QTextCursor cursor(m_logView->textCursor().document());
+    cursor.beginEditBlock();
+    trimToCapacity(cursor);
+    cursor.endEditBlock();
+    updateCountAndScroll(previousScroll);
+}
+
+int @CLASS_PREFIX@LogConsolePanel::maxEntries() const
+{
+    return m_maxEntries;
+}
+
+fluent::textfields::LineEdit*
+@CLASS_PREFIX@LogConsolePanel::searchInput() const
+{
+    return m_searchInput;
+}
+
+fluent::basicinput::ComboBox*
+@CLASS_PREFIX@LogConsolePanel::levelComboBox() const
+{
+    return m_levelCombo;
+}
+
+fluent::basicinput::ToggleSwitch*
+@CLASS_PREFIX@LogConsolePanel::followSwitch() const
+{
+    return m_followSwitch;
+}
+
+fluent::basicinput::Button* @CLASS_PREFIX@LogConsolePanel::copyButton() const
+{
+    return m_copyButton;
+}
+
+fluent::basicinput::Button* @CLASS_PREFIX@LogConsolePanel::clearButton() const
+{
+    return m_clearButton;
+}
+
+fluent::textfields::TextEdit* @CLASS_PREFIX@LogConsolePanel::logView() const
+{
+    return m_logView;
+}
+
+void @CLASS_PREFIX@LogConsolePanel::refreshView()
+{
+    m_logView->setPlainText(QString());
+    m_visibleLengths.clear();
+    QTextCursor cursor(m_logView->textCursor().document());
+    cursor.beginEditBlock();
+    for (const Entry& entry : m_entries) {
+        if (matchesFilters(entry))
+            appendVisible(cursor, entry);
+    }
+    cursor.endEditBlock();
+    updateCountAndScroll(0);
+}
+
+void @CLASS_PREFIX@LogConsolePanel::appendVisible(QTextCursor& cursor, const Entry& entry)
+{
+    cursor.movePosition(QTextCursor::End);
+    if (!m_visibleLengths.empty())
+        cursor.insertBlock();
+    const int start = cursor.position();
+    cursor.insertText(formatEntry(entry));
+    m_visibleLengths.push_back(cursor.position() - start);
+}
+
+void @CLASS_PREFIX@LogConsolePanel::trimToCapacity(QTextCursor& cursor)
+{
+    int characters = 0;
+    while (entryCount() > m_maxEntries) {
+        if (matchesFilters(m_entries.front())) {
+            characters += m_visibleLengths.front();
+            m_visibleLengths.pop_front();
+            if (!m_visibleLengths.empty())
+                ++characters;
+        }
+        m_entries.pop_front();
+    }
+    if (characters) {
+        cursor.setPosition(0);
+        cursor.setPosition(characters, QTextCursor::KeepAnchor);
+        cursor.removeSelectedText();
+    }
+}
+
+void @CLASS_PREFIX@LogConsolePanel::updateCountAndScroll(int previousScroll)
+{
+    m_countBadge->setValue(visibleEntryCount());
+    auto* bar = m_logView->verticalScrollBar();
+    bar->setValue(m_followSwitch->isOn() ? bar->maximum() : previousScroll);
+}
+
+bool @CLASS_PREFIX@LogConsolePanel::matchesFilters(const Entry& entry) const
+{
+    const int comboIndex = m_levelCombo->currentIndex();
+    const int minLevel = comboIndex <= 0 ? 0 : (comboIndex - 1);
+    if (static_cast<int>(entry.level) < minLevel)
+        return false;
+
+    const QString query = m_searchInput->text().trimmed();
+    if (query.isEmpty())
+        return true;
+    return formatEntry(entry).contains(query, Qt::CaseInsensitive);
+}
+
+QString @CLASS_PREFIX@LogConsolePanel::formatEntry(const Entry& entry)
+{
+    return QStringLiteral("[%1] [%2] %3")
+        .arg(entry.timestamp, levelTag(entry.level), entry.message);
+}
+
+} // namespace @CPP_NAMESPACE@
