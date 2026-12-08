@@ -280,8 +280,8 @@ def verify_candidate(
     dist = candidate_dir / "dist"
     if not dist.is_dir():
         raise CandidateError("desktop candidate has no dist directory")
-    actual_files = sorted(dist.iterdir())
-    if ([path.name for path in actual_files] != sorted(owners)
+    actual_files = list(dist.iterdir())
+    if ({path.name for path in actual_files} != set(owners)
             or any(not path.is_file() or path.is_symlink() for path in actual_files)):
         raise CandidateError("desktop candidate dist file set does not match the catalog")
     for filename, scenario_id in owners.items():
