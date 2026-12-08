@@ -1,4 +1,12 @@
 {
+"1c560571":"C++ と PySide6 で行列ヒートマップや、幅に応じて配置が変わる設定ページを作成できます。",
+"f7316679":"ストリーミングデータの上限を `ChartModel::setMaximumPoints()` または `HeatMapModel::setMaximumRows()` で設定できます。データを追加すると古い点や行から削除されます。",
+"cb10e7fc":"幅の狭い `SettingCard` では操作用コントロールが説明の下に移動します。行を別の `SettingGroup` に移すと元のグループから外れます。",
+"0b3d789d":"非アクティブなウィンドウでは不定進捗インジケーターとシマー効果が一時停止します。",
+"8981cc31":"両方の Gallery でヒートマップと設定コントロールを試せます。Page Studio はこれらの例を C++、PySide6、Qt Designer フォームに書き出せます。",
+"66b25c45":"Linux 版 Gallery のパッケージはデスクトップの標準サイズの起動アイコンをインストールします。",
+"5d44035d":"`fluentqt add` で、設定ページやログコンソールなど 6 種類の C++ または PySide6 の UI テンプレートをプロジェクトにコピーできます。",
+"15fb603b":"SDK と単体の Skill パッケージに含まれるカタログ MCP サーバーで、中国語のコンポーネント検索ができます。",
 "ba0bab8b":"Ubuntu、Debian、Arch Linux、Fedora、openSUSE で、C++ SDK を単独で、または Gallery と一緒にインストールできます。",
 "cb9ab5e0":"`DateTimeRangePicker` で暦週や四半期全体を選択できます。週の開始日は設定に従います。",
 "93a5ddb4":"`NumberBox` は `setNumericInputOnly(true)` で入力を絞り込めます。独自のバリデーターがある場合はそちらを優先します。",

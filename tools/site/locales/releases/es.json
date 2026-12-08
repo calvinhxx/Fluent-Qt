@@ -1,4 +1,12 @@
 {
+"1c560571":"Cree mapas de calor matriciales y páginas de ajustes adaptables en C++ y PySide6.",
+"f7316679":"Limite los datos en tiempo real con `ChartModel::setMaximumPoints()` o `HeatMapModel::setMaximumRows()`. Al añadir datos se descartan primero los puntos o filas más antiguos.",
+"cb10e7fc":"En una `SettingCard` estrecha, el control de acción pasa debajo de la descripción. Mover una fila a otro `SettingGroup` la quita del grupo anterior.",
+"0b3d789d":"Los indicadores de progreso indeterminado y los efectos de brillo se pausan en las ventanas inactivas.",
+"8981cc31":"Explore mapas de calor y controles de ajustes en ambas galerías. Page Studio exporta estos ejemplos a C++, PySide6 y formularios de Qt Designer.",
+"66b25c45":"Los paquetes de Gallery para Linux instalan iconos del lanzador en los tamaños estándar del escritorio.",
+"5d44035d":"Con `fluentqt add` puede copiar en su proyecto seis plantillas de interfaz para C++ o PySide6, entre ellas una página de ajustes y una consola de registros.",
+"15fb603b":"El servidor MCP del catálogo permite buscar componentes en chino tanto en el SDK como en el paquete Skill independiente.",
 "ba0bab8b":"En Ubuntu, Debian, Arch Linux, Fedora y openSUSE se puede instalar el SDK de C++ por separado o junto con Gallery.",
 "cb9ab5e0":"`DateTimeRangePicker` permite seleccionar semanas y trimestres completos. Cada semana empieza el día configurado.",
 "93a5ddb4":"`NumberBox` puede filtrar la entrada con `setNumericInputOnly(true)`. Los validadores personalizados tienen prioridad.",

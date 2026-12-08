@@ -2,6 +2,88 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.13.2",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "e4ce2a9de06044cdc76fd3c947da127fc9efe5825b63325117bec48b9aeba82c",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "Build matrix heat maps and responsive settings pages in C++ and PySide6.",
+            "zh": "C++ 和 PySide6 现可绘制矩阵热力图，并搭建会随宽度调整布局的设置页。"
+          },
+          "changes": [
+            {
+              "en": "Limit streaming data with `ChartModel::setMaximumPoints()` or `HeatMapModel::setMaximumRows()`. New data evicts the oldest points or rows first.",
+              "zh": "用 `ChartModel::setMaximumPoints()` 或 `HeatMapModel::setMaximumRows()` 限制数据量。追加数据时先移除最早的点或行。"
+            },
+            {
+              "en": "A narrow `SettingCard` moves its action control below the description. Moving a row to another `SettingGroup` removes it from the previous group.",
+              "zh": "`SettingCard` 变窄时会把操作控件移到说明下方。把一行移入另一个 `SettingGroup` 时，原分组会自动移除这一行。"
+            },
+            {
+              "en": "Indeterminate progress indicators and shimmer effects pause in inactive windows.",
+              "zh": "窗口失去焦点时，不定进度指示器和微光效果会暂停播放。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "heat-map-chart",
+            "chart-view",
+            "setting-card",
+            "setting-group",
+            "progress-bar",
+            "progress-ring",
+            "shimmer",
+            "particle-backdrop"
+          ],
+          "headers": [
+            "src/components/charts/HeatMapModel.h",
+            "src/components/charts/ChartModel.h",
+            "src/components/layout/SettingCard.h",
+            "src/components/layout/SettingGroup.h"
+          ]
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "Explore heat maps and settings controls in both galleries. Page Studio exports these examples to C++, PySide6 and Qt Designer forms.",
+            "zh": "C++ 和 PySide6 Gallery 均可体验热力图与设置控件。Page Studio 可导出对应的 C++、PySide6 代码和 Qt Designer 表单。"
+          },
+          "changes": [
+            {
+              "en": "Linux Gallery packages install launcher icons in standard desktop sizes.",
+              "zh": "Linux 版 Gallery 安装包提供标准桌面尺寸的启动图标。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "heat-map-chart",
+            "setting-card",
+            "setting-group"
+          ],
+          "headers": []
+        },
+        {
+          "scope": "project",
+          "summary": {
+            "en": "Use `fluentqt add` to copy six C++ or PySide6 UI templates into your project, including a settings page and a log console.",
+            "zh": "用 `fluentqt add` 可将六种 C++ 或 PySide6 界面模板复制到项目中，包括设置页和日志控制台。"
+          },
+          "changes": [
+            {
+              "en": "The catalog MCP server accepts Chinese component searches in the SDK and in the standalone Skill package.",
+              "zh": "SDK 和独立技能包内的目录 MCP 服务均可用中文查找控件。"
+            }
+          ],
+          "migrations": [],
+          "related": [],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.13.1",
       "status": "published",
       "published_at": "2026-12-04T15:01:19Z",

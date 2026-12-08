@@ -1,4 +1,12 @@
 {
+"1c560571":"Créez des cartes thermiques matricielles et des pages de réglages adaptatives en C++ et PySide6.",
+"f7316679":"Limitez les données en continu avec `ChartModel::setMaximumPoints()` ou `HeatMapModel::setMaximumRows()`. Les nouvelles valeurs remplacent d’abord les points ou lignes les plus anciens.",
+"cb10e7fc":"Quand une `SettingCard` se rétrécit, sa commande passe sous la description. Déplacer une ligne vers un autre `SettingGroup` la retire du groupe précédent.",
+"0b3d789d":"Les indicateurs de progression indéterminée et les effets de scintillement se mettent en pause dans les fenêtres inactives.",
+"8981cc31":"Les deux galeries présentent des cartes thermiques et des réglages. Page Studio exporte ces exemples en C++, en PySide6 et en formulaires Qt Designer.",
+"66b25c45":"Les paquets Linux de Gallery installent des icônes de lancement aux tailles standard du bureau.",
+"5d44035d":"Copiez six modèles d’interface C++ ou PySide6 dans votre projet avec `fluentqt add`, dont une page de réglages et une console de journalisation.",
+"15fb603b":"Le serveur MCP du catalogue accepte les recherches de composants en chinois, dans le SDK comme dans le paquet Skill autonome.",
 "ba0bab8b":"Sur Ubuntu, Debian, Arch Linux, Fedora et openSUSE, le SDK C++ peut être installé seul ou avec Gallery.",
 "cb9ab5e0":"`DateTimeRangePicker` permet de sélectionner des semaines et des trimestres entiers. Les semaines suivent le premier jour configuré.",
 "93a5ddb4":"`NumberBox` peut filtrer la saisie avec `setNumericInputOnly(true)`. Un validateur personnalisé est prioritaire.",
