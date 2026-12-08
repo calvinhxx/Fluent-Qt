@@ -138,7 +138,7 @@ for name in names:
     if name == "heat-map-export-edges":
         for widget in (form, page):
             model = widget.findChild(HeatMapChart).model()
-            assert [model.valueAt(0, col) for col in range(3)] == [1e20, -1e20, 5e-309]
+            assert [model.valueAt(0, col) for col in range(5)] == [1e20, -1e20, 5e-309, 2147483648, -2147483649]
     page.close()
     print("Python verified", name, flush=True)
 

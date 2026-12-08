@@ -110,8 +110,9 @@ int main(int argc, char** argv)
     if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("heat-map-export-edges")) {
         const auto* chart = page->findChild<fluent::charts::HeatMapChart*>();
         const auto* model = chart ? chart->model() : nullptr;
-        if (!model || model->rowCount() != 1 || model->columnCount() != 3 || model->valueAt(0, 0) != 1e20
-            || model->valueAt(0, 1) != -1e20 || model->valueAt(0, 2) != 5e-309)
+        if (!model || model->rowCount() != 1 || model->columnCount() != 5 || model->valueAt(0, 0) != 1e20
+            || model->valueAt(0, 1) != -1e20 || model->valueAt(0, 2) != 5e-309 || model->valueAt(0, 3) != 2147483648.0
+            || model->valueAt(0, 4) != -2147483649.0)
             return 1;
     }
     if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("heat-map")) {

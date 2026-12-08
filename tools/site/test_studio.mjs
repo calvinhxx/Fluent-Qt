@@ -608,6 +608,9 @@ test('HeatMapChart codegen produces valid C++, PySide6, and Designer .ui output'
   assert.match(ui, /<property name="formMatrix" stdset="0"><string notr="true">\[\[12,18,24\],\[20,null,42\]\]<\/string><\/property>/);
   assert.match(ui, /<property name="formCoordinateMode" stdset="0"><string notr="true">Cartesian<\/string><\/property>/);
   assert.match(ui, /<property name="formColorScale" stdset="0"><string notr="true">Viridis<\/string><\/property>/);
+
+  heat.props.matrixRows = ['2147483648, -2147483649'];
+  assert.match(generatePython(doc), /setMatrix\(\[\[2147483648\.0, -2147483649\.0\]\]\)/);
 });
 
 test('heat map previews and exports use the same rectangular decimal matrices', () => {
@@ -622,7 +625,11 @@ test('heat map previews and exports use the same rectangular decimal matrices', 
       assert.deepEqual(parsed.rows, entry.matrix);
       const xml = generateDesignerUi(doc).match(/name="formMatrix".*?<string notr="true">(.*?)<\/string>/)[1];
       assert.deepEqual(JSON.parse(xml), entry.matrix);
-      if (entry.name === 'large-integer') assert.match(generateCpp(doc), /100000000000000000000\.0/);
+      if (entry.name === 'large-integer') {
+        for (const generate of [generateCpp, generatePython]) {
+          assert.match(generate(doc), /100000000000000000000\.0, -100000000000000000000\.0/);
+        }
+      }
     } else {
       assert.equal(check.ok, false, entry.name);
       assert.deepEqual([parsed.issue.row, parsed.issue.column], [entry.row, entry.column]);

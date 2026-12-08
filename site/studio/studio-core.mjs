@@ -1989,11 +1989,11 @@ function tableContents(props) {
   return { headers, rows: rows.map(row => (Array.isArray(row) ? row : [row]).map(cell => String(cell ?? ''))) };
 }
 
-// Decimal integral tokens above the exact JS integer range can exceed C++ integer literal types.
-function cppHeatValue(value) {
-  if (value === null) return 'std::numeric_limits<double>::quiet_NaN()';
+// Large decimal integers need a floating literal in C++ and in PySide versions that convert Python ints via C long.
+function heatCellLiteral(value, missing) {
+  if (value === null) return missing;
   const text = String(value);
-  return !Number.isSafeInteger(value) && /^-?\d+$/.test(text) ? text + '.0' : text;
+  return (value < -2147483648 || value > 2147483647) && /^-?\d+$/.test(text) ? text + '.0' : text;
 }
 
 function cppStr(str) {
@@ -2629,7 +2629,7 @@ export function generateCpp(doc, extraSchemas = {}) {
       if (matrix.some((row) => row.some((cell) => cell === null))) headers.add('<limits>');
       const mv = safeIdent(`${v}Model`, usedVars);
       const rowsCpp = matrix
-        .map((row) => `{${row.map(cppHeatValue).join(', ')}}`)
+        .map((row) => `{${row.map(cell => heatCellLiteral(cell, 'std::numeric_limits<double>::quiet_NaN()')).join(', ')}}`)
         .join(', ');
       lines.push(`auto* ${v} = new HeatMapChart(${parentArg});`);
       lines.push(`auto* ${mv} = new HeatMapModel(${v});`);
@@ -3525,7 +3525,7 @@ export function generatePython(doc, extraSchemas = {}) {
       const matrix = parseHeatMapRows(p.matrixRows).rows;
       const mv = safeIdent(`${v}_model`, usedVars);
       const rowsPy = matrix
-        .map((row) => `[${row.map((cell) => (cell === null ? "float('nan')" : String(cell))).join(', ')}]`)
+        .map((row) => `[${row.map(cell => heatCellLiteral(cell, "float('nan')")).join(', ')}]`)
         .join(', ');
       lines.push(`${v} = ${meta.pyClass}(${parentArg})`);
       lines.push(`${mv} = HeatMapModel(${v})`);
