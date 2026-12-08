@@ -26,10 +26,13 @@ if(QT_VERSION_MAJOR EQUAL 6)
 else()
     qt5_add_resources(_gallery_test_resource_sources ${FLUENT_QT_GALLERY_RESOURCES})
 endif()
+add_library(FluentQtGalleryTestResources OBJECT ${_gallery_test_resource_sources})
+fluent_qt_configure_cpp_target(FluentQtGalleryTestResources)
+fluent_qt_enable_sanitizers(FluentQtGalleryTestResources)
+target_link_libraries(FluentQtGalleryTestResources PRIVATE Qt${QT_VERSION_MAJOR}::Core)
+
 add_library(FluentQtGalleryTestPlatform OBJECT
-    ${FLUENT_QT_GALLERY_SOURCE_DIR}/platform/desktop/GalleryPlatform.cpp
-    ${_gallery_test_resource_sources}
-)
+    ${FLUENT_QT_GALLERY_SOURCE_DIR}/platform/desktop/GalleryPlatform.cpp)
 fluent_qt_configure_cpp_target(FluentQtGalleryTestPlatform)
 fluent_qt_enable_sanitizers(FluentQtGalleryTestPlatform)
 target_include_directories(FluentQtGalleryTestPlatform
@@ -86,8 +89,7 @@ add_dependencies(test_interface_zoom test_interface_zoom_startup_probe)
 
 # Deliberately compile the restart-only backend independently of the live lane.
 add_library(FluentQtGalleryRestartTestPlatform OBJECT
-    ${FLUENT_QT_GALLERY_SOURCE_DIR}/platform/desktop/GalleryPlatform.cpp
-    ${_gallery_test_resource_sources})
+    ${FLUENT_QT_GALLERY_SOURCE_DIR}/platform/desktop/GalleryPlatform.cpp)
 fluent_qt_configure_cpp_target(FluentQtGalleryRestartTestPlatform)
 fluent_qt_enable_sanitizers(FluentQtGalleryRestartTestPlatform)
 target_include_directories(FluentQtGalleryRestartTestPlatform
@@ -101,7 +103,7 @@ target_include_directories(test_gallery_zoom_restart_objects PRIVATE ${FLUENT_QT
 target_link_libraries(test_gallery_zoom_restart_objects PRIVATE FluentQtGalleryCore
     Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Svg)
 fluent_qt_link_test_objects(test_gallery_zoom_restart
-    FluentQtGalleryCore FluentQtGalleryRestartTestPlatform)
+    FluentQtGalleryCore FluentQtGalleryRestartTestPlatform FluentQtGalleryTestResources)
 
 add_executable(test_gallery_single_instance_probe
     GallerySingleInstanceProbe.cpp
@@ -259,7 +261,7 @@ foreach(_gallery_platform_test
         test_gallery_spatial test_gallery_content_pages)
     if(TARGET ${_gallery_platform_test}_objects)
         fluent_qt_link_test_objects(${_gallery_platform_test}
-            FluentQtGalleryCore FluentQtGalleryTestPlatform)
+            FluentQtGalleryCore FluentQtGalleryTestPlatform FluentQtGalleryTestResources)
     endif()
 endforeach()
 
@@ -294,7 +296,7 @@ if(TARGET FluentQtQmlBridge)
         FluentQt::QmlBridge Qt${QT_VERSION_MAJOR}::Network
         Qt${QT_VERSION_MAJOR}::Svg Qt${QT_VERSION_MAJOR}::QuickWidgets)
     fluent_qt_link_test_objects(test_gallery_qml_bridge
-        FluentQtGalleryCore FluentQtGalleryTestPlatform)
+        FluentQtGalleryCore FluentQtGalleryTestPlatform FluentQtGalleryTestResources)
     if(TARGET FluentQtSpatial)
         target_link_libraries(test_gallery_qml_bridge_objects PRIVATE FluentQtSpatialRenderer FluentQt::Spatial)
     endif()
