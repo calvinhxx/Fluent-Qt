@@ -41,8 +41,11 @@ public:
     // persist through the selected platform backend.
     // zh_CN: 当前视觉模式下的 Fluent 生效强调色；自定义值会持久化。
     QColor accentColor() const;
-    void setAccentColor(const QColor& accent);
-    void resetAccentColor();
+    QColor accentSeedColor() const;
+    bool adaptiveAccentEnabled() const { return m_adaptiveAccent; }
+    bool setAdaptiveAccentEnabled(bool enabled);
+    bool setAccentColor(const QColor& accent);
+    bool resetAccentColor();
 
     NavigationStyle navigationStyle() const { return m_navigationStyle; }
     void setNavigationStyle(NavigationStyle style);
@@ -100,6 +103,7 @@ signals:
     void themeModeChanged(ThemeMode mode);
     void motionModeChanged(fluent::MotionPolicy::Mode mode);
     void accentColorChanged(QColor accent);
+    void adaptiveAccentEnabledChanged(bool enabled);
     void navigationStyleChanged(NavigationStyle style);
     void windowEffectChanged(fluent::windowing::BackdropEffect effect);
     void closeBehaviorChanged(CloseBehavior behavior);
@@ -116,8 +120,11 @@ private:
     void applyHostThemeMode(ThemeMode mode);
     void applyThemeMode();
     void load();
+    bool saveAccent(const QColor& seed, bool adaptive, bool editColors);
 
     ThemeMode m_themeMode = ThemeMode::System;
+    bool m_adaptiveAccent = true;
+    QColor m_accentSeed;
     MotionMode m_motionMode = MotionMode::Full;
     NavigationStyle m_navigationStyle = NavigationStyle::Auto;
     fluent::windowing::BackdropEffect m_windowEffect = fluent::windowing::BackdropEffect::Mica;

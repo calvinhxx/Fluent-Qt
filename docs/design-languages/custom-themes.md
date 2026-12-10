@@ -161,6 +161,14 @@ Dark accent colors against the active layer and canvas. High Contrast keeps its
 own palette. For a translucent accent in a sparse theme, the default text color
 uses the fill composited over the layer. An explicit `textOnAccent` takes precedence.
 
+Gallery keeps existing theme files as authored. When both modes specify the same
+fixed accent, turning on **Adaptive contrast (OKLCH)** uses that color as the seed.
+If the modes have separate colors, they stay in place until you choose a swatch.
+The desktop theme file records the seed and mode alongside the overrides on an
+explicit edit. Reset clears the accent colors and keeps the chosen mode.
+
+The Gallery exports the active colors, corner radii and fonts.
+
 DTCG exports use sRGB component objects (with alpha for translucent colors) and
 pixel dimensions such as `{"value":4,"unit":"px"}`. Import also accepts earlier
 hexadecimal, CSS `oklch(...)` and pixel strings. A Fluent field can reference a
