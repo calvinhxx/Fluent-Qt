@@ -14,6 +14,8 @@
 #include <QGraphicsOpacityEffect>
 #include <QHelpEvent>
 #include <QImage>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QKeySequence>
 #include <QLabel>
 #include <QListView>
@@ -49,6 +51,7 @@
 #include "components/basicinput/ComboBox.h"
 #include "components/collections/TreeView.h"
 #include "components/dialogs_flyouts/ContentDialog.h"
+#include "components/dialogs_flyouts/Flyout.h"
 #include "components/dialogs_flyouts/Popup.h"
 #include "components/foundation/FluentElement.h"
 #include "components/menus_toolbars/CommandPalette.h"
@@ -71,6 +74,7 @@
 #include "components/textfields/Label.h"
 #include "components/windowing/TitleBar.h"
 #include "components/windowing/WindowBackdrop.h"
+#include "design/Oklch.h"
 #include "design/Typography.h"
 #include "model/GalleryContentCatalog.h"
 #include "platform/GalleryPlatform.h"
@@ -3460,12 +3464,18 @@ protected:
     void SetUp() override
     {
         QFile::remove(fluent::UserTheme::filePath());
+        QFile::remove(fluent::gallery::GalleryUserTheme::dtcgFilePath());
+        fluent::gallery::GallerySettings::instance().setAdaptiveAccentEnabled(true);
+        fluent::gallery::GallerySettings::instance().resetAccentColor();
         fluent::ThemeRegistry::instance().resetToDefaults();
     }
 
     void TearDown() override
     {
         QFile::remove(fluent::UserTheme::filePath());
+        QFile::remove(fluent::gallery::GalleryUserTheme::dtcgFilePath());
+        fluent::gallery::GallerySettings::instance().setAdaptiveAccentEnabled(true);
+        fluent::gallery::GallerySettings::instance().resetAccentColor();
         fluent::ThemeRegistry::instance().resetToDefaults();
     }
 };
@@ -3491,18 +3501,193 @@ TEST_F(GalleryUserThemeAdapterTest, DesktopAccentEditsReachTheSharedTheme)
 {
     namespace adapter = fluent::gallery::GalleryUserTheme;
     const QColor accent(QStringLiteral("#4DA04D"));
-    adapter::setAccent(accent);
+    ASSERT_TRUE(adapter::saveAccent({accent, false}, true));
     ASSERT_TRUE(QFile::exists(fluent::UserTheme::filePath()));
     adapter::apply();
     for (auto theme : {fluent::FluentElement::Light, fluent::FluentElement::Dark})
         EXPECT_EQ(fluent::ThemeRegistry::instance().colors(theme).accentDefault.rgb(), accent.rgb());
 
-    adapter::clearAccent();
+    ASSERT_TRUE(adapter::saveAccent({}, true));
     adapter::apply();
     EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Light).accentDefault,
         fluent::UserTheme::defaultAccent(false));
     EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark).accentDefault,
         fluent::UserTheme::defaultAccent(true));
+}
+
+TEST_F(GalleryUserThemeAdapterTest, DesktopBrandSeedDtcgAndAdaptiveSettingsToggle)
+{
+    namespace adapter = fluent::gallery::GalleryUserTheme;
+    auto& settings = fluent::gallery::GallerySettings::instance();
+    const QColor amber(QStringLiteral("#FFB900"));
+
+    ASSERT_TRUE(adapter::saveAccent({amber, true}, true));
+    adapter::apply();
+    const auto light = fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Light);
+    const auto dark = fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark);
+    EXPECT_EQ(light.textOnAccent, QColor(Qt::black));
+    EXPECT_EQ(dark.textOnAccent, QColor(Qt::black));
+    EXPECT_GE(Oklch::contrastRatio(light.textAccentPrimary, light.bgLayer), 4.5);
+    EXPECT_GE(Oklch::contrastRatio(dark.textAccentPrimary, dark.bgLayer), 7.0);
+
+    ASSERT_TRUE(adapter::exportDtcgTokens(true));
+    QFile dtcgFile(adapter::dtcgFilePath());
+    ASSERT_TRUE(dtcgFile.exists());
+    ASSERT_TRUE(dtcgFile.open(QIODevice::ReadOnly | QIODevice::Text));
+    const QJsonDocument dtcgDoc = QJsonDocument::fromJson(dtcgFile.readAll());
+    dtcgFile.close();
+    ASSERT_TRUE(dtcgDoc.isObject());
+    QString parseError;
+    const QJsonObject parsed = fluent::UserTheme::parseDtcgOverrides(dtcgDoc.object(), &parseError);
+    EXPECT_TRUE(parseError.isEmpty()) << parseError.toStdString();
+    EXPECT_EQ(QColor(parsed.value(QStringLiteral("light")).toObject().value(QStringLiteral("textOnAccent")).toString()),
+        QColor(Qt::black));
+
+    settings.setAdaptiveAccentEnabled(false);
+    settings.setAccentColor(amber);
+    EXPECT_EQ(settings.accentSeedColor(), amber);
+    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark).accentDefault, amber);
+    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Light).textAccentPrimary, amber);
+
+    settings.setAdaptiveAccentEnabled(true);
+    const auto adaptedLight = fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Light);
+    const auto adaptedDark = fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark);
+    EXPECT_NE(adaptedLight.textAccentPrimary, amber);
+    EXPECT_EQ(adaptedLight.textOnAccent, QColor(Qt::black));
+    EXPECT_EQ(adaptedDark.textOnAccent, QColor(Qt::black));
+    EXPECT_GE(Oklch::contrastRatio(adaptedDark.accentDefault, adaptedDark.bgLayer), 4.5);
+
+    const QColor cobalt(QStringLiteral("#005FB8"));
+    settings.setAccentColor(cobalt);
+    EXPECT_NE(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark).accentDefault, cobalt);
+    EXPECT_GE(
+        Oklch::contrastRatio(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark).textAccentPrimary,
+            fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark).bgLayer),
+        7.0);
+
+    settings.resetAccentColor();
+    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Light).accentDefault,
+        adapter::defaultAccent(false));
+}
+
+TEST(GalleryAccentSettingsTest, LegacyAndAdaptiveColorsSurviveColdStart)
+{
+    namespace adapter = fluent::gallery::GalleryUserTheme;
+    const QString scope = qEnvironmentVariable("FLUENTQT_ACCENT_TEST_SCOPE");
+    const QColor purple("#6750A4");
+    if (scope.isEmpty()) {
+        ASSERT_TRUE(QDir().mkpath(adapter::directory()));
+        QFile file(adapter::filePath());
+        ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+        ASSERT_GT(file.write(R"({"light":{"accentDefault":"#6750A4"},"dark":{"accentDefault":"#6750A4"}})"), 0);
+        file.close();
+        for (const QString& phase : {QStringLiteral("upgrade"), QStringLiteral("reopen")}) {
+            QProcess child;
+            auto env = QProcessEnvironment::systemEnvironment();
+            env.insert("FLUENTQT_ACCENT_TEST_SCOPE", QCoreApplication::applicationName());
+            env.insert("FLUENTQT_ACCENT_TEST_PHASE", phase);
+            child.setProcessEnvironment(env);
+            child.setProcessChannelMode(QProcess::MergedChannels);
+            child.start(QCoreApplication::applicationFilePath(),
+                {QStringLiteral("--gtest_filter=GalleryAccentSettingsTest.LegacyAndAdaptiveColorsSurviveColdStart")});
+            ASSERT_TRUE(child.waitForFinished(30000));
+            ASSERT_EQ(child.exitCode(), 0) << child.readAll().constData();
+        }
+        return;
+    }
+    QCoreApplication::setApplicationName(scope);
+    auto& settings = GallerySettings::instance();
+    EXPECT_EQ(settings.accentSeedColor(), purple);
+    if (qEnvironmentVariable("FLUENTQT_ACCENT_TEST_PHASE") == QLatin1String("upgrade")) {
+        EXPECT_FALSE(settings.adaptiveAccentEnabled());
+        EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark).accentDefault, purple);
+        ASSERT_TRUE(settings.setAdaptiveAccentEnabled(true));
+    }
+    EXPECT_TRUE(settings.adaptiveAccentEnabled());
+    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark).accentDefault,
+        Oklch::deriveAccentRamp(purple, true).accentDefault);
+}
+
+TEST_F(GalleryUserThemeAdapterTest, IndependentColorsSurviveModeChoiceAndRejectedWritesLeaveSettingsIntact)
+{
+    namespace adapter = fluent::gallery::GalleryUserTheme;
+    ASSERT_TRUE(QDir().mkpath(adapter::directory()));
+    QFile file(adapter::filePath());
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    file.write(R"({"light":{"accentDefault":"#AA4400"},"dark":{"accentDefault":"#FF9944"}})");
+    file.close();
+    const auto manual = adapter::apply();
+    EXPECT_FALSE(manual.adaptive);
+    EXPECT_FALSE(manual.seed.isValid());
+    ASSERT_TRUE(adapter::saveAccent({{}, true}, false));
+    EXPECT_TRUE(adapter::apply().adaptive);
+    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Light).accentDefault, QColor("#AA4400"));
+    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark).accentDefault, QColor("#FF9944"));
+
+    auto& settings = GallerySettings::instance();
+    ASSERT_TRUE(settings.setAccentColor(QColor("#6750A4")));
+    const QColor oldSeed = settings.accentSeedColor();
+    const bool oldMode = settings.adaptiveAccentEnabled();
+    const auto revision = fluent::ThemeRegistry::instance().revision();
+    const QByteArray future(R"({"schemaVersion":999,"theme":"fluent","overrides":{}})");
+    ASSERT_TRUE(file.open(QIODevice::WriteOnly));
+    file.write(future);
+    file.close();
+    QSignalSpy colorChanged(&settings, &GallerySettings::accentColorChanged);
+    QSignalSpy modeChanged(&settings, &GallerySettings::adaptiveAccentEnabledChanged);
+    EXPECT_FALSE(settings.setAccentColor(QColor("#E81123")));
+    EXPECT_FALSE(settings.setAdaptiveAccentEnabled(!oldMode));
+    EXPECT_FALSE(settings.resetAccentColor());
+    EXPECT_EQ(settings.adaptiveAccentEnabled(), oldMode);
+    EXPECT_EQ(settings.accentSeedColor(), oldSeed);
+    EXPECT_EQ(fluent::ThemeRegistry::instance().revision(), revision);
+    EXPECT_TRUE(colorChanged.isEmpty());
+    EXPECT_TRUE(modeChanged.isEmpty());
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+    EXPECT_EQ(file.readAll(), future);
+}
+
+TEST_F(GalleryUserThemeAdapterTest, VisualCheckAdaptiveAccentFlyout)
+{
+    if (tests::support::shouldSkipVisualTest() || tests::support::isHeadlessPlatform())
+        GTEST_SKIP() << "Requires a native popup";
+    SettingsPage page({});
+    page.resize(960, 720);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&page));
+    auto* control = page.findChild<QWidget*>(QStringLiteral("gallerySettingsAccentControl"));
+    ASSERT_TRUE(control);
+    control->setFocus(Qt::TabFocusReason);
+    QTest::keyClick(control, Qt::Key_Space);
+    auto* flyout = page.findChild<fluent::dialogs_flyouts::Flyout*>();
+    ASSERT_TRUE(flyout);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return flyout->isVisible(); }));
+    auto* toggle = flyout->findChild<fluent::basicinput::ToggleSwitch*>();
+    ASSERT_TRUE(toggle);
+    auto* iface = QAccessible::queryAccessibleInterface(toggle);
+    ASSERT_TRUE(iface);
+    EXPECT_EQ(iface->text(QAccessible::Name), QStringLiteral("Adaptive contrast (OKLCH)"));
+    EXPECT_TRUE(iface->state().checked);
+    toggle->setFocus(Qt::TabFocusReason);
+    QTest::keyClick(toggle, Qt::Key_Space);
+    EXPECT_FALSE(iface->state().checked);
+    EXPECT_FALSE(GallerySettings::instance().adaptiveAccentEnabled());
+    if (tests::support::shouldCaptureVisualSnapshot()) {
+        tests::support::VisualSnapshotOptions options;
+        options.windowSize = flyout->size();
+        EXPECT_TRUE(tests::support::captureVisualSnapshot(flyout, options));
+    }
+    QFile future(fluent::UserTheme::filePath());
+    ASSERT_TRUE(future.open(QIODevice::WriteOnly));
+    future.write(R"({"schemaVersion":999,"theme":"fluent","overrides":{}})");
+    future.close();
+    QTest::keyClick(toggle, Qt::Key_Space);
+    EXPECT_FALSE(iface->state().checked);
+    EXPECT_FALSE(GallerySettings::instance().adaptiveAccentEnabled());
+    bool reported = false;
+    for (auto* label : flyout->findChildren<QLabel*>())
+        reported |= label->isVisible() && label->text().contains(QStringLiteral("save the accent"));
+    EXPECT_TRUE(reported);
+    flyout->close();
 }
 
 TEST(GalleryWindowingSamplesTest, TitleBarSampleReservesTrailingCaptionSpace)

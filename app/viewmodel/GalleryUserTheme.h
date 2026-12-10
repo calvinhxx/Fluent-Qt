@@ -3,6 +3,7 @@
 
 #include <QColor>
 #include <QString>
+#include "components/foundation/private/ThemeAccentPreference_p.h"
 
 namespace fluent::gallery {
 
@@ -16,7 +17,8 @@ namespace fluent::gallery {
  */
 namespace GalleryUserTheme {
 
-void apply();
+fluent::detail::AccentPreference apply();
+bool saveAccent(const fluent::detail::AccentPreference& preference, bool editColors);
 
 /** @brief Absolute override path when the runtime supports theme files.
  * zh_CN: 运行时支持主题文件时的覆盖文件绝对路径。 */
@@ -30,13 +32,13 @@ QString directory();
  * zh_CN: 导出可编辑主题模板，不覆盖已有文件。 */
 bool exportTemplate(bool overwrite = false);
 
-/** @brief Persists an accent color through the selected runtime backend.
- * zh_CN: 通过当前运行时后端保存强调色。 */
-void setAccent(const QColor& accent);
+/** @brief Returns the fluent-dtcg.json path when theme files are supported.
+ * zh_CN: 运行时支持主题文件时返回 fluent-dtcg.json 路径。 */
+QString dtcgFilePath();
 
-/** @brief Removes the persisted custom Fluent accent override.
- * zh_CN: 移除已保存的自定义强调色覆盖。 */
-void clearAccent();
+/** @brief Exports active theme tokens as DTCG 2025.10 JSON into the themes directory.
+ * zh_CN: 将当前生效的主题 token 以 DTCG 2025.10 JSON 格式导出到主题目录。 */
+bool exportDtcgTokens(bool overwrite = true);
 
 /** @brief Returns the built-in Fluent accent for light or dark mode.
  * zh_CN: 返回明暗模式下的内置 Fluent 强调色。 */

@@ -112,7 +112,9 @@ GallerySettings::GallerySettings(QObject* parent) : QObject(parent)
     }
     // Install user theme overrides before any widget paints so the first frame uses final tokens.
     // zh_CN: 在任何控件绘制前应用用户主题覆盖，保证首帧即使用最终设计 token。
-    GalleryUserTheme::apply();
+    const auto accent = GalleryUserTheme::apply();
+    m_accentSeed = accent.seed;
+    m_adaptiveAccent = accent.adaptive;
     if (qApp)
         qApp->installEventFilter(this);
     auto* systemThemePoll = new QTimer(this);
@@ -275,24 +277,40 @@ QColor GallerySettings::accentColor() const
     return fluent::ThemeRegistry::instance().colors(fluent::FluentElement::currentTheme()).accentDefault;
 }
 
-void GallerySettings::setAccentColor(const QColor& accent)
+QColor GallerySettings::accentSeedColor() const
 {
-    if (!accent.isValid())
-        return;
-    // Persist the override, then update ThemeRegistry in one batch.
-    // zh_CN: 保存自定义强调色，并通过 ThemeRegistry 统一切换并重绘。
-    GalleryUserTheme::setAccent(accent);
-    GalleryUserTheme::apply();
-    emit accentColorChanged(accentColor());
-    LOG_INFO(QStringLiteral("GallerySettings setAccentColor accent=%1").arg(accent.name(QColor::HexArgb)));
+    return m_accentSeed.isValid() ? m_accentSeed : accentColor();
 }
 
-void GallerySettings::resetAccentColor()
+bool GallerySettings::saveAccent(const QColor& seed, bool adaptive, bool editColors)
 {
-    GalleryUserTheme::clearAccent();
-    GalleryUserTheme::apply();
-    emit accentColorChanged(accentColor());
-    LOG_INFO(QStringLiteral("GallerySettings resetAccentColor"));
+    if (!GalleryUserTheme::saveAccent({seed, adaptive}, editColors))
+        return false;
+    const bool modeChanged = m_adaptiveAccent != adaptive;
+    m_accentSeed = seed;
+    m_adaptiveAccent = adaptive;
+    if (editColors) {
+        GalleryUserTheme::apply();
+        emit accentColorChanged(accentColor());
+    }
+    if (modeChanged)
+        emit adaptiveAccentEnabledChanged(adaptive);
+    return true;
+}
+
+bool GallerySettings::setAdaptiveAccentEnabled(bool enabled)
+{
+    return m_adaptiveAccent == enabled || saveAccent(m_accentSeed, enabled, m_accentSeed.isValid());
+}
+
+bool GallerySettings::setAccentColor(const QColor& accent)
+{
+    return accent.isValid() && saveAccent(accent, m_adaptiveAccent, true);
+}
+
+bool GallerySettings::resetAccentColor()
+{
+    return saveAccent({}, m_adaptiveAccent, true);
 }
 
 void GallerySettings::setNavigationStyle(NavigationStyle style)
