@@ -282,6 +282,13 @@ bool setWidgetThemeOverridesForBinding(QWidget* widget, const QVariantMap& overr
 QVariantMap widgetThemeOverridesForBinding(const QWidget* widget);
 void setAccentColor(const QColor& color);
 QColor accentColor();
+QVariantMap deriveBrandOverridesForBinding(const QColor& seed);
+bool applyBrandSeedForBinding(const QColor& seed);
+QVariantMap exportDtcgTokensForBinding();
+QVariantMap parseDtcgOverridesForBinding(const QVariantMap& dtcg);
+bool applyDtcgTokensForBinding(const QVariantMap& dtcg);
+qreal oklchContrastRatioForBinding(const QColor& foreground, const QColor& background);
+QList<QColor> oklchTonalScaleForBinding(const QColor& seed, int steps = 11);
 void resetThemeTokens();
 void setFontScale(qreal scale);
 qreal fontScale();

@@ -5,6 +5,7 @@ import weakref
 
 import shiboken6
 from PySide6.QtCore import QByteArray, QMargins, QObject, Property, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QWidget
 
 from . import _fluentqt as _native
@@ -793,6 +794,44 @@ def accent_color():
     return accentColor()
 
 
+def derive_brand_overrides(seed):
+    """Derive Light and Dark OKLCH/WCAG accent token overrides from one brand seed."""
+    return _native.deriveBrandOverridesForBinding(QColor(seed))
+
+
+def apply_brand_seed(seed):
+    """Apply an in-memory OKLCH-derived brand accent ramp for Light and Dark themes."""
+    return _native.applyBrandSeedForBinding(QColor(seed))
+
+
+def export_dtcg_tokens():
+    """Export active theme tokens as a DTCG 2025.10 dictionary."""
+    return _native.exportDtcgTokensForBinding()
+
+
+def parse_dtcg_overrides(dtcg):
+    """Parse a DTCG 2025.10 mapping into a UserTheme overrides dictionary."""
+    result = _native.parseDtcgOverridesForBinding(dtcg)
+    if not result.get("ok", False):
+        raise ValueError(result.get("error") or "Invalid DTCG token document")
+    return result.get("overrides", {})
+
+
+def apply_dtcg_tokens(dtcg):
+    """Parse and atomically apply a DTCG 2025.10 mapping in memory."""
+    return _native.applyDtcgTokensForBinding(dtcg)
+
+
+def oklch_contrast_ratio(foreground, background):
+    """Compute the WCAG 2.1 contrast ratio between foreground and background colors."""
+    return _native.oklchContrastRatioForBinding(QColor(foreground), QColor(background))
+
+
+def oklch_tonal_scale(seed, steps=11):
+    """Generate a perceptually uniform OKLCH tonal palette from one seed color."""
+    return _native.oklchTonalScaleForBinding(QColor(seed), int(steps))
+
+
 def reset_theme_tokens():
     """Restore built-in Fluent tokens without changing the visual mode."""
     resetThemeTokens()
@@ -831,6 +870,8 @@ __all__ = [
     "accent_color",
     "accentColor",
     "anchors",
+    "apply_brand_seed",
+    "apply_dtcg_tokens",
     "apply_theme_overrides",
     "set_widget_theme_overrides",
     "widget_theme_overrides",
@@ -842,11 +883,16 @@ __all__ = [
     "currentMotionMode",
     "current_theme",
     "currentTheme",
+    "derive_brand_overrides",
+    "export_dtcg_tokens",
     "font_scale",
     "font_for_role",
     "fontScale",
     "fontForRole",
     "motion_policy",
+    "oklch_contrast_ratio",
+    "oklch_tonal_scale",
+    "parse_dtcg_overrides",
     "reset_theme_tokens",
     "resetThemeTokens",
     "set_accent_color",
