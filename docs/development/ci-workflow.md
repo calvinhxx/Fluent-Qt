@@ -304,13 +304,13 @@ Keep full validation on the final release commit.
 
 ## Repository size and font inputs
 
-The source-contract job checks tracked file content with
-`python3 tools/dev/fluent_qt_repository_size.py`. The budget in
-`tools/dev/repository-size-budget.json` covers the total and reviewed large
-runtime files. The check also rejects any tracked file that matches
+The source-contract job reports the total size of tracked files with
+`python3 tools/dev/fluent_qt_repository_size.py`. It enforces the per-file
+limits in `tools/dev/repository-size-budget.json`, including allowances for
+reviewed runtime assets. The check also rejects any tracked file that matches
 `.gitignore`, so generated site assets and upstream font inputs are listed in
-one place. Review resource changes before changing that budget. The report
-excludes Git history, filesystem allocation, and untracked build caches; use
+one place. Review resource changes before changing a file limit. The total
+excludes Git history, filesystem allocation, and untracked build caches. Use
 `--ref` to inspect a committed tree against the current `.gitignore`, or
 `--json` for machine-readable results.
 
