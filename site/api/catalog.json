@@ -24,7 +24,7 @@
   ],
   "summary": {
     "components": 104,
-    "public_headers": 186,
+    "public_headers": 187,
     "categories": 16
   },
   "categories": [
@@ -8422,6 +8422,16 @@
         "Type"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/design/Material.h"
+    },
+    {
+      "include": "<FluentQt/design/Oklch.h>",
+      "source": "src/design/Oklch.h",
+      "summary": "Perceptual OKLCH color math, WCAG 2.1 contrast helpers, and adaptive accent derivation.",
+      "declarations": [
+        "Color",
+        "AccentRamp"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/design/Oklch.h"
     },
     {
       "include": "<FluentQt/design/Spacing.h>",

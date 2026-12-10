@@ -81,15 +81,14 @@ void HyperlinkButton::paintEvent(QPaintEvent* event)
             state = Hover;
     }
 
+    const QColor linkColor = colors.textAccentPrimary.isValid() ? colors.textAccentPrimary : colors.accentDefault;
     QColor bgColor = Qt::transparent;
-    QColor textColor = colors.accentDefault;
+    QColor textColor = linkColor;
 
     if (state == Hover) {
         bgColor = colors.subtleSecondary;
-        textColor = colors.accentSecondary;
     } else if (state == Pressed) {
         bgColor = colors.subtleTertiary;
-        textColor = colors.accentTertiary;
     } else if (state == Disabled) {
         bgColor = Qt::transparent;
         textColor = colors.textDisabled;

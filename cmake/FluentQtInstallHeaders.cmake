@@ -201,6 +201,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/design/Elevation.h
     src/design/IconCatalog.h
     src/design/Material.h
+    src/design/Oklch.h
     src/design/Spacing.h
     src/design/ThemeColors.h
     src/design/Typography.h

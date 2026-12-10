@@ -1,7 +1,9 @@
 #include "components/basicinput/HyperlinkButton.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/ThemeRegistry.h"
+#include "components/foundation/UserTheme.h"
 #include "ControlSurfaceTestUtils.h"
+#include "design/Oklch.h"
 #include <QTest>
 #include <QApplication>
 #include <QColor>
@@ -208,6 +210,33 @@ TEST_F(HyperlinkButtonTest, Contract_KeyboardFocusIsVisibleByDefaultAndMouseFocu
             link.setFocusVisual(false);
         }
     }
+}
+
+TEST_F(HyperlinkButtonTest, AdaptiveLinkInkMeetsContrastWhenRestingAndPressed)
+{
+    HyperlinkButton link(QStringLiteral("MMMM"));
+    link.resize(160, 36);
+    for (const QString& background :
+        {QStringLiteral("#FFFFFF"), QStringLiteral("#E0E0E0"), QStringLiteral("#2C2C2C")}) {
+        const auto theme = background == QLatin1String("#2C2C2C") ? FluentElement::Dark : FluentElement::Light;
+        FluentElement::setTheme(theme);
+        const QString mode = theme == FluentElement::Light ? QStringLiteral("light") : QStringLiteral("dark");
+        UserTheme::applyOverrides({{mode, QJsonObject{{"bgLayer", background}}}});
+        UserTheme::applyBrandSeed(QColor("#FFB900"));
+        const auto colors = ThemeRegistry::instance().colors(theme);
+        for (bool pressed : {false, true}) {
+            if (pressed)
+                QTest::mousePress(&link, Qt::LeftButton);
+            const QImage frame = testutils::renderControlSurface(link, 2.0, colors.bgLayer);
+            const QColor fill = frame.pixelColor(10, frame.height() / 2);
+            EXPECT_GT(testutils::surfaceColorPixels(frame, colors.textAccentPrimary), 0);
+            EXPECT_GE(Oklch::contrastRatio(colors.textAccentPrimary, fill), 4.5)
+                << qPrintable(background) << " pressed=" << pressed;
+            if (pressed)
+                QTest::mouseRelease(&link, Qt::LeftButton);
+        }
+    }
+    FluentElement::setTheme(FluentElement::Light);
 }
 
 TEST_F(HyperlinkButtonTest, VisualCheck)

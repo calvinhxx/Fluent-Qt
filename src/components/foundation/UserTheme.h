@@ -80,6 +80,24 @@ void clearAccent();
  */
 QColor defaultAccent(bool dark);
 
+/**
+ * @brief Derives Light and Dark accent token overrides from @p seed using OKLCH and WCAG contrast checks.
+ * zh_CN: 使用 OKLCH 与 WCAG 对比度约束从单一品牌种子色推导 Light 和 Dark 强调色覆盖配置。
+ */
+QJsonObject deriveBrandOverrides(const QColor& seed);
+
+/**
+ * @brief Applies an in-memory OKLCH-derived brand accent ramp for both Light and Dark themes.
+ * zh_CN: 根据品牌种子色推导并应用内存中的 Light/Dark 强调色阶，不写入磁盘文件。
+ */
+bool applyBrandSeed(const QColor& seed);
+
+/**
+ * @brief Persists an OKLCH-derived brand accent ramp into the user Fluent override file.
+ * zh_CN: 将 OKLCH 推导的 Light/Dark 强调色阶持久化写入用户 Fluent 覆盖文件。
+ */
+bool setBrandSeed(const QColor& seed);
+
 } // namespace UserTheme
 
 } // namespace fluent

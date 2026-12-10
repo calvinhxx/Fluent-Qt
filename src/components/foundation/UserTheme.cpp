@@ -13,10 +13,58 @@
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/ThemeRegistry.h"
 #include "components/foundation/private/ThemeSpec_p.h"
+#include "components/foundation/private/ThemeAccentPreference_p.h"
+#include "components/foundation/private/ThemeColorFields_p.h"
+#include "design/Oklch.h"
 #include "utils/private/FluentQtLogging_p.h"
 
 namespace fluent {
+namespace detail {
+
+// Parse "#RRGGBB", "#RRGGBBAA", CSS "oklch(...)", or Qt color names; returns invalid QColor if invalid.
+QColor parseColor(const QString& text)
+{
+    const QString s = text.trimmed();
+    if (s.isEmpty())
+        return {};
+    if (s.length() == 9 && s.startsWith(QLatin1Char('#'))) {
+        bool okR = false, okG = false, okB = false, okA = false;
+        const int r = s.mid(1, 2).toInt(&okR, 16);
+        const int g = s.mid(3, 2).toInt(&okG, 16);
+        const int b = s.mid(5, 2).toInt(&okB, 16);
+        const int a = s.mid(7, 2).toInt(&okA, 16);
+        if (okR && okG && okB && okA)
+            return QColor(r, g, b, a);
+    }
+    Oklch::Color oklchColor;
+    if (Oklch::parseCssString(s, &oklchColor))
+        return Oklch::toRgb(oklchColor);
+    QColor color(s);
+    return color;
+}
+
+QString colorToHex(const QColor& c)
+{
+    if (c.alpha() == 255)
+        return QString::asprintf("#%02X%02X%02X", c.red(), c.green(), c.blue());
+    return QString::asprintf("#%02X%02X%02X%02X", c.red(), c.green(), c.blue(), c.alpha());
+}
+
+QColor themeCanvas(const FluentElement::Colors& colors)
+{
+    return Oklch::compositeOverOpaque(colors.bgCanvas, colors.bgSolid);
+}
+
+QColor themeLayer(const FluentElement::Colors& colors)
+{
+    return Oklch::compositeOverOpaque(colors.bgLayer, themeCanvas(colors));
+}
+} // namespace detail
+
 namespace {
+using detail::colorToHex;
+using detail::forEachColorField;
+using detail::parseColor;
 
 using fluent::FluentElement;
 using fluent::ThemeRegistry;
@@ -41,92 +89,19 @@ void logThemeWarning(const QString& message)
     qCWarning(fluent::logging::themeCategory, "%s", qUtf8Printable(message));
 }
 
-// Parse "#RRGGBB", "#RRGGBBAA", or Qt color names; returns invalid QColor so callers keep the existing token.
-QColor parseColor(const QString& text)
-{
-    const QString s = text.trimmed();
-    if (s.length() == 9 && s.startsWith(QLatin1Char('#'))) {
-        bool okR = false, okG = false, okB = false, okA = false;
-        const int r = s.mid(1, 2).toInt(&okR, 16);
-        const int g = s.mid(3, 2).toInt(&okG, 16);
-        const int b = s.mid(5, 2).toInt(&okB, 16);
-        const int a = s.mid(7, 2).toInt(&okA, 16);
-        if (okR && okG && okB && okA)
-            return QColor(r, g, b, a);
-    }
-    QColor color(s);
-    return color;
-}
-
 QColor withAlpha(QColor color, int alpha)
 {
     color.setAlpha(alpha);
     return color;
 }
 
-QString colorToHex(const QColor& c)
-{
-    if (c.alpha() == 255)
-        return QString::asprintf("#%02X%02X%02X", c.red(), c.green(), c.blue());
-    return QString::asprintf("#%02X%02X%02X%02X", c.red(), c.green(), c.blue(), c.alpha());
-}
-
-// Single source of truth so JSON parsing (applyColorSpec) and template export (colorsToJson) stay in sync.
-template <typename Fn> void forEachColorField(FluentElement::Colors& c, Fn&& fn)
-{
-    fn("accentDefault", c.accentDefault);
-    fn("accentSecondary", c.accentSecondary);
-    fn("accentTertiary", c.accentTertiary);
-    fn("accentDisabled", c.accentDisabled);
-    fn("textOnAccent", c.textOnAccent);
-    fn("textAccentPrimary", c.textAccentPrimary);
-
-    fn("bgCanvas", c.bgCanvas);
-    fn("bgLayer", c.bgLayer);
-    fn("bgLayerAlt", c.bgLayerAlt);
-    fn("bgSolid", c.bgSolid);
-
-    fn("textPrimary", c.textPrimary);
-    fn("textSecondary", c.textSecondary);
-    fn("textTertiary", c.textTertiary);
-    fn("textDisabled", c.textDisabled);
-
-    fn("controlDefault", c.controlDefault);
-    fn("controlSecondary", c.controlSecondary);
-    fn("controlTertiary", c.controlTertiary);
-    fn("controlDisabled", c.controlDisabled);
-    fn("controlAltSecondary", c.controlAltSecondary);
-    fn("controlAltTertiary", c.controlAltTertiary);
-    fn("subtleSecondary", c.subtleSecondary);
-    fn("subtleTertiary", c.subtleTertiary);
-
-    fn("strokeDefault", c.strokeDefault);
-    fn("strokeSecondary", c.strokeSecondary);
-    fn("strokeStrong", c.strokeStrong);
-    fn("strokeCard", c.strokeCard);
-    fn("strokeDivider", c.strokeDivider);
-    fn("strokeSurface", c.strokeSurface);
-    fn("strokeFocusOuter", c.strokeFocusOuter);
-    fn("strokeFocusInner", c.strokeFocusInner);
-
-    fn("systemCritical", c.systemCritical);
-    fn("systemCriticalBg", c.systemCriticalBg);
-    fn("systemCaution", c.systemCaution);
-    fn("systemCautionBg", c.systemCautionBg);
-    fn("systemInfo", c.systemInfo);
-    fn("systemInfoBg", c.systemInfoBg);
-    fn("systemSuccess", c.systemSuccess);
-    fn("systemSuccessBg", c.systemSuccessBg);
-
-    fn("bgLayerOverlay", c.bgLayerOverlay);
-}
-
 // Emit every overridable key so exported templates round-trip losslessly.
 QJsonObject colorsToJson(const FluentElement::Colors& colors)
 {
-    FluentElement::Colors copy = colors;
     QJsonObject obj;
-    forEachColorField(copy, [&](const char* key, QColor& field) { obj.insert(QLatin1String(key), colorToHex(field)); });
+    forEachColorField(colors, [&](const char* key, const QColor& field) {
+        obj.insert(QLatin1String(key), colorToHex(field));
+    });
     return obj;
 }
 
@@ -152,7 +127,8 @@ void applyColorSpec(FluentElement::Colors& c, const QJsonObject& obj, bool keepA
         if (!obj.contains(QLatin1String("textAccentPrimary")))
             c.textAccentPrimary = c.accentDefault;
         if (!obj.contains(QLatin1String("textOnAccent"))) {
-            c.textOnAccent = c.accentDefault.lightnessF() > 0.6 ? QColor(Qt::black) : QColor(Qt::white);
+            c.textOnAccent = Oklch::accessibleForeground(
+                Oklch::compositeOverOpaque(c.accentDefault, detail::themeLayer(c)));
         }
     }
 }
@@ -216,6 +192,7 @@ enum class UserSpecState { Missing, Current, Legacy, Rejected };
 struct UserSpecResult {
     UserSpecState state = UserSpecState::Missing;
     QJsonObject spec;
+    QJsonObject preference{};
 
     bool isUsable() const { return state == UserSpecState::Current || state == UserSpecState::Legacy; }
 
@@ -283,10 +260,11 @@ UserSpecResult readUserSpec()
         logThemeWarning(QStringLiteral("UserTheme ignoring invalid theme envelope %1").arg(path));
         return {UserSpecState::Rejected, {}};
     }
-    return {UserSpecState::Current, root.value(QLatin1String("overrides")).toObject()};
+    return {UserSpecState::Current, root.value(QLatin1String("overrides")).toObject(),
+        root.value(QLatin1String("accentPreference")).toObject()};
 }
 
-bool writeUserSpec(const QJsonObject& spec)
+bool writeUserSpec(const QJsonObject& spec, const QJsonObject& preference = {})
 {
     if (!QDir().mkpath(themesDir()))
         return false;
@@ -296,6 +274,8 @@ bool writeUserSpec(const QJsonObject& spec)
     root.insert(QLatin1String("schemaVersion"), kThemeSchemaVersion);
     root.insert(QLatin1String("theme"), kThemeKey);
     root.insert(QLatin1String("overrides"), spec);
+    if (!preference.isEmpty())
+        root.insert(QStringLiteral("accentPreference"), preference);
     const QByteArray payload = QJsonDocument(root).toJson(QJsonDocument::Indented);
     if (payload.size() > kMaxThemeFileBytes)
         return false;
@@ -312,28 +292,106 @@ bool writeUserSpec(const QJsonObject& spec)
     return true;
 }
 
-void setNestedColor(QJsonObject& obj, const char* mode, const char* key, const QString& value)
+QJsonObject brandModeObject(const QColor& seed, bool dark, const FluentElement::Colors& colors)
 {
-    QJsonObject m = obj.value(QLatin1String(mode)).toObject();
-    m.insert(QLatin1String(key), value);
-    obj.insert(QLatin1String(mode), m);
-}
-
-void removeNestedColor(QJsonObject& obj, const char* mode, const char* key)
-{
-    if (!obj.contains(QLatin1String(mode)))
-        return;
-    QJsonObject m = obj.value(QLatin1String(mode)).toObject();
-    m.remove(QLatin1String(key));
-    if (m.isEmpty())
-        obj.remove(QLatin1String(mode));
-    else
-        obj.insert(QLatin1String(mode), m);
+    const Oklch::AccentRamp ramp = Oklch::deriveAccentRamp(seed, dark, colors.bgLayer, detail::themeCanvas(colors));
+    QJsonObject mode;
+    mode.insert(QStringLiteral("accentDefault"), colorToHex(ramp.accentDefault));
+    mode.insert(QStringLiteral("accentSecondary"), colorToHex(ramp.accentSecondary));
+    mode.insert(QStringLiteral("accentTertiary"), colorToHex(ramp.accentTertiary));
+    mode.insert(QStringLiteral("textAccentPrimary"), colorToHex(ramp.textAccentPrimary));
+    mode.insert(QStringLiteral("textOnAccent"), colorToHex(ramp.textOnAccent));
+    return mode;
 }
 
 } // namespace
 
 namespace detail {
+
+QJsonObject brandOverrides(const QColor& seed, const ThemeRegistry::Snapshot& base)
+{
+    if (!seed.isValid())
+        return {};
+    return {{QStringLiteral("light"), brandModeObject(seed, false, base.lightColors)},
+        {QStringLiteral("dark"), brandModeObject(seed, true, base.darkColors)}};
+}
+
+QJsonObject AccentPreference::toJson() const
+{
+    QJsonObject object{{QStringLiteral("adaptive"), adaptive}};
+    if (seed.isValid())
+        object.insert(QStringLiteral("seed"), colorToHex(seed));
+    return object;
+}
+
+AccentPreference AccentPreference::fromJson(const QJsonObject& object)
+{
+    return {parseColor(object.value(QLatin1String("seed")).toString()),
+        object.value(QLatin1String("adaptive")).toBool(true)};
+}
+
+AccentPreference applyStoredTheme()
+{
+    const auto stored = readUserSpec();
+    auto snapshot = ThemeRegistry::defaultExtendedSnapshot();
+    if (stored.isUsable())
+        applySpec(snapshot, stored.spec);
+    auto& registry = ThemeRegistry::instance();
+    registry.applyExtendedSnapshot(snapshot);
+    logThemeInfo(QStringLiteral("UserTheme applied Fluent overrides key=%1 revision=%2")
+            .arg(kThemeKey)
+            .arg(registry.revision()));
+    if (stored.preference.value(QLatin1String("adaptive")).isBool())
+        return AccentPreference::fromJson(stored.preference);
+
+    // Older files store the chosen color in both modes. Independently authored palettes have no single seed.
+    const auto accent = [&](const char* mode) {
+        return parseColor(
+            stored.spec.value(QLatin1String(mode)).toObject().value(QLatin1String("accentDefault")).toString());
+    };
+    const QColor light = accent("light");
+    const QColor dark = accent("dark");
+    const bool builtin = light == UserTheme::defaultAccent(false) && dark == UserTheme::defaultAccent(true);
+    return {light == dark ? light : QColor(), builtin || (!light.isValid() && !dark.isValid())};
+}
+
+bool saveAccentPreference(const AccentPreference& preference, bool editColors)
+{
+    const auto stored = readUserSpec();
+    if (!stored.canModify())
+        return false;
+    QJsonObject spec = stored.spec;
+    if (editColors) {
+        QJsonObject derived;
+        if (preference.seed.isValid() && preference.adaptive) {
+            auto snapshot = ThemeRegistry::defaultExtendedSnapshot();
+            applySpec(snapshot, spec);
+            derived = brandOverrides(preference.seed, snapshot.base);
+        }
+        for (const QString& mode : {QStringLiteral("light"), QStringLiteral("dark")}) {
+            QJsonObject colors = spec.value(mode).toObject();
+            for (const char* key :
+                {"accentDefault", "accentSecondary", "accentTertiary", "textAccentPrimary", "textOnAccent"})
+                colors.remove(QLatin1String(key));
+            if (preference.seed.isValid()) {
+                if (preference.adaptive) {
+                    const QJsonObject ramp = derived.value(mode).toObject();
+                    for (auto it = ramp.begin(); it != ramp.end(); ++it)
+                        colors.insert(it.key(), it.value());
+                } else {
+                    colors.insert(QStringLiteral("accentDefault"), colorToHex(preference.seed));
+                }
+            }
+            if (colors.isEmpty())
+                spec.remove(mode);
+            else
+                spec.insert(mode, colors);
+        }
+    }
+    if (stored.state == UserSpecState::Missing && spec.isEmpty() && preference.adaptive)
+        return true;
+    return writeUserSpec(spec, preference.toJson());
+}
 
 bool validateThemeSpec(const QJsonObject& spec)
 {
@@ -402,38 +460,15 @@ bool applyOverrides(const QJsonObject& overrides)
 
 void apply()
 {
-    ThemeRegistry& reg = ThemeRegistry::instance();
-    ThemeRegistry::ExtendedSnapshot next = ThemeRegistry::defaultExtendedSnapshot();
-
-    const UserSpecResult userSpec = readUserSpec();
-    if (userSpec.isUsable() && !userSpec.spec.isEmpty())
-        applySpec(next, userSpec.spec);
-
-    reg.applyExtendedSnapshot(next);
-
-    logThemeInfo(
-        QStringLiteral("UserTheme applied Fluent overrides key=%1 revision=%2").arg(kThemeKey).arg(reg.revision()));
+    detail::applyStoredTheme();
 }
-
-const char* const kDerivedAccentKeys[] = {"accentSecondary", "accentTertiary", "textAccentPrimary", "textOnAccent"};
 
 void applyAccentOverride(const QColor& accent)
 {
-    if (!accent.isValid())
-        return;
-
-    QJsonObject spec;
-    const QString hex = colorToHex(accent);
-    for (const char* mode : {"light", "dark"}) {
-        setNestedColor(spec, mode, "accentDefault", hex);
-        for (const char* key : kDerivedAccentKeys)
-            removeNestedColor(spec, mode, key);
+    if (accent.isValid()) {
+        const QJsonObject mode{{QStringLiteral("accentDefault"), colorToHex(accent)}};
+        applyOverrides({{QStringLiteral("light"), mode}, {QStringLiteral("dark"), mode}});
     }
-
-    ThemeRegistry& registry = ThemeRegistry::instance();
-    ThemeRegistry::ExtendedSnapshot next = registry.extendedSnapshot();
-    applySpec(next, spec);
-    registry.applyExtendedSnapshot(next);
 }
 
 QString filePath()
@@ -461,44 +496,37 @@ bool exportTemplate(bool overwrite)
 
 void setAccent(const QColor& accent)
 {
-    if (!accent.isValid())
-        return;
-    // Drop derived accent keys so apply() re-derives a consistent palette from accentDefault.
-    const QString hex = colorToHex(accent);
-    const UserSpecResult userSpec = readUserSpec();
-    if (!userSpec.canModify()) {
-        logThemeWarning(QStringLiteral("UserTheme refused to overwrite existing theme file %1").arg(filePath()));
-        return;
-    }
-
-    QJsonObject spec = userSpec.spec;
-    for (const char* mode : {"light", "dark"}) {
-        setNestedColor(spec, mode, "accentDefault", hex);
-        for (const char* key : kDerivedAccentKeys)
-            removeNestedColor(spec, mode, key);
-    }
-    writeUserSpec(spec);
+    if (accent.isValid())
+        detail::saveAccentPreference({accent, false}, true);
 }
 
 void clearAccent()
 {
-    const UserSpecResult userSpec = readUserSpec();
-    if (!userSpec.canModify() || userSpec.spec.isEmpty())
-        return;
-    QJsonObject spec = userSpec.spec;
-    // Drop derived accent keys alongside accentDefault so the theme reverts cleanly to defaults.
-    for (const char* mode : {"light", "dark"}) {
-        removeNestedColor(spec, mode, "accentDefault");
-        for (const char* key : kDerivedAccentKeys)
-            removeNestedColor(spec, mode, key);
-    }
-    writeUserSpec(spec);
+    detail::saveAccentPreference({}, true);
 }
 
 QColor defaultAccent(bool dark)
 {
     // Built-in seed accent, unaffected by user overrides.
     return dark ? QColor(QStringLiteral("#60CDFF")) : QColor(QStringLiteral("#005FB8"));
+}
+
+QJsonObject deriveBrandOverrides(const QColor& seed)
+{
+    return detail::brandOverrides(seed, ThemeRegistry::defaultExtendedSnapshot().base);
+}
+
+bool applyBrandSeed(const QColor& seed)
+{
+    const QJsonObject spec = detail::brandOverrides(seed, ThemeRegistry::instance().extendedSnapshot().base);
+    if (spec.isEmpty())
+        return false;
+    return applyOverrides(spec);
+}
+
+bool setBrandSeed(const QColor& seed)
+{
+    return seed.isValid() && detail::saveAccentPreference({seed, true}, true);
 }
 
 } // namespace UserTheme

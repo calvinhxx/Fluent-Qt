@@ -1,11 +1,15 @@
+#include "components/basicinput/Button.h"
+#include "basicinput/ControlSurfaceTestUtils.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/ThemeRegistry.h"
 #include "components/foundation/UserTheme.h"
+#include "design/Oklch.h"
 
 #include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QTest>
 
 #include <gtest/gtest.h>
 
@@ -31,7 +35,7 @@ protected:
 TEST_F(UserThemeTest, Contract_PathAndDefaultsAreFluentOnly)
 {
     EXPECT_EQ(fluent::UserTheme::filePath(),
-              QDir(fluent::UserTheme::directory()).filePath(QStringLiteral("fluent.json")));
+        QDir(fluent::UserTheme::directory()).filePath(QStringLiteral("fluent.json")));
     EXPECT_EQ(fluent::UserTheme::defaultAccent(false), QColor(QStringLiteral("#005FB8")));
     EXPECT_EQ(fluent::UserTheme::defaultAccent(true), QColor(QStringLiteral("#60CDFF")));
 }
@@ -91,9 +95,9 @@ TEST_F(UserThemeTest, Contract_LegacyFlatThemeMigratesOnExplicitEdit)
     fluent::UserTheme::apply();
     EXPECT_EQ(ThemeRegistry::instance().radius().control, 17);
     EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).bgCanvas.rgb(),
-              QColor(QStringLiteral("#123456")).rgb());
+        QColor(QStringLiteral("#123456")).rgb());
     EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Dark).bgCanvas.rgb(),
-              QColor(QStringLiteral("#654321")).rgb());
+        QColor(QStringLiteral("#654321")).rgb());
 
     const QColor picked(QStringLiteral("#4DA04D"));
     fluent::UserTheme::setAccent(picked);
@@ -104,31 +108,15 @@ TEST_F(UserThemeTest, Contract_LegacyFlatThemeMigratesOnExplicitEdit)
     EXPECT_EQ(root.value(QStringLiteral("schemaVersion")).toInt(), 1);
     EXPECT_EQ(root.value(QStringLiteral("theme")).toString(), QStringLiteral("fluent"));
     const QJsonObject overrides = root.value(QStringLiteral("overrides")).toObject();
-    EXPECT_EQ(overrides.value(QStringLiteral("radius"))
-                  .toObject()
-                  .value(QStringLiteral("control"))
-                  .toInt(),
-              17);
-    EXPECT_EQ(overrides.value(QStringLiteral("light"))
-                  .toObject()
-                  .value(QStringLiteral("bgCanvas"))
-                  .toString(),
-              QStringLiteral("#123456"));
-    EXPECT_EQ(overrides.value(QStringLiteral("dark"))
-                  .toObject()
-                  .value(QStringLiteral("bgCanvas"))
-                  .toString(),
-              QStringLiteral("#654321"));
-    EXPECT_EQ(overrides.value(QStringLiteral("light"))
-                  .toObject()
-                  .value(QStringLiteral("accentDefault"))
-                  .toString(),
-              QStringLiteral("#4DA04D"));
-    EXPECT_EQ(overrides.value(QStringLiteral("dark"))
-                  .toObject()
-                  .value(QStringLiteral("accentDefault"))
-                  .toString(),
-              QStringLiteral("#4DA04D"));
+    EXPECT_EQ(overrides.value(QStringLiteral("radius")).toObject().value(QStringLiteral("control")).toInt(), 17);
+    EXPECT_EQ(overrides.value(QStringLiteral("light")).toObject().value(QStringLiteral("bgCanvas")).toString(),
+        QStringLiteral("#123456"));
+    EXPECT_EQ(overrides.value(QStringLiteral("dark")).toObject().value(QStringLiteral("bgCanvas")).toString(),
+        QStringLiteral("#654321"));
+    EXPECT_EQ(overrides.value(QStringLiteral("light")).toObject().value(QStringLiteral("accentDefault")).toString(),
+        QStringLiteral("#4DA04D"));
+    EXPECT_EQ(overrides.value(QStringLiteral("dark")).toObject().value(QStringLiteral("accentDefault")).toString(),
+        QStringLiteral("#4DA04D"));
 }
 
 TEST_F(UserThemeTest, Contract_UnsupportedSchemaIsIgnoredAndPreserved)
@@ -153,7 +141,7 @@ TEST_F(UserThemeTest, Contract_UnsupportedSchemaIsIgnoredAndPreserved)
 
     fluent::UserTheme::apply();
     EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).accentDefault.rgb(),
-              fluent::UserTheme::defaultAccent(false).rgb());
+        fluent::UserTheme::defaultAccent(false).rgb());
 
     fluent::UserTheme::setAccent(QColor(QStringLiteral("#4DA04D")));
     QFile preservedFile(fluent::UserTheme::filePath());
@@ -193,14 +181,13 @@ TEST_F(UserThemeTest, Contract_SetAccentPersistsSparseOverrideAndDerivesVariants
     for (const QString& modeName : {QStringLiteral("light"), QStringLiteral("dark")}) {
         const QJsonObject mode = overrides.value(modeName).toObject();
         EXPECT_EQ(mode.size(), 1);
-        EXPECT_EQ(mode.value(QStringLiteral("accentDefault")).toString(),
-                  QStringLiteral("#4DA04D"));
+        EXPECT_EQ(mode.value(QStringLiteral("accentDefault")).toString(), QStringLiteral("#4DA04D"));
     }
 
     fluent::UserTheme::apply();
     for (bool dark : {false, true}) {
-        const auto colors = ThemeRegistry::instance().colors(dark ? fluent::FluentElement::Dark
-                                                                  : fluent::FluentElement::Light);
+        const auto colors = ThemeRegistry::instance().colors(
+            dark ? fluent::FluentElement::Dark : fluent::FluentElement::Light);
         EXPECT_EQ(colors.accentDefault.rgb(), picked.rgb()) << "dark=" << dark;
         EXPECT_EQ(colors.accentSecondary.rgb(), picked.rgb()) << "dark=" << dark;
         EXPECT_EQ(colors.accentTertiary.rgb(), picked.rgb()) << "dark=" << dark;
@@ -210,7 +197,7 @@ TEST_F(UserThemeTest, Contract_SetAccentPersistsSparseOverrideAndDerivesVariants
     fluent::UserTheme::clearAccent();
     fluent::UserTheme::apply();
     EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).accentDefault.rgb(),
-              fluent::UserTheme::defaultAccent(false).rgb());
+        fluent::UserTheme::defaultAccent(false).rgb());
 }
 
 TEST_F(UserThemeTest, Contract_InMemoryAccentDoesNotWriteAndInvalidColorIsNoOp)
@@ -256,9 +243,87 @@ TEST_F(UserThemeTest, Contract_CustomBgLayerOverlayAppliesThroughUserTheme)
 
     fluent::UserTheme::apply();
     EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).bgLayerOverlay.rgba(),
-              QColor(0x11, 0x22, 0x33, 0x44).rgba());
+        QColor(0x11, 0x22, 0x33, 0x44).rgba());
     EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Dark).bgLayerOverlay.rgba(),
-              QColor(0x55, 0x66, 0x77, 0x88).rgba());
+        QColor(0x55, 0x66, 0x77, 0x88).rgba());
+}
+
+TEST_F(UserThemeTest, Contract_BrandSeedAppliesAndPersistsPerceptuallyAdjustedTokens)
+{
+    using fluent::ThemeRegistry;
+    const QColor amber(QStringLiteral("#FFB900"));
+
+    QFile fixtures(QFINDTESTDATA("data/adaptive-brand-colors.json"));
+    ASSERT_TRUE(fixtures.open(QIODevice::ReadOnly));
+    const auto samples = QJsonDocument::fromJson(fixtures.readAll()).object();
+    ASSERT_FALSE(samples.isEmpty());
+    for (auto item = samples.begin(); item != samples.end(); ++item)
+        EXPECT_EQ(fluent::UserTheme::deriveBrandOverrides(QColor(item.key())), item.value().toObject())
+            << qPrintable(item.key());
+
+    EXPECT_FALSE(fluent::UserTheme::applyBrandSeed(QColor()));
+    EXPECT_TRUE(fluent::UserTheme::deriveBrandOverrides(QColor()).isEmpty());
+
+    ASSERT_TRUE(fluent::UserTheme::applyBrandSeed(amber));
+    const auto light = ThemeRegistry::instance().colors(fluent::FluentElement::Light);
+    const auto dark = ThemeRegistry::instance().colors(fluent::FluentElement::Dark);
+    EXPECT_EQ(light.textOnAccent, QColor(Qt::black));
+    EXPECT_EQ(dark.textOnAccent, QColor(Qt::black));
+    EXPECT_GE(Oklch::contrastRatio(light.textAccentPrimary, light.bgLayer), 4.5);
+    EXPECT_GE(Oklch::contrastRatio(dark.textAccentPrimary, dark.bgLayer), 7.0);
+    EXPECT_FALSE(fluent::UserTheme::applyBrandSeed(amber));
+
+    ASSERT_TRUE(fluent::UserTheme::setBrandSeed(amber));
+    ASSERT_TRUE(QFile::exists(fluent::UserTheme::filePath()));
+    fluent::ThemeRegistry::instance().resetToDefaults();
+    fluent::UserTheme::apply();
+    EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).textOnAccent, QColor(Qt::black));
+    EXPECT_GE(Oklch::contrastRatio(ThemeRegistry::instance().colors(fluent::FluentElement::Light).textAccentPrimary,
+                  ThemeRegistry::instance().colors(fluent::FluentElement::Light).bgLayer),
+        4.5);
+
+    fluent::UserTheme::clearAccent();
+    fluent::UserTheme::apply();
+    EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).accentDefault,
+        fluent::UserTheme::defaultAccent(false));
+}
+
+TEST_F(UserThemeTest, Contract_ApplyOverridesSupportsOklchAndAccessibleOnAccentFallback)
+{
+    ASSERT_TRUE(fluent::UserTheme::applyOverrides(
+        {{QStringLiteral("light"), QJsonObject{{QStringLiteral("accentDefault"), QStringLiteral("#FFB900")}}},
+            {QStringLiteral("dark"),
+                QJsonObject{{QStringLiteral("accentDefault"), QStringLiteral("oklch(0.78 0.16 250)")}}}}));
+    const auto light = fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Light);
+    const auto dark = fluent::ThemeRegistry::instance().colors(fluent::FluentElement::Dark);
+    EXPECT_EQ(light.textOnAccent, QColor(Qt::black));
+    EXPECT_EQ(dark.textOnAccent, QColor(Qt::black));
+}
+
+TEST_F(UserThemeTest, TranslucentAccentUsesRenderedLayerAndHonorsExplicitText)
+{
+    using fluent::FluentElement;
+    const QJsonObject accent{{"accentDefault", "#7840FF20"}};
+    ASSERT_TRUE(fluent::UserTheme::applyOverrides({{"light", accent}, {"dark", accent}}));
+    fluent::basicinput::Button button(QStringLiteral("MMMM"));
+    button.setFluentStyle(fluent::basicinput::Button::Accent);
+    button.resize(160, 40);
+    for (const auto theme : {FluentElement::Light, FluentElement::Dark}) {
+        FluentElement::setTheme(theme);
+        const auto colors = fluent::ThemeRegistry::instance().colors(theme);
+        const QColor ink = theme == FluentElement::Light ? Qt::black : Qt::white;
+        EXPECT_EQ(colors.textOnAccent, ink);
+        const QImage image = fluent::testutils::renderControlSurface(button, 2, colors.bgLayer);
+        const QColor fill = image.pixelColor(16, image.height() / 2);
+        EXPECT_GT(fluent::testutils::surfaceColorPixels(image, ink), 0);
+        EXPECT_GE(Oklch::contrastRatio(ink, fill), 4.5);
+    }
+    ASSERT_TRUE(fluent::UserTheme::applyOverrides(
+        {{"light", QJsonObject{{"bgLayer", "#00000010"}, {"bgCanvas", "#FAFAFA"}, {"accentDefault", "#7840FF20"}}}}));
+    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(FluentElement::Light).textOnAccent, QColor(Qt::black));
+    ASSERT_TRUE(fluent::UserTheme::applyOverrides(
+        {{"light", QJsonObject{{"accentDefault", "#7840FF20"}, {"textOnAccent", "#123456"}}}}));
+    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(FluentElement::Light).textOnAccent, QColor("#123456"));
 }
 
 } // namespace
