@@ -98,6 +98,26 @@ bool applyBrandSeed(const QColor& seed);
  */
 bool setBrandSeed(const QColor& seed);
 
+/**
+ * @brief Exports active theme tokens as a DTCG 2025.10 JSON object with OKLCH metadata.
+ * zh_CN: 将当前生效的主题 token 导出为包含 OKLCH 扩展信息的 DTCG 2025.10 JSON 对象。
+ */
+QJsonObject exportDtcgTokens();
+
+/**
+ * @brief Parses a DTCG 2025.10 document into a UserTheme overrides object.
+ * Supports group $type inheritance, alias references ({group.token}), hex/oklch() strings,
+ * DTCG color-space objects, pixel dimensions, font families, fontScale, and brand.seed.
+ * zh_CN: 将 DTCG 2025.10 文档解析为可用于 applyOverrides() 的配置对象；无效或超范围条目返回空对象并填充错误信息。
+ */
+QJsonObject parseDtcgOverrides(const QJsonObject& dtcg, QString* errorMessage = nullptr);
+
+/**
+ * @brief Parses and atomically applies a DTCG 2025.10 JSON document in memory.
+ * zh_CN: 解析并在内存中原子应用 DTCG 2025.10 文档；无效或未变化时返回 false。
+ */
+bool applyDtcgTokens(const QJsonObject& dtcg, QString* errorMessage = nullptr);
+
 } // namespace UserTheme
 
 } // namespace fluent

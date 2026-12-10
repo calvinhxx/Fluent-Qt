@@ -154,25 +154,37 @@ loading the file, replacing the previous global in-memory configuration.
 Calling `apply()` does not create or rewrite the file. File loading retains
 its existing error-tolerance rules, which differ from strict runtime validation.
 
-## Adaptive accents
+## Adaptive accents and design tokens
 
 `UserTheme::applyBrandSeed()` derives Light and
 Dark accent colors against the active layer and canvas. High Contrast keeps its
 own palette. For a translucent accent in a sparse theme, the default text color
 uses the fill composited over the layer. An explicit `textOnAccent` takes precedence.
 
+DTCG exports use sRGB component objects (with alpha for translucent colors) and
+pixel dimensions such as `{"value":4,"unit":"px"}`. Import also accepts earlier
+hexadecimal, CSS `oklch(...)` and pixel strings. A Fluent field can reference a
+primitive such as `{palette.blue}`. Any declared type along the alias chain must
+match the field. An invalid reference or type rejects the whole update.
+See the [DTCG color](https://www.designtokens.org/tr/2025.10/color/) and
+[format](https://www.designtokens.org/tr/2025.10/format/) specifications.
+
 ```cpp
 #include <FluentQt/FluentQt.h>
 
 // Derive and apply a perceptually balanced Light/Dark accent ramp from one seed.
 fluent::UserTheme::applyBrandSeed(QColor(QStringLiteral("#FFB900")));
+
+// Round-trip active tokens in DTCG JSON format.
+const QJsonObject dtcg = fluent::UserTheme::exportDtcgTokens();
+fluent::UserTheme::applyDtcgTokens(dtcg);
 ```
 
 ## Validation scope
 
 `TestOklchColor.cpp`, `TestUserTheme.cpp`, and `TestThemeOverrides.cpp` cover
 perceptual OKLCH conversions, WCAG contrast derivation, brand seed persistence,
-atomic global updates, local isolation, theme switching,
+DTCG import/export, atomic global updates, local isolation, theme switching,
 default restoration, invalid input, and font precedence. The Python bindings
 have corresponding regression tests. Local overrides do not guarantee adequate
 contrast for custom colors. Check text, focus, and disabled states after changing

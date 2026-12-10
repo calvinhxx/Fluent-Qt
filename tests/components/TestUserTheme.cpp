@@ -7,6 +7,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTest>
@@ -324,6 +325,133 @@ TEST_F(UserThemeTest, TranslucentAccentUsesRenderedLayerAndHonorsExplicitText)
     ASSERT_TRUE(fluent::UserTheme::applyOverrides(
         {{"light", QJsonObject{{"accentDefault", "#7840FF20"}, {"textOnAccent", "#123456"}}}}));
     EXPECT_EQ(fluent::ThemeRegistry::instance().colors(FluentElement::Light).textOnAccent, QColor("#123456"));
+}
+
+TEST_F(UserThemeTest, Contract_DtcgExportParseRoundTripAliasesAndValidation)
+{
+    using fluent::ThemeRegistry;
+
+    ASSERT_TRUE(fluent::UserTheme::applyOverrides({
+        {QStringLiteral("radius"), QJsonObject{{QStringLiteral("control"), 9}}},
+        {QStringLiteral("font"), QJsonObject{{QStringLiteral("scale"), 1.25}}},
+        {QStringLiteral("light"), QJsonObject{{QStringLiteral("accentDefault"), QStringLiteral("#7A2454")}}},
+    }));
+    const ThemeRegistry::ExtendedSnapshot before = ThemeRegistry::instance().extendedSnapshot();
+    const QJsonObject exported = fluent::UserTheme::exportDtcgTokens();
+    EXPECT_TRUE(exported.contains(QStringLiteral("color")));
+    EXPECT_TRUE(exported.contains(QStringLiteral("dimension")));
+    EXPECT_TRUE(exported.contains(QStringLiteral("fontFamily")));
+    EXPECT_TRUE(exported.contains(QStringLiteral("number")));
+
+    const auto accentValue =
+        exported["color"].toObject()["light"].toObject()["accentDefault"].toObject()["$value"].toObject();
+    EXPECT_EQ(accentValue["colorSpace"].toString(), QStringLiteral("srgb"));
+    EXPECT_EQ(accentValue["components"].toArray(), (QJsonArray{122 / 255.0, 36 / 255.0, 84 / 255.0}));
+    const auto radiusValue =
+        exported["dimension"].toObject()["radius"].toObject()["control"].toObject()["$value"].toObject();
+    EXPECT_EQ(radiusValue, (QJsonObject{{"value", 9}, {"unit", "px"}}));
+
+    ThemeRegistry::instance().resetToDefaults();
+    QString error;
+    EXPECT_TRUE(fluent::UserTheme::applyDtcgTokens(exported, &error)) << error.toStdString();
+    EXPECT_EQ(ThemeRegistry::instance().radius().control, before.base.radius.control);
+    EXPECT_NEAR(ThemeRegistry::instance().fontScale(), before.base.fontScale, 1e-4);
+    EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).accentDefault,
+        before.base.lightColors.accentDefault);
+
+    // Aliases, OKLCH color objects, and brand.seed expansion with explicit light override.
+    const QJsonObject validAliasDtcg{
+        {QStringLiteral("brand"),
+            QJsonObject{{QStringLiteral("seed"),
+                QJsonObject{{QStringLiteral("$type"), QStringLiteral("color")},
+                    {QStringLiteral("$value"), QStringLiteral("#FFB900")}}}}},
+        {QStringLiteral("color"),
+            QJsonObject{{QStringLiteral("$type"), QStringLiteral("color")},
+                {QStringLiteral("light"),
+                    QJsonObject{{QStringLiteral("bgSolid"),
+                        QJsonObject{{QStringLiteral("$value"), QStringLiteral("{color.dark.bgCanvas}")}}}}},
+                {QStringLiteral("dark"),
+                    QJsonObject{{QStringLiteral("bgCanvas"),
+                                    QJsonObject{{QStringLiteral("$value"),
+                                        QJsonObject{{QStringLiteral("colorSpace"), QStringLiteral("oklch")},
+                                            {QStringLiteral("components"), QJsonArray{0.22, 0.01, 250.0}}}}}},
+                        {QStringLiteral("textPrimary"),
+                            QJsonObject{{QStringLiteral("$value"),
+                                QJsonObject{{QStringLiteral("colorSpace"), QStringLiteral("srgb")},
+                                    {QStringLiteral("components"), QJsonArray{0.95, 0.96, 0.98}}}}}}}}}},
+        {QStringLiteral("dimension"),
+            QJsonObject{{QStringLiteral("$type"), QStringLiteral("dimension")},
+                {QStringLiteral("radius"),
+                    QJsonObject{{QStringLiteral("overlay"),
+                        QJsonObject{{QStringLiteral("$value"),
+                            QJsonObject{{QStringLiteral("value"), 12},
+                                {QStringLiteral("unit"), QStringLiteral("px")}}}}}}}}},
+        {QStringLiteral("number"),
+            QJsonObject{{QStringLiteral("$type"), QStringLiteral("number")},
+                {QStringLiteral("fontScale"), QJsonObject{{QStringLiteral("$value"), 1.5}}}}},
+    };
+    EXPECT_TRUE(fluent::UserTheme::applyDtcgTokens(validAliasDtcg, &error)) << error.toStdString();
+    EXPECT_EQ(ThemeRegistry::instance().radius().overlay, 12);
+    EXPECT_NEAR(ThemeRegistry::instance().fontScale(), 1.5, 1e-4);
+    EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).bgSolid,
+        ThemeRegistry::instance().colors(fluent::FluentElement::Dark).bgCanvas);
+    EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).textOnAccent, QColor(Qt::black));
+
+    // Rejections must populate errorMessage and leave existing state unchanged.
+    const auto snapshotBeforeError = ThemeRegistry::instance().extendedSnapshot();
+    const QJsonObject cyclicDtcg{{QStringLiteral("color"),
+        QJsonObject{{QStringLiteral("$type"), QStringLiteral("color")},
+            {QStringLiteral("light"),
+                QJsonObject{{QStringLiteral("accentDefault"),
+                                QJsonObject{{QStringLiteral("$value"), QStringLiteral("{color.light.bgCanvas}")}}},
+                    {QStringLiteral("bgCanvas"),
+                        QJsonObject{{QStringLiteral("$value"), QStringLiteral("{color.light.accentDefault}")}}}}}}}};
+    EXPECT_TRUE(fluent::UserTheme::parseDtcgOverrides(cyclicDtcg, &error).isEmpty());
+    EXPECT_FALSE(error.isEmpty());
+    EXPECT_FALSE(fluent::UserTheme::applyDtcgTokens(cyclicDtcg, &error));
+
+    const QJsonObject badUnitDtcg{{QStringLiteral("dimension"),
+        QJsonObject{{QStringLiteral("$type"), QStringLiteral("dimension")},
+            {QStringLiteral("radius"),
+                QJsonObject{
+                    {QStringLiteral("control"), QJsonObject{{QStringLiteral("$value"), QStringLiteral("2rem")}}}}}}}};
+    EXPECT_FALSE(fluent::UserTheme::applyDtcgTokens(badUnitDtcg, &error));
+    EXPECT_FALSE(error.isEmpty());
+    EXPECT_EQ(ThemeRegistry::instance().radius().overlay, snapshotBeforeError.base.radius.overlay);
+}
+
+TEST_F(UserThemeTest, DtcgReferencesInheritTypesAndRejectMismatchesAtomically)
+{
+    auto& registry = fluent::ThemeRegistry::instance();
+    const QJsonObject palette{{"$type", "color"}, {"blue", QJsonObject{{"$value", "#7840FF20"}}}};
+    QJsonObject doc{{"palette", palette},
+        {"color", QJsonObject{{"light", QJsonObject{{"accentDefault", QJsonObject{{"$value", "{palette.blue}"}}}}}}}};
+    QString error;
+    ASSERT_TRUE(fluent::UserTheme::applyDtcgTokens(doc, &error)) << error.toStdString();
+    const auto value =
+        fluent::UserTheme::exportDtcgTokens()["color"]
+            .toObject()["light"]
+            .toObject()["accentDefault"]
+            .toObject()["$value"]
+            .toObject();
+    EXPECT_DOUBLE_EQ(value["alpha"].toDouble(), 32 / 255.0);
+    EXPECT_EQ(value["components"].toArray(), (QJsonArray{120 / 255.0, 64 / 255.0, 1.0}));
+    const auto rev = registry.revision();
+    const auto bad = [&](const QJsonObject& extra) {
+        auto invalid = doc;
+        for (auto it = extra.begin(); it != extra.end(); ++it)
+            invalid.insert(it.key(), it.value());
+        EXPECT_FALSE(fluent::UserTheme::applyDtcgTokens(invalid, &error));
+        EXPECT_FALSE(error.isEmpty());
+        EXPECT_EQ(registry.revision(), rev);
+    };
+    bad({{"number", QJsonObject{{"$type", "color"}, {"fontScale", QJsonObject{{"$value", 1.75}}}}}});
+    bad({{"dimension",
+        QJsonObject{{"radius", QJsonObject{{"control", QJsonObject{{"$type", "number"}, {"$value", 12}}}}}}}});
+    bad({{"fontFamily", QJsonObject{{"ui", QJsonObject{{"$type", "color"}, {"$value", "Arial"}}}}}});
+    bad({{"brand", QJsonObject{{"seed", QJsonObject{{"$type", "number"}, {"$value", "{palette.blue}"}}}}}});
+    bad({{"palette", QJsonObject{{"$type", "number"}, {"blue", QJsonObject{{"$value", "#000000"}}}}}});
+    bad({{"palete", palette}});
 }
 
 } // namespace
