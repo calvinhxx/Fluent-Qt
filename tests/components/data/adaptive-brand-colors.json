@@ -1,0 +1,14 @@
+{
+  "#FFB900": {
+    "light": {"accentDefault":"#F9B500","accentSecondary":"#E7A800","accentTertiary":"#D59A00","textAccentPrimary":"#8C6400","textOnAccent":"#000000"},
+    "dark": {"accentDefault":"#FFB900","accentSecondary":"#EDAC00","accentTertiary":"#DB9E00","textAccentPrimary":"#FFD386","textOnAccent":"#000000"}
+  },
+  "#6750A4": {
+    "light": {"accentDefault":"#6750A4","accentSecondary":"#725CB1","accentTertiary":"#7E68BE","textAccentPrimary":"#6750A4","textOnAccent":"#FFFFFF"},
+    "dark": {"accentDefault":"#BBA8FF","accentSecondary":"#AD9AF0","accentTertiary":"#9F8CE0","textAccentPrimary":"#CDC0FF","textOnAccent":"#000000"}
+  },
+  "#777777": {
+    "light": {"accentDefault":"#777777","accentSecondary":"#757575","accentTertiary":"#757575","textAccentPrimary":"#6B6B6B","textOnAccent":"#000000"},
+    "dark": {"accentDefault":"#B7B7B7","accentSecondary":"#A9A9A9","accentTertiary":"#9B9B9B","textAccentPrimary":"#CACACA","textOnAccent":"#000000"}
+  }
+}

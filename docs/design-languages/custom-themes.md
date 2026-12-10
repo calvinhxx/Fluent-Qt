@@ -154,13 +154,29 @@ loading the file, replacing the previous global in-memory configuration.
 Calling `apply()` does not create or rewrite the file. File loading retains
 its existing error-tolerance rules, which differ from strict runtime validation.
 
+## Adaptive accents
+
+`UserTheme::applyBrandSeed()` derives Light and
+Dark accent colors against the active layer and canvas. High Contrast keeps its
+own palette. For a translucent accent in a sparse theme, the default text color
+uses the fill composited over the layer. An explicit `textOnAccent` takes precedence.
+
+```cpp
+#include <FluentQt/FluentQt.h>
+
+// Derive and apply a perceptually balanced Light/Dark accent ramp from one seed.
+fluent::UserTheme::applyBrandSeed(QColor(QStringLiteral("#FFB900")));
+```
+
 ## Validation scope
 
-`TestThemeOverrides.cpp` covers atomic global updates, local isolation, theme
-switching, global configuration changes, default restoration, invalid input,
-and font precedence. The Python bindings have corresponding regression tests.
-Local overrides do not guarantee adequate contrast for custom colors. Check
-text, focus, and disabled states after changing interaction colors.
+`TestOklchColor.cpp`, `TestUserTheme.cpp`, and `TestThemeOverrides.cpp` cover
+perceptual OKLCH conversions, WCAG contrast derivation, brand seed persistence,
+atomic global updates, local isolation, theme switching,
+default restoration, invalid input, and font precedence. The Python bindings
+have corresponding regression tests. Local overrides do not guarantee adequate
+contrast for custom colors. Check text, focus, and disabled states after changing
+interaction colors.
 
 <!-- docs-nav:bottom:start -->
 ---
