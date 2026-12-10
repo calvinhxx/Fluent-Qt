@@ -20,6 +20,7 @@ import {
   createNode,
   dateTimeOffsetSuffix,
   decodeShareState,
+  deriveOklchAccentRamp,
   duplicateMultipleNodes,
   duplicateNode,
   findNode,
@@ -27,6 +28,7 @@ import {
   findParent,
   generateCpp,
   generateDesignerUi,
+  exportStudioDtcgTokens,
   generatePython,
   insertNode,
   isStudioContainerNode,
@@ -2820,7 +2822,7 @@ function updateToolbarButtons() {
 function renderCodeDrawer() {
   if (els.codeDrawer.hidden) return;
   const doc = currentDoc();
-  const issue = state.codeFormat !== 'json' && matrixIssueFor(doc);
+  const issue = ['cpp', 'python', 'ui'].includes(state.codeFormat) && matrixIssueFor(doc);
   els.btnCopyCode.disabled = Boolean(issue);
   els.btnDownloadCode.disabled = Boolean(issue);
   if (issue) {
@@ -2831,7 +2833,7 @@ function renderCodeDrawer() {
   if (state.codeFormat === 'cpp') code = generateCpp(doc, state.schemaCache);
   else if (state.codeFormat === 'python') code = generatePython(doc, state.schemaCache);
   else if (state.codeFormat === 'ui') code = generateDesignerUi(doc);
-  else code = JSON.stringify(doc, null, 2);
+  else code = JSON.stringify(state.codeFormat === 'dtcg' ? exportStudioDtcgTokens(doc) : doc, null, 2);
   els.codeOutput.textContent = code;
 }
 
@@ -2845,14 +2847,8 @@ const MEDIA_THEME_GRADIENTS = {
   Abstract: 'linear-gradient(135deg, #4b2d73 0%, #8764b8 55%, #e6b8ff 100%)',
   Music: 'linear-gradient(135deg, #28194a 0%, #8764b8 55%, #f283b6 100%)',
 };
-let activeDocThemeOverride = false;
 
-function contrastForegroundHex(hex) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return ((0.299 * r + 0.587 * g + 0.114 * b) / 255) > 0.62 ? '#0b141c' : '#ffffff';
-}
+let lastCanvasAccent;
 
 function syncArtboardBar(doc, effectiveCanvasTheme) {
   const design = doc?.design && typeof doc.design === 'object' ? doc.design : null;
@@ -2881,25 +2877,27 @@ function syncArtboardBar(doc, effectiveCanvasTheme) {
 
 function applyDocumentDesign(doc) {
   const design = doc?.design && typeof doc.design === 'object' ? doc.design : null;
-  const nextCanvasTheme = forcedColorsQuery.matches
+  const nextCanvasTheme = forcedColorsQuery.matches || state.theme === 'high-contrast'
     ? 'high-contrast'
     : ((design?.theme === 'light' || design?.theme === 'dark') ? design.theme : state.theme);
   const themeChanged = state.canvasTheme !== nextCanvasTheme;
   state.canvasTheme = nextCanvasTheme;
 
-  if (els.canvasShell) {
+  const acc = nextCanvasTheme !== 'high-contrast' && design?.accentColor ? design.accentColor.toUpperCase() : null;
+  if (els.canvasShell && (themeChanged || lastCanvasAccent !== acc)) {
     els.canvasShell.dataset.canvasTheme = nextCanvasTheme;
-    const acc = typeof design?.accentColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(design.accentColor)
-      ? design.accentColor
-      : null;
+    lastCanvasAccent = acc;
     if (acc) {
-      els.canvasShell.style.setProperty('--accent', acc);
-      els.canvasShell.style.setProperty('--accent-fg', contrastForegroundHex(acc));
-      els.canvasShell.style.setProperty('--active', `color-mix(in srgb, ${acc} 14%, transparent)`);
-      els.canvasShell.style.setProperty('--studio-doc-accent', acc);
+      const ramp = deriveOklchAccentRamp(acc, nextCanvasTheme === 'dark');
+      els.canvasShell.style.setProperty('--accent', ramp.accentDefault);
+      els.canvasShell.style.setProperty('--accent-fg', ramp.textOnAccent);
+      els.canvasShell.style.setProperty('--accent-text', ramp.textAccentPrimary);
+      els.canvasShell.style.setProperty('--active', `color-mix(in srgb, ${ramp.accentDefault} 14%, transparent)`);
+      els.canvasShell.style.setProperty('--studio-doc-accent', ramp.accentDefault);
     } else {
       els.canvasShell.style.removeProperty('--accent');
       els.canvasShell.style.removeProperty('--accent-fg');
+      els.canvasShell.style.removeProperty('--accent-text');
       els.canvasShell.style.removeProperty('--active');
       els.canvasShell.style.removeProperty('--studio-doc-accent');
     }
@@ -5900,9 +5898,10 @@ els.btnCopyCode.addEventListener('click', async () => {
 });
 
 els.btnDownloadCode.addEventListener('click', () => {
-  const extMap = { cpp: 'hpp', python: 'py', ui: 'ui', json: 'json' };
+  const extMap = { cpp: 'hpp', python: 'py', ui: 'ui', json: 'json', dtcg: 'tokens.json' };
   const ext = extMap[state.codeFormat] || 'txt';
-  const blob = new Blob([els.codeOutput.textContent || ''], { type: 'text/plain;charset=utf-8' });
+  const type = ext.endsWith('json') ? 'application/json' : 'text/plain;charset=utf-8';
+  const blob = new Blob([els.codeOutput.textContent || ''], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `fluent_studio_page.${ext}`;

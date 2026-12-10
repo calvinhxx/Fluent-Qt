@@ -10,6 +10,7 @@
   --line-strong: #cbd5e1;
   --accent: #0062b0;
   --accent-fg: #ffffff;
+  --accent-text: #003e92;
   --active: #eaf3fa;
   --danger: #c42b1c;
   --success: #107c10;
@@ -32,6 +33,7 @@
   --line-strong: #344456;
   --accent: #68ccf8;
   --accent-fg: #091824;
+  --accent-text: #99ebff;
   --active: #183044;
   --danger: #ff99a4;
   --success: #6ccb5f;
@@ -53,6 +55,7 @@
   --line-strong: #ffffff;
   --accent: #00ffff;
   --accent-fg: #000000;
+  --accent-text: #ffff00;
   --active: #000000;
   --danger: #ff6666;
   --success: #3ff23f;
@@ -985,6 +988,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   --line-strong: #cbd5e1;
   --accent: #0062b0;
   --accent-fg: #ffffff;
+  --accent-text: #003e92;
   --active: #eaf3fa;
   --danger: #c42b1c;
   --success: #107c10;
@@ -1002,6 +1006,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   --line-strong: #3b4a5c;
   --accent: #68ccf8;
   --accent-fg: #091824;
+  --accent-text: #99ebff;
   --active: #183044;
   --danger: #ff99a4;
   --success: #6ccb5f;
@@ -1019,6 +1024,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   --line-strong: #ffffff;
   --accent: #00ffff;
   --accent-fg: #000000;
+  --accent-text: #ffff00;
   --active: #000000;
 }
 
@@ -2337,7 +2343,7 @@ body.is-studio-dragging .edit-overlay {
   border-radius: 999px;
   background: var(--active);
   border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -2395,7 +2401,7 @@ body.is-studio-dragging .edit-overlay {
 .sch-calendar-day.is-selected {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-  color: var(--accent);
+  color: var(--accent-text, var(--accent));
 }
 .sch-calendar-day.is-today {
   background: var(--accent);
@@ -2551,7 +2557,7 @@ body.is-studio-dragging .edit-overlay {
   text-align: right;
   min-width: 44px;
 }
-.sch-link { background: transparent; border: 0; color: var(--accent); text-decoration: underline; padding: 4px 6px; text-align: left; }
+.sch-link { background: transparent; border: 0; color: var(--accent-text, var(--accent)); text-decoration: underline; padding: 4px 6px; text-align: left; }
 .sch-check-row { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 .sch-badge {
   display: inline-flex;

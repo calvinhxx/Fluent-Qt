@@ -870,6 +870,48 @@ def verify_batch_checkbox_exports(page, base_url, output_dir, *, wasm=False):
     assert [c["props"]["checkState"] for c in saved["root"]["children"]] == ["Checked", "Checked", "PartiallyChecked"]
 
 
+def verify_brand_token_download(page, base_url, output_dir, wasm):
+    doc = {"design": {"theme": "dark"}, "root": {"id": "root", "type": "VBox"}}
+    token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+    page.goto("about:blank")
+    page.goto(base_url + ("studio/?lang=en" if wasm else "studio/?renderer=schematic&lang=en") + "#state=v1." + token)
+    if wasm:
+        wait_wasm_settled(page)
+    shell = page.locator("#canvas-shell")
+    page.wait_for_selector('#canvas-shell[data-canvas-theme="dark"]')
+    page.locator("#btn-code").click()
+    page.locator('[data-format="dtcg"]').click()
+    def download(name):
+        with page.expect_download() as pending:
+            page.locator("#btn-download-code").click()
+        file = pending.value
+        assert file.suggested_filename.endswith(".tokens.json")
+        path = output_dir / name
+        file.save_as(path)
+        return json.loads(path.read_text())
+    inherited = download("inherited.tokens.json")
+    assert "brand" not in inherited and "color" not in inherited
+    page.locator("#btn-close-drawer").click()
+    page.locator('[data-artboard-accent="#8764B8"]').click()
+    page.locator("#btn-code").click()
+    page.locator('[data-format="dtcg"]').click()
+    seeded = download("brand.tokens.json")
+    def hex_color(value):
+        assert value["colorSpace"] == "srgb"
+        return "#" + "".join(f"{round(channel * 255):02X}" for channel in value["components"])
+    assert hex_color(seeded["brand"]["seed"]["$value"]) == "#8764B8"
+    assert hex_color(seeded["color"]["dark"]["accentDefault"]["$value"]) == shell.evaluate(
+        "el => getComputedStyle(el).getPropertyValue('--accent').trim().toUpperCase()")
+    page.emulate_media(forced_colors="active")
+    try:
+        page.wait_for_selector('#canvas-shell[data-canvas-theme="high-contrast"]')
+        assert shell.evaluate("el => el.style.getPropertyValue('--accent')") == ""
+        assert "contrast" not in seeded["color"]
+        assert json.loads(page.locator("#code-output code").inner_text()) == seeded
+    finally:
+        page.emulate_media(forced_colors="none")
+
+
 def verify_batch_numeric_editor(page, base_url):
     doc = {"root": {"id": "root", "type": "VBox", "children": [
         {"id": "slider", "type": "Slider", "props": {"minimum": 0, "maximum": 100, "value": 2}},
@@ -1840,6 +1882,7 @@ def main() -> int:
             verify_batch_checkbox_exports(page, url, args.output)
             verify_batch_numeric_editor(page, url)
 
+        verify_brand_token_download(page, url, args.output, args.wasm)
         verify_layer_isolation(page, url, args.wasm)
         verify_heat_map_editor(page, url, args.output, args.wasm)
         verify_responsive_setting_card(page, url, args.wasm)

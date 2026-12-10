@@ -4635,3 +4635,245 @@ export function computeLocalViewFraming(containerRect, shellW = 860, shellH = 54
   const zoom = Number(Math.max(0.55, Math.min(2.2, fit)).toFixed(2));
   return { originX, originY, sceneW, sceneH, zoom };
 }
+
+function srgbToLinear(c) {
+  return c <= 0.04045 ? (c / 12.92) : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+function linearToSrgb(c) {
+  const clamped = clampNum(c, 0, 1);
+  return clamped <= 0.0031308 ? (12.92 * clamped) : (1.055 * Math.pow(clamped, 1 / 2.4) - 0.055);
+}
+
+function parseHexRgb(hex) {
+  if (typeof hex !== 'string') return null;
+  const m = /^#([0-9a-fA-F]{6})$/.exec(hex.trim());
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return { r: (v >> 16) & 0xff, g: (v >> 8) & 0xff, b: v & 0xff };
+}
+
+function rgbToHex({ r, g, b }) {
+  const byte = (n) => clampNum(Math.round(n), 0, 255).toString(16).padStart(2, '0').toUpperCase();
+  return `#${byte(r)}${byte(g)}${byte(b)}`;
+}
+
+function normalizeHueDeg(deg) {
+  let h = deg % 360;
+  if (h < 0) h += 360;
+  return h >= 360 ? 0 : h;
+}
+
+function rgbToOklch(rgb) {
+  const r = srgbToLinear(rgb.r / 255);
+  const g = srgbToLinear(rgb.g / 255);
+  const b = srgbToLinear(rgb.b / 255);
+  const l_ = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m_ = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s_ = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const okL = clampNum(0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_, 0, 1);
+  const okA = 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_;
+  const okB = 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_;
+  const c = Math.hypot(okA, okB);
+  const h = c > 1e-7 ? normalizeHueDeg(Math.atan2(okB, okA) * (180 / Math.PI)) : 0;
+  return { l: okL, c: c > 1e-7 ? c : 0, h };
+}
+
+function oklchToLinear(l, c, hDeg) {
+  const rad = hDeg * (Math.PI / 180);
+  const a = c * Math.cos(rad);
+  const b = c * Math.sin(rad);
+  const l_ = l + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = l - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = l - 0.0894841775 * a - 1.2914855480 * b;
+  const ll = l_ * l_ * l_;
+  const mm = m_ * m_ * m_;
+  const ss = s_ * s_ * s_;
+  return {
+    r: +4.0767416621 * ll - 3.3077115913 * mm + 0.2309699292 * ss,
+    g: -1.2684380046 * ll + 2.6097574011 * mm - 0.3413193965 * ss,
+    b: -0.0041960863 * ll - 0.7034186147 * mm + 1.7076147010 * ss,
+  };
+}
+
+function inLinearGamut(rgb, eps = 1e-6) {
+  return rgb.r >= -eps && rgb.r <= 1 + eps && rgb.g >= -eps && rgb.g <= 1 + eps && rgb.b >= -eps && rgb.b <= 1 + eps;
+}
+
+function oklchToHex({ l, c, h }) {
+  const safeL = clampNum(l, 0, 1);
+  const safeC = Math.max(0, c);
+  const safeH = normalizeHueDeg(h);
+  if (safeL <= 0) return '#000000';
+  if (safeL >= 1) return '#FFFFFF';
+  let rgb = oklchToLinear(safeL, safeC, safeH);
+  if (!inLinearGamut(rgb)) {
+    let lo = 0;
+    let hi = safeC;
+    for (let i = 0; i < 20; i++) {
+      const mid = 0.5 * (lo + hi);
+      const probe = oklchToLinear(safeL, mid, safeH);
+      if (inLinearGamut(probe)) {
+        lo = mid;
+        rgb = probe;
+      } else {
+        hi = mid;
+      }
+    }
+    rgb = oklchToLinear(safeL, lo, safeH);
+  }
+  return rgbToHex({
+    r: linearToSrgb(rgb.r) * 255,
+    g: linearToSrgb(rgb.g) * 255,
+    b: linearToSrgb(rgb.b) * 255,
+  });
+}
+
+function formatOklchCss({ l, c, h }) {
+  return `oklch(${clampNum(l, 0, 1).toFixed(4)} ${Math.max(0, c).toFixed(4)} ${normalizeHueDeg(h).toFixed(2)})`;
+}
+
+function hexRelativeLuminance(hex) {
+  const rgb = parseHexRgb(hex);
+  if (!rgb) return 0;
+  return 0.2126 * srgbToLinear(rgb.r / 255) + 0.7152 * srgbToLinear(rgb.g / 255) + 0.0722 * srgbToLinear(rgb.b / 255);
+}
+
+export function wcagContrastRatio(fgHex, bgHex) {
+  if (!parseHexRgb(fgHex) || !parseHexRgb(bgHex)) return 1.0;
+  const l1 = hexRelativeLuminance(fgHex);
+  const l2 = hexRelativeLuminance(bgHex);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+function accessibleForegroundHex(bgHex) {
+  return wcagContrastRatio('#000000', bgHex) >= wcagContrastRatio('#FFFFFF', bgHex) ? '#000000' : '#FFFFFF';
+}
+
+function binarySearchOklchContrast(base, bgHex, minContrast, upward) {
+  const startL = clampNum(base.l, 0, 1);
+  const extremeL = upward ? 1 : 0;
+  const extremeHex = oklchToHex({ l: extremeL, c: base.c, h: base.h });
+  if (wcagContrastRatio(extremeHex, bgHex) < minContrast) return null;
+  let lo = startL;
+  let hi = extremeL;
+  let best = extremeHex;
+  for (let i = 0; i < 24; i++) {
+    const mid = 0.5 * (lo + hi);
+    const cand = oklchToHex({ l: mid, c: base.c, h: base.h });
+    if (wcagContrastRatio(cand, bgHex) >= minContrast) {
+      best = cand;
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return best;
+}
+
+function adjustHexForContrast(hex, bgHex, minContrast = 4.5, preferLighter = false) {
+  if (wcagContrastRatio(hex, bgHex) >= minContrast) return hex.toUpperCase();
+  const base = rgbToOklch(parseHexRgb(hex));
+  const preferred = binarySearchOklchContrast(base, bgHex, minContrast, preferLighter);
+  if (preferred) return preferred;
+  const fallback = binarySearchOklchContrast(base, bgHex, minContrast, !preferLighter);
+  if (fallback) return fallback;
+  const w = oklchToHex({ l: 1, c: base.c, h: base.h });
+  const k = oklchToHex({ l: 0, c: base.c, h: base.h });
+  return wcagContrastRatio(w, bgHex) >= wcagContrastRatio(k, bgHex) ? w : k;
+}
+
+function shiftStateHex(base, deltaL, textOnAccent, surfaceHex, minSurfaceContrast, preferLighterFallback) {
+  const shifted = oklchToHex({ l: clampNum(base.l + deltaL, 0.18, 0.90), c: base.c, h: base.h });
+  if (wcagContrastRatio(shifted, textOnAccent) >= 4.5 && wcagContrastRatio(shifted, surfaceHex) >= minSurfaceContrast) {
+    return shifted;
+  }
+  const safe = adjustHexForContrast(shifted, textOnAccent, 4.5, preferLighterFallback);
+  return wcagContrastRatio(safe, surfaceHex) >= minSurfaceContrast ? safe : oklchToHex(base);
+}
+
+export function deriveOklchAccentRamp(seedHex, dark = false) {
+  const rgb = parseHexRgb(seedHex);
+  if (!rgb) {
+    return dark
+      ? { accentDefault: '#60CDFF', accentSecondary: '#54BDEB', accentTertiary: '#47ACDA', textAccentPrimary: '#99EBFF', textOnAccent: '#000000' }
+      : { accentDefault: '#005FB8', accentSecondary: '#00529E', accentTertiary: '#004585', textAccentPrimary: '#003E92', textOnAccent: '#FFFFFF' };
+  }
+  const base = rgbToOklch(rgb);
+  if (!dark) {
+    const surface = '#FFFFFF';
+    const canvas = '#F3F3F3';
+    let accentDefault = oklchToHex({ l: clampNum(base.l, 0.24, 0.84), c: base.c, h: base.h });
+    if (wcagContrastRatio(accentDefault, surface) < 1.8) {
+      accentDefault = adjustHexForContrast(accentDefault, surface, 1.8, false);
+    }
+    const textOnAccent = accessibleForegroundHex(accentDefault);
+    const resolved = rgbToOklch(parseHexRgb(accentDefault));
+    const whiteText = textOnAccent === '#FFFFFF';
+    const canLightenSafely = whiteText
+      && wcagContrastRatio(oklchToHex({ l: Math.min(0.90, resolved.l + 0.08), c: resolved.c, h: resolved.h }), textOnAccent) >= 4.5;
+    const step1 = (whiteText && !canLightenSafely) ? -0.04 : (whiteText ? 0.04 : -0.045);
+    const step2 = (whiteText && !canLightenSafely) ? -0.08 : (whiteText ? 0.08 : -0.09);
+    const accentSecondary = shiftStateHex(resolved, step1, textOnAccent, surface, 1.8, !whiteText);
+    const accentTertiary = shiftStateHex(resolved, step2, textOnAccent, surface, 1.8, !whiteText);
+    let textAccentPrimary = adjustHexForContrast(rgbToHex(rgb), surface, 4.8, false);
+    if (wcagContrastRatio(textAccentPrimary, canvas) < 4.8) {
+      textAccentPrimary = adjustHexForContrast(textAccentPrimary, canvas, 4.8, false);
+    }
+    return { accentDefault, accentSecondary, accentTertiary, textAccentPrimary, textOnAccent, oklch: formatOklchCss(resolved) };
+  }
+
+  const surface = '#2C2C2C';
+  const targetL = base.l < 0.74 ? 0.78 : Math.min(base.l, 0.84);
+  const targetC = Math.min(base.c, 0.19);
+  let accentDefault = oklchToHex({ l: targetL, c: targetC, h: base.h });
+  if (wcagContrastRatio(accentDefault, surface) < 4.5) {
+    accentDefault = adjustHexForContrast(accentDefault, surface, 4.5, true);
+  }
+  const textOnAccent = accessibleForegroundHex(accentDefault);
+  const resolved = rgbToOklch(parseHexRgb(accentDefault));
+  const accentSecondary = shiftStateHex(resolved, -0.045, textOnAccent, surface, 3.0, true);
+  const accentTertiary = shiftStateHex(resolved, -0.09, textOnAccent, surface, 3.0, true);
+  const linkStart = oklchToHex({ l: clampNum(resolved.l + 0.06, 0.84, 0.92), c: Math.min(base.c, 0.18), h: base.h });
+  const textAccentPrimary = adjustHexForContrast(linkStart, surface, 7.0, true);
+  return { accentDefault, accentSecondary, accentTertiary, textAccentPrimary, textOnAccent, oklch: formatOklchCss(resolved) };
+}
+
+export function generateOklchTonalScale(seedHex, steps = 11) {
+  const rgb = parseHexRgb(seedHex);
+  const count = Math.trunc(Number(steps) || 0);
+  if (!rgb || !Number.isSafeInteger(count) || count <= 0) return [];
+  if (count === 1) return [rgbToHex(rgb)];
+  const base = rgbToOklch(rgb);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const t = i / (count - 1);
+    const l = 0.97 + t * (0.18 - 0.97);
+    let env = 1.0;
+    if (l > 0.85) env = Math.max(0.18, (1.0 - l) / 0.15);
+    else if (l < 0.30) env = Math.max(0.30, l / 0.30);
+    out.push(oklchToHex({ l, c: base.c * env, h: base.h }));
+  }
+  return out;
+}
+
+export function exportStudioDtcgTokens(doc) {
+  const tokens = {
+    $description: 'Fluent-Qt Page Studio brand overrides (DTCG 2025.10)',
+  };
+  const seed = parseHexRgb(doc?.design?.accentColor);
+  if (!seed) return tokens;
+
+  const colorValue = ({ r, g, b }) => ({ colorSpace: 'srgb', components: [r / 255, g / 255, b / 255] });
+  tokens.brand = { seed: { $type: 'color', $value: colorValue(seed) } };
+  const modeTokens = (dark) => {
+    const ramp = deriveOklchAccentRamp(rgbToHex(seed), dark);
+    return Object.fromEntries(['accentDefault', 'accentSecondary', 'accentTertiary', 'textAccentPrimary', 'textOnAccent']
+      .map((key) => {
+        const rgb = parseHexRgb(ramp[key]);
+        return [key, { $value: colorValue(rgb), $extensions: { fluentqt: { oklch: formatOklchCss(rgbToOklch(rgb)) } } }];
+      }));
+  };
+  tokens.color = { $type: 'color', light: modeTokens(false), dark: modeTokens(true) };
+  return tokens;
+}

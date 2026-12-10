@@ -1862,6 +1862,47 @@ void GalleryStudioCanvas::fetchPhoto(const QUrl& url,
     });
 }
 
+struct GalleryStudioCanvas::AccentOverride {
+    QColor seed;
+    int revision = -1;
+    ThemeRegistry::Snapshot original;
+    ThemeRegistry::Snapshot applied;
+};
+
+void GalleryStudioCanvas::applyDesignAccent(const QColor& seed)
+{
+    auto& registry = ThemeRegistry::instance();
+    if (!m_accentOverride && !seed.isValid())
+        return;
+    if (m_accentOverride && seed == m_accentOverride->seed && registry.revision() == m_accentOverride->revision)
+        return;
+
+    auto current = registry.snapshot();
+    if (m_accentOverride) {
+        // Restore only colors still owned by this canvas; the host can change its palette while a document is open.
+        for (auto mode : {&ThemeRegistry::Snapshot::lightColors, &ThemeRegistry::Snapshot::darkColors}) {
+            for (auto field : {&FluentElement::Colors::accentDefault, &FluentElement::Colors::accentSecondary,
+                     &FluentElement::Colors::accentTertiary, &FluentElement::Colors::textAccentPrimary,
+                     &FluentElement::Colors::textOnAccent}) {
+                if ((current.*mode).*field == (m_accentOverride->applied.*mode).*field)
+                    (current.*mode).*field = (m_accentOverride->original.*mode).*field;
+            }
+        }
+    }
+    if (!seed.isValid()) {
+        registry.applySnapshot(current);
+        m_accentOverride.reset();
+        return;
+    }
+    if (!m_accentOverride)
+        m_accentOverride = std::make_unique<AccentOverride>();
+    m_accentOverride->original = current;
+    UserTheme::applyBrandSeed(seed);
+    m_accentOverride->seed = seed;
+    m_accentOverride->applied = registry.snapshot();
+    m_accentOverride->revision = registry.revision();
+}
+
 GalleryStudioCanvas::GalleryStudioCanvas(QWidget* parent)
     : QWidget(parent), m_responsive(std::make_unique<ResponsiveBindings>())
 {
@@ -1898,10 +1939,7 @@ GalleryStudioCanvas::GalleryStudioCanvas(QWidget* parent)
 GalleryStudioCanvas::~GalleryStudioCanvas()
 {
     deactivateEmbeddedSessions(m_rootWidget.data());
-    if (m_hasAccentOverride) {
-        ThemeRegistry::instance().resetToDefaults();
-        m_hasAccentOverride = false;
-    }
+    applyDesignAccent({});
 }
 
 QStringList GalleryStudioCanvas::supportedTypes()
@@ -2056,21 +2094,16 @@ bool GalleryStudioCanvas::applyDocument(const QJsonObject& document, QString* er
 
     const QJsonObject design = document.value(QStringLiteral("design")).toObject();
     const QString designTheme = design.value(QStringLiteral("theme")).toString().trimmed().toLower();
-    if (designTheme == QLatin1String("dark")) {
-        m_theme = FluentElement::Dark;
-    } else if (designTheme == QLatin1String("light")) {
-        m_theme = FluentElement::Light;
+    if (m_theme != FluentElement::HighContrast) {
+        if (designTheme == QLatin1String("dark"))
+            m_theme = FluentElement::Dark;
+        else if (designTheme == QLatin1String("light"))
+            m_theme = FluentElement::Light;
     }
     const QString accentHex = design.value(QStringLiteral("accentColor")).toString().trimmed();
     static const QRegularExpression kAccentHexRe(QStringLiteral("^#[0-9a-fA-F]{6}$"));
     const QColor accentColor = kAccentHexRe.match(accentHex).hasMatch() ? QColor(accentHex) : QColor();
-    if (accentColor.isValid()) {
-        UserTheme::applyAccentOverride(accentColor);
-        m_hasAccentOverride = true;
-    } else if (m_hasAccentOverride) {
-        ThemeRegistry::instance().resetToDefaults();
-        m_hasAccentOverride = false;
-    }
+    applyDesignAccent(accentColor);
     FluentElement::setTheme(m_theme);
 
     QWidget* stagedParent = m_stage;

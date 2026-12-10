@@ -146,7 +146,9 @@ private:
     int m_revision = 0;
     bool m_snapshotScheduled = false;
     bool m_rootIsAnchorBox = false;
-    bool m_hasAccentOverride = false;
+    struct AccentOverride;
+    std::unique_ptr<AccentOverride> m_accentOverride;
+    void applyDesignAccent(const QColor& seed);
 };
 
 } // namespace fluent::gallery

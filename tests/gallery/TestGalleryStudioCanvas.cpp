@@ -31,22 +31,27 @@
 #include "components/navigation/StackContentHost.h"
 #include "components/scrolling/ImageViewer.h"
 #include "components/scrolling/ScrollView.h"
+#include "components/status_info/InfoBadge.h"
 #include "components/status_info/SplashScreen.h"
+#include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
 #include "components/textfields/TextEdit.h"
+#include "design/Oklch.h"
 #include "design/Typography.h"
 
 #include <QAbstractButton>
 #include <QAccessible>
 #include <QAction>
 #include <QApplication>
+#include <QFile>
 #include <QHeaderView>
+#include <QImage>
 #include <QJsonArray>
+#include <QJsonDocument>
 #include <QJsonObject>
+#include <QPixmap>
 #include <QSet>
 #include <QSignalSpy>
-#include <QFile>
-#include <QJsonDocument>
 #include <QTest>
 #include <cmath>
 #include <gtest/gtest.h>
@@ -927,8 +932,11 @@ TEST_F(GalleryStudioCanvasTest, AppliesDesignAccentIconsRichMediaAndCustomDataGr
     QTest::qWait(20);
 
     EXPECT_EQ(canvas.theme(), FluentElement::Dark);
-    EXPECT_EQ(fluent::ThemeRegistry::instance().colors(FluentElement::Dark).accentDefault,
-        QColor(QStringLiteral("#D84A38")));
+    const auto expectedDark = Oklch::deriveAccentRamp(QColor(QStringLiteral("#D84A38")), true);
+    const auto darkColors = fluent::ThemeRegistry::instance().colors(FluentElement::Dark);
+    EXPECT_EQ(darkColors.accentDefault, expectedDark.accentDefault);
+    EXPECT_GE(Oklch::contrastRatio(darkColors.accentDefault, darkColors.textOnAccent), 4.5);
+    EXPECT_GE(Oklch::contrastRatio(darkColors.textAccentPrimary, darkColors.bgLayer), 7.0);
 
     auto* nav = qobject_cast<fluent::navigation::NavigationView*>(canvas.widgetForNode(QStringLiteral("nav")));
     ASSERT_NE(nav, nullptr);
@@ -1415,6 +1423,36 @@ TEST_F(GalleryStudioCanvasTest, BuildsSettingGroupWithSettingCardExpanderAndCapa
     QString rejectError;
     EXPECT_FALSE(canvas.applyDocument(invalidDoc, &rejectError));
     EXPECT_TRUE(rejectError.contains(QStringLiteral("at most one child")));
+}
+
+TEST_F(GalleryStudioCanvasTest, StudioReleasesOnlyItsOwnAccentColors)
+{
+    auto& registry = fluent::ThemeRegistry::instance();
+    const auto original = registry.snapshot();
+    struct Restore {
+        fluent::ThemeRegistry::Snapshot snapshot;
+        ~Restore() { fluent::ThemeRegistry::instance().applySnapshot(snapshot); }
+    } restore{original};
+    fluent::UserTheme::applyOverrides({{"light", QJsonObject{{"bgLayer", "#E0E0E0"}, {"accentDefault", "#774488"}}}});
+    GalleryStudioCanvas canvas;
+    QJsonObject doc{{"root", node("root", "VBox")}, {"design", QJsonObject{{"accentColor", "#FFB900"}}}};
+    ASSERT_TRUE(canvas.applyDocument(doc));
+    canvas.setTheme(FluentElement::HighContrast);
+    doc.insert("design", QJsonObject{{"accentColor", "#FFB900"}, {"theme", "dark"}});
+    ASSERT_TRUE(canvas.applyDocument(doc));
+    EXPECT_EQ(canvas.theme(), FluentElement::HighContrast);
+    canvas.setTheme(FluentElement::Light);
+    auto revision = registry.revision();
+    ASSERT_TRUE(canvas.applyDocument(doc));
+    EXPECT_EQ(registry.revision(), revision);
+    fluent::UserTheme::applyOverrides(
+        {{"font", QJsonObject{{"scale", 1.5}}}, {"dark", QJsonObject{{"textOnAccent", "#91ABCD"}}}});
+    doc.remove("design");
+    ASSERT_TRUE(canvas.applyDocument(doc));
+    EXPECT_EQ(registry.colors(FluentElement::Light).accentDefault, QColor("#774488"));
+    EXPECT_EQ(registry.colors(FluentElement::Light).bgLayer, QColor("#E0E0E0"));
+    EXPECT_EQ(registry.colors(FluentElement::Dark).textOnAccent, QColor("#91ABCD"));
+    EXPECT_EQ(registry.fontScale(), 1.5);
 }
 
 } // namespace
