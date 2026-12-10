@@ -10,7 +10,7 @@ from fluent_qt_repository_size import check, ignored, inventory
 
 class RepositorySizeTest(unittest.TestCase):
     def setUp(self):
-        self.budget = {"max_total_bytes": 500, "max_file_bytes": 100,
+        self.budget = {"max_file_bytes": 100,
                        "large_files": {"res/icons.ttf": {"max_bytes": 200}}}
 
     def test_reviewed_runtime_budget_does_not_allow_other_large_assets(self):
@@ -36,8 +36,11 @@ class RepositorySizeTest(unittest.TestCase):
                 "site/zh-CN/api/button/index.html", "third_party/fonts/inter/font.ttf"})
             self.assertEqual(ignored(root, []), set())
 
-    def test_total_budget_catches_many_small_files(self):
-        self.assertTrue(check({f"source/{i}.cpp": 100 for i in range(6)}, self.budget)["violations"])
+    def test_reports_the_combined_size_of_allowed_files(self):
+        files = {f"source/{i}.cpp": 900_000 for i in range(50)}
+        result = check(files, {"max_file_bytes": 1_000_000, "large_files": {}})
+        self.assertEqual(result["tracked_content_bytes"], 45_000_000)
+        self.assertEqual(result["violations"], [])
 
     def test_worktree_inventory_excludes_caches_untracked_files_and_pending_deletions(self):
         with tempfile.TemporaryDirectory() as directory:

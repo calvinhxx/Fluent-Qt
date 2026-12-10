@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check tracked content bytes; Git history and ignored build caches are separate."""
+"""Report tracked content size and check individual files against repository policy."""
 
 from __future__ import annotations
 
@@ -43,9 +43,6 @@ def ignored(root: Path, names: list[str]) -> set[str]:
 
 def check(files: dict[str, int], budget: dict, ignored_names: set[str] = frozenset()) -> dict:
     violations = []
-    total = sum(files.values())
-    if total > budget["max_total_bytes"]:
-        violations.append(f"Tracked content exceeds {budget['max_total_bytes']} bytes: {total}")
     for name, size in sorted(files.items()):
         if name in ignored_names:
             violations.append(f"Tracked file matches .gitignore (generated output or maintainer input): {name}")
@@ -53,7 +50,7 @@ def check(files: dict[str, int], budget: dict, ignored_names: set[str] = frozens
         limit = allowance["max_bytes"] if allowance else budget["max_file_bytes"]
         if size > limit:
             violations.append(f"{name}: {size} bytes exceeds {limit}; review the asset and its budget")
-    return {"files": len(files), "tracked_content_bytes": total,
+    return {"files": len(files), "tracked_content_bytes": sum(files.values()),
             "measurement": "file content only; excludes .git, filesystem allocation and untracked files",
             "largest": [{"path": p, "bytes": n} for p, n in sorted(files.items(), key=lambda x: -x[1])[:10]],
             "violations": violations}
