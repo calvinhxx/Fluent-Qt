@@ -57,6 +57,8 @@ private:
     QPointer<QWidget> m_originalParent;
     WidgetOwnership m_ownership = WidgetOwnership::Borrowed;
     QMetaObject::Connection m_destroyed;
+    QSize m_lastRequestedSize{0, 0};
+    int m_lastRequestedMinimumWidth = 0;
     bool m_layingOut = false;
 };
 
