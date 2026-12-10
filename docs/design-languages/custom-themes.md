@@ -156,7 +156,7 @@ its existing error-tolerance rules, which differ from strict runtime validation.
 
 ## Adaptive accents and design tokens
 
-`UserTheme::applyBrandSeed()` derives Light and
+`UserTheme::applyBrandSeed()` and Python’s `apply_brand_seed()` derive Light and
 Dark accent colors against the active layer and canvas. High Contrast keeps its
 own palette. For a translucent accent in a sparse theme, the default text color
 uses the fill composited over the layer. An explicit `textOnAccent` takes precedence.
@@ -178,6 +178,15 @@ fluent::UserTheme::applyBrandSeed(QColor(QStringLiteral("#FFB900")));
 // Round-trip active tokens in DTCG JSON format.
 const QJsonObject dtcg = fluent::UserTheme::exportDtcgTokens();
 fluent::UserTheme::applyDtcgTokens(dtcg);
+```
+
+```python
+import fluentqt
+
+fluentqt.apply_brand_seed("#FFB900")
+scale = fluentqt.oklch_tonal_scale("#FFB900", 11)
+dtcg = fluentqt.export_dtcg_tokens()
+fluentqt.apply_dtcg_tokens(dtcg)
 ```
 
 ## Validation scope

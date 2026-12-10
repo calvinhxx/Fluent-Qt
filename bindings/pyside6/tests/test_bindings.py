@@ -4213,6 +4213,74 @@ class FluentQtBindingTest(unittest.TestCase):
             fluentqt.reset_theme_tokens()
             fluentqt.set_theme(previous_theme)
 
+    def test_oklch_brand_seed_and_dtcg_round_trip(self):
+        previous_theme = fluentqt.current_theme()
+        fluentqt.reset_theme_tokens()
+        try:
+            self.assertGreater(fluentqt.oklch_contrast_ratio(QColor("#000000"), QColor("#FFFFFF")), 20.9)
+            scale = fluentqt.oklch_tonal_scale(QColor("#005FB8"), 11)
+            self.assertEqual(len(scale), 11)
+            self.assertTrue(all(isinstance(c, QColor) and c.isValid() for c in scale))
+
+            overrides = fluentqt.derive_brand_overrides(QColor("#FFB900"))
+            self.assertIn("light", overrides)
+            self.assertIn("dark", overrides)
+            self.assertEqual(QColor(overrides["light"]["textOnAccent"]), QColor("#000000"))
+            self.assertGreaterEqual(
+                fluentqt.oklch_contrast_ratio(
+                    QColor(overrides["light"]["textAccentPrimary"]), QColor("#FFFFFF")
+                ),
+                4.5,
+            )
+            self.assertGreaterEqual(
+                fluentqt.oklch_contrast_ratio(
+                    QColor(overrides["dark"]["textAccentPrimary"]), QColor("#2C2C2C")
+                ),
+                7.0,
+            )
+
+            self.assertTrue(fluentqt.apply_brand_seed(QColor("#FFB900")))
+            fluentqt.set_theme(fluentqt.Theme.Light)
+            QCoreApplication.processEvents()
+            btn = fluentqt.Button("Amber")
+            tokens = fluentqt.widget_theme_tokens(btn).colors
+            self.assertEqual(tokens.textOnAccent, QColor("#000000"))
+
+            exported = fluentqt.export_dtcg_tokens()
+            self.assertEqual(exported["color"]["$type"], "color")
+            self.assertEqual(exported["color"]["light"]["textOnAccent"]["$value"],
+                             {"colorSpace": "srgb", "components": [0, 0, 0]})
+            self.assertEqual(exported["dimension"]["radius"]["control"]["$value"],
+                             {"value": fluentqt.widget_theme_tokens(btn).radius.control, "unit": "px"})
+            parsed = fluentqt.parse_dtcg_overrides(exported)
+            self.assertIn("light", parsed)
+
+            fluentqt.reset_theme_tokens()
+            self.assertTrue(fluentqt.apply_dtcg_tokens(exported))
+            self.assertEqual(fluentqt.widget_theme_tokens(btn).colors.textOnAccent, QColor("#000000"))
+
+            custom_dtcg = {
+                "brand": {"seed": {"$type": "color", "$value": "#00B7C3"}},
+                "dimension": {"$type": "dimension", "radius": {"control": {"$value": "7px"}}},
+                "number": {"$type": "number", "fontScale": {"$value": 1.2}},
+            }
+            self.assertTrue(fluentqt.apply_dtcg_tokens(custom_dtcg))
+            self.assertAlmostEqual(fluentqt.font_scale(), 1.2)
+            self.assertEqual(fluentqt.widget_theme_tokens(btn).radius.control, 7)
+
+            wrong_type = {"number": {"fontScale": {"$type": "color", "$value": 1.75}}}
+            before = fluentqt.theme_revision()
+            with self.assertRaisesRegex(ValueError, "number.fontScale"):
+                fluentqt.parse_dtcg_overrides(wrong_type)
+            self.assertFalse(fluentqt.apply_dtcg_tokens(wrong_type))
+            self.assertEqual(fluentqt.theme_revision(), before)
+
+            with self.assertRaises(ValueError):
+                fluentqt.parse_dtcg_overrides({"dimension": {"radius": {"control": {"$value": "2rem"}}}})
+        finally:
+            fluentqt.reset_theme_tokens()
+            fluentqt.set_theme(previous_theme)
+
     def test_python_virtual_override(self):
         class EventButton(fluentqt.Button):
             def __init__(self):

@@ -75,6 +75,15 @@ MODULE_FUNCTION_SIGNATURES = {
     ("fluentqt.foundation", "font_scale"): "() -> float",
     ("fluentqt.foundation", "motion_policy"): "() -> MotionPolicy",
     ("fluentqt.foundation", "reset_theme_tokens"): "() -> None",
+    ("fluentqt.foundation", "apply_brand_seed"): "(seed: PySide6.QtGui.QColor | str) -> bool",
+    ("fluentqt.foundation", "derive_brand_overrides"): "(seed: PySide6.QtGui.QColor | str) -> dict[str, Any]",
+    ("fluentqt.foundation", "export_dtcg_tokens"): "() -> dict[str, Any]",
+    ("fluentqt.foundation", "parse_dtcg_overrides"): "(dtcg: dict[str, Any]) -> dict[str, Any]",
+    ("fluentqt.foundation", "apply_dtcg_tokens"): "(dtcg: dict[str, Any]) -> bool",
+    ("fluentqt.foundation", "oklch_contrast_ratio"):
+        "(foreground: PySide6.QtGui.QColor | str, background: PySide6.QtGui.QColor | str) -> float",
+    ("fluentqt.foundation", "oklch_tonal_scale"):
+        "(seed: PySide6.QtGui.QColor | str, steps: int = ...) -> list[PySide6.QtGui.QColor]",
     ("fluentqt.foundation", "apply_theme_overrides"): "(overrides: dict[str, Any]) -> bool",
     ("fluentqt.foundation", "set_widget_theme_overrides"): "(widget: PySide6.QtWidgets.QWidget, overrides: dict[str, Any]) -> bool",
     ("fluentqt.foundation", "widget_theme_overrides"): "(widget: PySide6.QtWidgets.QWidget) -> dict[str, Any]",

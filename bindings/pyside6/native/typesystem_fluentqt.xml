@@ -129,6 +129,13 @@ if (!paletteGuard) {
     <function signature="widgetThemeOverridesForBinding(const QWidget*)"/>
     <function signature="setAccentColor(const QColor&amp;)"/>
     <function signature="accentColor()"/>
+    <function signature="deriveBrandOverridesForBinding(const QColor&amp;)"/>
+    <function signature="applyBrandSeedForBinding(const QColor&amp;)"/>
+    <function signature="exportDtcgTokensForBinding()"/>
+    <function signature="parseDtcgOverridesForBinding(const QMap&lt;QString,QVariant&gt;&amp;)"/>
+    <function signature="applyDtcgTokensForBinding(const QMap&lt;QString,QVariant&gt;&amp;)"/>
+    <function signature="oklchContrastRatioForBinding(const QColor&amp;,const QColor&amp;)"/>
+    <function signature="oklchTonalScaleForBinding(const QColor&amp;,int)"/>
     <function signature="resetThemeTokens()"/>
     <function signature="setFontScale(qreal)"/>
     <function signature="fontScale()"/>
