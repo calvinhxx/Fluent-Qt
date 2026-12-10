@@ -167,7 +167,9 @@ If the modes have separate colors, they stay in place until you choose a swatch.
 The desktop theme file records the seed and mode alongside the overrides on an
 explicit edit. Reset clears the accent colors and keeps the chosen mode.
 
-The Gallery exports the active colors, corner radii and fonts.
+The Gallery exports the active colors, corner radii and fonts. Studio’s **DTCG JSON**
+tab exports the document’s Light and Dark brand overrides. A document without an
+explicit seed exports no color overrides, so it inherits the host palette.
 
 DTCG exports use sRGB component objects (with alpha for translucent colors) and
 pixel dimensions such as `{"value":4,"unit":"px"}`. Import also accepts earlier

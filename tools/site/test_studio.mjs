@@ -21,13 +21,16 @@ import {
   createHistory,
   createNode,
   decodeShareState,
+  deriveOklchAccentRamp,
   duplicateMultipleNodes,
   duplicateNode,
   encodeShareState,
+  exportStudioDtcgTokens,
   findNode,
   findParent,
   generateCpp,
   generateDesignerUi,
+  generateOklchTonalScale,
   generatePython,
   insertNode,
   isStudioContainerNode,
@@ -42,6 +45,7 @@ import {
   updateMultipleNodesProps,
   updateNodeProps,
   validateDocument,
+  wcagContrastRatio,
 } from '../../site/studio/studio-core.mjs';
 import {
   AI_PROVIDER_PRESETS,
@@ -1639,4 +1643,39 @@ test('SettingCard and SettingGroup enforce capacity and export C++, PySide6, and
   assert.match(ui, /name="formLayoutMode" stdset="0"><string notr="true">Stacked/);
   assert.match(ui, /name="formAppearance" stdset="0"><string notr="true">Canvas/);
   assert.match(ui, /<property name="iconGlyph" stdset="0"><string>ic_fluent_info_20_regular<\/string><\/property>/);
+});
+
+test('deriveOklchAccentRamp, tonal scale, and Studio DTCG export satisfy WCAG contrast', () => {
+  for (const seed of ['#005FB8', '#FFB900', '#8764B8', '#00B7C3']) {
+    const light = deriveOklchAccentRamp(seed, false);
+    assert.ok(wcagContrastRatio(light.textOnAccent, light.accentDefault) >= 4.5, `${seed} light onAccent`);
+    assert.ok(wcagContrastRatio(light.textAccentPrimary, '#FFFFFF') >= 4.5, `${seed} light link white`);
+    assert.ok(wcagContrastRatio(light.textAccentPrimary, '#F3F3F3') >= 4.5, `${seed} light link canvas`);
+
+    const dark = deriveOklchAccentRamp(seed, true);
+    assert.ok(wcagContrastRatio(dark.textOnAccent, dark.accentDefault) >= 4.5, `${seed} dark onAccent`);
+    assert.ok(wcagContrastRatio(dark.accentDefault, '#2C2C2C') >= 4.5, `${seed} dark accent surface`);
+    assert.ok(wcagContrastRatio(dark.textAccentPrimary, '#2C2C2C') >= 7.0, `${seed} dark link surface`);
+
+    const scale = generateOklchTonalScale(seed, 11);
+    assert.equal(scale.length, 11);
+  }
+
+  const shared = JSON.parse(fs.readFileSync(new URL('../../tests/components/data/adaptive-brand-colors.json', import.meta.url)));
+  for (const [seed, modes] of Object.entries(shared)) {
+    for (const [mode, expected] of Object.entries(modes)) {
+      const ramp = deriveOklchAccentRamp(seed, mode === 'dark');
+      for (const [key, value] of Object.entries(expected)) assert.equal(ramp[key], value, `${seed} ${mode} ${key}`);
+    }
+  }
+
+  const dtcg = exportStudioDtcgTokens({ design: { theme: 'dark', accentColor: '#FFB900' } });
+  assert.deepEqual(dtcg.brand.seed.$value, { colorSpace: 'srgb', components: [1, 185 / 255, 0] });
+  assert.equal(dtcg.color.$type, 'color');
+  assert.deepEqual(dtcg.color.light.textOnAccent.$value, { colorSpace: 'srgb', components: [0, 0, 0] });
+  for (const design of [{}, { theme: 'light' }, { theme: 'dark' }]) {
+    const inherited = exportStudioDtcgTokens({ design });
+    assert.ok(!('brand' in inherited) && !('color' in inherited));
+  }
+  assert.match(dtcg.color.dark.accentDefault.$extensions.fluentqt.oklch, /^oklch\(/);
 });
