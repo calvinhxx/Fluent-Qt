@@ -89,18 +89,13 @@ def main():
                 f'    void setForm{suffix}(const QString& value) {{ setProperty("{key}", value); }}',
             ])
         prop = form_data_property(widget)
-        if prop == "formTable":
-            header.extend(["    Q_PROPERTY(QString formTable READ formTable WRITE setFormTable)",
-                           "    QString formTable() const { return m_formTable; }",
-                           "    void setFormTable(const QString& data) {",
-                           "        if (fluentqt_designer::setFormTable(this, data)) m_formTable = data;",
-                           "    }", "private:", "    QString m_formTable;"])
-        elif prop == "formMatrix":
-            header.extend(["    Q_PROPERTY(QString formMatrix READ formMatrix WRITE setFormMatrix)",
-                           "    QString formMatrix() const { return m_formMatrix; }",
-                           "    void setFormMatrix(const QString& data) {",
-                           "        if (fluentqt_designer::setFormMatrix(this, data)) m_formMatrix = data;",
-                           "    }", "private:", "    QString m_formMatrix;"])
+        if prop in {"formTable", "formMatrix", "formSteps"}:
+            method = "set" + prop[0].upper() + prop[1:]
+            header.extend([f"    Q_PROPERTY(QString {prop} READ {prop} WRITE {method})",
+                           f"    QString {prop}() const {{ return m_formData; }}",
+                           f"    void {method}(const QString& data) {{",
+                           f"        if (fluentqt_designer::{method}(this, data)) m_formData = data;",
+                           "    }", "private:", "    QString m_formData;"])
         elif prop:
             method = "set" + prop[0].upper() + prop[1:]
             apply = "setNavigationItems" if name in ("FluentStepper", "FluentSelectorBar", "FluentPivot") else method

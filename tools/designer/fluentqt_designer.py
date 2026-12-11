@@ -155,6 +155,34 @@ def __getattr__(name):
             self._form_table = data
 
         attributes[data_property] = Property(str, lambda self: getattr(self, "_form_table", ""), set_table)
+    elif data_property == "formSteps":
+        import json
+        from PySide6.QtCore import Property
+        from fluentqt.status_info import ThoughtChain, ThoughtStep
+
+        def set_steps(self, data):
+            try:
+                items = json.loads(data) if data else []
+                if not isinstance(items, list):
+                    return
+                steps = []
+                for item in items:
+                    if not all(isinstance(item[key], str) for key in ("id", "title", "badgeText", "status")):
+                        return
+                    duration = item["durationMs"]
+                    if type(duration) is not int or not -1 <= duration <= 2147483647:
+                        return
+                    step = ThoughtStep(item["title"], ThoughtChain.StepStatus[item["status"]])
+                    step.id = item["id"]
+                    step.durationMs = duration
+                    step.badgeText = item["badgeText"]
+                    steps.append(step)
+            except (KeyError, ValueError, TypeError):
+                return
+            self.setSteps(steps)
+            self._form_steps = data
+
+        attributes[data_property] = Property(str, lambda self: getattr(self, "_form_steps", ""), set_steps)
     elif data_property == "formMatrix":
         import json
         import math
