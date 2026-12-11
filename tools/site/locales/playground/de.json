@@ -263,7 +263,9 @@
 "Acrylic":"Acrylic",
 "Design":"Design",
 "Engineering":"Entwicklung",
-"Research":"Forschung"
+"Research":"Forschung",
+"EnterSubmits":"Enter sendet",
+"CtrlEnterSubmits":"Strg+Enter sendet"
 },
 "strings": {
 "55bb52e4":"Zellwerte",
@@ -961,6 +963,19 @@
 "72f3fff6":"Wenn der Text höher als der Anzeigebereich ist, scrollen Sie im Dokument.",
 "f1810f1d":"Lange Codezeilen werden am Rand des Codeblocks umgebrochen.",
 "6425e1eb":"Weitere Zeilen lassen sich durch Scrollen im Codeblock lesen.",
-"aa9b609c":"Ein laufender Schritt mit Details öffnet sich automatisch. Bereits geöffnete Schritte bleiben beim Ausschalten offen."
+"aa9b609c":"Ein laufender Schritt mit Details öffnet sich automatisch. Bereits geöffnete Schritte bleiben beim Ausschalten offen.",
+"9080b335":"Multimodaler KI-Prompt-Composer mit entfernbaren Kontext-Chips, automatisch skalierendem Editor, Modellauswahl, Zeichenzähler und Senden-/Stopp-Aktionen.",
+"2b0f0bcc":"Prompt-Text",
+"566c15bf":"Sendeverhalten",
+"3607d4f4":"Wird generiert",
+"b5f72b5b":"Anhängen-Schaltfläche",
+"b58a0e27":"Datei-Drop",
+"cbcd893d":"Beim Senden leeren",
+"5f6a41c2":"Fußzeilenhinweis",
+"6f3f11d0":"Senden-Text",
+"5f879c42":"Stopp-Text",
+"008c18f2":"Wird auf der Stopp-Schaltfläche angezeigt, solange „Wird generiert“ aktiv ist.",
+"926e031e":"Ziehen Sie lokale Dateien auf das Eingabefeld, um das Anhängen von Dateien zu testen.",
+"f8f53d3b":"Legt fest, ob der Eingabetext nach dem Absenden eines Prompts automatisch geleert wird."
 }
 }

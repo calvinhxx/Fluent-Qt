@@ -23,8 +23,8 @@
     "docs/ai/generated/fluentqt-ai-catalog.json"
   ],
   "summary": {
-    "components": 106,
-    "public_headers": 189,
+    "components": 107,
+    "public_headers": 190,
     "categories": 16
   },
   "categories": [
@@ -96,7 +96,7 @@
     {
       "id": "text-fields",
       "title": "Text fields",
-      "component_count": 10
+      "component_count": 11
     },
     {
       "id": "windowing",
@@ -6277,6 +6277,67 @@
       }
     },
     {
+      "id": "prompt-composer",
+      "title": "PromptComposer",
+      "category_id": "text-fields",
+      "description": "Multimodal AI prompt composer with attachment chips, auto-resizing input, model selector, character counter, and Send/Stop action bar.",
+      "capabilities": [
+        "text-and-numeric-input"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/TextFields.h>",
+        "installed_declaration_header": "<FluentQt/components/textfields/PromptComposer.h>",
+        "qualified_type": "fluent::textfields::PromptComposer",
+        "target": "FluentQt::FluentQt",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/PromptComposer.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.textfields",
+        "type": "PromptComposer",
+        "import_statement": "from fluentqt.textfields import PromptComposer"
+      },
+      "gallery": {
+        "route_id": "prompt-composer",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=prompt-composer",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/TextFieldsSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_prompt_composer",
+          "ctest_label": "test_prompt_composer",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/textfields/TestPromptComposer.cpp"
+        }
+      ],
+      "sample_count": 2,
+      "documentation": {
+        "name": {
+          "en": "PromptComposer",
+          "zh": "提示词输入框"
+        },
+        "description": {
+          "en": "Multimodal AI prompt composer with removable context chips, auto-resizing editor, model selector, character counter, and Send/Stop actions.",
+          "zh": "集成附件标签条、自适应编辑区、模型选择器、字数计数与发送/停止按钮的多模态 AI 输入组件。"
+        },
+        "urls": {
+          "en": "prompt-composer/",
+          "zh": "../zh-CN/api/prompt-composer/"
+        },
+        "preview": {
+          "alt": {
+            "en": "PromptComposer: Multimodal composer & model picker",
+            "zh": "提示词输入框的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/prompt-composer/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/prompt-composer/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
       "id": "label",
       "title": "Label",
       "category_id": "text-fields",
@@ -8444,6 +8505,17 @@
         "MarkdownView"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/MarkdownView.h"
+    },
+    {
+      "include": "<FluentQt/components/textfields/PromptComposer.h>",
+      "source": "src/components/textfields/PromptComposer.h",
+      "summary": "Multimodal AI prompt composer combining attachment context chips, an auto-sizing editor, model selector, character counter, and Send/Stop actions.",
+      "declarations": [
+        "PromptComposer",
+        "PromptAttachment",
+        "SubmitBehavior"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/PromptComposer.h"
     },
     {
       "include": "<FluentQt/components/textfields/NumberBox.h>",

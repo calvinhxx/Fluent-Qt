@@ -176,6 +176,7 @@ PLAYGROUND_OPTIONS_BASELINE: dict[str, dict[str, str]] = {
         "FlowingRibbons": "Flowing ribbons", "FloatingDots": "Floating dots", "Starfield": "Starfield",
         "Raster": "CPU raster", "OpenGL": "OpenGL", "Mica": "Mica", "Acrylic": "Acrylic",
         "Design": "Design", "Engineering": "Engineering", "Research": "Research",
+        "EnterSubmits": "Enter sends", "CtrlEnterSubmits": "Ctrl+Enter sends",
     },
 }
 

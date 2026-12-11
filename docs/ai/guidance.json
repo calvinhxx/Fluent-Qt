@@ -926,6 +926,11 @@
           "avoid_when": "Users need rich-text editing or only a single plain text paragraph or standalone code snippet."
         },
         {
+          "component_id": "prompt-composer",
+          "choose_when": "An AI chat, copilot, or command surface needs an auto-sizing prompt input paired with removable context chips, optional model/mode selection, Enter vs Ctrl+Enter policies, local-file drop events, soft character counter, and Send/Stop transitions.",
+          "avoid_when": "Only a general multi-line plain-text editor without attachments or Send/Stop toolbar semantics is needed; use TextEdit instead."
+        },
+        {
           "component_id": "line-edit",
           "choose_when": "Users enter one line of general text.",
           "avoid_when": "Suggestions, numeric validation, passwords, or multiple lines are central."

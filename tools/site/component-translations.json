@@ -709,6 +709,15 @@
     "usage": "用 setMarkdown() 传入手写文档，或开启 setStreaming(true) 并持续调用 appendMarkdownChunk() 增量追加内容，完成后调用 finishStreaming()。",
     "usage_en": "Provide static Markdown via setMarkdown(), or enable setStreaming(true) and call appendMarkdownChunk() incrementally before finishStreaming()."
   },
+  "prompt-composer": {
+    "name": "提示词输入框",
+    "description": "集成附件标签条、自适应编辑区、模型选择器、字数计数与发送/停止按钮的多模态 AI 输入组件。",
+    "description_en": "Multimodal AI prompt composer with removable context chips, auto-resizing editor, model selector, character counter, and Send/Stop actions.",
+    "example": "多模态提示与流式停止",
+    "example_en": "Multimodal composer & Stop state",
+    "usage": "用 setModeOptions() 配置模型选项、setAttachments() 管理上下文标签，连接 submitted() 发送，连接 stopRequested() 停止。输入法确认候选时保留草稿，生成期间也可继续编辑。maxLength 按 UTF-16 码元计数。",
+    "usage_en": "Configure model presets with setModeOptions(), manage context chips via setAttachments(), and connect submitted() and stopRequested(). Confirming an IME candidate keeps the draft, which remains editable during generation. maxLength counts UTF-16 code units."
+  },
   "label": {
     "name": "文本标签",
     "description": "支持 Fluent 预设字号的文本标签。",
