@@ -129,6 +129,8 @@ class ReleasePreflightTest(unittest.TestCase):
         shared = MODULE.integration_checks(root)
         checks = MODULE.lightweight_checks(context, root / "notes.md")
         self.assertEqual(checks[:len(shared)], shared)
+        self.assertEqual(dict(checks)["Gallery public header boundary"],
+                         [sys.executable, ".github/scripts/validate-gallery-boundary.py"])
         self.assertEqual(sum(label == "Gallery wheel builder" for label, _ in checks), 1)
         self.assertEqual([command for label, command in checks if label == "website release history"],
                          [[sys.executable, "tools/site/test_release_history.py"]])

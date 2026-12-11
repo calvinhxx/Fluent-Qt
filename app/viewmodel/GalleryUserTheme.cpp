@@ -6,7 +6,6 @@
 #include <QSaveFile>
 #include <QSettings>
 
-#include "components/foundation/UserTheme.h"
 #include "platform/GalleryPlatform.h"
 
 namespace fluent::gallery {
@@ -21,17 +20,17 @@ QString accentStorageKey()
 
 namespace GalleryUserTheme {
 
-fluent::detail::AccentPreference apply()
+UserTheme::AccentPreference apply()
 {
-    const auto desktop = fluent::detail::applyStoredTheme();
+    const auto desktop = UserTheme::applyStoredTheme();
     if (platform::capabilities().editsThemeFiles)
         return desktop;
     const QSettings settings = platform::createSettings();
     const QString stored = settings.value(accentStorageKey()).toString();
     const QJsonDocument document = QJsonDocument::fromJson(stored.toUtf8());
-    fluent::detail::AccentPreference preference;
+    UserTheme::AccentPreference preference;
     if (document.isObject()) {
-        preference = fluent::detail::AccentPreference::fromJson(document.object());
+        preference = UserTheme::AccentPreference::fromJson(document.object());
     } else {
         preference.seed = QColor(stored);
         preference.adaptive = !preference.seed.isValid()
@@ -91,10 +90,10 @@ bool exportDtcgTokens(bool overwrite)
     return file.write(payload) == payload.size() && file.commit();
 }
 
-bool saveAccent(const fluent::detail::AccentPreference& preference, bool editColors)
+bool saveAccent(const UserTheme::AccentPreference& preference, bool editColors)
 {
     if (platform::capabilities().editsThemeFiles)
-        return fluent::detail::saveAccentPreference(preference, editColors);
+        return UserTheme::saveAccentPreference(preference, editColors);
     QSettings settings = platform::createSettings();
     const auto previous = settings.value(accentStorageKey());
     settings.setValue(accentStorageKey(),

@@ -172,6 +172,14 @@ Python Gallery’s accent picker applies a fixed color. Studio’s **DTCG JSON**
 tab exports the document’s Light and Dark brand overrides. A document without an
 explicit seed exports no color overrides, so it inherits the host palette.
 
+A C++ settings panel can use `UserTheme::applyStoredTheme()` to load the theme
+and read its accent seed and mode. Pass `false` for `editColors` in
+`UserTheme::saveAccentPreference()` to remember a mode choice while keeping
+individually authored Light and Dark colors. Call `UserTheme::apply()` after a
+successful color edit to reload it. These file-preference helpers serve C++
+settings panels. PySide6 applications can apply a brand color with
+`fluentqt.apply_brand_seed()`.
+
 DTCG exports use sRGB component objects (with alpha for translucent colors) and
 pixel dimensions such as `{"value":4,"unit":"px"}`. Import also accepts earlier
 hexadecimal, CSS `oklch(...)` and pixel strings. A Fluent field can reference a

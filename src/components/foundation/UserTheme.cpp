@@ -13,7 +13,6 @@
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/ThemeRegistry.h"
 #include "components/foundation/private/ThemeSpec_p.h"
-#include "components/foundation/private/ThemeAccentPreference_p.h"
 #include "components/foundation/private/ThemeColorFields_p.h"
 #include "design/Oklch.h"
 #include "utils/private/FluentQtLogging_p.h"
@@ -316,6 +315,10 @@ QJsonObject brandOverrides(const QColor& seed, const ThemeRegistry::Snapshot& ba
         {QStringLiteral("dark"), brandModeObject(seed, true, base.darkColors)}};
 }
 
+} // namespace detail
+
+namespace UserTheme {
+
 QJsonObject AccentPreference::toJson() const
 {
     QJsonObject object{{QStringLiteral("adaptive"), adaptive}};
@@ -366,7 +369,7 @@ bool saveAccentPreference(const AccentPreference& preference, bool editColors)
         if (preference.seed.isValid() && preference.adaptive) {
             auto snapshot = ThemeRegistry::defaultExtendedSnapshot();
             applySpec(snapshot, spec);
-            derived = brandOverrides(preference.seed, snapshot.base);
+            derived = detail::brandOverrides(preference.seed, snapshot.base);
         }
         for (const QString& mode : {QStringLiteral("light"), QStringLiteral("dark")}) {
             QJsonObject colors = spec.value(mode).toObject();
@@ -392,6 +395,10 @@ bool saveAccentPreference(const AccentPreference& preference, bool editColors)
         return true;
     return writeUserSpec(spec, preference.toJson());
 }
+
+} // namespace UserTheme
+
+namespace detail {
 
 bool validateThemeSpec(const QJsonObject& spec)
 {
@@ -460,7 +467,7 @@ bool applyOverrides(const QJsonObject& overrides)
 
 void apply()
 {
-    detail::applyStoredTheme();
+    applyStoredTheme();
 }
 
 void applyAccentOverride(const QColor& accent)
@@ -497,12 +504,12 @@ bool exportTemplate(bool overwrite)
 void setAccent(const QColor& accent)
 {
     if (accent.isValid())
-        detail::saveAccentPreference({accent, false}, true);
+        saveAccentPreference({accent, false}, true);
 }
 
 void clearAccent()
 {
-    detail::saveAccentPreference({}, true);
+    saveAccentPreference({}, true);
 }
 
 QColor defaultAccent(bool dark)
@@ -526,7 +533,7 @@ bool applyBrandSeed(const QColor& seed)
 
 bool setBrandSeed(const QColor& seed)
 {
-    return seed.isValid() && detail::saveAccentPreference({seed, true}, true);
+    return seed.isValid() && saveAccentPreference({seed, true}, true);
 }
 
 } // namespace UserTheme
