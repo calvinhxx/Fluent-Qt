@@ -590,6 +590,17 @@
       "gap": ""
     },
     {
+      "id": "markdown-view",
+      "classification": "augmented",
+      "risk": "medium",
+      "status": "covered",
+      "evidence": [
+        "src/components/textfields/MarkdownView.h",
+        "tests/components/textfields/TestMarkdownView.cpp"
+      ],
+      "gap": ""
+    },
+    {
       "id": "menu",
       "classification": "native",
       "risk": "medium",

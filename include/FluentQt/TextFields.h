@@ -8,6 +8,7 @@
 #include "components/textfields/EditingCommandRouter.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
+#include "components/textfields/MarkdownView.h"
 #include "components/textfields/NumberBox.h"
 #include "components/textfields/PasswordBox.h"
 #include "components/textfields/TextEdit.h"
