@@ -186,6 +186,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/textfields/EditingCommandRouter.h
     src/components/textfields/Label.h
     src/components/textfields/LineEdit.h
+    src/components/textfields/MarkdownView.h
     src/components/textfields/NumberBox.h
     src/components/textfields/PasswordBox.h
     src/components/textfields/TextEdit.h

@@ -342,6 +342,8 @@ and updates `accessibleDescription` (notified via `fluentNotifyAccessibleDescrip
 with added, removed, and hunk counts. When a large region uses approximate matching, the visible summary and accessible description identify it. `TestDiffView.cpp` covers computation, folding,
 navigation, patch copy, and Light/Dark/HighContrast themes.
 
+`MarkdownView` updates `accessibleName` and `accessibleDescription` from the rendered document heading, block count, embedded code-block count, and streaming state, reuses accessible `CodeBlock` copy buttons and selectable `Label` prose/table cells, and is covered by `TestMarkdownView.cpp` across Light, Dark, and HighContrast themes.
+
 ## Field and form coordination
 
 `PropertyPanel` generates the existing accessible Fluent editors and labels them
