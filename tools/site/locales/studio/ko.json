@@ -303,7 +303,15 @@
     "Word Diff": "단어별 비교",
     "Word Wrap": "자동 줄바꿈",
     "Wrap": "줄바꿈",
-    "Zoom (%)": "확대/축소 (%)"
+    "Zoom (%)": "확대/축소 (%)",
+    "Attach Button": "첨부 버튼",
+    "Attachments (Label | Badge | Detail)": "첨부 칩 (레이블 | 배지 | 설명)",
+    "Footer Hint": "바닥글 힌트",
+    "Generating": "생성 중",
+    "Max Length": "최대 글자 수",
+    "Modes (one per line)": "모드 옵션 (한 줄에 하나)",
+    "Prompt Text": "프롬프트 텍스트",
+    "Submit Behavior": "전송 단축키 동작"
   },
   "options": {
     "BottomBar": "하단 바",
@@ -323,7 +331,9 @@
     "TopBar": "상단 바",
     "TopCenter": "상단 가운데",
     "Viridis": "Viridis",
-    "Yes": "예"
+    "Yes": "예",
+    "EnterSubmits": "Enter로 전송",
+    "CtrlEnterSubmits": "Ctrl+Enter로 전송"
   },
   "aiErrors": {
     "emptyPrompt": "생성하려는 페이지 설명을 먼저 입력하세요.",

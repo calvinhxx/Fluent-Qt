@@ -303,7 +303,15 @@
     "Word Diff": "単語差分",
     "Word Wrap": "自動折り返し",
     "Wrap": "折り返し",
-    "Zoom (%)": "ズーム (%)"
+    "Zoom (%)": "ズーム (%)",
+    "Attach Button": "添付ボタン",
+    "Attachments (Label | Badge | Detail)": "添付チップ（ラベル | バッジ | 詳細）",
+    "Footer Hint": "フッターヒント",
+    "Generating": "生成中",
+    "Max Length": "最大文字数",
+    "Modes (one per line)": "モード選択肢（1行に1つ）",
+    "Prompt Text": "プロンプト本文",
+    "Submit Behavior": "送信キー動作"
   },
   "options": {
     "BottomBar": "下部バー",
@@ -323,7 +331,9 @@
     "TopBar": "上部バー",
     "TopCenter": "上中央",
     "Viridis": "Viridis",
-    "Yes": "はい"
+    "Yes": "はい",
+    "EnterSubmits": "Enter で送信",
+    "CtrlEnterSubmits": "Ctrl+Enter で送信"
   },
   "aiErrors": {
     "emptyPrompt": "作成したいページの説明を先に入力してください。",

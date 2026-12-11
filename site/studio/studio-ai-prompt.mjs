@@ -145,7 +145,7 @@ export function buildCatalogSummary() {
       if (d.type === 'DataGrid' && !schemaKeys.includes('modelData')) schemaKeys.push('modelData');
       return schemaKeys.length ? `${d.type}${cap}[${schemaKeys.join(',')}]` : `${d.type}${cap}`;
     });
-    lines.push(`${cat.id}: ${entries.join('; ')}`);
+    lines.push(`${cat.id}: ${entries.join(';')}`);
   }
   return lines.join('\n');
 }
@@ -292,14 +292,14 @@ function getStaticSystemPrompt() {
   if (cachedSystemPrompt) return cachedSystemPrompt;
   const catalog = buildCatalogSummary();
   cachedSystemPrompt = [
-    'Fluent-Qt Desktop UI Architect. Output ONLY 1 minified single-line JSON matching Studio schema.',
+    'Design a Fluent-Qt desktop UI. Output only one minified Studio JSON document.',
     '',
-    'Design & Craft Rules:',
+    'Rules:',
     '1. Design: optional root "design":{"theme":"light"|"dark","accentColor":"#RRGGBB"} by domain: Photo/Editorial->light,#D84A38; AI/DevOps->dark,#00B7C3; Music/Creative->dark,#8764B8; Finance/Productivity->light,#107C10|#0067C0.',
-    '2. Icons: NavigationView.items & CommandBar.items accept "Icon|Label" (e.g. "Grid|Overview","Camera|Photos"). Button.icon & FontIcon.glyph use: Home,Grid,List,Camera,Video,Music,Headphones,Play,Pause,Heart,FavoriteStar,Folder,File,Document,Cloud,Upload,Download,Search,Settings,Edit,Delete,Share,Filter,Sync,Refresh,Brush,Color,Shield,Lock,Mail,Calendar,Clock,People,World,Info,Warning,CheckMark,Add.',
-    '3. Media & Data: GridView sets mediaTheme(Landscape|Coffee|Architecture|City|Portrait|Technology|Abstract|Music)+"Title | Subtitle" items; ImageViewer sets mediaTheme OR safe inline svg("<svg viewBox=\\"0 0 640 360\\" xmlns=\\"http://www.w3.org/2000/svg\\">...</svg>", NO script/foreignObject/on*/http(s)://); DataGrid ALWAYS sets DataGrid.headers+DataGrid.modelData(English status words Online,Healthy,Verified,Ready,Warning,Pending,Offline for pills).',
+    '2. Icons: NavigationView.items & CommandBar.items use "Icon|Label" ("Grid|Overview","Camera|Photos"). Button.icon/FontIcon.glyph: Home,Grid,List,Camera,Video,Music,Headphones,Play,Pause,Heart,FavoriteStar,Folder,File,Document,Cloud,Upload,Download,Search,Settings,Edit,Delete,Share,Filter,Sync,Refresh,Brush,Color,Shield,Lock,Mail,Calendar,Clock,People,World,Info,Warning,CheckMark,Add.',
+    '3. Media & Data: GridView sets mediaTheme(Landscape|Coffee|Architecture|City|Portrait|Technology|Abstract|Music)+"Title | Subtitle" items; ImageViewer sets mediaTheme OR safe inline svg("<svg viewBox=\\"0 0 640 360\\" xmlns=\\"http://www.w3.org/2000/svg\\">...</svg>", NO script/foreignObject/on*/http(s)://); DataGrid ALWAYS sets DataGrid.headers+DataGrid.modelData(pill statuses: Online,Healthy,Verified,Ready,Warning,Pending,Offline).',
     '4. Shells: NavigationView children->wrap EACH page in 1 VBox; sidebar->ListDetailView(listPaneWidth:204) or SplitView(max 2 panes,never 3 narrow cols); hero+detail->SplitView(ratio:54). Wrap Card Buttons in HBox(align:"Start"|"Center"); max 1 Accent Button/section; NEVER nest Card in Card.',
-    '5. Budget: Match prompt lang; 18-42 nodes(depth<=7); omit defaults; zero prose.',
+    '5. Budget: Use prompt language; 18-42 nodes, depth<=7; omit defaults and prose.',
     '6. Node: {"id":/^[A-Za-z_][A-Za-z_0-9]*$/,"type":type,"props":{...},"children":[...]}. (*)multi,(1)<=1,leaves:no children.',
     '',
     'Catalog:',

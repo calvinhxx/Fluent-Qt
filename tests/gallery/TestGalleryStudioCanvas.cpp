@@ -37,6 +37,7 @@
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
 #include "components/textfields/MarkdownView.h"
+#include "components/textfields/PromptComposer.h"
 #include "components/textfields/TextEdit.h"
 #include "design/Oklch.h"
 #include "design/Typography.h"
@@ -83,7 +84,7 @@ TEST_F(GalleryStudioCanvasTest, BuildsAllSupportedTypesAndReportsLayoutBounds)
     canvas.show();
 
     const QStringList allTypes = GalleryStudioCanvas::supportedTypes();
-    EXPECT_EQ(allTypes.size(), 110);
+    EXPECT_EQ(allTypes.size(), 111);
     QJsonArray rootChildren;
     QSet<QString> coveredTypes{QStringLiteral("VBox"), QStringLiteral("HBox"), QStringLiteral("Grid"),
         QStringLiteral("AnchorBox"), QStringLiteral("Card"), QStringLiteral("Expander"), QStringLiteral("Field"),
@@ -1535,6 +1536,63 @@ TEST_F(GalleryStudioCanvasTest, BuildsAndPatchesThoughtChainInPlace)
     EXPECT_EQ(chain->stepAt(0).durationMs, -1);
     ASSERT_TRUE(canvas.patchNodeProperties(QStringLiteral("tc_1"), {{QStringLiteral("items"), QJsonArray{}}}));
     EXPECT_EQ(chain->stepCount(), 0);
+}
+
+TEST_F(GalleryStudioCanvasTest, BuildsAndPatchesPromptComposerInPlace)
+{
+    GalleryStudioCanvas canvas;
+    canvas.resize(720, 520);
+    canvas.show();
+
+    const QJsonObject doc{
+        {QStringLiteral("schemaVersion"), 1},
+        {QStringLiteral("root"),
+            node(QStringLiteral("root"), QStringLiteral("VBox"), {},
+                {
+                    node(QStringLiteral("pc_1"), QStringLiteral("PromptComposer"),
+                        {{QStringLiteral("placeholderText"), QStringLiteral("Ask Copilot...")},
+                            {QStringLiteral("maxLength"), 500},
+                            {QStringLiteral("attachments"),
+                                QJsonArray{QStringLiteral("PromptComposer.cpp | C++"),
+                                    QStringLiteral("ThemeColors.h | Context")}},
+                            {QStringLiteral("modeOptions"),
+                                QJsonArray{QStringLiteral("Gemini 2.5 Pro"), QStringLiteral("Claude 3.7")}}}),
+                    node(QStringLiteral("defaults"), QStringLiteral("PromptComposer"), {}),
+                })},
+    };
+    QString err;
+    ASSERT_TRUE(canvas.applyDocument(doc, &err)) << err.toStdString();
+    QApplication::processEvents();
+
+    auto* composer = qobject_cast<fluent::textfields::PromptComposer*>(canvas.widgetForNode(QStringLiteral("pc_1")));
+    ASSERT_NE(composer, nullptr);
+    EXPECT_EQ(composer->placeholderText(), QStringLiteral("Ask Copilot..."));
+    EXPECT_EQ(composer->maxLength(), 500);
+    auto* defaults = qobject_cast<fluent::textfields::PromptComposer*>(
+        canvas.widgetForNode(QStringLiteral("defaults")));
+    ASSERT_NE(defaults, nullptr);
+    EXPECT_EQ(defaults->maxLength(), 500);
+    EXPECT_EQ(defaults->minimumHeight(), 156);
+    EXPECT_EQ(defaults->attachmentCount(), 2);
+    EXPECT_EQ(defaults->modeOptions().size(), 3);
+    EXPECT_EQ(composer->attachmentCount(), 2);
+    EXPECT_EQ(composer->modeOptions().size(), 2);
+
+    ASSERT_TRUE(canvas.patchNodeProperties(QStringLiteral("pc_1"),
+        {{QStringLiteral("generating"), true}, {QStringLiteral("submitBehavior"), QStringLiteral("CtrlEnterSubmits")},
+            {QStringLiteral("attachments"), QJsonArray{QStringLiteral("OnlyOne.md | Spec")}},
+            {QStringLiteral("modeOptions"), QJsonArray{QStringLiteral("Local Qwen")}}}));
+    EXPECT_TRUE(composer->isGenerating());
+    EXPECT_EQ(composer->submitBehavior(), fluent::textfields::PromptComposer::SubmitBehavior::CtrlEnterSubmits);
+    EXPECT_EQ(composer->attachmentCount(), 1);
+    EXPECT_EQ(composer->attachmentAt(0).label, QStringLiteral("OnlyOne.md"));
+    EXPECT_EQ(composer->currentMode(), QStringLiteral("Local Qwen"));
+    EXPECT_EQ(composer->attachmentAt(0).id, QStringLiteral("att_1"));
+    EXPECT_EQ(composer->attachmentAt(0).badgeText, QStringLiteral("Spec"));
+    ASSERT_TRUE(canvas.patchNodeProperties(QStringLiteral("pc_1"),
+        {{QStringLiteral("modeOptions"), QJsonArray{}}, {QStringLiteral("attachments"), QJsonArray{}}}));
+    EXPECT_TRUE(composer->modeOptions().isEmpty());
+    EXPECT_EQ(composer->attachmentCount(), 0);
 }
 
 } // namespace

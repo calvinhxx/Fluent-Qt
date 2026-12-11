@@ -20,7 +20,7 @@ from fluentqt.charts import HeatMapChart
 from fluentqt.collections import DataGrid
 from fluentqt.layout import Accordion
 from fluentqt.date_time import DatePicker, DateTimeRangePicker, TimePicker
-from fluentqt.textfields import DiffView, Label, MarkdownView
+from fluentqt.textfields import DiffView, Label, MarkdownView, PromptComposer
 from fluentqt.status_info import ThoughtChain
 from fluentqt.foundation import accent_color, set_accent_color
 
@@ -44,6 +44,18 @@ def load_form(path, raw_uic=False):
     form = QWidget()
     namespace["Ui_StudioPage"]().setupUi(form)
     return form
+
+
+def verify_prompt_input(widget):
+    custom, empty, defaults = widget.findChildren(PromptComposer)
+    assert [(a.id, a.label, a.badgeText, a.detail) for a in custom.attachments()] == [
+        ("att_1", "plan.md", "MD", "Draft <&>"), ("att_3", "settings.py", "Code", ""),
+    ]
+    assert custom.modeOptions() == ["Local", "Review"]
+    assert custom.submitBehavior() == PromptComposer.SubmitBehavior.CtrlEnterSubmits
+    assert empty.attachmentCount() == 0 and empty.modeOptions() == []
+    assert [a.label for a in defaults.attachments()] == ["PromptComposer.cpp", "ThemeColors.h"]
+    assert defaults.modeOptions() == ["Gemini 2.5 Pro", "Claude 3.7", "Local Qwen"]
 
 
 def verify_markdown_steps(widget):
@@ -137,6 +149,9 @@ for name in names:
             verify_checkboxes(widget)
     if name == "flex-wrap":
         verify_flex_export(form, page)
+    if name == "prompt-input":
+        for widget in (form, page):
+            verify_prompt_input(widget)
     if name == "markdown-steps":
         for widget in (form, page):
             verify_markdown_steps(widget)
@@ -177,6 +192,9 @@ with tempfile.TemporaryDirectory(prefix="studio-designer-") as settings:
         if "zoned-range" in names:
             verify_zoned_range(load_form(saved / "zoned-range.ui"))
             print("Designer round-trip verified zoned-range", flush=True)
+        if "prompt-input" in names:
+            verify_prompt_input(load_form(saved / "prompt-input.ui", raw_uic=True))
+            print("Designer round-trip verified prompt-input", flush=True)
         if "markdown-steps" in names:
             verify_markdown_steps(load_form(saved / "markdown-steps.ui", raw_uic=True))
             print("Designer round-trip verified markdown-steps", flush=True)

@@ -318,8 +318,8 @@ void ensureAnchorChildMinSize(QWidget* child, const QString& childType, const QJ
     if (childType == QStringLiteral("Field") || childType == QStringLiteral("LineEdit")
         || childType == QStringLiteral("PasswordBox") || childType == QStringLiteral("SearchBox")
         || childType == QStringLiteral("TextEdit") || childType == QStringLiteral("CodeBlock")
-        || childType == QStringLiteral("MarkdownView") || childType == QStringLiteral("ThoughtChain")
-        || childType == QStringLiteral("Shimmer")) {
+        || childType == QStringLiteral("MarkdownView") || childType == QStringLiteral("PromptComposer")
+        || childType == QStringLiteral("ThoughtChain") || childType == QStringLiteral("Shimmer")) {
         if (child->sizeHint().width() < 220 && child->minimumWidth() < 240)
             child->setMinimumWidth(240);
         return;
@@ -1098,10 +1098,10 @@ bool isPrimaryWideNode(const QJsonObject& obj, int depth = 0)
     const QString type = obj.value(QStringLiteral("type")).toString();
     if (type == QStringLiteral("GridView") || type == QStringLiteral("DataGrid") || type == QStringLiteral("FlowView")
         || type == QStringLiteral("TextEdit") || type == QStringLiteral("CodeBlock")
-        || type == QStringLiteral("MarkdownView") || type == QStringLiteral("ThoughtChain")
-        || type == QStringLiteral("AreaChart") || type == QStringLiteral("LineChart")
-        || type == QStringLiteral("BarChart") || type == QStringLiteral("ChartView")
-        || type == QStringLiteral("Timeline"))
+        || type == QStringLiteral("MarkdownView") || type == QStringLiteral("PromptComposer")
+        || type == QStringLiteral("ThoughtChain") || type == QStringLiteral("AreaChart")
+        || type == QStringLiteral("LineChart") || type == QStringLiteral("BarChart")
+        || type == QStringLiteral("ChartView") || type == QStringLiteral("Timeline"))
         return true;
     if (depth >= 2)
         return false;
@@ -1982,6 +1982,33 @@ static void applyThoughtChainStudioItems(fluent::status_info::ThoughtChain* chai
     chain->setSteps(steps);
 }
 
+static void applyPromptComposerStudioAttachments(fluent::textfields::PromptComposer* composer, const QJsonValue& items)
+{
+    const QJsonArray source = items.isUndefined()
+        ? QJsonArray{QStringLiteral("PromptComposer.cpp | C++"), QStringLiteral("ThemeColors.h | Context")}
+        : items.toArray();
+    QVector<fluent::textfields::PromptAttachment> attachments;
+    attachments.reserve(source.size());
+    for (int i = 0; i < source.size(); ++i) {
+        const QStringList parts = source.at(i).toString().split(QLatin1Char('|'));
+        const QString label = parts.value(0).trimmed();
+        if (label.isEmpty())
+            continue;
+        fluent::textfields::PromptAttachment item(label, parts.value(1).trimmed(), parts.value(2).trimmed(),
+            QStringLiteral("att_%1").arg(i + 1));
+        attachments.append(item);
+    }
+    composer->setAttachments(attachments);
+}
+
+static void applyPromptComposerStudioModes(fluent::textfields::PromptComposer* composer, const QJsonValue& options)
+{
+    composer->setModeOptions(options.isArray()
+            ? jsonStringList(options, {})
+            : QStringList{QStringLiteral("Gemini 2.5 Pro"), QStringLiteral("Claude 3.7"),
+                  QStringLiteral("Local Qwen")});
+}
+
 QStringList GalleryStudioCanvas::supportedTypes()
 {
     static const QStringList types = {
@@ -2032,6 +2059,7 @@ QStringList GalleryStudioCanvas::supportedTypes()
         QStringLiteral("CodeBlock"),
         QStringLiteral("DiffView"),
         QStringLiteral("MarkdownView"),
+        QStringLiteral("PromptComposer"),
         // Date & time (5)
         QStringLiteral("DatePicker"),
         QStringLiteral("TimePicker"),
@@ -2250,6 +2278,21 @@ bool GalleryStudioCanvas::patchNodeProperties(const QString& nodeId, const QJson
             return false;
     }
 
+    QJsonValue promptAttachments(QJsonValue::Undefined);
+    QJsonValue promptModeOptions(QJsonValue::Undefined);
+    if (found->type == QStringLiteral("PromptComposer")) {
+        if (widgetPatch.contains(QStringLiteral("attachments"))) {
+            promptAttachments = widgetPatch.take(QStringLiteral("attachments"));
+            if (!promptAttachments.isArray())
+                return false;
+        }
+        if (widgetPatch.contains(QStringLiteral("modeOptions"))) {
+            promptModeOptions = widgetPatch.take(QStringLiteral("modeOptions"));
+            if (!promptModeOptions.isArray())
+                return false;
+        }
+    }
+
     bool patchAnchorContainer = false;
     AnchorLayout* containerAnchorLayout = nullptr;
     if (found->type == QStringLiteral("AnchorBox") && !widgetPatch.isEmpty()) {
@@ -2276,6 +2319,13 @@ bool GalleryStudioCanvas::patchNodeProperties(const QString& nodeId, const QJson
     if (!thoughtChainItems.isUndefined()) {
         if (auto* chain = qobject_cast<fluent::status_info::ThoughtChain*>(target))
             applyThoughtChainStudioItems(chain, thoughtChainItems);
+    }
+
+    if (auto* composer = qobject_cast<fluent::textfields::PromptComposer*>(target)) {
+        if (!promptAttachments.isUndefined())
+            applyPromptComposerStudioAttachments(composer, promptAttachments);
+        if (!promptModeOptions.isUndefined())
+            applyPromptComposerStudioModes(composer, promptModeOptions);
     }
 
     if (patchAnchorContainer) {
@@ -3965,6 +4015,43 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
                     "```cpp\nauto* md = new MarkdownView(this);\n```")));
         view->setMinimumHeight(qBound(140, props.value(QStringLiteral("minHeight")).toInt(220), 640));
         return finish(view);
+    }
+
+    if (type == QStringLiteral("PromptComposer")) {
+        auto* composer = new fluent::textfields::PromptComposer(
+            props.value(QStringLiteral("placeholderText")).toString(QStringLiteral("Ask anything...")), parentWidget);
+        if (props.contains(QStringLiteral("text")))
+            composer->setText(props.value(QStringLiteral("text")).toString());
+        if (props.value(QStringLiteral("submitBehavior")).toString() == QStringLiteral("CtrlEnterSubmits"))
+            composer->setSubmitBehavior(fluent::textfields::PromptComposer::SubmitBehavior::CtrlEnterSubmits);
+        composer->setGenerating(props.value(QStringLiteral("generating")).toBool(false));
+        composer->setReadOnly(props.value(QStringLiteral("readOnly")).toBool(false));
+        composer->setAttachButtonVisible(props.value(QStringLiteral("attachButtonVisible")).toBool(true));
+        composer->setFileDropEnabled(props.value(QStringLiteral("fileDropEnabled")).toBool(true));
+        composer->setClearOnSubmit(props.value(QStringLiteral("clearOnSubmit")).toBool(true));
+        composer->setFrameVisible(props.value(QStringLiteral("frameVisible")).toBool(true));
+        composer->setFooterHintVisible(props.value(QStringLiteral("footerHintVisible")).toBool(true));
+        composer->setMaxLength(qBound(0, props.value(QStringLiteral("maxLength")).toInt(500), 100000));
+        if (props.contains(QStringLiteral("sendButtonText")))
+            composer->setSendButtonText(props.value(QStringLiteral("sendButtonText")).toString());
+        if (props.contains(QStringLiteral("stopButtonText")))
+            composer->setStopButtonText(props.value(QStringLiteral("stopButtonText")).toString());
+        applyPromptComposerStudioAttachments(composer, props.value(QStringLiteral("attachments")));
+        applyPromptComposerStudioModes(composer, props.value(QStringLiteral("modeOptions")));
+        composer->setMinimumHeight(qBound(110, props.value(QStringLiteral("minHeight")).toInt(156), 640));
+        connect(composer, &fluent::textfields::PromptComposer::submitted, this,
+            [this, id](const QString& prompt, const QVector<fluent::textfields::PromptAttachment>&) {
+                emit interactionEvent(id, QStringLiteral("submitted"), prompt.left(64));
+            });
+        connect(composer, &fluent::textfields::PromptComposer::stopRequested, this, [this, id]() {
+            emit interactionEvent(id, QStringLiteral("stopRequested"), true);
+        });
+        connect(composer, &fluent::textfields::PromptComposer::attachRequested, this, [this, id]() {
+            emit interactionEvent(id, QStringLiteral("attachRequested"), true);
+        });
+        connect(composer, &fluent::textfields::PromptComposer::currentModeChanged, this,
+            [this, id](const QString& mode) { emit interactionEvent(id, QStringLiteral("currentModeChanged"), mode); });
+        return finish(composer);
     }
 
     // --- Date & time ---

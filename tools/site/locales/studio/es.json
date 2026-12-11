@@ -303,7 +303,15 @@
     "Word Diff": "Diferencia por palabra",
     "Word Wrap": "Ajuste de línea",
     "Wrap": "Ajuste flexible",
-    "Zoom (%)": "Zoom (%)"
+    "Zoom (%)": "Zoom (%)",
+    "Attach Button": "Botón adjuntar",
+    "Attachments (Label | Badge | Detail)": "Adjuntos (Etiqueta | Insignia | Detalle)",
+    "Footer Hint": "Nota al pie",
+    "Generating": "Generando",
+    "Max Length": "Longitud máxima",
+    "Modes (one per line)": "Modos (uno por línea)",
+    "Prompt Text": "Texto del prompt",
+    "Submit Behavior": "Modo de envío"
   },
   "options": {
     "BottomBar": "Barra inferior",
@@ -323,7 +331,9 @@
     "TopBar": "Barra superior",
     "TopCenter": "Arriba centrado",
     "Viridis": "Viridis",
-    "Yes": "Sí"
+    "Yes": "Sí",
+    "EnterSubmits": "Enter envía",
+    "CtrlEnterSubmits": "Ctrl+Enter envía"
   },
   "aiErrors": {
     "emptyPrompt": "Introduce primero una descripción de la página.",

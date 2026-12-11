@@ -85,6 +85,27 @@ int main(int argc, char** argv)
         }
     }
 
+    if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("prompt-input")) {
+        using fluent::textfields::PromptComposer;
+        const auto composers = page->findChildren<PromptComposer*>();
+        if (composers.size() != 3)
+            return 1;
+        const auto* custom = composers.at(0);
+        const auto first = custom->attachmentAt(0);
+        const auto second = custom->attachmentAt(1);
+        if (custom->attachmentCount() != 2 || first.id != QStringLiteral("att_1")
+            || first.label != QStringLiteral("plan.md") || first.badgeText != QStringLiteral("MD")
+            || first.detail != QStringLiteral("Draft <&>") || second.id != QStringLiteral("att_3")
+            || second.label != QStringLiteral("settings.py") || second.badgeText != QStringLiteral("Code")
+            || !second.detail.isEmpty()
+            || custom->modeOptions() != QStringList{QStringLiteral("Local"), QStringLiteral("Review")}
+            || custom->submitBehavior() != PromptComposer::SubmitBehavior::CtrlEnterSubmits
+            || composers.at(1)->attachmentCount() || !composers.at(1)->modeOptions().isEmpty()
+            || composers.at(2)->attachmentCount() != 2 || composers.at(2)->modeOptions().size() != 3) {
+            std::fprintf(stderr, "Prompt attachments, modes or submission settings differ from the document.\n");
+            return 1;
+        }
+    }
     if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("markdown-steps")) {
         using fluent::status_info::ThoughtChain;
         const auto chains = page->findChildren<ThoughtChain*>();

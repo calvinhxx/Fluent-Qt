@@ -441,6 +441,35 @@ export const STUDIO_CATALOG = {
       { key: 'codeBlockMaxVisibleLines', kind: 'number', min: 2, max: 32, label: { zh: '代码最大行数', en: 'Code Max Lines' } },
       { key: 'minHeight', kind: 'number', min: 140, max: 640, label: { zh: '最小高度', en: 'Min Height' } },
     ]),
+  PromptComposer: def('PromptComposer', 'text-fields', '提示词输入框', 'PromptComposer', '<FluentQt/TextFields.h>', 'fluent::textfields::PromptComposer', 'fluentqt.textfields', 'PromptComposer',
+    {
+      placeholderText: 'Ask anything...',
+      text: '',
+      attachments: ['PromptComposer.cpp | C++', 'ThemeColors.h | Context'],
+      modeOptions: ['Gemini 2.5 Pro', 'Claude 3.7', 'Local Qwen'],
+      submitBehavior: 'EnterSubmits',
+      generating: false,
+      readOnly: false,
+      attachButtonVisible: true,
+      frameVisible: true,
+      footerHintVisible: true,
+      maxLength: 500,
+      minHeight: 156,
+    },
+    [
+      { key: 'placeholderText', kind: 'text', label: { zh: '占位提示', en: 'Placeholder' } },
+      { key: 'text', kind: 'textarea', label: { zh: '提示词内容', en: 'Prompt Text' } },
+      { key: 'attachments', kind: 'list', label: { zh: '附件标签（名称 | 徽标 | 说明）', en: 'Attachments (Label | Badge | Detail)' } },
+      { key: 'modeOptions', kind: 'list', label: { zh: '模式选项（每行一项）', en: 'Modes (one per line)' } },
+      { key: 'submitBehavior', kind: 'select', options: ['EnterSubmits', 'CtrlEnterSubmits'], label: { zh: '提交快捷键', en: 'Submit Behavior' } },
+      { key: 'generating', kind: 'boolean', label: { zh: '生成中', en: 'Generating' } },
+      { key: 'readOnly', kind: 'boolean', label: { zh: '只读', en: 'Read Only' } },
+      { key: 'attachButtonVisible', kind: 'boolean', label: { zh: '附件按钮', en: 'Attach Button' } },
+      { key: 'frameVisible', kind: 'boolean', label: { zh: '显示外框', en: 'Frame Visible' } },
+      { key: 'footerHintVisible', kind: 'boolean', label: { zh: '底部提示', en: 'Footer Hint' } },
+      { key: 'maxLength', kind: 'number', min: 0, max: 4000, label: { zh: '最大字数', en: 'Max Length' } },
+      { key: 'minHeight', kind: 'number', min: 110, max: 640, label: { zh: '最小高度', en: 'Min Height' } },
+    ]),
 
   // === Date & time (5) ===
   DatePicker: def('DatePicker', 'date-time', '日期选择器', 'DatePicker', '<FluentQt/DateTime.h>', 'fluent::date_time::DatePicker', 'fluentqt.date_time', 'DatePicker',
@@ -2087,6 +2116,19 @@ function parseThoughtStepLine(raw, index = 0) {
   return { id: `step_${index + 1}`, title, status, durationMs, badgeText };
 }
 
+export function promptAttachments(items) {
+  const source = items ?? STUDIO_CATALOG.PromptComposer.defaultProps.attachments;
+  return source.flatMap((row, index) => {
+    const [label, badgeText = '', detail = ''] = row.split('|').map(part => part.trim());
+    return label ? [{ id: `att_${index + 1}`, label, badgeText, detail }] : [];
+  });
+}
+
+export function promptModes(options) {
+  const source = options ?? STUDIO_CATALOG.PromptComposer.defaultProps.modeOptions;
+  return [...new Set(source.map(option => option.trim()).filter(Boolean))];
+}
+
 export function thoughtSteps(items) {
   return (items ?? STUDIO_CATALOG.ThoughtChain.defaultProps.items).map(parseThoughtStepLine);
 }
@@ -2100,6 +2142,8 @@ function documentForExport(doc) {
       return { ...node, props: { ...STUDIO_CATALOG.DiffView.defaultProps, ...node.props } };
     if (node.type === 'MarkdownView')
       return { ...node, props: { ...STUDIO_CATALOG.MarkdownView.defaultProps, ...node.props } };
+    if (node.type === 'PromptComposer')
+      return { ...node, props: { ...STUDIO_CATALOG.PromptComposer.defaultProps, ...node.props, modeOptions: promptModes(node.props?.modeOptions) } };
     if (node.type === 'ThoughtChain')
       return { ...node, props: { ...STUDIO_CATALOG.ThoughtChain.defaultProps, ...node.props } };
     if (node.type === 'HeatMapChart')
@@ -2950,6 +2994,28 @@ export function generateCpp(doc, extraSchemas = {}) {
         emitted.add('codeBlockMaxVisibleLines');
         emitted.add('minHeight');
         break;
+      case 'PromptComposer': {
+        lines.push(`auto* ${v} = new PromptComposer(${cppStr(p.placeholderText ?? 'Ask anything...')}, ${parentArg});`);
+        if (p.text) lines.push(`${v}->setText(${cppStr(p.text)});`);
+        if (p.submitBehavior) lines.push(`${v}->setSubmitBehavior(PromptComposer::SubmitBehavior::${p.submitBehavior});`);
+        if (typeof p.generating === 'boolean') lines.push(`${v}->setGenerating(${p.generating});`);
+        if (typeof p.readOnly === 'boolean') lines.push(`${v}->setReadOnly(${p.readOnly});`);
+        if (typeof p.attachButtonVisible === 'boolean') lines.push(`${v}->setAttachButtonVisible(${p.attachButtonVisible});`);
+        if (typeof p.frameVisible === 'boolean') lines.push(`${v}->setFrameVisible(${p.frameVisible});`);
+        if (typeof p.footerHintVisible === 'boolean') lines.push(`${v}->setFooterHintVisible(${p.footerHintVisible});`);
+        if (p.maxLength !== undefined) lines.push(`${v}->setMaxLength(${p.maxLength});`);
+        const modes = promptModes(p.modeOptions);
+        if (modes.length) lines.push(`${v}->setModeOptions({${modes.map(cppStr).join(', ')}});`);
+        const attachments = promptAttachments(p.attachments);
+        if (attachments.length) {
+          const records = attachments.map(a =>
+            `PromptAttachment(${[a.label, a.badgeText, a.detail, a.id].map(cppStr).join(', ')})`);
+          lines.push(`${v}->setAttachments({`, ...records.map(record => `    ${record},`), '});');
+        }
+        if (p.minHeight !== undefined) lines.push(`${v}->setMinimumHeight(${p.minHeight});`);
+        ['placeholderText', 'text', 'attachments', 'modeOptions', 'submitBehavior', 'generating', 'readOnly', 'attachButtonVisible', 'frameVisible', 'footerHintVisible', 'maxLength', 'minHeight'].forEach((k) => emitted.add(k));
+        break;
+      }
       case 'InfoBar':
         lines.push(`auto* ${v} = new InfoBar(${parentArg});`);
         lines.push(`${v}->setTitle(${cppStr(p.title ?? 'Status')});`);
@@ -3180,7 +3246,7 @@ export function generatePython(doc, extraSchemas = {}) {
     } else if (prefix.startsWith('fluentqt.')) {
       const parts = prefix.split('.');
       if (parts.length >= 3) {
-        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'MarkdownView', 'FlexLayout', 'SettingCard', 'HeatMapChart', 'SelectionMode'].includes(parts[1])) {
+        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'MarkdownView', 'PromptComposer', 'FlexLayout', 'SettingCard', 'HeatMapChart', 'SelectionMode'].includes(parts[1])) {
           needFluent('fluentqt', parts[1]);
         } else {
           needFluent(`${parts[0]}.${parts[1]}`, parts[2]);
@@ -3808,6 +3874,29 @@ export function generatePython(doc, extraSchemas = {}) {
         ['markdown', 'streaming', 'scrollable', 'frameVisible', 'codeBlockWordWrap', 'codeBlockMaxVisibleLines', 'minHeight'].forEach((k) => pyEmitted.add(k));
         break;
       }
+      case 'PromptComposer': {
+        needFluent('fluentqt.textfields', 'PromptAttachment');
+        lines.push(`${v} = PromptComposer(${pyStr(p.placeholderText ?? 'Ask anything...')}, ${parentArg})`);
+        if (p.text) lines.push(`${v}.setText(${pyStr(p.text)})`);
+        if (p.submitBehavior) lines.push(`${v}.setSubmitBehavior(PromptComposer.SubmitBehavior.${p.submitBehavior})`);
+        if (typeof p.generating === 'boolean') lines.push(`${v}.setGenerating(${p.generating ? 'True' : 'False'})`);
+        if (typeof p.readOnly === 'boolean') lines.push(`${v}.setReadOnly(${p.readOnly ? 'True' : 'False'})`);
+        if (typeof p.attachButtonVisible === 'boolean') lines.push(`${v}.setAttachButtonVisible(${p.attachButtonVisible ? 'True' : 'False'})`);
+        if (typeof p.frameVisible === 'boolean') lines.push(`${v}.setFrameVisible(${p.frameVisible ? 'True' : 'False'})`);
+        if (typeof p.footerHintVisible === 'boolean') lines.push(`${v}.setFooterHintVisible(${p.footerHintVisible ? 'True' : 'False'})`);
+        if (p.maxLength !== undefined) lines.push(`${v}.setMaxLength(${p.maxLength})`);
+        const modes = promptModes(p.modeOptions);
+        if (modes.length) lines.push(`${v}.setModeOptions([${modes.map(pyStr).join(', ')}])`);
+        const attachments = promptAttachments(p.attachments);
+        if (attachments.length) {
+          const records = attachments.map(a =>
+            `PromptAttachment(${[a.label, a.badgeText, a.detail, a.id].map(pyStr).join(', ')})`);
+          lines.push(`${v}.setAttachments([`, ...records.map(record => `    ${record},`), '])');
+        }
+        if (p.minHeight !== undefined) lines.push(`${v}.setMinimumHeight(${p.minHeight})`);
+        ['placeholderText', 'text', 'attachments', 'modeOptions', 'submitBehavior', 'generating', 'readOnly', 'attachButtonVisible', 'frameVisible', 'footerHintVisible', 'maxLength', 'minHeight'].forEach((k) => pyEmitted.add(k));
+        break;
+      }
       case 'ThoughtChain': {
         needFluent('fluentqt.status_info', 'ThoughtStep');
         lines.push(`${v} = ThoughtChain(${pyStr(p.title ?? 'Thought process')}, ${parentArg})`);
@@ -4111,6 +4200,10 @@ export function generateDesignerUi(doc) {
       const data = xmlEscape(JSON.stringify(parseHeatMapRows(p.matrixRows).rows));
       lines.push(`${indent}<property name="formMatrix" stdset="0"><string notr="true">${data}</string></property>`);
     }
+    if (node.type === 'PromptComposer') {
+      const data = xmlEscape(JSON.stringify(promptAttachments(p.attachments)));
+      lines.push(`${indent}<property name="formAttachments" stdset="0"><string notr="true">${data}</string></property>`);
+    }
     if (node.type === 'ThoughtChain') {
       const data = xmlEscape(JSON.stringify(thoughtSteps(p.items)));
       lines.push(`${indent}<property name="formSteps" stdset="0"><string notr="true">${data}</string></property>`);
@@ -4157,12 +4250,13 @@ export function generateDesignerUi(doc) {
         continue;
       }
       if ((node.type === 'HeatMapChart' && (key === 'coordinateMode' || key === 'colorScale'))
-          || (node.type === 'SettingCard' && (key === 'appearance' || key === 'layoutMode'))) {
+          || (node.type === 'SettingCard' && (key === 'appearance' || key === 'layoutMode'))
+          || (node.type === 'PromptComposer' && key === 'submitBehavior')) {
         const formKey = 'form' + key[0].toUpperCase() + key.slice(1);
         lines.push(`${indent}<property name="${formKey}" stdset="0"><string notr="true">${xmlEscape(value)}</string></property>`);
         continue;
       }
-      if (['seriesName', 'values', 'matrixRows', 'items', 'headers', 'modelData'].includes(key)) continue;
+      if (['seriesName', 'values', 'matrixRows', 'items', 'headers', 'modelData', 'attachments'].includes(key)) continue;
       if (key.startsWith('anchor') || ['padding','align','spacing','columns'].includes(key)) continue;
       if (isLayout && key !== 'minHeight') continue;
       if (isHost && ['title','posX','posY','posZ','rotX','rotY','rotZ','scale'].includes(key)) continue;
