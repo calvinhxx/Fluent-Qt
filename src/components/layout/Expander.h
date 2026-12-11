@@ -96,7 +96,7 @@ private:
     void applyFraction(qreal fraction);
     void releaseContent(bool deleteOwned, bool restoreParent);
     void handleContentDestroyed();
-    void beginViewportTransition();
+    void beginViewportTransition(bool syncOffscreen = false);
     void finishViewportTransition();
     void synchronizeViewportLayout();
     void restoreViewportAnchor();

@@ -200,7 +200,7 @@ void Expander::setExpandedAnimated(bool expanded, bool animated)
         return;
 
     m_expanded = expanded;
-    beginViewportTransition();
+    beginViewportTransition(!animated);
     QPointer<Expander> guard(this);
     emit expandedChanged(m_expanded);
     if (!guard)
@@ -472,7 +472,7 @@ void Expander::handleContentDestroyed()
         emit contentOwnershipChanged(m_contentOwnership);
 }
 
-void Expander::beginViewportTransition()
+void Expander::beginViewportTransition(bool syncOffscreen)
 {
     ++m_viewportTransitionGeneration;
     clearViewportAnchor();
@@ -490,12 +490,10 @@ void Expander::beginViewportTransition()
     QWidget* viewport = m_transitionScrollArea->viewport();
     if (!viewport->isAncestorOf(this))
         return;
-    if (isVisible() && !viewport->rect().intersects(QRect(mapTo(viewport, QPoint()), size())))
-        return;
-
-    m_viewportTransitionActive = true;
-    // Hidden siblings still sync geometry, but skip capturing scroll anchors so init doesn't jump the shared scrollbar.
-    if (!isVisible())
+    const bool headerInView = isVisible() && viewport->rect().intersects(QRect(mapTo(viewport, QPoint()), size()));
+    // An explicit, immediate fold must also settle offscreen siblings before returning.
+    m_viewportTransitionActive = headerInView || !isVisible() || syncOffscreen;
+    if (!headerInView)
         return;
     m_anchorViewportY =
         m_transitionScrollArea->viewport()->mapFromGlobal(m_headerButton->mapToGlobal(QPoint(0, 0))).y();
