@@ -1,4 +1,9 @@
 {
+"0f111d1e":"Wendet das gespeicherte Theme an und gibt die Akzenteinstellung für die Einstellungsoberfläche zurück.",
+"2de84cfb":"Liest die gespeicherte Auswahl. Fehlt der Modus, gilt der adaptive Modus.",
+"a034283d":"Eine gespeicherte Akzentauswahl. Bei ungültiger Ausgangsfarbe ist keine Farbe festgelegt.",
+"e0980d4d":"Speichert die Akzenteinstellung. Mit editColors auf true werden auch die gespeicherten Akzentfarben für helle und dunkle Themes aktualisiert.",
+"e399333f":"Kodiert Farbe und Modus für die Anwendungseinstellungen.",
 "b09e0d20":"Integrierte rollierende und kalendergenaue Datumsbereichs-Voreinstellungen.",
 "276552a7":"Wählt die vollständige Kalenderwoche mit dem angegebenen Datum anhand des aktiven Wochenanfangs aus.",
 "7546d2d9":"Wählt das vollständige Kalenderquartal (1 bis 4) für das angegebene Jahr aus.",
