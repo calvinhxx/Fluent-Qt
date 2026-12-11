@@ -752,6 +752,17 @@
       "gap": ""
     },
     {
+      "id": "prompt-composer",
+      "classification": "augmented",
+      "risk": "medium",
+      "status": "covered",
+      "evidence": [
+        "src/components/textfields/PromptComposer.h",
+        "tests/components/textfields/TestPromptComposer.cpp"
+      ],
+      "gap": ""
+    },
+    {
       "id": "property-panel",
       "classification": "augmented",
       "risk": "medium",
