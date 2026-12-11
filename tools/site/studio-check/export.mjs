@@ -45,6 +45,14 @@ exportPage('zoned-range', {
     } },
   ] },
 });
+exportPage('markdown-steps', {
+  root: { id: 'root', type: 'VBox', children: [
+    { id: 'notes', type: 'MarkdownView', props: { markdown: '## Release notes\n\nReady.' } },
+    { id: 'progress', type: 'ThoughtChain', props: { title: 'Progress', compact: true,
+      items: ['Read | Done | 120 | Input', 'Check | Active | 250 | Test'] } },
+    { id: 'empty', type: 'ThoughtChain', props: { title: 'Empty', items: [] } },
+  ] },
+});
 exportPage('diff-line-endings', {
   root: { id: 'root', type: 'VBox', children: [
     { id: 'diff', type: 'DiffView', props: {

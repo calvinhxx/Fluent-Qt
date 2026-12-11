@@ -318,6 +318,7 @@ void ensureAnchorChildMinSize(QWidget* child, const QString& childType, const QJ
     if (childType == QStringLiteral("Field") || childType == QStringLiteral("LineEdit")
         || childType == QStringLiteral("PasswordBox") || childType == QStringLiteral("SearchBox")
         || childType == QStringLiteral("TextEdit") || childType == QStringLiteral("CodeBlock")
+        || childType == QStringLiteral("MarkdownView") || childType == QStringLiteral("ThoughtChain")
         || childType == QStringLiteral("Shimmer")) {
         if (child->sizeHint().width() < 220 && child->minimumWidth() < 240)
             child->setMinimumWidth(240);
@@ -1097,6 +1098,7 @@ bool isPrimaryWideNode(const QJsonObject& obj, int depth = 0)
     const QString type = obj.value(QStringLiteral("type")).toString();
     if (type == QStringLiteral("GridView") || type == QStringLiteral("DataGrid") || type == QStringLiteral("FlowView")
         || type == QStringLiteral("TextEdit") || type == QStringLiteral("CodeBlock")
+        || type == QStringLiteral("MarkdownView") || type == QStringLiteral("ThoughtChain")
         || type == QStringLiteral("AreaChart") || type == QStringLiteral("LineChart")
         || type == QStringLiteral("BarChart") || type == QStringLiteral("ChartView")
         || type == QStringLiteral("Timeline"))
@@ -1942,6 +1944,44 @@ GalleryStudioCanvas::~GalleryStudioCanvas()
     applyDesignAccent({});
 }
 
+static void applyThoughtChainStudioItems(fluent::status_info::ThoughtChain* chain, const QJsonValue& items)
+{
+    const QJsonArray source = items.isUndefined()
+        ? QJsonArray{QStringLiteral("Analyze prompt | Completed | 180 | Plan"),
+              QStringLiteral("Search symbols | Running | | Tool"), QStringLiteral("Verify patch | Pending | | Verify")}
+        : items.toArray();
+    QVector<fluent::status_info::ThoughtStep> steps;
+    steps.reserve(source.size());
+    for (int i = 0; i < source.size(); ++i) {
+        const QStringList parts = source.at(i).toString().split(QLatin1Char('|'));
+        fluent::status_info::ThoughtStep step;
+        step.id = QStringLiteral("step_%1").arg(i + 1);
+        step.title = parts.value(0).trimmed();
+        if (step.title.isEmpty())
+            step.title = QStringLiteral("Step %1").arg(i + 1);
+        const QString rawStatus = parts.value(1).trimmed().toLower();
+        if (rawStatus == QStringLiteral("completed") || rawStatus == QStringLiteral("done"))
+            step.status = fluent::status_info::ThoughtChain::StepStatus::Completed;
+        else if (rawStatus == QStringLiteral("running") || rawStatus == QStringLiteral("active"))
+            step.status = fluent::status_info::ThoughtChain::StepStatus::Running;
+        else if (rawStatus == QStringLiteral("warning"))
+            step.status = fluent::status_info::ThoughtChain::StepStatus::Warning;
+        else if (rawStatus == QStringLiteral("error"))
+            step.status = fluent::status_info::ThoughtChain::StepStatus::Error;
+        else if (rawStatus == QStringLiteral("skipped"))
+            step.status = fluent::status_info::ThoughtChain::StepStatus::Skipped;
+        else
+            step.status = fluent::status_info::ThoughtChain::StepStatus::Pending;
+        bool ok = false;
+        const int dur = parts.value(2).trimmed().toInt(&ok);
+        if (ok && dur >= 0)
+            step.durationMs = dur;
+        step.badgeText = parts.value(3).trimmed();
+        steps.append(step);
+    }
+    chain->setSteps(steps);
+}
+
 QStringList GalleryStudioCanvas::supportedTypes()
 {
     static const QStringList types = {
@@ -1991,6 +2031,7 @@ QStringList GalleryStudioCanvas::supportedTypes()
         QStringLiteral("TagInput"),
         QStringLiteral("CodeBlock"),
         QStringLiteral("DiffView"),
+        QStringLiteral("MarkdownView"),
         // Date & time (5)
         QStringLiteral("DatePicker"),
         QStringLiteral("TimePicker"),
@@ -2017,6 +2058,7 @@ QStringList GalleryStudioCanvas::supportedTypes()
         QStringLiteral("ProgressBar"),
         QStringLiteral("ProgressRing"),
         QStringLiteral("Shimmer"),
+        QStringLiteral("ThoughtChain"),
         QStringLiteral("Toast"),
         QStringLiteral("ToolTip"),
         QStringLiteral("SplashScreen"),
@@ -2201,6 +2243,13 @@ bool GalleryStudioCanvas::patchNodeProperties(const QString& nodeId, const QJson
             return false;
     }
 
+    QJsonValue thoughtChainItems(QJsonValue::Undefined);
+    if (found->type == QStringLiteral("ThoughtChain") && widgetPatch.contains(QStringLiteral("items"))) {
+        thoughtChainItems = widgetPatch.take(QStringLiteral("items"));
+        if (!thoughtChainItems.isArray())
+            return false;
+    }
+
     bool patchAnchorContainer = false;
     AnchorLayout* containerAnchorLayout = nullptr;
     if (found->type == QStringLiteral("AnchorBox") && !widgetPatch.isEmpty()) {
@@ -2223,6 +2272,11 @@ bool GalleryStudioCanvas::patchNodeProperties(const QString& nodeId, const QJson
 
     if (heatModel && !heatModel->setDataSnapshot(*heatData))
         return false;
+
+    if (!thoughtChainItems.isUndefined()) {
+        if (auto* chain = qobject_cast<fluent::status_info::ThoughtChain*>(target))
+            applyThoughtChainStudioItems(chain, thoughtChainItems);
+    }
 
     if (patchAnchorContainer) {
         if (widgetPatch.contains(QStringLiteral("minHeight")))
@@ -3895,6 +3949,24 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
         return finish(diff);
     }
 
+    if (type == QStringLiteral("MarkdownView")) {
+        auto* view = new fluent::textfields::MarkdownView(parentWidget);
+        view->setStreaming(props.value(QStringLiteral("streaming")).toBool(false));
+        view->setScrollable(props.value(QStringLiteral("scrollable")).toBool(true));
+        view->setFrameVisible(props.value(QStringLiteral("frameVisible")).toBool(true));
+        view->setCodeBlockWordWrap(props.value(QStringLiteral("codeBlockWordWrap")).toBool(true));
+        view->setCodeBlockMaxVisibleLines(props.value(QStringLiteral("codeBlockMaxVisibleLines")).toInt(8));
+        view->setMarkdown(props.value(QStringLiteral("markdown"))
+                .toString(QStringLiteral(
+                    "## Streaming Analysis\n\n"
+                    "> Native Fluent Markdown with live fenced code.\n\n"
+                    "- [x] OKLCH accent adaptation\n"
+                    "- [ ] Agent stream integration\n\n"
+                    "```cpp\nauto* md = new MarkdownView(this);\n```")));
+        view->setMinimumHeight(qBound(140, props.value(QStringLiteral("minHeight")).toInt(220), 640));
+        return finish(view);
+    }
+
     // --- Date & time ---
     if (type == QStringLiteral("DatePicker")) {
         auto* picker = new DatePicker(parentWidget);
@@ -4129,6 +4201,22 @@ QWidget* GalleryStudioCanvas::buildControl(const QString& id,
         shimmer->setActive(props.value(QStringLiteral("active")).toBool(true));
         shimmer->setMinimumHeight(84);
         return finish(shimmer);
+    }
+
+    if (type == QStringLiteral("ThoughtChain")) {
+        auto* chain = new fluent::status_info::ThoughtChain(
+            props.value(QStringLiteral("title")).toString(QStringLiteral("Thought process")), parentWidget);
+        chain->setSubtitle(props.value(QStringLiteral("subtitle")).toString());
+        chain->setExpanded(props.value(QStringLiteral("expanded")).toBool(true));
+        chain->setCollapsible(props.value(QStringLiteral("collapsible")).toBool(true));
+        chain->setCompact(props.value(QStringLiteral("compact")).toBool(false));
+        chain->setFrameVisible(props.value(QStringLiteral("frameVisible")).toBool(true));
+        chain->setConnectorLinesVisible(props.value(QStringLiteral("connectorLinesVisible")).toBool(true));
+        chain->setAutoExpandRunning(props.value(QStringLiteral("autoExpandRunning")).toBool(false));
+        applyThoughtChainStudioItems(chain, props.value(QStringLiteral("items")));
+        if (props.contains(QStringLiteral("minHeight")))
+            chain->setMinimumHeight(qBound(120, props.value(QStringLiteral("minHeight")).toInt(180), 640));
+        return finish(chain);
     }
 
     if (type == QStringLiteral("SplashScreen")) {

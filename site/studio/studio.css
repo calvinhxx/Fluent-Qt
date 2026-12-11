@@ -2902,6 +2902,40 @@ body.is-studio-dragging .edit-overlay {
 .sch-diff-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); }
 .sch-diff-body.is-unified { grid-template-columns: minmax(0, 1fr); }
 .sch-diff-body pre { margin: 0; background: var(--code-bg); }
+.sch-markdown {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-elevated);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sch-markdown.is-frameless { border-color: transparent; background: transparent; padding: 0; }
+.sch-markdown-heading { font-size: 16px; font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.sch-markdown-quote { border-left: 3px solid var(--accent); background: var(--surface); border-radius: 4px; padding: 6px 10px; font-size: 12.5px; color: var(--muted); }
+.sch-markdown-task { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink); }
+.sch-markdown-check { width: 14px; height: 14px; border-radius: 3px; border: 1px solid var(--line-strong, var(--line)); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; color: var(--accent-fg); flex-shrink: 0; }
+.sch-markdown-check.is-checked { background: var(--accent); border-color: var(--accent); }
+.sch-markdown-para { font-size: 12.5px; color: var(--ink); line-height: 1.5; }
+.sch-markdown-stream { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.sch-markdown-stream-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.sch-thought-chain { border: 1px solid var(--line); border-radius: 8px; background: var(--surface-elevated); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.sch-thought-chain.is-frameless { border-color: transparent; background: transparent; padding: 0; }
+.sch-thought-chain.is-compact { gap: 4px; padding: 8px 10px; }
+.sch-thought-hd { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; color: var(--ink); }
+.sch-thought-hd span:last-child { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.sch-thought-list { display: flex; flex-direction: column; gap: 6px; padding-left: 6px; border-left: 1.5px solid var(--line); margin-left: 5px; }
+.sch-thought-list.no-rail { border-left-color: transparent; }
+.sch-thought-row { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink); }
+.sch-thought-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--line-strong, var(--line)); background: var(--surface-elevated); flex-shrink: 0; }
+.sch-thought-row.is-completed .sch-thought-dot, .sch-thought-row.is-done .sch-thought-dot { background: #107c10; border-color: #107c10; }
+.sch-thought-row.is-running .sch-thought-dot, .sch-thought-row.is-active .sch-thought-dot { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.sch-thought-row.is-warning .sch-thought-dot { background: #f7b500; border-color: #f7b500; }
+.sch-thought-row.is-error .sch-thought-dot { background: #c50f1f; border-color: #c50f1f; }
+.sch-thought-badge { font-size: 10.5px; padding: 1px 6px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.sch-thought-title { flex: 1; min-width: 0; }
+.sch-thought-dur { font-size: 11px; color: var(--muted); }
 .sch-tabbar {
   display: flex;
   flex-wrap: wrap;

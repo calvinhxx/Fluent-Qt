@@ -20,7 +20,8 @@ from fluentqt.charts import HeatMapChart
 from fluentqt.collections import DataGrid
 from fluentqt.layout import Accordion
 from fluentqt.date_time import DatePicker, DateTimeRangePicker, TimePicker
-from fluentqt.textfields import DiffView, Label
+from fluentqt.textfields import DiffView, Label, MarkdownView
+from fluentqt.status_info import ThoughtChain
 from fluentqt.foundation import accent_color, set_accent_color
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -43,6 +44,16 @@ def load_form(path, raw_uic=False):
     form = QWidget()
     namespace["Ui_StudioPage"]().setupUi(form)
     return form
+
+
+def verify_markdown_steps(widget):
+    assert widget.findChild(MarkdownView).markdown() == "## Release notes\n\nReady."
+    progress, empty = widget.findChildren(ThoughtChain)
+    assert (progress.title(), progress.isCompact(), empty.title(), empty.stepCount()) == ("Progress", True, "Empty", 0)
+    assert [(s.id, s.title, s.status, s.durationMs, s.badgeText) for s in progress.steps()] == [
+        ("step_1", "Read", ThoughtChain.StepStatus.Completed, 120, "Input"),
+        ("step_2", "Check", ThoughtChain.StepStatus.Running, 250, "Test"),
+    ]
 
 
 def verify_zoned_range(widget):
@@ -126,6 +137,9 @@ for name in names:
             verify_checkboxes(widget)
     if name == "flex-wrap":
         verify_flex_export(form, page)
+    if name == "markdown-steps":
+        for widget in (form, page):
+            verify_markdown_steps(widget)
     if name == "diff-line-endings":
         for widget in (form, page):
             verify_diff_text(widget)
@@ -163,6 +177,9 @@ with tempfile.TemporaryDirectory(prefix="studio-designer-") as settings:
         if "zoned-range" in names:
             verify_zoned_range(load_form(saved / "zoned-range.ui"))
             print("Designer round-trip verified zoned-range", flush=True)
+        if "markdown-steps" in names:
+            verify_markdown_steps(load_form(saved / "markdown-steps.ui", raw_uic=True))
+            print("Designer round-trip verified markdown-steps", flush=True)
         if "diff-line-endings" in names:
             verify_diff_text(load_form(saved / "diff-line-endings.ui"))
             print("Designer round-trip verified diff-line-endings", flush=True)

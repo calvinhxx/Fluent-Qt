@@ -12,6 +12,7 @@ import {
   STUDIO_CATALOG,
   STUDIO_CATEGORIES,
   STUDIO_TEMPLATES,
+  thoughtSteps,
   buildDragPreviewDocument,
   canAcceptChild,
   cloneDoc,
@@ -574,6 +575,68 @@ test('FlexLayout and DiffView codegen produce valid C++, PySide6, and Designer .
   assert.match(ui, /<widget class="FluentFlexLayout" name="flex_1">/);
   assert.match(ui, /<addpagemethod>addFormWidget<\/addpagemethod>/);
   assert.match(ui, /<string notr="true">RowReverse<\/string>/);
+});
+
+test('MarkdownView codegen produces valid C++, PySide6, and Designer .ui output', () => {
+  const doc = cloneDoc(STUDIO_TEMPLATES.blank.document);
+  const md = createNode('MarkdownView', doc);
+  Object.assign(md.props, {
+    markdown: '## Plan\n\n- [x] Ready\n\n```cpp\nreturn 0;\n```',
+    streaming: true,
+    codeBlockMaxVisibleLines: 6,
+  });
+  md.id = 'md_1';
+  doc.root.children.push(md);
+
+  const cpp = generateCpp(doc);
+  assert.match(cpp, /new MarkdownView/);
+  assert.match(cpp, /setMarkdown\(/);
+  assert.match(cpp, /setStreaming\(true\)/);
+
+  const py = generatePython(doc);
+  assert.match(py, /from fluentqt\.textfields import MarkdownView/);
+  assert.match(py, /MarkdownView\(/);
+  assert.match(py, /setStreaming\(True\)/);
+
+  const ui = generateDesignerUi(doc);
+  assert.match(ui, /<widget class="FluentMarkdownView"/);
+});
+
+test('ThoughtChain codegen produces valid C++, PySide6, and Designer .ui output', () => {
+  const doc = cloneDoc(STUDIO_TEMPLATES.blank.document);
+  const chain = createNode('ThoughtChain', doc);
+  Object.assign(chain.props, {
+    title: 'Agent trace',
+    compact: true,
+    connectorLinesVisible: false,
+    items: ['Analyze | Completed | 180 | Plan', 'Run tool | Running | | Tool'],
+  });
+  chain.id = 'tc_1';
+  doc.root.children.push(chain);
+
+  const cpp = generateCpp(doc);
+  assert.match(cpp, /new ThoughtChain/);
+  assert.match(cpp, /ThoughtStep/);
+  assert.match(cpp, /setSteps\(/);
+  assert.match(cpp, /setCompact\(true\)/);
+
+  const py = generatePython(doc);
+  assert.match(py, /from fluentqt\.status_info import ThoughtChain, ThoughtStep/);
+  assert.match(py, /ThoughtChain\(/);
+  assert.match(py, /ThoughtStep\(/);
+  assert.match(py, /setCompact\(True\)/);
+
+  const ui = generateDesignerUi(doc);
+  assert.match(ui, /<widget class="FluentThoughtChain"/);
+  assert.match(ui, /property name="formSteps"/);
+  assert.match(ui, /Analyze/);
+  assert.match(ui, /Run tool/);
+  assert.deepEqual(thoughtSteps([]), []);
+  assert.equal(thoughtSteps(undefined).length, 3);
+  assert.deepEqual(thoughtSteps([' | Done | 120ms | input', 'Check | Active | 2147483648']), [
+    { id: 'step_1', title: 'Step 1', status: 'Completed', durationMs: -1, badgeText: 'input' },
+    { id: 'step_2', title: 'Check', status: 'Running', durationMs: -1, badgeText: '' },
+  ]);
 });
 
 test('HeatMapChart codegen produces valid C++, PySide6, and Designer .ui output', () => {
