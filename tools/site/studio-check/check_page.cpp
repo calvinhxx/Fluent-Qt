@@ -2,6 +2,7 @@
 #include <FluentQt/Collections.h>
 #include <FluentQt/DateTime.h>
 #include <FluentQt/Layout.h>
+#include <FluentQt/StatusInfo.h>
 #include <FluentQt/TextFields.h>
 #include <FluentQt/FluentQt.h>
 #include <FluentQt/Foundation.h>
@@ -84,6 +85,22 @@ int main(int argc, char** argv)
         }
     }
 
+    if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("markdown-steps")) {
+        using fluent::status_info::ThoughtChain;
+        const auto chains = page->findChildren<ThoughtChain*>();
+        auto* notes = page->findChild<fluent::textfields::MarkdownView*>();
+        if (chains.size() != 2 || !notes || notes->markdown() != QStringLiteral("## Release notes\n\nReady.")
+            || !chains.at(0)->isCompact() || chains.at(0)->stepCount() != 2 || chains.at(1)->stepCount() != 0)
+            return 1;
+        const auto read = chains.at(0)->stepAt(0);
+        const auto check = chains.at(0)->stepAt(1);
+        if (read.id != QStringLiteral("step_1") || read.title != QStringLiteral("Read")
+            || read.status != ThoughtChain::StepStatus::Completed || read.durationMs != 120
+            || read.badgeText != QStringLiteral("Input") || check.id != QStringLiteral("step_2")
+            || check.title != QStringLiteral("Check") || check.status != ThoughtChain::StepStatus::Running
+            || check.durationMs != 250 || check.badgeText != QStringLiteral("Test"))
+            return 1;
+    }
     if (argc == 3 && QString::fromLatin1(argv[2]) == QStringLiteral("diff-line-endings")) {
         const auto* view = page->findChild<fluent::textfields::DiffView*>();
         if (!view || !view->isUnified() || view->originalText() != QStringLiteral("\ralpha\r\nbeta\rgamma\n")

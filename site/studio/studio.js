@@ -9,6 +9,7 @@ import {
   STUDIO_CATALOG,
   STUDIO_CATEGORIES,
   STUDIO_TEMPLATES,
+  thoughtSteps,
   buildDragPreviewDocument,
   canAcceptChild,
   cloneDoc,
@@ -3821,6 +3822,127 @@ function renderSchematicNode(node, { interactive = true } = {}) {
       body.append(textElement('pre', before));
       if (before !== after || p.viewMode !== 'Unified') body.append(textElement('pre', after));
       wrap.append(hd, body);
+      return wrap;
+    }
+    case 'MarkdownView': {
+      wrap.classList.add('sch-markdown');
+      if (p.frameVisible === false) wrap.classList.add('is-frameless');
+      const mdSource = String(p.markdown ?? STUDIO_CATALOG.MarkdownView.defaultProps.markdown);
+      const lines = mdSource.split(/\r?\n/);
+      let inCode = false;
+      let codeLang = '';
+      let codeLines = [];
+      for (const raw of lines) {
+        const fence = raw.match(/^\s*(?:```+|~~~+)\s*([a-zA-Z0-9_+#-]*)/);
+        if (fence) {
+          if (!inCode) {
+            inCode = true;
+            codeLang = fence[1] || 'plain';
+            codeLines = [];
+          } else {
+            const box = document.createElement('div');
+            box.className = 'sch-codeblock';
+            const hd = document.createElement('div');
+            hd.className = 'sch-codeblock-hd';
+            const pill = textElement('span', codeLang.toUpperCase());
+            pill.className = 'sch-lang-pill';
+            hd.append(textElement('span', codeLang || 'Code'), pill);
+            box.append(hd, textElement('pre', codeLines.join('\n')));
+            wrap.appendChild(box);
+            inCode = false;
+            codeLines = [];
+          }
+          continue;
+        }
+        if (inCode) {
+          codeLines.push(raw);
+          continue;
+        }
+        const trimmed = raw.trim();
+        if (!trimmed) continue;
+        if (trimmed.startsWith('#')) {
+          const h = document.createElement('div');
+          h.className = 'sch-markdown-heading';
+          h.textContent = trimmed.replace(/^#+\s*/, '');
+          wrap.appendChild(h);
+        } else if (trimmed.startsWith('>')) {
+          const q = document.createElement('div');
+          q.className = 'sch-markdown-quote';
+          q.textContent = trimmed.replace(/^>\s*/, '');
+          wrap.appendChild(q);
+        } else if (/^[-*]\s+\[(?:x|X| )\]\s+/.test(trimmed)) {
+          const item = document.createElement('div');
+          item.className = 'sch-markdown-task';
+          const checked = /^[-*]\s+\[(?:x|X)\]/.test(trimmed);
+          const mark = textElement('span', checked ? '✓' : '');
+          mark.className = `sch-markdown-check${checked ? ' is-checked' : ''}`;
+          item.append(mark, textElement('span', trimmed.replace(/^[-*]\s+\[(?:x|X| )\]\s+/, '')));
+          wrap.appendChild(item);
+        } else {
+          const para = document.createElement('div');
+          para.className = 'sch-markdown-para';
+          para.textContent = trimmed;
+          wrap.appendChild(para);
+        }
+      }
+      if (inCode) {
+        const box = document.createElement('div');
+        box.className = 'sch-codeblock';
+        const hd = document.createElement('div');
+        hd.className = 'sch-codeblock-hd';
+        const pill = textElement('span', (codeLang || 'plain').toUpperCase());
+        pill.className = 'sch-lang-pill';
+        hd.append(textElement('span', codeLang || 'Code'), pill);
+        box.append(hd, textElement('pre', codeLines.join('\n')));
+        wrap.appendChild(box);
+      }
+      if (p.streaming) {
+        const footer = document.createElement('div');
+        footer.className = 'sch-markdown-stream';
+        const dot = document.createElement('span');
+        dot.className = 'sch-markdown-stream-dot';
+        footer.append(dot, textElement('span', 'Streaming...'));
+        wrap.appendChild(footer);
+      }
+      return wrap;
+    }
+    case 'ThoughtChain': {
+      wrap.classList.add('sch-thought-chain');
+      if (p.frameVisible === false) wrap.classList.add('is-frameless');
+      if (p.compact) wrap.classList.add('is-compact');
+      const items = thoughtSteps(p.items);
+      const hd = document.createElement('div');
+      hd.className = 'sch-thought-hd';
+      const completedCount = items.filter((it) => it.status === 'Completed').length;
+      const summary = p.subtitle || `${completedCount}/${items.length} steps`;
+      hd.append(textElement('span', p.title || 'Thought process'), textElement('span', summary));
+      wrap.appendChild(hd);
+      if (p.expanded !== false) {
+        const list = document.createElement('div');
+        list.className = `sch-thought-list${p.connectorLinesVisible === false ? ' no-rail' : ''}`;
+        for (const it of items) {
+          const row = document.createElement('div');
+          row.className = `sch-thought-row is-${it.status.toLowerCase()}`;
+          const dot = document.createElement('span');
+          dot.className = 'sch-thought-dot';
+          row.appendChild(dot);
+          if (it.badgeText) {
+            const b = textElement('span', it.badgeText);
+            b.className = 'sch-thought-badge';
+            row.appendChild(b);
+          }
+          const tt = textElement('span', it.title);
+          tt.className = 'sch-thought-title';
+          row.appendChild(tt);
+          if (it.durationMs >= 0) {
+            const du = textElement('span', `${it.durationMs} ms`);
+            du.className = 'sch-thought-dur';
+            row.appendChild(du);
+          }
+          list.appendChild(row);
+        }
+        wrap.appendChild(list);
+      }
       return wrap;
     }
     case 'InfoBar': {

@@ -33,8 +33,10 @@
 #include "components/scrolling/ScrollView.h"
 #include "components/status_info/InfoBadge.h"
 #include "components/status_info/SplashScreen.h"
+#include "components/status_info/ThoughtChain.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
+#include "components/textfields/MarkdownView.h"
 #include "components/textfields/TextEdit.h"
 #include "design/Oklch.h"
 #include "design/Typography.h"
@@ -81,7 +83,7 @@ TEST_F(GalleryStudioCanvasTest, BuildsAllSupportedTypesAndReportsLayoutBounds)
     canvas.show();
 
     const QStringList allTypes = GalleryStudioCanvas::supportedTypes();
-    EXPECT_EQ(allTypes.size(), 108);
+    EXPECT_EQ(allTypes.size(), 110);
     QJsonArray rootChildren;
     QSet<QString> coveredTypes{QStringLiteral("VBox"), QStringLiteral("HBox"), QStringLiteral("Grid"),
         QStringLiteral("AnchorBox"), QStringLiteral("Card"), QStringLiteral("Expander"), QStringLiteral("Field"),
@@ -1453,6 +1455,86 @@ TEST_F(GalleryStudioCanvasTest, StudioReleasesOnlyItsOwnAccentColors)
     EXPECT_EQ(registry.colors(FluentElement::Light).bgLayer, QColor("#E0E0E0"));
     EXPECT_EQ(registry.colors(FluentElement::Dark).textOnAccent, QColor("#91ABCD"));
     EXPECT_EQ(registry.fontScale(), 1.5);
+}
+
+TEST_F(GalleryStudioCanvasTest, BuildsAndPatchesMarkdownViewInPlace)
+{
+    GalleryStudioCanvas canvas;
+    canvas.resize(720, 480);
+    canvas.show();
+
+    const QJsonObject doc{
+        {QStringLiteral("schemaVersion"), 1},
+        {QStringLiteral("root"),
+            node(QStringLiteral("root"), QStringLiteral("VBox"), {},
+                {
+                    node(QStringLiteral("md_1"), QStringLiteral("MarkdownView"),
+                        {{QStringLiteral("streaming"), true},
+                            {QStringLiteral("markdown"),
+                                QStringLiteral("## Plan\n\n- [x] Ready\n\n```cpp\nint v = 1;\n```")}}),
+                })},
+    };
+    QString err;
+    ASSERT_TRUE(canvas.applyDocument(doc, &err)) << err.toStdString();
+    QApplication::processEvents();
+
+    auto* md = qobject_cast<fluent::textfields::MarkdownView*>(canvas.widgetForNode(QStringLiteral("md_1")));
+    ASSERT_NE(md, nullptr);
+    EXPECT_TRUE(md->isStreaming());
+    EXPECT_EQ(md->codeBlockCount(), 1);
+
+    ASSERT_TRUE(canvas.patchNodeProperties(QStringLiteral("md_1"),
+        {{QStringLiteral("streaming"), false}, {QStringLiteral("codeBlockMaxVisibleLines"), 6}}));
+    EXPECT_FALSE(md->isStreaming());
+    EXPECT_EQ(md->codeBlockMaxVisibleLines(), 6);
+}
+
+TEST_F(GalleryStudioCanvasTest, BuildsAndPatchesThoughtChainInPlace)
+{
+    GalleryStudioCanvas canvas;
+    canvas.resize(720, 520);
+    canvas.show();
+
+    const QJsonObject doc{
+        {QStringLiteral("schemaVersion"), 1},
+        {QStringLiteral("root"),
+            node(QStringLiteral("root"), QStringLiteral("VBox"), {},
+                {
+                    node(QStringLiteral("tc_1"), QStringLiteral("ThoughtChain"),
+                        {{QStringLiteral("title"), QStringLiteral("Plan trace")}, {QStringLiteral("compact"), false},
+                            {QStringLiteral("items"),
+                                QJsonArray{QStringLiteral("Analyze | Completed | 180 | Plan"),
+                                    QStringLiteral("Search | Running | | Tool")}}}),
+                })},
+    };
+    QString err;
+    ASSERT_TRUE(canvas.applyDocument(doc, &err)) << err.toStdString();
+    QApplication::processEvents();
+
+    auto* chain = qobject_cast<fluent::status_info::ThoughtChain*>(canvas.widgetForNode(QStringLiteral("tc_1")));
+    ASSERT_NE(chain, nullptr);
+    EXPECT_EQ(chain->title(), QStringLiteral("Plan trace"));
+    EXPECT_EQ(chain->stepCount(), 2);
+    EXPECT_TRUE(chain->isRunning());
+
+    ASSERT_TRUE(canvas.patchNodeProperties(QStringLiteral("tc_1"),
+        {{QStringLiteral("compact"), true}, {QStringLiteral("connectorLinesVisible"), false},
+            {QStringLiteral("items"),
+                QJsonArray{QStringLiteral("Analyze | Completed | 180 | Plan"),
+                    QStringLiteral("Search | Completed | 320 | Tool"),
+                    QStringLiteral("Verify | Pending | | Verify")}}}));
+    EXPECT_TRUE(chain->isCompact());
+    EXPECT_FALSE(chain->isConnectorLinesVisible());
+    EXPECT_EQ(chain->stepCount(), 3);
+    EXPECT_FALSE(chain->isRunning());
+    EXPECT_EQ(chain->stepAt(1).id, QStringLiteral("step_2"));
+    EXPECT_EQ(chain->stepAt(1).durationMs, 320);
+    ASSERT_TRUE(canvas.patchNodeProperties(QStringLiteral("tc_1"),
+        {{QStringLiteral("items"), QJsonArray{QStringLiteral(" | Done | 120ms | Input")}}}));
+    EXPECT_EQ(chain->stepAt(0).title, QStringLiteral("Step 1"));
+    EXPECT_EQ(chain->stepAt(0).durationMs, -1);
+    ASSERT_TRUE(canvas.patchNodeProperties(QStringLiteral("tc_1"), {{QStringLiteral("items"), QJsonArray{}}}));
+    EXPECT_EQ(chain->stepCount(), 0);
 }
 
 } // namespace

@@ -422,6 +422,25 @@ export const STUDIO_CATALOG = {
       { key: 'modifiedText', kind: 'textarea', label: { zh: '修改文本', en: 'Modified Text' } },
       { key: 'minHeight', kind: 'number', min: 140, max: 640, label: { zh: '最小高度', en: 'Min Height' } },
     ]),
+  MarkdownView: def('MarkdownView', 'text-fields', 'Markdown 视图', 'MarkdownView', '<FluentQt/TextFields.h>', 'fluent::textfields::MarkdownView', 'fluentqt.textfields', 'MarkdownView',
+    {
+      markdown: '## Streaming Analysis\n\n> Native Fluent Markdown with live fenced code.\n\n- [x] OKLCH accent adaptation\n- [ ] Agent stream integration\n\n```cpp\nauto* md = new MarkdownView(this);\n```',
+      streaming: false,
+      scrollable: true,
+      frameVisible: true,
+      codeBlockWordWrap: true,
+      codeBlockMaxVisibleLines: 8,
+      minHeight: 220,
+    },
+    [
+      { key: 'markdown', kind: 'textarea', label: { zh: 'Markdown 内容', en: 'Markdown' } },
+      { key: 'streaming', kind: 'boolean', label: { zh: '流式状态', en: 'Streaming' } },
+      { key: 'scrollable', kind: 'boolean', label: { zh: '内部滚动', en: 'Scrollable' } },
+      { key: 'frameVisible', kind: 'boolean', label: { zh: '显示外框', en: 'Frame Visible' } },
+      { key: 'codeBlockWordWrap', kind: 'boolean', label: { zh: '代码自动换行', en: 'Code Word Wrap' } },
+      { key: 'codeBlockMaxVisibleLines', kind: 'number', min: 2, max: 32, label: { zh: '代码最大行数', en: 'Code Max Lines' } },
+      { key: 'minHeight', kind: 'number', min: 140, max: 640, label: { zh: '最小高度', en: 'Min Height' } },
+    ]),
 
   // === Date & time (5) ===
   DatePicker: def('DatePicker', 'date-time', '日期选择器', 'DatePicker', '<FluentQt/DateTime.h>', 'fluent::date_time::DatePicker', 'fluentqt.date_time', 'DatePicker',
@@ -504,7 +523,7 @@ export const STUDIO_CATALOG = {
   CommandPalette: def('CommandPalette', 'menus-toolbars', '命令面板', 'CommandPalette', '<FluentQt/MenusToolbars.h>', 'fluent::menus_toolbars::CommandPalette', 'fluentqt.menus_toolbars', 'CommandPalette',
     { text: 'Open CommandPalette', title: 'Command Palette', message: 'Search actions...', enabled: true }, OVERLAY_TRIGGER_SCHEMA),
 
-  // === Status & info (9) ===
+  // === Status & info (10) ===
   InfoBar: def('InfoBar', 'status-info', '信息栏', 'InfoBar', '<FluentQt/StatusInfo.h>', 'fluent::status_info::InfoBar', 'fluentqt.status_info', 'InfoBar',
     { title: 'Heads up', message: 'Settings synced with workspace.', severity: 'Informational', isClosable: false },
     [
@@ -546,6 +565,29 @@ export const STUDIO_CATALOG = {
     [
       { key: 'shimmerTemplate', kind: 'select', options: ['AvatarTextRow', 'ImageCard', 'TextBlock'], label: { zh: '骨架模板', en: 'Template' } },
       { key: 'active', kind: 'boolean', label: { zh: '启用扫光', en: 'Active' } },
+    ]),
+  ThoughtChain: def('ThoughtChain', 'status-info', '思维链', 'ThoughtChain', '<FluentQt/StatusInfo.h>', 'fluent::status_info::ThoughtChain', 'fluentqt.status_info', 'ThoughtChain',
+    {
+      title: 'Thought process',
+      subtitle: '',
+      items: ['Analyze prompt | Completed | 180 | Plan', 'Search symbols | Running | | Tool', 'Verify patch | Pending | | Verify'],
+      expanded: true,
+      collapsible: true,
+      compact: false,
+      frameVisible: true,
+      connectorLinesVisible: true,
+      autoExpandRunning: false,
+    },
+    [
+      { key: 'title', kind: 'text', label: { zh: '标题', en: 'Title' } },
+      { key: 'subtitle', kind: 'text', label: { zh: '副标题', en: 'Subtitle' } },
+      { key: 'items', kind: 'list', label: { zh: '步骤名称（每行一项）', en: 'Steps (one per line)' } },
+      { key: 'expanded', kind: 'boolean', label: { zh: '默认展开', en: 'Expanded' } },
+      { key: 'collapsible', kind: 'boolean', label: { zh: '可折叠', en: 'Collapsible' } },
+      { key: 'compact', kind: 'boolean', label: { zh: '紧凑', en: 'Compact' } },
+      { key: 'frameVisible', kind: 'boolean', label: { zh: '边框与底板', en: 'Frame Visible' } },
+      { key: 'connectorLinesVisible', kind: 'boolean', label: { zh: '连接线', en: 'Connector Lines' } },
+      { key: 'autoExpandRunning', kind: 'boolean', label: { zh: '自动展开运行步骤', en: 'Auto Expand Running' } },
     ]),
   Toast: def('Toast', 'status-info', '轻提示', 'Toast', '<FluentQt/StatusInfo.h>', 'fluent::status_info::Toast', 'fluentqt.status_info', 'Toast',
     { text: 'Show Toast', title: 'Toast Notice', message: 'Studio Toast notification', enabled: true }, OVERLAY_TRIGGER_SCHEMA),
@@ -2029,6 +2071,26 @@ export function accordionSectionTitle(node) {
 
 const implicitSection = Symbol('implicit Accordion section');
 
+function parseThoughtStepLine(raw, index = 0) {
+  const parts = String(raw || '').split('|').map((s) => s.trim());
+  const title = parts[0] || `Step ${index + 1}`;
+  const rawStatus = (parts[1] || 'Pending').toLowerCase();
+  const status = rawStatus === 'completed' || rawStatus === 'done' ? 'Completed'
+    : rawStatus === 'running' || rawStatus === 'active' ? 'Running'
+    : rawStatus === 'warning' ? 'Warning'
+    : rawStatus === 'error' ? 'Error'
+    : rawStatus === 'skipped' ? 'Skipped'
+    : 'Pending';
+  const parsed = /^[+-]?[0-9]+$/.test(parts[2] || '') ? Number(parts[2]) : NaN;
+  const durationMs = parsed >= 0 && parsed <= 2147483647 ? parsed : -1;
+  const badgeText = parts[3] || '';
+  return { id: `step_${index + 1}`, title, status, durationMs, badgeText };
+}
+
+export function thoughtSteps(items) {
+  return (items ?? STUDIO_CATALOG.ThoughtChain.defaultProps.items).map(parseThoughtStepLine);
+}
+
 // Runtime Accordion accepts Expander sections. Keep the authored child and its id inside the exported section.
 function documentForExport(doc) {
   requireValidDocument(doc);
@@ -2036,6 +2098,10 @@ function documentForExport(doc) {
   function visit(node) {
     if (node.type === 'DiffView')
       return { ...node, props: { ...STUDIO_CATALOG.DiffView.defaultProps, ...node.props } };
+    if (node.type === 'MarkdownView')
+      return { ...node, props: { ...STUDIO_CATALOG.MarkdownView.defaultProps, ...node.props } };
+    if (node.type === 'ThoughtChain')
+      return { ...node, props: { ...STUDIO_CATALOG.ThoughtChain.defaultProps, ...node.props } };
     if (node.type === 'HeatMapChart')
       return { ...node, props: { ...STUDIO_CATALOG.HeatMapChart.defaultProps, ...node.props } };
     if (!node.children?.length) return node;
@@ -2805,6 +2871,29 @@ export function generateCpp(doc, extraSchemas = {}) {
         emitted.add('maximum');
         emitted.add('value');
         break;
+      case 'ThoughtChain': {
+        lines.push(`auto* ${v} = new ThoughtChain(${cppStr(p.title ?? 'Thought process')}, ${parentArg});`);
+        if (p.subtitle) lines.push(`${v}->setSubtitle(${cppStr(p.subtitle)});`);
+        if (typeof p.expanded === 'boolean') lines.push(`${v}->setExpanded(${p.expanded});`);
+        if (typeof p.collapsible === 'boolean') lines.push(`${v}->setCollapsible(${p.collapsible});`);
+        if (typeof p.compact === 'boolean') lines.push(`${v}->setCompact(${p.compact});`);
+        if (typeof p.frameVisible === 'boolean') lines.push(`${v}->setFrameVisible(${p.frameVisible});`);
+        if (typeof p.connectorLinesVisible === 'boolean') lines.push(`${v}->setConnectorLinesVisible(${p.connectorLinesVisible});`);
+        if (typeof p.autoExpandRunning === 'boolean') lines.push(`${v}->setAutoExpandRunning(${p.autoExpandRunning});`);
+        const stepVars = [];
+        thoughtSteps(p.items).forEach((parsed, idx) => {
+          const sv = safeIdent(`${v}Step${idx + 1}`, usedVars);
+          stepVars.push(sv);
+          lines.push(`ThoughtStep ${sv}(${cppStr(parsed.title)}, ThoughtChain::StepStatus::${parsed.status});`);
+          lines.push(`${sv}.id = ${cppStr(parsed.id)};`);
+          if (parsed.durationMs >= 0) lines.push(`${sv}.durationMs = ${parsed.durationMs};`);
+          if (parsed.badgeText) lines.push(`${sv}.badgeText = ${cppStr(parsed.badgeText)};`);
+        });
+        if (stepVars.length) lines.push(`${v}->setSteps({${stepVars.join(', ')}});`);
+        if (p.minHeight !== undefined) lines.push(`${v}->setMinimumHeight(${p.minHeight});`);
+        ['title', 'subtitle', 'expanded', 'collapsible', 'compact', 'frameVisible', 'connectorLinesVisible', 'autoExpandRunning', 'items', 'minHeight'].forEach((k) => emitted.add(k));
+        break;
+      }
       case 'TextEdit':
         lines.push(`auto* ${v} = new TextEdit(${parentArg});`);
         if (p.placeholderText) lines.push(`${v}->setPlaceholderText(${cppStr(p.placeholderText)});`);
@@ -2842,6 +2931,23 @@ export function generateCpp(doc, extraSchemas = {}) {
         emitted.add('wordDiffEnabled');
         emitted.add('originalText');
         emitted.add('modifiedText');
+        emitted.add('minHeight');
+        break;
+      case 'MarkdownView':
+        lines.push(`auto* ${v} = new MarkdownView(${parentArg});`);
+        lines.push(`${v}->setMarkdown(${cppStr(p.markdown ?? '')});`);
+        if (typeof p.streaming === 'boolean') lines.push(`${v}->setStreaming(${p.streaming});`);
+        if (typeof p.scrollable === 'boolean') lines.push(`${v}->setScrollable(${p.scrollable});`);
+        if (typeof p.frameVisible === 'boolean') lines.push(`${v}->setFrameVisible(${p.frameVisible});`);
+        if (typeof p.codeBlockWordWrap === 'boolean') lines.push(`${v}->setCodeBlockWordWrap(${p.codeBlockWordWrap});`);
+        if (p.codeBlockMaxVisibleLines !== undefined) lines.push(`${v}->setCodeBlockMaxVisibleLines(${p.codeBlockMaxVisibleLines});`);
+        if (p.minHeight !== undefined) lines.push(`${v}->setMinimumHeight(${p.minHeight});`);
+        emitted.add('markdown');
+        emitted.add('streaming');
+        emitted.add('scrollable');
+        emitted.add('frameVisible');
+        emitted.add('codeBlockWordWrap');
+        emitted.add('codeBlockMaxVisibleLines');
         emitted.add('minHeight');
         break;
       case 'InfoBar':
@@ -3074,7 +3180,7 @@ export function generatePython(doc, extraSchemas = {}) {
     } else if (prefix.startsWith('fluentqt.')) {
       const parts = prefix.split('.');
       if (parts.length >= 3) {
-        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'FlexLayout', 'SettingCard', 'HeatMapChart', 'SelectionMode'].includes(parts[1])) {
+        if (['Button', 'CheckBox', 'RadioButton', 'ToggleSwitch', 'ComboBox', 'Slider', 'RangeSlider', 'RatingControl', 'ColorPicker', 'FileDropZone', 'MultiSelectComboBox', 'TreeSelect', 'Label', 'LineEdit', 'PasswordBox', 'NumberBox', 'TextEdit', 'AutoSuggestBox', 'TagInput', 'CodeBlock', 'DiffView', 'MarkdownView', 'FlexLayout', 'SettingCard', 'HeatMapChart', 'SelectionMode'].includes(parts[1])) {
           needFluent('fluentqt', parts[1]);
         } else {
           needFluent(`${parts[0]}.${parts[1]}`, parts[2]);
@@ -3690,6 +3796,42 @@ export function generatePython(doc, extraSchemas = {}) {
         ['originalTitle', 'modifiedTitle', 'language', 'viewMode', 'wordDiffEnabled', 'originalText', 'modifiedText', 'minHeight'].forEach((k) => pyEmitted.add(k));
         break;
       }
+      case 'MarkdownView': {
+        lines.push(`${v} = MarkdownView(${parentArg})`);
+        lines.push(`${v}.setMarkdown(${pyStr(p.markdown ?? '')})`);
+        if (typeof p.streaming === 'boolean') lines.push(`${v}.setStreaming(${p.streaming ? 'True' : 'False'})`);
+        if (typeof p.scrollable === 'boolean') lines.push(`${v}.setScrollable(${p.scrollable ? 'True' : 'False'})`);
+        if (typeof p.frameVisible === 'boolean') lines.push(`${v}.setFrameVisible(${p.frameVisible ? 'True' : 'False'})`);
+        if (typeof p.codeBlockWordWrap === 'boolean') lines.push(`${v}.setCodeBlockWordWrap(${p.codeBlockWordWrap ? 'True' : 'False'})`);
+        if (p.codeBlockMaxVisibleLines !== undefined) lines.push(`${v}.setCodeBlockMaxVisibleLines(${p.codeBlockMaxVisibleLines})`);
+        if (p.minHeight !== undefined) lines.push(`${v}.setMinimumHeight(${p.minHeight})`);
+        ['markdown', 'streaming', 'scrollable', 'frameVisible', 'codeBlockWordWrap', 'codeBlockMaxVisibleLines', 'minHeight'].forEach((k) => pyEmitted.add(k));
+        break;
+      }
+      case 'ThoughtChain': {
+        needFluent('fluentqt.status_info', 'ThoughtStep');
+        lines.push(`${v} = ThoughtChain(${pyStr(p.title ?? 'Thought process')}, ${parentArg})`);
+        if (p.subtitle) lines.push(`${v}.setSubtitle(${pyStr(p.subtitle)})`);
+        if (typeof p.expanded === 'boolean') lines.push(`${v}.setExpanded(${p.expanded ? 'True' : 'False'})`);
+        if (typeof p.collapsible === 'boolean') lines.push(`${v}.setCollapsible(${p.collapsible ? 'True' : 'False'})`);
+        if (typeof p.compact === 'boolean') lines.push(`${v}.setCompact(${p.compact ? 'True' : 'False'})`);
+        if (typeof p.frameVisible === 'boolean') lines.push(`${v}.setFrameVisible(${p.frameVisible ? 'True' : 'False'})`);
+        if (typeof p.connectorLinesVisible === 'boolean') lines.push(`${v}.setConnectorLinesVisible(${p.connectorLinesVisible ? 'True' : 'False'})`);
+        if (typeof p.autoExpandRunning === 'boolean') lines.push(`${v}.setAutoExpandRunning(${p.autoExpandRunning ? 'True' : 'False'})`);
+        const stepVars = [];
+        thoughtSteps(p.items).forEach((parsed, idx) => {
+          const sv = safeIdent(`${v}_step_${idx + 1}`, usedVars);
+          stepVars.push(sv);
+          lines.push(`${sv} = ThoughtStep(${pyStr(parsed.title)}, ThoughtChain.StepStatus.${parsed.status})`);
+          lines.push(`${sv}.id = ${pyStr(parsed.id)}`);
+          if (parsed.durationMs >= 0) lines.push(`${sv}.durationMs = ${parsed.durationMs}`);
+          if (parsed.badgeText) lines.push(`${sv}.badgeText = ${pyStr(parsed.badgeText)}`);
+        });
+        if (stepVars.length) lines.push(`${v}.setSteps([${stepVars.join(', ')}])`);
+        if (p.minHeight !== undefined) lines.push(`${v}.setMinimumHeight(${p.minHeight})`);
+        ['title', 'subtitle', 'expanded', 'collapsible', 'compact', 'frameVisible', 'connectorLinesVisible', 'autoExpandRunning', 'items', 'minHeight'].forEach((k) => pyEmitted.add(k));
+        break;
+      }
       case 'InfoBadge':
       case 'CodeBlock':
       case 'TextEdit': {
@@ -3968,6 +4110,10 @@ export function generateDesignerUi(doc) {
     if (node.type === 'HeatMapChart') {
       const data = xmlEscape(JSON.stringify(parseHeatMapRows(p.matrixRows).rows));
       lines.push(`${indent}<property name="formMatrix" stdset="0"><string notr="true">${data}</string></property>`);
+    }
+    if (node.type === 'ThoughtChain') {
+      const data = xmlEscape(JSON.stringify(thoughtSteps(p.items)));
+      lines.push(`${indent}<property name="formSteps" stdset="0"><string notr="true">${data}</string></property>`);
     }
     if (['ListView','Stepper','Breadcrumb','Pivot','SelectorBar'].includes(node.type) && p.items) {
       property('formItems', p.items, indent);
