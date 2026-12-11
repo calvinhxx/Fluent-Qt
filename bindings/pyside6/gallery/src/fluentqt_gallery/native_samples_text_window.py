@@ -1648,7 +1648,8 @@ register_source_samples(
                 layout.addLayout(controls)
                 view = fluentqt.MarkdownView(root)
                 view.setObjectName("sampleMarkdownView")
-                view.setFixedSize(760, 260)
+                view.setMaximumWidth(760)
+                view.setFixedHeight(260)
                 view.setCodeBlockMaxVisibleLines(5)
                 view.setStreaming(True)
                 view.setMarkdown(

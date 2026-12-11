@@ -2786,7 +2786,7 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
         self.assertTrue(expected)
         self.assertEqual(ported_sample_keys(), expected)
 
-    def test_range_slider_and_image_viewer_samples_fit_narrow_previews(self):
+    def test_samples_fit_narrow_previews(self):
         cases = (
             ("range-slider", "range-slider-live-values", ("slider", "status")),
             ("range-slider", "range-slider-steps-minimum-range", ("slider", "status")),
@@ -2795,6 +2795,7 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
             ("image-viewer", "image-viewer-commands", ("viewer", "status", "fit", "actual", "reset", "zoom_out", "zoom_in")),
             ("image-viewer", "image-viewer-pixel-art", ("viewer", "status", "smooth", "fast")),
             ("image-viewer", "image-viewer-flip-view", ("album", "status")),
+            ("markdown-view", "markdown-view-basic", ("view", "append", "finish")),
         )
         for route, sample, names in cases:
             with self.subTest(sample=sample):

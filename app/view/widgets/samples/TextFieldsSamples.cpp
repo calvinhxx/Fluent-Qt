@@ -1241,7 +1241,8 @@ QVector<GallerySample> markdownViewSamples()
 
             auto* view = new textfields::MarkdownView(container);
             view->setObjectName(QStringLiteral("sampleMarkdownView"));
-            view->setFixedSize(760, 260);
+            view->setMaximumWidth(760);
+            view->setFixedHeight(260);
             view->setCodeBlockMaxVisibleLines(5);
             view->setStreaming(true);
             view->setMarkdown(QStringLiteral(
