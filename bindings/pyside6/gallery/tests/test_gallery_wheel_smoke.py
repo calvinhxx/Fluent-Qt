@@ -204,6 +204,15 @@ def main(argv=None):
         if view is None or view.status() != QmlView.Status.Ready or view.rootObject() is None:
             raise AssertionError("Packaged QmlView failed to load Basic.qml: " +
                                  (view.lastError() if view is not None else "missing view"))
+    for route, kind, name in (
+        ("markdown-view", fluentqt.MarkdownView, "sampleMarkdownView"),
+        ("thought-chain", fluentqt.ThoughtChain, "sampleThoughtChain"),
+    ):
+        window.navigate_component(route)
+        app.processEvents()
+        control = window.findChild(kind, name)
+        if window.current_route != route or control is None:
+            raise AssertionError(f"The installed Gallery did not build the {route} example")
     window.navigate_component("button")
     if window.current_route != "button":
         raise AssertionError("Standalone Gallery could not navigate")

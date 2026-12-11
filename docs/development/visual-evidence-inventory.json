@@ -254,6 +254,7 @@
       "line-chart",
       "line-edit",
       "list-detail-view",
+      "markdown-view",
       "number-box",
       "particle-backdrop",
       "password-box",
@@ -276,6 +277,7 @@
       "spatial-view",
       "split-view",
       "text-edit",
+      "thought-chain",
       "toggle-button",
       "toggle-switch"
     ]

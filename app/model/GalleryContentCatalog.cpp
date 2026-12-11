@@ -283,6 +283,9 @@ const QHash<QString, QString>& routeDescriptions()
         {QStringLiteral("splash-screen"),
             QStringLiteral("Cover a content area during startup, report progress, and dismiss when ready.")},
         {QStringLiteral("shimmer"), QStringLiteral("Shows a skeleton placeholder while content is loading.")},
+        {QStringLiteral("thought-chain"),
+            QStringLiteral("Collapsible AI reasoning and tool-call execution chain with live progress, connector rail, "
+                           "and expandable Markdown or code details.")},
         {QStringLiteral("toast"),
             QStringLiteral("Shows a brief same-window notification without "
                            "interrupting the current task.")},
@@ -298,6 +301,9 @@ const QHash<QString, QString>& routeDescriptions()
         {QStringLiteral("diff-view"),
             QStringLiteral("Side-by-side and unified text diff viewer with addition/removal highlights, line numbers, "
                            "and hunk navigation.")},
+        {QStringLiteral("markdown-view"),
+            QStringLiteral("Streaming AI Markdown viewer with native headings, quotes, task checklists, tables, and "
+                           "embedded syntax-highlighted code blocks.")},
         {QStringLiteral("auto-suggest-box"),
             QStringLiteral("A search input with local or asynchronous suggestions, loading, pagination and retry.")},
         {QStringLiteral("label"), QStringLiteral("Static text rendered with Fluent typography roles and elision.")},

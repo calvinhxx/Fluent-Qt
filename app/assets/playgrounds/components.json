@@ -4415,6 +4415,138 @@
     }
   },
   {
+    "component": "markdown-view",
+    "title": "MarkdownView",
+    "className": "fluent::textfields::MarkdownView",
+    "sizeMode": "fixed",
+    "previewSize": [
+      480,
+      260
+    ],
+    "recipe": {
+      "cpp": {
+        "imports": "#include <FluentQt/TextFields.h>",
+        "setup": "auto* control = new fluent::textfields::MarkdownView(%PARENT%);\ncontrol->setStreaming(true);\ncontrol->setMarkdown(QStringLiteral(\"## Streaming Analysis\\n\\n> Native Fluent Markdown with live fenced code.\\n\\n- [x] OKLCH accent adaptation\\n- [ ] Agent stream integration\\n\\n```cpp\\nauto* view = new MarkdownView(this);\\nview->setStreaming(true);\\nview->setCodeBlockWordWrap(true);\\nview->setCodeBlockMaxVisibleLines(8);\\nview->setFrameVisible(true);\\nview->setScrollable(true);\\nview->setTextSelectable(true);\\nview->setAutoScrollOnStream(true);\\nview->appendMarkdownChunk(QStringLiteral(\\\"A long line demonstrates how the same code wraps when the preview becomes narrow.\\\"));\\nview->finishStreaming();\\n```\"));\n"
+      },
+      "python": {
+        "imports": "import fluentqt",
+        "setup": "control = fluentqt.MarkdownView(%PARENT%)\ncontrol.setStreaming(True)\ncontrol.setMarkdown(\"## Streaming Analysis\\n\\n> Native Fluent Markdown with live fenced code.\\n\\n- [x] OKLCH accent adaptation\\n- [ ] Agent stream integration\\n\\n```python\\nview = fluentqt.MarkdownView(self)\\nview.setStreaming(True)\\nview.setCodeBlockWordWrap(True)\\nview.setCodeBlockMaxVisibleLines(8)\\nview.setFrameVisible(True)\\nview.setScrollable(True)\\nview.setTextSelectable(True)\\nview.setAutoScrollOnStream(True)\\nview.appendMarkdownChunk(\\\"A long line demonstrates how the same code wraps when the preview becomes narrow.\\\")\\nview.finishStreaming()\\n```\")\n"
+      }
+    },
+    "properties": [
+      {
+        "id": "markdown",
+        "property": "markdown",
+        "setter": "setMarkdown",
+        "type": "text",
+        "label": {
+          "en": "Markdown",
+          "zh": "Markdown 内容"
+        },
+        "category": "basic",
+        "default": "## Streaming Analysis\n\n> Native Fluent Markdown with live fenced code.\n\n- [x] OKLCH accent adaptation\n- [ ] Agent stream integration\n\n```cpp\nauto* view = new MarkdownView(this);\nview->setStreaming(true);\nview->setCodeBlockWordWrap(true);\nview->setCodeBlockMaxVisibleLines(8);\nview->setFrameVisible(true);\nview->setScrollable(true);\nview->setTextSelectable(true);\nview->setAutoScrollOnStream(true);\nview->appendMarkdownChunk(QStringLiteral(\"A long line demonstrates how the same code wraps when the preview becomes narrow.\"));\nview->finishStreaming();\n```",
+        "maximumLength": 4000,
+        "control": "textarea"
+      },
+      {
+        "id": "streaming",
+        "property": "streaming",
+        "setter": "setStreaming",
+        "type": "boolean",
+        "label": {
+          "en": "Streaming",
+          "zh": "流式状态"
+        },
+        "category": "basic",
+        "default": false,
+        "effectHint": {
+          "en": "Scroll to the end to see the streaming indicator.",
+          "zh": "滚动到文末可看到流式输出提示。"
+        }
+      },
+      {
+        "id": "scrollable",
+        "property": "scrollable",
+        "setter": "setScrollable",
+        "type": "boolean",
+        "label": {
+          "en": "Scrollable",
+          "zh": "内部滚动"
+        },
+        "category": "basic",
+        "default": true,
+        "effectHint": {
+          "en": "Scroll inside the document when the text exceeds its height.",
+          "zh": "正文超出可见高度时，可在文档内滚动。"
+        }
+      },
+      {
+        "id": "frameVisible",
+        "property": "frameVisible",
+        "setter": "setFrameVisible",
+        "type": "boolean",
+        "label": {
+          "en": "Frame visible",
+          "zh": "显示外框"
+        },
+        "category": "appearance",
+        "default": true
+      },
+      {
+        "id": "codeBlockWordWrap",
+        "property": "codeBlockWordWrap",
+        "setter": "setCodeBlockWordWrap",
+        "type": "boolean",
+        "label": {
+          "en": "Code word wrap",
+          "zh": "代码自动换行"
+        },
+        "category": "basic",
+        "default": true,
+        "effectHint": {
+          "en": "Long code lines wrap at the edge of the code block.",
+          "zh": "较长的代码行会在代码块边缘换行。"
+        }
+      },
+      {
+        "id": "codeBlockMaxVisibleLines",
+        "property": "codeBlockMaxVisibleLines",
+        "setter": "setCodeBlockMaxVisibleLines",
+        "type": "number",
+        "label": {
+          "en": "Code max lines",
+          "zh": "代码最大行数"
+        },
+        "category": "basic",
+        "minimum": 2,
+        "maximum": 32,
+        "step": 1,
+        "integer": true,
+        "control": "range",
+        "default": 8,
+        "effectHint": {
+          "en": "Scroll inside the code block to read lines beyond this limit.",
+          "zh": "超过此行数的代码可在代码块内滚动查看。"
+        }
+      },
+      {
+        "id": "enabled",
+        "property": "enabled",
+        "setter": "setEnabled",
+        "type": "boolean",
+        "label": {
+          "en": "Enabled",
+          "zh": "启用"
+        },
+        "category": "appearance"
+      }
+    ],
+    "description": {
+      "en": "Render streaming AI Markdown with native Fluent typography, task checklists, tables, and syntax-highlighted CodeBlocks.",
+      "zh": "流式 AI Markdown 原生渲染视图，支持任务列表、表格、引用块与语法高亮代码块。"
+    }
+  },
+  {
     "component": "label",
     "title": "Label",
     "className": "fluent::textfields::Label",
@@ -6789,6 +6921,145 @@
     "description": {
       "en": "Shows a skeleton placeholder while content is loading.",
       "zh": "内容尚未就绪时显示的骨架屏闪烁动画。"
+    }
+  },
+  {
+    "component": "thought-chain",
+    "title": "ThoughtChain",
+    "className": "fluent::status_info::ThoughtChain",
+    "sizeMode": "fixed",
+    "previewSize": [
+      460,
+      260
+    ],
+    "recipe": {
+      "cpp": {
+        "imports": "#include <FluentQt/StatusInfo.h>",
+        "setup": "auto* control = new fluent::status_info::ThoughtChain(QStringLiteral(\"Agent trace\"), %PARENT%);\nfluent::status_info::ThoughtStep s1(QStringLiteral(\"Analyze tokens\"), fluent::status_info::ThoughtChain::StepStatus::Completed, QStringLiteral(\"Inspected theme palette\"));\ns1.badgeText = QStringLiteral(\"Plan\");\ns1.durationMs = 180;\nfluent::status_info::ThoughtStep s2(QStringLiteral(\"Search symbols\"), fluent::status_info::ThoughtChain::StepStatus::Running, QStringLiteral(\"Resolving API contracts\"));\ns2.badgeText = QStringLiteral(\"Tool\");\ns2.detailMarkdown = true;\ns2.detail = QStringLiteral(\"Streaming `ThoughtChain` output.\");\ncontrol->setSteps({s1, s2});\n"
+      },
+      "python": {
+        "imports": "import fluentqt",
+        "setup": "control = fluentqt.ThoughtChain(\"Agent trace\", %PARENT%)\ns1 = fluentqt.ThoughtStep(\"Analyze tokens\", fluentqt.ThoughtChain.StepStatus.Completed, \"Inspected theme palette\")\ns1.badgeText = \"Plan\"\ns1.durationMs = 180\ns2 = fluentqt.ThoughtStep(\"Search symbols\", fluentqt.ThoughtChain.StepStatus.Running, \"Resolving API contracts\")\ns2.badgeText = \"Tool\"\ns2.detailMarkdown = True\ns2.detail = \"Streaming `ThoughtChain` output.\"\ncontrol.setSteps([s1, s2])\n"
+      }
+    },
+    "properties": [
+      {
+        "id": "title",
+        "property": "title",
+        "setter": "setTitle",
+        "type": "text",
+        "label": {
+          "en": "Title",
+          "zh": "标题"
+        },
+        "category": "basic",
+        "default": "Thought process",
+        "maximumLength": 120
+      },
+      {
+        "id": "subtitle",
+        "property": "subtitle",
+        "setter": "setSubtitle",
+        "type": "text",
+        "label": {
+          "en": "Subtitle",
+          "zh": "摘要文本"
+        },
+        "category": "basic",
+        "default": "",
+        "maximumLength": 120
+      },
+      {
+        "id": "expanded",
+        "property": "expanded",
+        "setter": "setExpanded",
+        "type": "boolean",
+        "label": {
+          "en": "Expanded",
+          "zh": "默认展开"
+        },
+        "category": "basic",
+        "default": true
+      },
+      {
+        "id": "collapsible",
+        "property": "collapsible",
+        "setter": "setCollapsible",
+        "type": "boolean",
+        "label": {
+          "en": "Collapsible",
+          "zh": "允许折叠"
+        },
+        "category": "basic",
+        "default": true
+      },
+      {
+        "id": "compact",
+        "property": "compact",
+        "setter": "setCompact",
+        "type": "boolean",
+        "label": {
+          "en": "Compact",
+          "zh": "紧凑模式"
+        },
+        "category": "appearance",
+        "default": false
+      },
+      {
+        "id": "frameVisible",
+        "property": "frameVisible",
+        "setter": "setFrameVisible",
+        "type": "boolean",
+        "label": {
+          "en": "Frame visible",
+          "zh": "显示外框"
+        },
+        "category": "appearance",
+        "default": true
+      },
+      {
+        "id": "connectorLinesVisible",
+        "property": "connectorLinesVisible",
+        "setter": "setConnectorLinesVisible",
+        "type": "boolean",
+        "label": {
+          "en": "Connector lines",
+          "zh": "显示连接线"
+        },
+        "category": "appearance",
+        "default": true
+      },
+      {
+        "id": "autoExpandRunning",
+        "property": "autoExpandRunning",
+        "setter": "setAutoExpandRunning",
+        "type": "boolean",
+        "label": {
+          "en": "Auto expand running",
+          "zh": "自动展开运行步骤"
+        },
+        "category": "basic",
+        "default": false,
+        "effectHint": {
+          "en": "A running step opens when it has details. Turning this off keeps open steps expanded.",
+          "zh": "运行中的步骤有详情时会自动展开。关闭后，已展开的步骤保持展开。"
+        }
+      },
+      {
+        "id": "enabled",
+        "property": "enabled",
+        "setter": "setEnabled",
+        "type": "boolean",
+        "label": {
+          "en": "Enabled",
+          "zh": "启用"
+        },
+        "category": "appearance"
+      }
+    ],
+    "description": {
+      "en": "Collapsible AI reasoning and tool-call execution chain with live progress, connector rail, and expandable Markdown or code details.",
+      "zh": "可折叠的 AI 推理与工具调用思维链组件，支持实时进度状态、步骤连接线及可展开详情/代码块。"
     }
   },
   {

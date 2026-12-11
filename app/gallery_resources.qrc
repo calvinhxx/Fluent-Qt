@@ -109,6 +109,7 @@
         <file alias="assets/control_images/status-info/ProgressRing.svg">../tools/gallery/artwork/status-info/ProgressRing.svg</file>
         <file alias="assets/control_images/status-info/Shimmer.svg">../tools/gallery/artwork/status-info/Shimmer.svg</file>
         <file alias="assets/control_images/status-info/SplashScreen.svg">../tools/gallery/artwork/status-info/SplashScreen.svg</file>
+        <file alias="assets/control_images/status-info/ThoughtChain.svg">../tools/gallery/artwork/status-info/ThoughtChain.svg</file>
         <file alias="assets/control_images/status-info/Toast.svg">../tools/gallery/artwork/status-info/Toast.svg</file>
         <file alias="assets/control_images/status-info/ToolTip.svg">../tools/gallery/artwork/status-info/ToolTip.svg</file>
         <file alias="assets/control_images/text-fields/AutoSuggestBox.svg">../tools/gallery/artwork/text-fields/AutoSuggestBox.svg</file>
@@ -119,6 +120,7 @@
         <file alias="assets/control_images/text-fields/PasswordBox.svg">../tools/gallery/artwork/text-fields/PasswordBox.svg</file>
         <file alias="assets/control_images/text-fields/CodeBlock.svg">../tools/gallery/artwork/text-fields/CodeBlock.svg</file>
         <file alias="assets/control_images/text-fields/DiffView.svg">../tools/gallery/artwork/text-fields/DiffView.svg</file>
+        <file alias="assets/control_images/text-fields/MarkdownView.svg">../tools/gallery/artwork/text-fields/MarkdownView.svg</file>
         <file alias="assets/control_images/text-fields/TextEdit.svg">../tools/gallery/artwork/text-fields/TextEdit.svg</file>
         <file alias="assets/control_images/windowing/TitleBar.svg">../tools/gallery/artwork/windowing/TitleBar.svg</file>
         <file alias="assets/control_images/windowing/Window.svg">../tools/gallery/artwork/windowing/Window.svg</file>

@@ -240,6 +240,7 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "StepperItem",
         "TabViewItem",
         "ThemeTokens",
+        "ThoughtStep",
         "Typography",
     }
 )
