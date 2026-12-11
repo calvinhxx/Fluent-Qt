@@ -1771,10 +1771,10 @@ class ValidateCiWorkflowBoundariesTest(unittest.TestCase):
             root = Path(temp)
             self.write_tool(root / "ccache", 'test "$1" = --zero-stats && exit "$PROBE_STATUS"\nexit 1')
             output = root / "env"
-            for status in (1, 0):
+            for runner_os, status in (("Linux", 1), ("Linux", 0), ("macOS", 0)):
                 output.write_text("")
                 env = dict(os.environ, PATH=f"{root}{os.pathsep}{os.environ['PATH']}", PROBE_STATUS=str(status),
-                           RUNNER_OS="Linux", CCACHE_DIR=str(root / "cache"), CCACHE_MAXSIZE="384M",
+                           RUNNER_OS=runner_os, RUNNER_ARCH="X64", CCACHE_DIR=str(root / "cache"), CCACHE_MAXSIZE="384M",
                            CCACHE_NOHASHDIR="1", CCACHE_COMPRESSLEVEL="5", GITHUB_ENV=str(output))
                 subprocess.run(["bash", "-e", "-o", "pipefail", "-c", script], env=env,
                                check=True, capture_output=True)
@@ -1788,24 +1788,29 @@ class ValidateCiWorkflowBoundariesTest(unittest.TestCase):
         script = self.step_script(self.workflow, "Enable compiler cache")
         bash = shutil.which("bash")
         self.assertIsNotNone(bash)
-        for runner_os, installer in (
-            ("Linux", "sudo apt-get install -y --no-install-recommends ccache"),
-            ("macOS", "brew install ccache 1"),  # Homebrew must skip its auto-update.
+        for runner_os, arch, installer in (
+            ("Linux", "X64", "sudo apt-get install -y --no-install-recommends ccache"),
+            ("macOS", "ARM64", "brew install ccache 1"),  # Homebrew must skip its auto-update.
+            ("macOS", "X64", None),
         ):
-            with self.subTest(runner_os=runner_os), tempfile.TemporaryDirectory() as temp:
+            with self.subTest(runner_os=runner_os, arch=arch), tempfile.TemporaryDirectory() as temp:
                 root = Path(temp)
                 log, output = root / "calls", root / "github-env"
                 output.write_text("")
+                log.touch()
                 # PATH holds only failing installers, so no host ccache is found.
                 self.write_tool(root / "sudo", 'echo "sudo $*" >> "$PROBE_LOG"\nexit 1')
                 self.write_tool(root / "brew", 'echo "brew $* $HOMEBREW_NO_AUTO_UPDATE" >> "$PROBE_LOG"\nexit 1')
                 self.write_tool(root / "env", 'while [ "${1#*=}" != "$1" ]; do export "$1"; shift; done\nexec "$@"')
-                env = {"PATH": str(root), "RUNNER_OS": runner_os, "PROBE_LOG": str(log),
+                env = {"PATH": str(root), "RUNNER_OS": runner_os, "RUNNER_ARCH": arch, "PROBE_LOG": str(log),
                        "CCACHE_DIR": str(root / "cache"), "GITHUB_ENV": str(output)}
                 result = subprocess.run([bash, "-e", "-o", "pipefail", "-c", script], env=env,
                                         check=True, capture_output=True, text=True)
                 self.assertIn("ccache is unavailable", result.stdout)
-                self.assertIn(installer, log.read_text())
+                if installer is None:
+                    self.assertEqual(log.read_text(), "")
+                else:
+                    self.assertIn(installer, log.read_text())
                 self.assertEqual(output.read_text(), "")
 
     def test_homebrew_fmt_does_not_shadow_vcpkg_after_cache_install(self):

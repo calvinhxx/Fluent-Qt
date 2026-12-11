@@ -208,6 +208,10 @@ jobs:
           CCACHE_COMPRESSLEVEL: "5"
         run: |
           if ! command -v ccache >/dev/null; then
+            if [[ "$RUNNER_OS" == "macOS" && "$RUNNER_ARCH" == "X64" ]]; then
+              echo "::notice::ccache is unavailable on this Intel macOS runner. Compiling normally."
+              exit 0
+            fi
             if [[ "$RUNNER_OS" == "macOS" ]]; then
               install=(env HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ccache)
             else
