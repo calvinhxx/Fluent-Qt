@@ -171,6 +171,35 @@ TEST(FieldTrailingContentTest, NativeActionsAndClearRemainSeparateFromSuffix)
     }
 }
 
+TEST(FieldTrailingContentTest, ExistingClearButtonRemainsClickableAfterAddingNativeTrailingAction)
+{
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        SCOPED_TRACE(static_cast<int>(direction));
+        LineEdit edit;
+        edit.setLayoutDirection(direction);
+        edit.resize(320, 32);
+        edit.setText("1280");
+        ASSERT_TRUE(tests::support::showAndFocusWidget(&edit));
+        auto* clear = edit.findChild<Button*>("fluentLineEditClearButton");
+        ASSERT_NE(clear, nullptr);
+        ASSERT_TRUE(clear->isVisible());
+
+        QPixmap icon(16, 16);
+        icon.fill(Qt::blue);
+        auto* action = edit.addAction(QIcon(icon), QLineEdit::TrailingPosition);
+        QSignalSpy triggered(action, &QAction::triggered);
+        QSignalSpy cleared(clear, &Button::clicked);
+        QApplication::processEvents();
+
+        // Send the click through the window so the widget under this point receives it.
+        ASSERT_NE(edit.windowHandle(), nullptr);
+        QTest::mouseClick(edit.windowHandle(), Qt::LeftButton, Qt::NoModifier, clear->geometry().center());
+        EXPECT_EQ(cleared.count(), 1);
+        EXPECT_EQ(triggered.count(), 0);
+        EXPECT_TRUE(edit.text().isEmpty());
+    }
+}
+
 TEST(FieldTrailingContentTest, ExternalReparentAndReentrantNotificationPreserveLifetime)
 {
     LineEdit edit;

@@ -191,18 +191,11 @@ QSize FieldTrailingContent::sizeHint() const
 int FieldTrailingContent::layout(const QRect& available, Qt::LayoutDirection direction, int minimumTextWidth)
 {
     QWidget* child = content();
-    if (m_layingOut)
+    if (!child || child->isHidden() || m_layingOut)
         return 0;
-    if (!child || child->isHidden()) {
-        m_lastRequestedSize = QSize(0, 0);
-        m_lastRequestedMinimumWidth = 0;
-        return 0;
-    }
     const QSize hint = sizeHint();
     const int gap = Spacing::XSmall;
     const int minimumWidth = m_widget ? qMax(m_widget->minimumWidth(), m_widget->minimumSizeHint().width()) : 0;
-    m_lastRequestedSize = hint;
-    m_lastRequestedMinimumWidth = minimumWidth;
     const int width = qMin(hint.width(),
         qMin(qMax(0, available.width() - gap), qMax(minimumWidth, available.width() - minimumTextWidth - gap)));
     const int height = qMin(hint.height(), qMax(0, available.height()));
@@ -240,21 +233,12 @@ bool FieldTrailingContent::eventFilter(QObject* watched, QEvent* event)
         notify(previous);
         return !guard;
     }
-    if (m_layingOut)
-        return !guard;
-    if (watched == m_host && event->type() == QEvent::LayoutRequest) {
-        // Relayout of the editor itself can post another LayoutRequest to the host.
-        const QSize hint = sizeHint();
-        const int minimumWidth =
-            m_widget && !m_widget->isHidden() ? qMax(m_widget->minimumWidth(), m_widget->minimumSizeHint().width()) : 0;
-        if (hint != m_lastRequestedSize || minimumWidth != m_lastRequestedMinimumWidth) {
-            m_lastRequestedSize = hint;
-            m_lastRequestedMinimumWidth = minimumWidth;
-            emit geometryChanged();
-        }
-    } else if (watched == content()
-        && (event->type() == QEvent::Show || event->type() == QEvent::Hide || event->type() == QEvent::LayoutRequest
-            || event->type() == QEvent::FontChange || event->type() == QEvent::Resize))
+    if (!m_layingOut
+        && ((watched == m_host && event->type() == QEvent::LayoutRequest)
+            || (watched == content()
+                && (event->type() == QEvent::Show || event->type() == QEvent::Hide
+                    || event->type() == QEvent::LayoutRequest || event->type() == QEvent::FontChange
+                    || event->type() == QEvent::Resize))))
         emit geometryChanged();
     return !guard;
 }
