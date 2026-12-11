@@ -23,13 +23,13 @@ int main(int argc, char** argv)
     // Keep the executable name for snapshot identity, independently of this temporary app name.
     QCoreApplication::setOrganizationName(QString());
     QCoreApplication::setApplicationName(QStringLiteral("FluentQtTests"));
-    const QDir dataParent =
-        QFileInfo(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).dir();
+    const QDir dataParent = QFileInfo(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)).dir();
     if (!QDir().mkpath(dataParent.absolutePath()))
-        qFatal("Cannot create the Qt test data directory");
+        qFatal("Cannot create the Qt test data directory: %s", qPrintable(dataParent.absolutePath()));
     QTemporaryDir dataScope(dataParent.filePath(QStringLiteral("FluentQtTests-XXXXXX")));
     if (!dataScope.isValid())
-        qFatal("Cannot isolate the Qt test data directory");
+        qFatal("Cannot isolate the Qt test data directory under %s: %s", qPrintable(dataParent.absolutePath()),
+            qPrintable(dataScope.errorString()));
     QCoreApplication::setApplicationName(QFileInfo(dataScope.path()).fileName());
 
     fluent::support::logging::InitializationOptions loggingOptions;
