@@ -3830,34 +3830,33 @@ function renderSchematicNode(node, { interactive = true } = {}) {
       wrap.classList.add('sch-markdown');
       if (p.frameVisible === false) wrap.classList.add('is-frameless');
       const mdSource = String(p.markdown ?? STUDIO_CATALOG.MarkdownView.defaultProps.markdown);
-      const lines = mdSource.split(/\r?\n/);
-      let inCode = false;
-      let codeLang = '';
-      let codeLines = [];
+      const lines = mdSource.split(/\r\n|[\r\n]/);
+      let openingFence = '';
+      let codeLang = 'plain';
+      const codeLines = [];
+      function appendCodeBlock() {
+        const box = document.createElement('div');
+        box.className = 'sch-codeblock';
+        const hd = document.createElement('div');
+        hd.className = 'sch-codeblock-hd';
+        const pill = textElement('span', codeLang.toUpperCase());
+        pill.className = 'sch-lang-pill';
+        hd.append(textElement('span', codeLang), pill);
+        box.append(hd, textElement('pre', codeLines.join('\n')));
+        wrap.appendChild(box);
+        openingFence = '';
+        codeLines.length = 0;
+      }
       for (const raw of lines) {
-        const fence = raw.match(/^\s*(?:```+|~~~+)\s*([a-zA-Z0-9_+#-]*)/);
-        if (fence) {
-          if (!inCode) {
-            inCode = true;
-            codeLang = fence[1] || 'plain';
-            codeLines = [];
-          } else {
-            const box = document.createElement('div');
-            box.className = 'sch-codeblock';
-            const hd = document.createElement('div');
-            hd.className = 'sch-codeblock-hd';
-            const pill = textElement('span', codeLang.toUpperCase());
-            pill.className = 'sch-lang-pill';
-            hd.append(textElement('span', codeLang || 'Code'), pill);
-            box.append(hd, textElement('pre', codeLines.join('\n')));
-            wrap.appendChild(box);
-            inCode = false;
-            codeLines = [];
-          }
+        const fence = raw.match(/^ {0,3}(`{3,}|~{3,})(.*)$/u);
+        if (openingFence) {
+          if (fence && fence[1].startsWith(openingFence) && !fence[2].trim()) appendCodeBlock();
+          else codeLines.push(raw);
           continue;
         }
-        if (inCode) {
-          codeLines.push(raw);
+        if (fence && (fence[1][0] !== '`' || !fence[2].includes('`'))) {
+          openingFence = fence[1];
+          codeLang = fence[2].trim().split(/\s+/, 1)[0] || 'plain';
           continue;
         }
         const trimmed = raw.trim();
@@ -3887,17 +3886,7 @@ function renderSchematicNode(node, { interactive = true } = {}) {
           wrap.appendChild(para);
         }
       }
-      if (inCode) {
-        const box = document.createElement('div');
-        box.className = 'sch-codeblock';
-        const hd = document.createElement('div');
-        hd.className = 'sch-codeblock-hd';
-        const pill = textElement('span', (codeLang || 'plain').toUpperCase());
-        pill.className = 'sch-lang-pill';
-        hd.append(textElement('span', codeLang || 'Code'), pill);
-        box.append(hd, textElement('pre', codeLines.join('\n')));
-        wrap.appendChild(box);
-      }
+      if (openingFence) appendCodeBlock();
       if (p.streaming) {
         const footer = document.createElement('div');
         footer.className = 'sch-markdown-stream';
