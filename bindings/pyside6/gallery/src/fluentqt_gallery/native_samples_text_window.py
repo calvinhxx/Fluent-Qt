@@ -1675,6 +1675,73 @@ register_source_samples(
     },
 )
 
+register_source_samples(
+    "prompt-composer",
+    ("PromptComposer", "PromptAttachment"),
+    {
+        "prompt-composer-basic": (
+            "root",
+            _script(
+                '''
+                root = QWidget(globals().get("gallery_parent"))
+                layout = QVBoxLayout(root)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(8)
+                composer = fluentqt.PromptComposer("Ask anything about this project...", root)
+                composer.setObjectName("samplePromptComposer")
+                composer.setMaximumWidth(740)
+                composer.setModeOptions(["Gemini 2.5 Pro", "Claude 3.7", "Local Qwen"])
+                source = fluentqt.PromptAttachment("PromptComposer.cpp", "C++", "Component source")
+                tokens = fluentqt.PromptAttachment("ThemeColors.h", "Context", "Design tokens")
+                composer.setAttachments([source, tokens])
+                layout.addWidget(composer)
+                status = fluentqt.Label("Ready — press Enter to send or + to attach context.", root)
+                status.setFluentTypography(fluentqt.FontRole.Caption)
+                status.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
+                layout.addWidget(status)
+                def show_sent(prompt, files):
+                    mode = composer.currentMode()
+                    status.setText(f"Sent ({mode}, {len(files)} attachments): {prompt[:48]}")
+
+                def attach_context():
+                    name = f"Context-{composer.attachmentCount() + 1}.md"
+                    composer.addAttachment(fluentqt.PromptAttachment(name, "Note"))
+
+                composer.submitted.connect(show_sent)
+                composer.attachRequested.connect(attach_context)
+                ''', _WIDGETS
+            ),
+        ),
+        "prompt-composer-streaming": (
+            "root",
+            _script(
+                '''
+                root = QWidget(globals().get("gallery_parent"))
+                layout = QVBoxLayout(root)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(8)
+                controls = QHBoxLayout()
+                toggle = fluentqt.Button("Toggle generating", root)
+                toggle.setFluentStyle(fluentqt.Button.ButtonStyle.Accent)
+                controls.addWidget(toggle)
+                controls.addStretch()
+                layout.addLayout(controls)
+                composer = fluentqt.PromptComposer("Draft a detailed specification...", root)
+                composer.setObjectName("samplePromptComposerStreaming")
+                composer.setMaximumWidth(740)
+                composer.setSubmitBehavior(fluentqt.PromptComposer.SubmitBehavior.CtrlEnterSubmits)
+                composer.setMaxLength(160)
+                composer.setGenerating(True)
+                composer.setText("Edit this draft while the response is generating, or click Stop.")
+                layout.addWidget(composer)
+                toggle.clicked.connect(lambda: composer.setGenerating(not composer.isGenerating()))
+                composer.stopRequested.connect(lambda: composer.setGenerating(False))
+                ''', _WIDGETS
+            ),
+        ),
+    },
+)
+
 register_source_samples("text-edit", ("TextEdit",), {
     "text-edit-caret-completion": ("root", _script(
         r'''

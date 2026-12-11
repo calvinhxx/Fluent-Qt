@@ -206,6 +206,7 @@ def main(argv=None):
                                  (view.lastError() if view is not None else "missing view"))
     for route, kind, name in (
         ("markdown-view", fluentqt.MarkdownView, "sampleMarkdownView"),
+        ("prompt-composer", fluentqt.PromptComposer, "samplePromptComposer"),
         ("thought-chain", fluentqt.ThoughtChain, "sampleThoughtChain"),
     ):
         window.navigate_component(route)

@@ -4547,6 +4547,225 @@
     }
   },
   {
+    "component": "prompt-composer",
+    "title": "PromptComposer",
+    "className": "fluent::textfields::PromptComposer",
+    "sizeMode": "fixed",
+    "previewSize": [
+      480,
+      200
+    ],
+    "recipe": {
+      "cpp": {
+        "imports": "#include <FluentQt/TextFields.h>",
+        "setup": "auto* control = new fluent::textfields::PromptComposer(QStringLiteral(\"Ask anything...\"), %PARENT%);\ncontrol->setModeOptions({QStringLiteral(\"Gemini 2.5 Pro\"), QStringLiteral(\"Claude 3.7\"), QStringLiteral(\"Local Qwen\")});\ncontrol->setAttachments({\n    fluent::textfields::PromptAttachment(QStringLiteral(\"PromptComposer.cpp\"), QStringLiteral(\"C++\")),\n    fluent::textfields::PromptAttachment(QStringLiteral(\"ThemeColors.h\"), QStringLiteral(\"Context\")),\n});\n"
+      },
+      "python": {
+        "imports": "import fluentqt",
+        "setup": "control = fluentqt.PromptComposer(\"Ask anything...\", %PARENT%)\ncontrol.setModeOptions([\"Gemini 2.5 Pro\", \"Claude 3.7\", \"Local Qwen\"])\ncontrol.setAttachments([\n    fluentqt.PromptAttachment(\"PromptComposer.cpp\", \"C++\"),\n    fluentqt.PromptAttachment(\"ThemeColors.h\", \"Context\"),\n])\n"
+      }
+    },
+    "properties": [
+      {
+        "id": "placeholderText",
+        "property": "placeholderText",
+        "setter": "setPlaceholderText",
+        "type": "text",
+        "label": {
+          "en": "Placeholder",
+          "zh": "占位提示"
+        },
+        "category": "basic",
+        "maximumLength": 320,
+        "default": "Ask anything..."
+      },
+      {
+        "id": "text",
+        "property": "text",
+        "setter": "setText",
+        "type": "text",
+        "label": {
+          "en": "Prompt text",
+          "zh": "提示词内容"
+        },
+        "category": "basic",
+        "default": "",
+        "maximumLength": 4000,
+        "control": "textarea"
+      },
+      {
+        "id": "submitBehavior",
+        "property": "submitBehavior",
+        "setter": "setSubmitBehavior",
+        "type": "enum",
+        "label": {
+          "en": "Submit behavior",
+          "zh": "提交快捷键"
+        },
+        "category": "basic",
+        "default": "EnterSubmits"
+      },
+      {
+        "id": "generating",
+        "property": "generating",
+        "setter": "setGenerating",
+        "type": "boolean",
+        "label": {
+          "en": "Generating",
+          "zh": "生成中"
+        },
+        "category": "basic",
+        "default": false
+      },
+      {
+        "id": "readOnly",
+        "property": "readOnly",
+        "setter": "setReadOnly",
+        "type": "boolean",
+        "label": {
+          "en": "Read only",
+          "zh": "只读"
+        },
+        "category": "basic",
+        "default": false
+      },
+      {
+        "id": "maxLength",
+        "property": "maxLength",
+        "setter": "setMaxLength",
+        "type": "number",
+        "label": {
+          "en": "Max length",
+          "zh": "最大字数"
+        },
+        "category": "basic",
+        "minimum": 0,
+        "maximum": 4000,
+        "step": 100,
+        "integer": true,
+        "control": "range",
+        "default": 0
+      },
+      {
+        "id": "attachButtonVisible",
+        "property": "attachButtonVisible",
+        "setter": "setAttachButtonVisible",
+        "type": "boolean",
+        "label": {
+          "en": "Attach button",
+          "zh": "附件按钮"
+        },
+        "category": "appearance",
+        "default": true
+      },
+      {
+        "id": "fileDropEnabled",
+        "property": "fileDropEnabled",
+        "setter": "setFileDropEnabled",
+        "type": "boolean",
+        "label": {
+          "en": "File drop",
+          "zh": "文件拖拽"
+        },
+        "category": "basic",
+        "default": true,
+        "effectHint": {
+          "en": "Drop local files onto the composer to test file attachment handling.",
+          "zh": "拖拽本地文件到输入框即可触发文件拖拽处理。"
+        }
+      },
+      {
+        "id": "clearOnSubmit",
+        "property": "clearOnSubmit",
+        "setter": "setClearOnSubmit",
+        "type": "boolean",
+        "label": {
+          "en": "Clear on submit",
+          "zh": "提交后清空"
+        },
+        "category": "basic",
+        "default": true,
+        "effectHint": {
+          "en": "Controls whether submitting a prompt clears the input text automatically.",
+          "zh": "控制提交提示词后是否自动清空当前输入文本。"
+        }
+      },
+      {
+        "id": "frameVisible",
+        "property": "frameVisible",
+        "setter": "setFrameVisible",
+        "type": "boolean",
+        "label": {
+          "en": "Frame visible",
+          "zh": "显示外框"
+        },
+        "category": "appearance",
+        "default": true
+      },
+      {
+        "id": "footerHintVisible",
+        "property": "footerHintVisible",
+        "setter": "setFooterHintVisible",
+        "type": "boolean",
+        "label": {
+          "en": "Footer hint",
+          "zh": "底部提示"
+        },
+        "category": "appearance",
+        "default": true
+      },
+      {
+        "id": "sendButtonText",
+        "property": "sendButtonText",
+        "setter": "setSendButtonText",
+        "type": "text",
+        "label": {
+          "en": "Send label",
+          "zh": "发送按钮文字"
+        },
+        "category": "appearance",
+        "maximumLength": 64,
+        "default": ""
+      },
+      {
+        "id": "stopButtonText",
+        "property": "stopButtonText",
+        "setter": "setStopButtonText",
+        "type": "text",
+        "label": {
+          "en": "Stop label",
+          "zh": "停止按钮文字"
+        },
+        "category": "appearance",
+        "maximumLength": 64,
+        "default": "Stop",
+        "effectWhen": "generating",
+        "effectFixture": {
+          "generating": true
+        },
+        "effectHint": {
+          "en": "Shown on the Stop action while Generating is enabled.",
+          "zh": "开启“生成中”后显示在停止按钮上。"
+        }
+      },
+      {
+        "id": "enabled",
+        "property": "enabled",
+        "setter": "setEnabled",
+        "type": "boolean",
+        "label": {
+          "en": "Enabled",
+          "zh": "启用"
+        },
+        "category": "appearance"
+      }
+    ],
+    "description": {
+      "en": "Multimodal AI prompt composer with removable context chips, auto-resizing editor, model selector, character counter, and Send/Stop actions.",
+      "zh": "多模态 AI 提示词输入框，集成可移除上下文附件标签、自适应高度编辑区、模型选择器、字数计数与发送/停止操作。"
+    }
+  },
+  {
     "component": "label",
     "title": "Label",
     "className": "fluent::textfields::Label",
