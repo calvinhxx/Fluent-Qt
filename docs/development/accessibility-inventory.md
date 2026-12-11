@@ -344,6 +344,15 @@ navigation, patch copy, and Light/Dark/HighContrast themes.
 
 `MarkdownView` updates `accessibleName` and `accessibleDescription` from the rendered document heading, block count, embedded code-block count, and streaming state, reuses accessible `CodeBlock` copy buttons and selectable `Label` prose/table cells, and is covered by `TestMarkdownView.cpp` across Light, Dark, and HighContrast themes.
 
+`ThoughtChain` synchronizes `accessibleName` and `accessibleDescription` (notified via `fluentNotifyAccessibleNameChanged` and `fluentNotifyAccessibleDescriptionChanged`) across the chain root, header toggle button (aggregate status, completed/total count, and expanded state), and each step button (optional `[badge]` prefix, status label, formatted duration, and expanded state), and is covered by `TestThoughtChain.cpp` across Light, Dark, and HighContrast themes.
+
+The chain header and step buttons show a focus ring for keyboard navigation and
+activation. Clicking a button clears its ring, including when it already has focus.
+The chain header and step details follow MotionPolicy. Collapsing a section returns
+keyboard focus to its header when focus is inside. Reduced motion shortens the
+transition and disabled motion applies the requested state immediately. Embedded
+Markdown code blocks use the same motion settings through CodeBlock.
+
 ## Field and form coordination
 
 `PropertyPanel` generates the existing accessible Fluent editors and labels them

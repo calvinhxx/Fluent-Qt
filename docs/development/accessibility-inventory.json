@@ -1046,6 +1046,17 @@
       "gap": ""
     },
     {
+      "id": "thought-chain",
+      "classification": "augmented",
+      "risk": "medium",
+      "status": "covered",
+      "evidence": [
+        "src/components/status_info/ThoughtChain.h",
+        "tests/components/status_info/TestThoughtChain.cpp"
+      ],
+      "gap": ""
+    },
+    {
       "id": "time-picker",
       "classification": "adapter",
       "risk": "high",
