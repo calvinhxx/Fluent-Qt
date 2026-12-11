@@ -644,6 +644,16 @@
     "example": "内置模板",
     "usage": "用 setShimmerTemplate() 选择图文卡片、头像行或文本块占位模板。"
   },
+  "thought-chain": {
+    "capture_size": "1080x800",
+    "name": "思维链",
+    "description": "可折叠的 AI 推理与工具调用思维链组件，支持实时进度状态、步骤连接线及可展开 Markdown/代码详情。",
+    "description_en": "Collapsible AI reasoning and tool-call execution chain with live progress, connector rail, and expandable Markdown or code details.",
+    "example": "Agent 推理链",
+    "example_en": "Agent reasoning chain",
+    "usage": "用 setSteps() 设置步骤，用 setStepStatus() 更新状态。appendStepDetail() 追加详情文字。设置 detailMarkdown 可渲染 Markdown，独立代码块使用步骤的 code 字段。",
+    "usage_en": "Set steps with setSteps() and update a status with setStepStatus(). appendStepDetail() appends to the detail text. Set detailMarkdown for Markdown, or use the step’s code field for a separate code block."
+  },
   "toast": {
     "name": "轻提示",
     "description": "不打断当前操作的轻量浮动通知，可附带一个快捷操作按钮。",
@@ -688,6 +698,16 @@
     "example_en": "Side-by-side and unified diff",
     "usage": "用 setOriginalText() 和 setModifiedText() 设置两份文本。统一补丁保留文件末尾换行。大段文本超出精确比较预算时，摘要会标注近似结果。",
     "usage_en": "Set both texts with setOriginalText() and setModifiedText(). Copied patches preserve final newlines. The summary marks approximate results when a large region exceeds the exact comparison budget."
+  },
+  "markdown-view": {
+    "capture_size": "1080x800",
+    "name": "Markdown 视图",
+    "description": "支持流式增量追加、GFM 表格/任务列表与内置语法高亮代码块的原生 Markdown 展示组件。",
+    "description_en": "Native streaming AI Markdown viewer supporting headings, quotes, GFM task checklists, tables, and embedded syntax-highlighted CodeBlocks.",
+    "example": "流式 AI Markdown",
+    "example_en": "Streaming AI Markdown",
+    "usage": "用 setMarkdown() 传入手写文档，或开启 setStreaming(true) 并持续调用 appendMarkdownChunk() 增量追加内容，完成后调用 finishStreaming()。",
+    "usage_en": "Provide static Markdown via setMarkdown(), or enable setStreaming(true) and call appendMarkdownChunk() incrementally before finishStreaming()."
   },
   "label": {
     "name": "文本标签",

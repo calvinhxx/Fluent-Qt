@@ -23,8 +23,8 @@
     "docs/ai/generated/fluentqt-ai-catalog.json"
   ],
   "summary": {
-    "components": 104,
-    "public_headers": 187,
+    "components": 106,
+    "public_headers": 189,
     "categories": 16
   },
   "categories": [
@@ -91,12 +91,12 @@
     {
       "id": "status-info",
       "title": "Status & info",
-      "component_count": 9
+      "component_count": 10
     },
     {
       "id": "text-fields",
       "title": "Text fields",
-      "component_count": 9
+      "component_count": 10
     },
     {
       "id": "windowing",
@@ -5789,6 +5789,67 @@
       }
     },
     {
+      "id": "thought-chain",
+      "title": "ThoughtChain",
+      "category_id": "status-info",
+      "description": "Collapsible AI reasoning and tool-call execution chain with live progress, connector rail, and expandable Markdown or code details.",
+      "capabilities": [
+        "status-and-identity"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/StatusInfo.h>",
+        "installed_declaration_header": "<FluentQt/components/status_info/ThoughtChain.h>",
+        "qualified_type": "fluent::status_info::ThoughtChain",
+        "target": "FluentQt::FluentQt",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/status_info/ThoughtChain.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.status_info",
+        "type": "ThoughtChain",
+        "import_statement": "from fluentqt.status_info import ThoughtChain"
+      },
+      "gallery": {
+        "route_id": "thought-chain",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=thought-chain",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/StatusInfoSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_thought_chain",
+          "ctest_label": "test_thought_chain",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/status_info/TestThoughtChain.cpp"
+        }
+      ],
+      "sample_count": 2,
+      "documentation": {
+        "name": {
+          "en": "ThoughtChain",
+          "zh": "思维链"
+        },
+        "description": {
+          "en": "Collapsible AI reasoning and tool-call execution chain with live progress, connector rail, and expandable Markdown or code details.",
+          "zh": "可折叠的 AI 推理与工具调用思维链组件，支持实时进度状态、步骤连接线及可展开 Markdown/代码详情。"
+        },
+        "urls": {
+          "en": "thought-chain/",
+          "zh": "../zh-CN/api/thought-chain/"
+        },
+        "preview": {
+          "alt": {
+            "en": "ThoughtChain: Agent reasoning chain",
+            "zh": "思维链的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/thought-chain/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/thought-chain/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
       "id": "toast",
       "title": "Toast",
       "category_id": "status-info",
@@ -6150,6 +6211,67 @@
           },
           "dark": {
             "url": "../assets/component-previews/diff-view/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "markdown-view",
+      "title": "MarkdownView",
+      "category_id": "text-fields",
+      "description": "Streaming AI Markdown viewer with native headings, quotes, task checklists, tables, and embedded syntax-highlighted code blocks.",
+      "capabilities": [
+        "text-and-numeric-input"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/TextFields.h>",
+        "installed_declaration_header": "<FluentQt/components/textfields/MarkdownView.h>",
+        "qualified_type": "fluent::textfields::MarkdownView",
+        "target": "FluentQt::FluentQt",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/MarkdownView.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.textfields",
+        "type": "MarkdownView",
+        "import_statement": "from fluentqt.textfields import MarkdownView"
+      },
+      "gallery": {
+        "route_id": "markdown-view",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=markdown-view",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/TextFieldsSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_markdown_view",
+          "ctest_label": "test_markdown_view",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/textfields/TestMarkdownView.cpp"
+        }
+      ],
+      "sample_count": 1,
+      "documentation": {
+        "name": {
+          "en": "MarkdownView",
+          "zh": "Markdown 视图"
+        },
+        "description": {
+          "en": "Native streaming AI Markdown viewer supporting headings, quotes, GFM task checklists, tables, and embedded syntax-highlighted CodeBlocks.",
+          "zh": "支持流式增量追加、GFM 表格/任务列表与内置语法高亮代码块的原生 Markdown 展示组件。"
+        },
+        "urls": {
+          "en": "markdown-view/",
+          "zh": "../zh-CN/api/markdown-view/"
+        },
+        "preview": {
+          "alt": {
+            "en": "MarkdownView: Streaming AI Markdown",
+            "zh": "Markdown 视图的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/markdown-view/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/markdown-view/basic-dark.png"
           }
         }
       }
@@ -8212,6 +8334,17 @@
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/status_info/SplashScreen.h"
     },
     {
+      "include": "<FluentQt/components/status_info/ThoughtChain.h>",
+      "source": "src/components/status_info/ThoughtChain.h",
+      "summary": "Collapsible AI reasoning and tool-call execution chain with live progress, status rail, and expandable details.",
+      "declarations": [
+        "ThoughtChain",
+        "ThoughtStep",
+        "StepStatus"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/status_info/ThoughtChain.h"
+    },
+    {
       "include": "<FluentQt/components/status_info/Toast.h>",
       "source": "src/components/status_info/Toast.h",
       "summary": "Transient in-app notification toast anchored to a window edge.",
@@ -8302,6 +8435,15 @@
         "LineEdit"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/LineEdit.h"
+    },
+    {
+      "include": "<FluentQt/components/textfields/MarkdownView.h>",
+      "source": "src/components/textfields/MarkdownView.h",
+      "summary": "Native Fluent Markdown viewer supporting streaming chunks, GFM tables/tasks, and embedded CodeBlocks.",
+      "declarations": [
+        "MarkdownView"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/MarkdownView.h"
     },
     {
       "include": "<FluentQt/components/textfields/NumberBox.h>",

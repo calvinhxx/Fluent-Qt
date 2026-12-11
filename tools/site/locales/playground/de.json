@@ -945,6 +945,22 @@
 "e99d01ad":"Aktiviert Karten-Hover-Feedback, Fokusring, Pfeilsymbol rechts und clicked().",
 "fe0f0cf3":"Gruppiert getrennte SettingCard- oder Expander-Zeilen unter einer Abschnittsüberschrift mit Windows-11-Kartenabstand.",
 "0f39ca81":"Inline hält das Steuerelement neben dem Text; Gestapelt platziert es darunter; Automatisch richtet sich nach der Umbruchschwelle für die aktuelle Kartenbreite.",
-"11a5e331":"Verschiebt das Steuerelement im Modus Automatisch unter den Text, wenn die Kartenbreite kleiner als diese Schwelle ist; Werte auf derselben Seite der Vorschaubreite behalten das Layout."
+"11a5e331":"Verschiebt das Steuerelement im Modus Automatisch unter den Text, wenn die Kartenbreite kleiner als diese Schwelle ist; Werte auf derselben Seite der Vorschaubreite behalten das Layout.",
+"0e52f6b9":"Markdown",
+"61ceaf80":"Max. Codezeilen",
+"860d9936":"Code-Zeilenumbruch",
+"9675901e":"Scrollfähig",
+"a951c594":"Streaming",
+"ceb7c31d":"Rendert Streaming-KI-Markdown mit nativer Fluent-Typografie, Aufgabenlisten, Tabellen und CodeBlocks mit Syntaxhervorhebung.",
+"d4a5d5f8":"Einklappbar",
+"99452646":"Kompakt",
+"eb19a361":"Verbindungslinien",
+"e97b5101":"Laufende auto-aufklappen",
+"9771490d":"Einklappbare KI-Denk- und Tool-Aufruf-Ausführungskette mit Live-Fortschritt, Verbindungslinie und ausklappbaren Markdown- oder Code-Details.",
+"fa2734b7":"Am Textende wird die Streaming-Anzeige sichtbar.",
+"72f3fff6":"Wenn der Text höher als der Anzeigebereich ist, scrollen Sie im Dokument.",
+"f1810f1d":"Lange Codezeilen werden am Rand des Codeblocks umgebrochen.",
+"6425e1eb":"Weitere Zeilen lassen sich durch Scrollen im Codeblock lesen.",
+"aa9b609c":"Ein laufender Schritt mit Details öffnet sich automatisch. Bereits geöffnete Schritte bleiben beim Ausschalten offen."
 }
 }

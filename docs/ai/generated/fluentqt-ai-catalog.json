@@ -937,6 +937,11 @@
           "avoid_when": "The operation has explicit measurable progress or failed."
         },
         {
+          "component_id": "thought-chain",
+          "choose_when": "An AI assistant or multi-stage pipeline needs a collapsible vertical chain of reasoning or tool-call steps with live ProgressRing activity, status nodes, timing pills, and embedded Markdown or code details.",
+          "avoid_when": "Only a linear sequential form stepper or a passive chronological feed without per-step status badges and expandable details is needed."
+        },
+        {
           "component_id": "toast",
           "choose_when": "A brief same-window notification confirms an outcome without interrupting work.",
           "avoid_when": "The user must acknowledge or resolve the condition."
@@ -966,6 +971,11 @@
           "component_id": "diff-view",
           "choose_when": "Users compare baseline and modified text with side-by-side or unified views, word-level highlights, hunk jumping, and unified patch export.",
           "avoid_when": "Only a single read-only snippet or editable buffer is needed."
+        },
+        {
+          "component_id": "markdown-view",
+          "choose_when": "Structured prose or streaming AI output includes headings, quotes, task checklists, GFM tables, and fenced code blocks.",
+          "avoid_when": "Users need rich-text editing or only a single plain text paragraph or standalone code snippet."
         },
         {
           "component_id": "line-edit",
@@ -1308,6 +1318,7 @@
         "progress-ring",
         "splash-screen",
         "shimmer",
+        "thought-chain",
         "toast",
         "tooltip"
       ],
@@ -1323,6 +1334,7 @@
         "tag-input",
         "code-block",
         "diff-view",
+        "markdown-view",
         "label",
         "line-edit",
         "number-box",
@@ -11078,6 +11090,98 @@
       ]
     },
     {
+      "id": "thought-chain",
+      "title": "ThoughtChain",
+      "name_zh": "思维链",
+      "category_id": "status-info",
+      "description": "Collapsible AI reasoning and tool-call execution chain with live progress, connector rail, and expandable Markdown or code details.",
+      "description_zh": "可折叠的 AI 推理与工具调用思维链组件，支持实时进度状态、步骤连接线及可展开 Markdown/代码详情。",
+      "capabilities": [
+        "status-and-identity"
+      ],
+      "search_terms": [
+        "agent",
+        "calls",
+        "chain",
+        "code",
+        "collapsible",
+        "compact",
+        "connector",
+        "density",
+        "descriptions",
+        "details.",
+        "embedded",
+        "error",
+        "execution",
+        "expandable",
+        "findings",
+        "highlighting",
+        "info",
+        "live",
+        "markdown",
+        "multi-step",
+        "omits",
+        "progress",
+        "rail",
+        "reasoning",
+        "skipped",
+        "states",
+        "status",
+        "status-and-identity",
+        "statuses.",
+        "step",
+        "streaming",
+        "thought-chain",
+        "thought-chain-agent-reasoning",
+        "thought-chain-compact-error",
+        "thoughtchain",
+        "tool",
+        "tool-call",
+        "tracks",
+        "transitions.",
+        "warning",
+        "while"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/StatusInfo.h>",
+        "declaration": "src/components/status_info/ThoughtChain.h",
+        "qualified_type": "fluent::status_info::ThoughtChain",
+        "cmake_target": "FluentQt::FluentQt"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.status_info",
+        "type": "ThoughtChain",
+        "import_statement": "from fluentqt.status_info import ThoughtChain"
+      },
+      "tests": [
+        {
+          "target": "test_thought_chain",
+          "source": "tests/components/status_info/TestThoughtChain.cpp",
+          "ctest_label": "test_thought_chain"
+        }
+      ],
+      "gallery": {
+        "route_id": "thought-chain",
+        "sample_source": "app/view/widgets/samples/StatusInfoSamples.cpp",
+        "control_image": "tools/gallery/artwork/status-info/ThoughtChain.svg"
+      },
+      "samples": [
+        {
+          "id": "thought-chain-agent-reasoning",
+          "title": "Agent reasoning chain",
+          "description": "Tracks multi-step reasoning and tool calls with expandable Markdown findings, embedded code, and live streaming status transitions.",
+          "cpp_snippet": "auto* chain = new ThoughtChain(\"Agent trace\", this);\nchain->setAutoExpandRunning(true);\n\nThoughtStep plan(\"Plan workspace edits\", ThoughtChain::StepStatus::Completed, \"Inspect semantic tokens and layout constraints\");\nplan.badgeText = \"Plan\";\nplan.durationMs = 180;\n\nThoughtStep search(\"Inspect symbols\", ThoughtChain::StepStatus::Running, \"Find the component APIs\");\nsearch.badgeText = \"Tool\";\nsearch.detailMarkdown = true;\nsearch.detail = \"Matched `ProgressRing` and `MarkdownView`.\";\nsearch.codeLanguage = \"json\";\nsearch.code = \"[\\\"ProgressRing\\\", \\\"MarkdownView\\\"]\";\n\nThoughtStep verify(\"Verify gates\", ThoughtChain::StepStatus::Pending, \"Run the API checks\");\nverify.badgeText = \"Verify\";\n\nchain->setSteps({plan, search, verify});"
+        },
+        {
+          "id": "thought-chain-compact-error",
+          "title": "Compact & warning states",
+          "description": "Compact density omits step descriptions while highlighting Warning, Error, and Skipped statuses.",
+          "cpp_snippet": "auto* chain = new ThoughtChain(\"Diagnostic trace\", this);\nchain->setCompact(true);\n\nThoughtStep cache(\"Read cached schema\", ThoughtChain::StepStatus::Completed);\ncache.durationMs = 45;\nThoughtStep retry(\"Retry remote endpoint\", ThoughtChain::StepStatus::Warning);\nretry.badgeText = \"Retry\";\nretry.durationMs = 210;\nThoughtStep failed(\"Fetch telemetry bundle\", ThoughtChain::StepStatus::Error);\nfailed.badgeText = \"Net\";\nfailed.durationMs = 420;\nThoughtStep skipped(\"Upload optional artifact\", ThoughtChain::StepStatus::Skipped);\nchain->setSteps({cache, retry, failed, skipped});"
+        }
+      ]
+    },
+    {
       "id": "toast",
       "title": "Toast",
       "name_zh": "轻提示",
@@ -11682,6 +11786,76 @@
           "title": "Side-by-side and unified diff",
           "description": "Inspect syntax-highlighted line changes, word diffs, and jump cleanly between hunks.",
           "cpp_snippet": "auto* diff = new DiffView(this);\ndiff->setOriginalTitle(\"v1/Server.cpp\");\ndiff->setModifiedTitle(\"v2/Server.cpp\");\ndiff->setLanguage(\"cpp\");\ndiff->setOriginalText(\n    \"struct ServerConfig {\\n\"\n    \"    int timeoutSeconds = 30;\\n\"\n    \"    bool autoReconnect = false;\\n\"\n    \"};\\n\"\n    \"void startServer() { listen(8080); }\");\ndiff->setModifiedText(\n    \"struct ServerConfig {\\n\"\n    \"    int timeoutSeconds = 120;\\n\"\n    \"    bool autoReconnect = true;\\n\"\n    \"    int maxConnections = 64;\\n\"\n    \"};\\n\"\n    \"void startServer() { listen(8443); }\");",
+          "fill_available_width": true
+        }
+      ]
+    },
+    {
+      "id": "markdown-view",
+      "title": "MarkdownView",
+      "name_zh": "Markdown 视图",
+      "category_id": "text-fields",
+      "description": "Streaming AI Markdown viewer with native headings, quotes, task checklists, tables, and embedded syntax-highlighted code blocks.",
+      "description_zh": "支持流式增量追加、GFM 表格/任务列表与内置语法高亮代码块的原生 Markdown 展示组件。",
+      "capabilities": [
+        "text-and-numeric-input"
+      ],
+      "search_terms": [
+        "blocks.",
+        "checklists",
+        "code",
+        "controls.",
+        "embedded",
+        "fences",
+        "fields",
+        "fluent",
+        "headings",
+        "live",
+        "markdown",
+        "markdown-view",
+        "markdown-view-basic",
+        "markdownview",
+        "native",
+        "quotes",
+        "render",
+        "streaming",
+        "syntax-highlighted",
+        "tables",
+        "task",
+        "text",
+        "text-and-numeric-input",
+        "viewer"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/TextFields.h>",
+        "declaration": "src/components/textfields/MarkdownView.h",
+        "qualified_type": "fluent::textfields::MarkdownView",
+        "cmake_target": "FluentQt::FluentQt"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.textfields",
+        "type": "MarkdownView",
+        "import_statement": "from fluentqt.textfields import MarkdownView"
+      },
+      "tests": [
+        {
+          "target": "test_markdown_view",
+          "source": "tests/components/textfields/TestMarkdownView.cpp",
+          "ctest_label": "test_markdown_view"
+        }
+      ],
+      "gallery": {
+        "route_id": "markdown-view",
+        "sample_source": "app/view/widgets/samples/TextFieldsSamples.cpp",
+        "control_image": "tools/gallery/artwork/text-fields/MarkdownView.svg"
+      },
+      "samples": [
+        {
+          "id": "markdown-view-basic",
+          "title": "Streaming AI Markdown",
+          "description": "Render headings, quotes, task checklists, tables, and live streaming code fences with native Fluent controls.",
+          "cpp_snippet": "auto* markdown = new MarkdownView(this);\nmarkdown->setStreaming(true);\nmarkdown->setMarkdown(\n    \"## Release Notes\\n\\n\"\n    \"> **Tip:** Choose Append chunk to add a paragraph.\\n\\n\"\n    \"- [x] Check the accent color\\n\"\n    \"- [ ] Review the Markdown preview\\n\\n\"\n    \"| Target | Status |\\n\"\n    \"| :--- | ---: |\\n\"\n    \"| FluentQt | Ready |\\n\\n\"\n    \"```json\\n\"\n    \"{\\\"ready\\\": true}\\n\"\n    \"```\");",
           "fill_available_width": true
         }
       ]
@@ -13596,6 +13770,15 @@
       "description": "Shows a skeleton placeholder while content is loading."
     },
     {
+      "id": "thought-chain",
+      "title": "ThoughtChain",
+      "kind": "component",
+      "parent_id": "status-info",
+      "group": "Status & info",
+      "depth": 1,
+      "description": "Collapsible AI reasoning and tool-call execution chain with live progress, connector rail, and expandable Markdown or code details."
+    },
+    {
       "id": "toast",
       "title": "Toast",
       "kind": "component",
@@ -13657,6 +13840,15 @@
       "group": "Text fields",
       "depth": 1,
       "description": "Side-by-side and unified text diff viewer with addition/removal highlights, line numbers, and hunk navigation."
+    },
+    {
+      "id": "markdown-view",
+      "title": "MarkdownView",
+      "kind": "component",
+      "parent_id": "text-fields",
+      "group": "Text fields",
+      "depth": 1,
+      "description": "Streaming AI Markdown viewer with native headings, quotes, task checklists, tables, and embedded syntax-highlighted code blocks."
     },
     {
       "id": "label",
@@ -13771,15 +13963,16 @@
     "StepperItem",
     "TabViewItem",
     "ThemeTokens",
+    "ThoughtStep",
     "Typography"
   ],
   "summary": {
-    "route_count": 130,
-    "component_count": 104,
-    "sample_count": 310,
+    "route_count": 132,
+    "component_count": 106,
+    "sample_count": 313,
     "integration_pattern_count": 6,
     "application_pattern_count": 17,
     "selection_guide_count": 15,
-    "guided_component_count": 104
+    "guided_component_count": 106
   }
 }
