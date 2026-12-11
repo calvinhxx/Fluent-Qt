@@ -12276,6 +12276,48 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertGreaterEqual(len(step_changes), 3)
         delete_qobject(chain)
 
+    def test_prompt_composer_attachments_modes_and_submit(self):
+        composer = fluentqt.PromptComposer("Ask anything...")
+        composer.setModeOptions(["Gemini 2.5 Pro", "Claude 3.7"])
+        composer.setCurrentMode("Claude 3.7")
+        composer.setMaxLength(120)
+
+        a1 = fluentqt.PromptAttachment("PromptComposer.cpp", "C++", "Widget source", "att-1")
+        a2 = fluentqt.PromptAttachment("ThemeColors.h", "Context")
+        self.assertEqual(composer.addAttachment(a1), 0)
+        self.assertEqual(composer.addAttachment(a1), -1)
+        self.assertEqual(composer.addAttachment(a2), 1)
+        self.assertEqual(composer.attachmentCount(), 2)
+        self.assertTrue(composer.canSubmit())
+
+        submissions = []
+        behaviors = []
+        stops = []
+        composer.submitted.connect(lambda prompt, files: submissions.append((prompt, list(files))))
+        composer.submitBehaviorChanged.connect(behaviors.append)
+        composer.stopRequested.connect(lambda: stops.append(True))
+
+        composer.setSubmitBehavior(fluentqt.PromptComposer.SubmitBehavior.CtrlEnterSubmits)
+        self.assertEqual(behaviors, [fluentqt.PromptComposer.SubmitBehavior.CtrlEnterSubmits])
+
+        composer.setText("Review OKLCH tokens")
+        self.assertTrue(composer.submit())
+        self.assertEqual(len(submissions), 1)
+        self.assertEqual(submissions[0][0], "Review OKLCH tokens")
+        self.assertEqual([item.label for item in submissions[0][1]], ["PromptComposer.cpp", "ThemeColors.h"])
+        self.assertEqual(composer.text(), "")
+
+        composer.setGenerating(True)
+        self.assertFalse(composer.submit())
+        composer.requestStop()
+        self.assertEqual(len(stops), 1)
+
+        self.assertTrue(composer.removeAttachmentById("att-1"))
+        self.assertEqual(composer.attachmentCount(), 1)
+        composer.clearAttachments()
+        self.assertEqual(composer.attachmentCount(), 0)
+        delete_qobject(composer)
+
 
 if __name__ == "__main__":
     unittest.main()
