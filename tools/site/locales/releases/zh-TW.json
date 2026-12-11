@@ -1,4 +1,10 @@
 {
+"a5907775":"在 C++ 與 PySide6 中撰寫帶有附件的提示詞、顯示串流 Markdown，並呈現任務進度。",
+"dbd2fd94":"以 `PromptComposer` 收集輸入、以 `MarkdownView` 顯示陸續收到的文字，再以 `ThoughtChain` 呈現可展開的步驟。",
+"fece96ee":"從單一品牌色產生淺色與深色主題的強調色，並以 DTCG JSON 交換設計權杖。",
+"e3c33f8a":"可編輯的 `ComboBox` 在閒置時停止要求重新配置。`Expander` 動畫反向時，會依剩餘距離調整時間。",
+"678dcc89":"兩個 Gallery 都提供這三個控制項的範例。Page Studio 可預覽並匯出 C++、PySide6 和 Qt Designer 表單。",
+"0ccfdff3":"C++ Gallery 可試用自適應強調色。Page Studio 可將文件的品牌色匯出為 DTCG JSON。",
 "1c560571":"C++ 與 PySide6 現可繪製矩陣熱圖，並建立會隨寬度調整版面的設定頁。",
 "f7316679":"以 `ChartModel::setMaximumPoints()` 或 `HeatMapModel::setMaximumRows()` 限制串流資料量。新增資料時，會先移除最舊的點或列。",
 "cb10e7fc":"`SettingCard` 變窄時會將操作控制項移到說明下方。將一列移入另一個 `SettingGroup` 時，原群組會自動移除該列。",

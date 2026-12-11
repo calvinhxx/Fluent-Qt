@@ -1,4 +1,10 @@
 {
+"a5907775":"Erfassen Sie Prompts mit Anhängen, zeigen Sie gestreamtes Markdown an und verfolgen Sie den Aufgabenfortschritt in C++ und PySide6.",
+"dbd2fd94":"`PromptComposer` erfasst Eingaben, `MarkdownView` zeigt eintreffenden Text an und `ThoughtChain` stellt ausklappbare Schritte dar.",
+"fece96ee":"Leiten Sie Akzentfarben für helle und dunkle Oberflächen aus einer Markenfarbe ab und tauschen Sie Design-Tokens als DTCG-JSON aus.",
+"e3c33f8a":"Eine editierbare `ComboBox` fordert im Leerlauf kein neues Layout mehr an. Beim Umkehren einer `Expander`-Animation richtet sich die Dauer nach dem verbleibenden Weg.",
+"678dcc89":"Beide Galerien zeigen die drei Steuerelemente. Page Studio bietet eine Vorschau und exportiert C++, PySide6 und Qt-Designer-Formulare.",
+"0ccfdff3":"Die C++-Galerie bietet adaptive Akzentfarben. Page Studio kann die Markenfarben eines Dokuments als DTCG-JSON exportieren.",
 "1c560571":"Matrix-Heatmaps und responsive Einstellungsseiten lassen sich in C++ und PySide6 erstellen.",
 "f7316679":"Mit `ChartModel::setMaximumPoints()` oder `HeatMapModel::setMaximumRows()` begrenzen Sie Datenströme. Bei neuen Daten entfallen zuerst die ältesten Punkte oder Zeilen.",
 "cb10e7fc":"In einer schmalen `SettingCard` rutscht das Bedienelement unter die Beschreibung. Beim Verschieben in eine andere `SettingGroup` wird die Zeile aus der bisherigen Gruppe entfernt.",

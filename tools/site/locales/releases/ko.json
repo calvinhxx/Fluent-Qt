@@ -1,4 +1,10 @@
 {
+"a5907775":"C++와 PySide6에서 첨부 파일이 있는 프롬프트를 작성하고, 스트리밍 Markdown과 작업 진행 상황을 표시할 수 있습니다.",
+"dbd2fd94":"`PromptComposer`는 입력을 받고, `MarkdownView`는 수신한 텍스트를 렌더링하며, `ThoughtChain`은 펼칠 수 있는 작업 단계를 표시합니다.",
+"fece96ee":"하나의 브랜드 색상에서 밝은 테마와 어두운 테마의 강조 색상을 만들고 DTCG JSON으로 디자인 토큰을 주고받을 수 있습니다.",
+"e3c33f8a":"편집 가능한 `ComboBox`는 유휴 상태에서 레이아웃을 다시 요청하지 않습니다. `Expander` 애니메이션의 방향을 바꾸면 남은 거리에 맞춰 시간을 조정합니다.",
+"678dcc89":"두 Gallery에서 세 컨트롤을 사용해 보세요. Page Studio에서 미리 보고 C++, PySide6 및 Qt Designer 폼으로 내보낼 수 있습니다.",
+"0ccfdff3":"C++ Gallery에서는 적응형 강조 색상을 사용할 수 있습니다. Page Studio는 문서의 브랜드 색상을 DTCG JSON으로 내보낼 수 있습니다.",
 "1c560571":"C++와 PySide6에서 행렬 히트맵과 화면 폭에 맞춰 배치가 바뀌는 설정 페이지를 만들 수 있습니다.",
 "f7316679":"`ChartModel::setMaximumPoints()` 또는 `HeatMapModel::setMaximumRows()`로 스트리밍 데이터의 양을 제한합니다. 새 데이터가 들어오면 가장 오래된 점이나 행부터 제거합니다.",
 "cb10e7fc":"`SettingCard`의 너비가 좁아지면 동작 컨트롤이 설명 아래로 이동합니다. 행을 다른 `SettingGroup`으로 옮기면 기존 그룹에서 제거됩니다.",

@@ -2,6 +2,70 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.13.3",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "b46520a6827d87e4d350f968fc2258e8caa9c4b8809382da42da1bda1ea34576",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "Compose prompts with attachments, render streaming Markdown and show task progress in C++ and PySide6.",
+            "zh": "在 C++ 和 PySide6 中编写带附件的提示词、显示流式 Markdown，并展示任务进度。"
+          },
+          "changes": [
+            {
+              "en": "`PromptComposer` collects input, `MarkdownView` renders incoming text and `ThoughtChain` displays expandable steps.",
+              "zh": "用 `PromptComposer` 收集输入、用 `MarkdownView` 渲染陆续到达的文本、用 `ThoughtChain` 展示可展开的任务步骤。"
+            },
+            {
+              "en": "Derive Light and Dark accents from one brand color and exchange design tokens as DTCG JSON.",
+              "zh": "从一个品牌色生成浅色和深色主题的强调色，并以 DTCG JSON 格式交换设计令牌。"
+            },
+            {
+              "en": "An editable `ComboBox` stops requesting layout when idle. Reversing an `Expander` animation uses the remaining travel distance.",
+              "zh": "可编辑的 `ComboBox` 空闲时停止请求布局。`Expander` 动画中途反向时，时长按剩余距离调整。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "prompt-composer",
+            "markdown-view",
+            "thought-chain",
+            "combobox",
+            "expander"
+          ],
+          "headers": [
+            "src/components/textfields/PromptComposer.h",
+            "src/components/textfields/MarkdownView.h",
+            "src/components/status_info/ThoughtChain.h",
+            "src/components/foundation/UserTheme.h",
+            "src/design/Oklch.h"
+          ]
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "Try the three controls in both galleries. Page Studio previews them and exports C++, PySide6 and Qt Designer forms.",
+            "zh": "两个 Gallery 都提供这三个控件的示例。Page Studio 可预览并导出 C++、PySide6 和 Qt Designer 表单。"
+          },
+          "changes": [
+            {
+              "en": "The C++ Gallery offers adaptive accent colors. Page Studio can export a document’s brand colors as DTCG JSON.",
+              "zh": "C++ Gallery 可试用自适应强调色。Page Studio 可将文档的品牌色导出为 DTCG JSON。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "prompt-composer",
+            "markdown-view",
+            "thought-chain"
+          ],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.13.2",
       "status": "published",
       "published_at": "2026-12-08T13:00:11Z",
