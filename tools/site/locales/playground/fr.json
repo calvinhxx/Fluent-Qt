@@ -945,6 +945,22 @@
 "e99d01ad":"Active le survol de la carte, l'anneau de focus, le chevron final et clicked().",
 "fe0f0cf3":"Regroupe des lignes SettingCard ou Expander séparées sous un en-tête de section avec l'espacement Windows 11.",
 "0f39ca81":"En ligne maintient le contrôle à côté du texte ; Empilé le place dessous ; Automatique suit le Seuil d'empilement selon la largeur actuelle de la carte.",
-"11a5e331":"Place le contrôle sous le texte en mode Automatique lorsque la largeur de la carte est inférieure à ce seuil ; les valeurs du même côté que la largeur d'aperçu conservent la disposition."
+"11a5e331":"Place le contrôle sous le texte en mode Automatique lorsque la largeur de la carte est inférieure à ce seuil ; les valeurs du même côté que la largeur d'aperçu conservent la disposition.",
+"0e52f6b9":"Markdown",
+"61ceaf80":"Lignes max. du code",
+"860d9936":"Retour à la ligne du code",
+"9675901e":"Défilable",
+"a951c594":"Streaming",
+"ceb7c31d":"Affiche du Markdown IA en streaming avec typographie Fluent native, listes de tâches, tableaux et blocs CodeBlock colorés.",
+"d4a5d5f8":"Repliable",
+"99452646":"Compact",
+"eb19a361":"Lignes de connexion",
+"e97b5101":"Déplier étape active",
+"9771490d":"Chaîne repliable de raisonnement IA et d'appels d'outils avec progression en direct, rail de connexion et détails dépliables Markdown ou code.",
+"fa2734b7":"Faites défiler le document jusqu’en bas pour voir l’indicateur de diffusion.",
+"72f3fff6":"Quand le texte dépasse la hauteur disponible, faites défiler le document.",
+"f1810f1d":"Les longues lignes de code se replient au bord du bloc.",
+"6425e1eb":"Faites défiler le bloc de code pour lire les lignes au-delà de cette limite.",
+"aa9b609c":"Une étape en cours s’ouvre dès qu’elle a des détails. Désactiver cette option laisse ouvertes les étapes déjà dépliées."
 }
 }

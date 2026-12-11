@@ -945,6 +945,22 @@
 "e99d01ad":"Habilita respuesta al pasar el ratón, anillo de foco, chevrón final y clicked().",
 "fe0f0cf3":"Agrupa filas separadas de SettingCard o Expander bajo un encabezado con el espaciado de tarjetas de Windows 11.",
 "0f39ca81":"En línea mantiene el control junto al texto; Apilado lo coloca debajo; Automático sigue el Umbral de apilado para el ancho actual de la tarjeta.",
-"11a5e331":"Coloca el control debajo del texto en modo Automático cuando el ancho de la tarjeta es menor que este umbral; los valores del mismo lado del ancho de vista previa mantienen la disposición."
+"11a5e331":"Coloca el control debajo del texto en modo Automático cuando el ancho de la tarjeta es menor que este umbral; los valores del mismo lado del ancho de vista previa mantienen la disposición.",
+"0e52f6b9":"Markdown",
+"61ceaf80":"Máx. líneas de código",
+"860d9936":"Ajuste en código",
+"9675901e":"Desplazable",
+"a951c594":"Streaming",
+"ceb7c31d":"Renderiza Markdown de IA en streaming con tipografía nativa Fluent, listas de tareas, tablas y bloques CodeBlock resaltados.",
+"d4a5d5f8":"Contraíble",
+"99452646":"Compacto",
+"eb19a361":"Líneas conectoras",
+"e97b5101":"Autoexpandir en ejecución",
+"9771490d":"Cadena contraíble de razonamiento de IA y llamadas a herramientas con progreso en vivo, riel conector y detalles expandibles en Markdown o código.",
+"fa2734b7":"Desplázate hasta el final para ver el indicador de transmisión.",
+"72f3fff6":"Si el texto supera la altura disponible, desplázate dentro del documento.",
+"f1810f1d":"Las líneas largas se ajustan al ancho del bloque de código.",
+"6425e1eb":"Desplázate dentro del bloque para leer las líneas que superen el límite.",
+"aa9b609c":"Los pasos en curso con detalles se abren automáticamente. Al desactivar la opción, los que ya están abiertos siguen así."
 }
 }

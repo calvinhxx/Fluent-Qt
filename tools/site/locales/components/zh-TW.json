@@ -102,5 +102,7 @@
 "flex-layout":{"name":"彈性版面配置","description":"受 CSS Flexbox 啟發的 QLayout 版面管理員，支援主軸與交叉軸對齊、自動換行及彈性分配。","example":"換行與彈性伸縮","usage":"安裝至容器控制項後，可透過 ItemOptions 設定 flexGrow、排序與對齊方式。"},
 "setting-card":{"name":"設定卡片","description":"Win11 風格單列設定卡片，支援前置圖示、標題與說明、尾端控制項、可點擊導覽態及窄螢幕自動換行。","example":"操作列與可點擊導覽","usage":"透過 setActionWidget() 依 WidgetOwnership 掛載尾端控制項，或開啟 setClickable(true) 啟用整卡按壓回饋與右側導覽箭號。變更尾端控制項的父控制項時，原卡片會將它移除。"},
 "setting-group":{"name":"設定分組","description":"Win11 風格垂直設定分組容器，顯示分組標題與說明，並以預設 4px 間距堆疊獨立圓角卡片。","example":"分組卡片與展開面板混排","usage":"透過 addCard() 或 insertCard() 加入 SettingCard 與 Expander，並依 WidgetOwnership 管理生命週期。變更卡片的父控制項時，卡片也會從原群組移除。"},
-"diff-view":{"name":"差異對比檢視","description":"支援並排與統一檢視、詞級行內反白、語法上色、內容摺疊與變更區塊跳轉的文字差異檢視器。","example":"並排與統一差異對比","usage":"以 setOriginalText() 與 setModifiedText() 傳入前後文字，切換並排或統一模式並複製標準補丁。複製的補丁會保留檔案末尾的換行。大型區段超出精確比較的預算時，摘要會標示為近似結果。"}
+"diff-view":{"name":"差異對比檢視","description":"支援並排與統一檢視、詞級行內反白、語法上色、內容摺疊與變更區塊跳轉的文字差異檢視器。","example":"並排與統一差異對比","usage":"以 setOriginalText() 與 setModifiedText() 傳入前後文字，切換並排或統一模式並複製標準補丁。複製的補丁會保留檔案末尾的換行。大型區段超出精確比較的預算時，摘要會標示為近似結果。"},
+"markdown-view":{"name":"Markdown 檢視","description":"支援串流增量追加、GFM 表格與工作清單以及內嵌語法高亮度程式碼區塊的原生 Markdown 檢視元件。","example":"串流 AI Markdown","usage":"使用 setMarkdown() 傳入靜態文件，或啟用 setStreaming(true) 並持續呼叫 appendMarkdownChunk() 增量追加內容，完成後呼叫 finishStreaming()。"},
+"thought-chain":{"name":"思維鏈","description":"可摺疊的 AI 推理與工具呼叫執行鏈元件，支援即時進度狀態、步驟連接線與可展開的 Markdown 或程式碼詳情。","example":"Agent 推理鏈","usage":"用 setSteps() 設定步驟，用 setStepStatus() 更新狀態。appendStepDetail() 會附加詳細文字。啟用 detailMarkdown 可顯示 Markdown，獨立程式碼區塊請使用步驟的 code 欄位。"}
 }
