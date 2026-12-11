@@ -185,6 +185,7 @@ def lightweight_checks(
 ) -> list[tuple[str, list[str]]]:
     python = sys.executable
     return integration_checks(output_path.parent) + [
+        ("Gallery public header boundary", [python, ".github/scripts/validate-gallery-boundary.py"]),
         ("project metadata", [python, ".github/scripts/validate-project-metadata.py"]),
         ("desktop package matrix", [python, ".github/scripts/validate-package-matrix.py"]),
         ("Python wheel matrix", [python, ".github/scripts/validate-pyside-wheel-matrix.py"]),

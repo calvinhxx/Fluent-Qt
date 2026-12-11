@@ -3,7 +3,7 @@
 
 #include <QColor>
 #include <QString>
-#include "components/foundation/private/ThemeAccentPreference_p.h"
+#include "components/foundation/UserTheme.h"
 
 namespace fluent::gallery {
 
@@ -17,8 +17,8 @@ namespace fluent::gallery {
  */
 namespace GalleryUserTheme {
 
-fluent::detail::AccentPreference apply();
-bool saveAccent(const fluent::detail::AccentPreference& preference, bool editColors);
+UserTheme::AccentPreference apply();
+bool saveAccent(const UserTheme::AccentPreference& preference, bool editColors);
 
 /** @brief Absolute override path when the runtime supports theme files.
  * zh_CN: 运行时支持主题文件时的覆盖文件绝对路径。 */

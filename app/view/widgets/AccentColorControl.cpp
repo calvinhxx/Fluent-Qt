@@ -23,7 +23,6 @@
 #include "components/basicinput/ToggleSwitch.h"
 #include "components/dialogs_flyouts/Flyout.h"
 #include "components/foundation/ThemeRegistry.h"
-#include "components/foundation/private/ThemeSpec_p.h"
 #include "components/textfields/Label.h"
 #include "design/Oklch.h"
 #include "design/Typography.h"
@@ -221,7 +220,8 @@ void showError(Label* label,
 QString formatContrastSummary()
 {
     const auto colors = fluent::ThemeRegistry::instance().colors(fluent::FluentElement::currentTheme());
-    const QColor surface = fluent::detail::themeLayer(colors);
+    const QColor canvas = Oklch::compositeOverOpaque(colors.bgCanvas, colors.bgSolid);
+    const QColor surface = Oklch::compositeOverOpaque(colors.bgLayer, canvas);
     const double onRatio = Oklch::contrastRatio(colors.textOnAccent,
         Oklch::compositeOverOpaque(colors.accentDefault, surface));
     const double linkRatio = Oklch::contrastRatio(colors.textAccentPrimary, surface);

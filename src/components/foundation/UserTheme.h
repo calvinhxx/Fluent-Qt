@@ -15,6 +15,35 @@ namespace fluent {
  */
 namespace UserTheme {
 
+/** @brief A saved accent choice. An invalid seed leaves the color unspecified.
+ * zh_CN: 保存的强调色偏好；无效的种子色表示未指定颜色。
+ */
+struct AccentPreference {
+    QColor seed;
+    bool adaptive = true;
+
+    /** @brief Encodes the color and mode for an application settings store.
+     * zh_CN: 将颜色和模式编码为可存入应用设置的对象。
+     */
+    QJsonObject toJson() const;
+    /** @brief Reads a stored choice, defaulting to adaptive mode when omitted.
+     * zh_CN: 读取已存储的偏好，省略模式时默认使用自适应模式。
+     */
+    static AccentPreference fromJson(const QJsonObject& object);
+};
+
+/** @brief Applies the stored theme and returns the accent preference for a settings UI.
+ * zh_CN: 应用已存储的主题，并返回设置界面所需的强调色偏好。
+ */
+AccentPreference applyStoredTheme();
+
+/** @brief Saves the accent preference. Set editColors to update the stored Light and Dark accent overrides.
+ * zh_CN: 保存强调色偏好；editColors 为真时同时更新已存储的明暗主题强调色覆盖。
+ * @return True on success. Call apply() to reload the saved theme.
+ * zh_CN: 保存成功时返回 true。调用 apply() 可重新加载已保存的主题。
+ */
+bool saveAccentPreference(const AccentPreference& preference, bool editColors);
+
 /**
  * @brief Installs built-in Fluent tokens plus user JSON overrides into ThemeRegistry.
  * zh_CN: 将内置 Fluent token 与用户 JSON 覆盖加载到 ThemeRegistry。

@@ -277,7 +277,12 @@ TEST_F(UserThemeTest, Contract_BrandSeedAppliesAndPersistsPerceptuallyAdjustedTo
     ASSERT_TRUE(fluent::UserTheme::setBrandSeed(amber));
     ASSERT_TRUE(QFile::exists(fluent::UserTheme::filePath()));
     fluent::ThemeRegistry::instance().resetToDefaults();
-    fluent::UserTheme::apply();
+    const auto saved = fluent::UserTheme::applyStoredTheme();
+    EXPECT_EQ(saved.seed, amber);
+    EXPECT_TRUE(saved.adaptive);
+    const auto decoded = fluent::UserTheme::AccentPreference::fromJson(saved.toJson());
+    EXPECT_EQ(decoded.seed, saved.seed);
+    EXPECT_EQ(decoded.adaptive, saved.adaptive);
     EXPECT_EQ(ThemeRegistry::instance().colors(fluent::FluentElement::Light).textOnAccent, QColor(Qt::black));
     EXPECT_GE(Oklch::contrastRatio(ThemeRegistry::instance().colors(fluent::FluentElement::Light).textAccentPrimary,
                   ThemeRegistry::instance().colors(fluent::FluentElement::Light).bgLayer),

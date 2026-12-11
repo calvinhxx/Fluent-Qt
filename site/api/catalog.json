@@ -7736,7 +7736,9 @@
       "include": "<FluentQt/components/foundation/UserTheme.h>",
       "source": "src/components/foundation/UserTheme.h",
       "summary": "Loads Fluent token overrides and accent customization into ThemeRegistry.",
-      "declarations": [],
+      "declarations": [
+        "AccentPreference"
+      ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/foundation/UserTheme.h"
     },
     {
