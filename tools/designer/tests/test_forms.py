@@ -79,6 +79,20 @@ class DesignerForms(unittest.TestCase):
         self.assertEqual(chain.stepCount(), 0)
         self.dispose(chain)
 
+    def test_prompt_mode_options_survive_form_edits(self):
+        composer = self.widgets["FluentPromptComposer"]()
+        modes = ['本地', 'Review "A" & B', 'Two\nlines']
+        self.assertTrue(composer.setProperty("formModeOptions", json.dumps(modes + modes[:1])))
+        self.assertEqual(composer.modeOptions(), modes)
+        for invalid in ('{', '["other", null]'):
+            self.assertTrue(composer.setProperty("formModeOptions", invalid))
+            self.assertEqual(json.loads(composer.property("formModeOptions")), modes)
+        composer.setModeOptions(["Updated"])
+        self.assertEqual(json.loads(composer.property("formModeOptions")), ["Updated"])
+        self.assertTrue(composer.setProperty("formModeOptions", "[]"))
+        self.assertEqual(composer.modeOptions(), [])
+        self.dispose(composer)
+
     def test_catalog_forms(self):
         for entry in WIDGETS:
             name = entry["name"]

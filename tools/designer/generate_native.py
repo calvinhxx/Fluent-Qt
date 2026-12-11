@@ -56,6 +56,13 @@ def main():
                 "        if (state >= Qt::Unchecked && state <= Qt::Checked) setCheckState(Qt::CheckState(state));",
                 "    }",
             ])
+        if name == "FluentPromptComposer":
+            header.extend([
+                "    Q_PROPERTY(QString formModeOptions READ formModeOptions WRITE setFormModeOptions)",
+                "    QString formModeOptions() const { return QString::fromUtf8(QJsonDocument("
+                "QJsonArray::fromStringList(modeOptions())).toJson(QJsonDocument::Compact)); }",
+                "    void setFormModeOptions(const QString& data) { fluentqt_designer::setFormModeOptions(this, data); }",
+            ])
         if name == "FluentDiffView":
             header.extend([
                 "    Q_PROPERTY(bool formUnified READ isUnified WRITE setFormUnified)",
