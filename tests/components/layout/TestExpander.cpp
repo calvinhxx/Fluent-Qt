@@ -268,9 +268,15 @@ TEST(ExpanderTest, Contract_HiddenSiblingsDoNotCaptureCompetingScrollAnchors)
     auto* tail = new fluent::textfields::Label(QStringLiteral("Page tail"), page);
     tail->setFixedHeight(400);
     layout->addWidget(tail);
+    auto* belowViewport = new Expander(page);
+    belowViewport->setContentWidget(makeBody(), WidgetOwnership::Owned);
+    layout->addWidget(belowViewport);
     // Show before queued transition cleanup, as cached Gallery pages do.
     scroll.show();
     QApplication::processEvents();
     EXPECT_GT(scroll.verticalScrollBar()->maximum(), 0);
     EXPECT_EQ(scroll.verticalScrollBar()->value(), 0);
+    belowViewport->setExpandedAnimated(true, true);
+    scroll.verticalScrollBar()->setValue(40);
+    EXPECT_EQ(scroll.verticalScrollBar()->value(), 40);
 }
