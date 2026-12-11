@@ -3649,7 +3649,9 @@ TEST_F(GalleryUserThemeAdapterTest, IndependentColorsSurviveModeChoiceAndRejecte
 
 TEST_F(GalleryUserThemeAdapterTest, VisualCheckAdaptiveAccentFlyout)
 {
-    if (tests::support::shouldSkipVisualTest() || tests::support::isHeadlessPlatform())
+    if (qEnvironmentVariableIsSet("SKIP_VISUAL_TEST"))
+        GTEST_SKIP() << "Set SKIP_VISUAL_TEST=1 to skip visual tests";
+    if (tests::support::isHeadlessPlatform())
         GTEST_SKIP() << "Requires a native popup";
     SettingsPage page({});
     page.resize(960, 720);
@@ -3687,7 +3689,11 @@ TEST_F(GalleryUserThemeAdapterTest, VisualCheckAdaptiveAccentFlyout)
     for (auto* label : flyout->findChildren<QLabel*>())
         reported |= label->isVisible() && label->text().contains(QStringLiteral("save the accent"));
     EXPECT_TRUE(reported);
-    flyout->close();
+    if (tests::support::shouldCaptureVisualSnapshot()) {
+        flyout->close();
+        return;
+    }
+    qApp->exec();
 }
 
 TEST(GalleryWindowingSamplesTest, TitleBarSampleReservesTrailingCaptionSpace)
