@@ -13,6 +13,7 @@
 #include "components/basicinput/Button.h"
 #include "components/foundation/FontIcon.h"
 #include "components/foundation/MotionPolicy.h"
+#include "components/layout/DisclosureMotion_p.h"
 #include "components/layout/Divider.h"
 #include "components/textfields/Label.h"
 #include "design/Typography.h"
@@ -247,7 +248,7 @@ void Expander::runTransitionTo(qreal target, bool animated)
 
     const auto motion = themeAnimation();
     const qreal distance = qAbs(target - m_fraction);
-    const int fullDuration = qRound(motion.fast + (motion.normal - motion.fast) * distance);
+    const int fullDuration = detail::disclosureDuration(motion, m_contentTargetHeight, distance);
     const int duration = policy.resolvedDuration(fullDuration, animationAllowed);
     {
         const QSignalBlocker blocker(m_animation);
@@ -481,6 +482,17 @@ void Expander::beginViewportTransition()
         return;
     }
 
+    // Construction can set the initial fold before the widget even belongs to
+    // its parent's layout. Updating the enclosing page here repeats that layout
+    // for every nested code block in a batch.
+    if (!isVisible() && (!parentWidget()->layout() || parentWidget()->layout()->indexOf(this) < 0))
+        return;
+    QWidget* viewport = m_transitionScrollArea->viewport();
+    if (!viewport->isAncestorOf(this))
+        return;
+    if (isVisible() && !viewport->rect().intersects(QRect(mapTo(viewport, QPoint()), size())))
+        return;
+
     m_viewportTransitionActive = true;
     // Hidden siblings still sync geometry, but skip capturing scroll anchors so init doesn't jump the shared scrollbar.
     if (!isVisible())
@@ -498,6 +510,8 @@ void Expander::beginViewportTransition()
 
 void Expander::finishViewportTransition()
 {
+    if (!m_viewportTransitionActive)
+        return;
     synchronizeViewportLayout();
     const quint64 generation = m_viewportTransitionGeneration;
     QTimer::singleShot(0, this, [this, generation]() {
