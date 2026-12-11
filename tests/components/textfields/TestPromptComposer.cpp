@@ -362,7 +362,7 @@ TEST_F(PromptComposerTest, AttachmentsLifecycleAndChipInteraction)
     layout.addWidget(composer);
     host.resize(520, 260);
     host.show();
-    QApplication::processEvents();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&host));
 
     QSignalSpy attSpy(composer, &PromptComposer::attachmentsChanged);
     QSignalSpy clickedSpy(composer, &PromptComposer::attachmentClicked);
@@ -580,9 +580,10 @@ TEST_F(PromptComposerTest, ThemeSwitchFrameAndAccessibilityMetadata)
 
     composer->setFrameVisible(false);
     EXPECT_FALSE(composer->isFrameVisible());
-    host.resize(300, 260);
-    QApplication::processEvents();
-    EXPECT_TRUE(hint->isHidden());
+    host.resize(layout.minimumSize().width(), host.height());
+    EXPECT_TRUE(QTest::qWaitFor([&] { return hint->isHidden(); }));
+    host.resize(520, host.height());
+    EXPECT_TRUE(QTest::qWaitFor([&] { return hint->isVisible() && !hint->isTextElided(); }));
 }
 
 TEST_F(PromptComposerTest, AttachmentFillFollowsTheEffectiveTheme)
