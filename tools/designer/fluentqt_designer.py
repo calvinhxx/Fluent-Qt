@@ -194,7 +194,10 @@ def __getattr__(name):
                     duration = item["durationMs"]
                     if type(duration) is not int or not -1 <= duration <= 2147483647:
                         return
-                    step = ThoughtStep(item["title"], ThoughtChain.StepStatus[item["status"]])
+                    status = getattr(ThoughtChain.StepStatus, item["status"], None)
+                    if not isinstance(status, ThoughtChain.StepStatus):
+                        return
+                    step = ThoughtStep(item["title"], status)
                     step.id = item["id"]
                     step.durationMs = duration
                     step.badgeText = item["badgeText"]

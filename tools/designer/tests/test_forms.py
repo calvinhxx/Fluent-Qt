@@ -61,6 +61,24 @@ class DesignerForms(unittest.TestCase):
             self.assertEqual(checkbox.checkState(), state)
             self.assertEqual(checkbox.property("formCheckState"), value)
 
+    def test_thought_chain_form_steps_round_trip_and_reject_unknown_status(self):
+        chain = self.widgets["FluentThoughtChain"]()
+        statuses = ("Pending", "Running", "Completed", "Warning", "Error", "Skipped")
+        items = [dict(id=str(i), title=name, status=name, durationMs=i, badgeText="Test")
+                 for i, name in enumerate(statuses)]
+        data = json.dumps(items)
+        self.assertTrue(chain.setProperty("formSteps", data))
+        for status in ("Unknown", "name"):
+            invalid = items + [dict(items[0], status=status)]
+            self.assertTrue(chain.setProperty("formSteps", json.dumps(invalid)))
+            self.assertEqual(chain.property("formSteps"), data)
+            self.assertEqual([(s.id, s.title, s.status, s.durationMs, s.badgeText) for s in chain.steps()],
+                             [(str(i), name, getattr(chain.StepStatus, name), i, "Test")
+                              for i, name in enumerate(statuses)])
+        self.assertTrue(chain.setProperty("formSteps", "[]"))
+        self.assertEqual(chain.stepCount(), 0)
+        self.dispose(chain)
+
     def test_catalog_forms(self):
         for entry in WIDGETS:
             name = entry["name"]
