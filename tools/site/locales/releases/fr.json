@@ -1,4 +1,10 @@
 {
+"a5907775":"Rédigez des requêtes avec pièces jointes, affichez du Markdown au fil de sa réception et suivez la progression des tâches en C++ et PySide6.",
+"dbd2fd94":"`PromptComposer` recueille la saisie, `MarkdownView` affiche le texte reçu et `ThoughtChain` présente des étapes dépliables.",
+"fece96ee":"Déclinez une couleur de marque en accents pour thèmes clairs et sombres et échangez les jetons de conception au format JSON DTCG.",
+"e3c33f8a":"Un `ComboBox` modifiable cesse de demander des recalculs de disposition au repos. À l’inversion d’une animation `Expander`, sa durée dépend de la distance restante.",
+"678dcc89":"Les deux galeries présentent ces trois contrôles. Page Studio permet de les prévisualiser et d’exporter du C++, du PySide6 et des formulaires Qt Designer.",
+"0ccfdff3":"La galerie C++ propose des couleurs d’accent adaptatives. Page Studio peut exporter les couleurs de marque d’un document au format JSON DTCG.",
 "1c560571":"Créez des cartes thermiques matricielles et des pages de réglages adaptatives en C++ et PySide6.",
 "f7316679":"Limitez les données en continu avec `ChartModel::setMaximumPoints()` ou `HeatMapModel::setMaximumRows()`. Les nouvelles valeurs remplacent d’abord les points ou lignes les plus anciens.",
 "cb10e7fc":"Quand une `SettingCard` se rétrécit, sa commande passe sous la description. Déplacer une ligne vers un autre `SettingGroup` la retire du groupe précédent.",
