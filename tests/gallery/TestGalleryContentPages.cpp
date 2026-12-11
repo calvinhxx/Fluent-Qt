@@ -2911,7 +2911,7 @@ TEST_F(GalleryContentPagesTest, AnnotatedScrollDensityKeepsPreviewGeometryStable
     EXPECT_EQ(card.codeBlock()->y(), codeBlockTop);
 }
 
-TEST_F(GalleryContentPagesTest, Contract_RangeSliderAndImageViewerSamplesFitNarrowPreviews)
+TEST_F(GalleryContentPagesTest, Contract_SamplesFitNarrowPreviews)
 {
     const std::function<void(QWidget*)> expectContainedRows = [&](QWidget* parent) {
         auto* box = qobject_cast<QBoxLayout*>(parent->layout());
@@ -2933,9 +2933,11 @@ TEST_F(GalleryContentPagesTest, Contract_RangeSliderAndImageViewerSamplesFitNarr
         }
     };
 
-    for (const QString& route : {QStringLiteral("range-slider"), QStringLiteral("image-viewer")}) {
+    const QPair<QString, int> routes[] = {{QStringLiteral("range-slider"), 3}, {QStringLiteral("image-viewer"), 4},
+        {QStringLiteral("markdown-view"), 1}};
+    for (const auto& [route, expectedCount] : routes) {
         const auto samples = fluent::gallery::gallerySamplesForRoute(route);
-        ASSERT_EQ(samples.size(), route == QStringLiteral("range-slider") ? 3 : 4);
+        ASSERT_EQ(samples.size(), expectedCount);
         for (const auto& sample : samples) {
             QWidget host;
             GallerySampleCard card(sample, &host);
