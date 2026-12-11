@@ -161,13 +161,14 @@ Dark accent colors against the active layer and canvas. High Contrast keeps its
 own palette. For a translucent accent in a sparse theme, the default text color
 uses the fill composited over the layer. An explicit `textOnAccent` takes precedence.
 
-Gallery keeps existing theme files as authored. When both modes specify the same
+The C++ Gallery keeps existing theme files as authored. When both modes specify the same
 fixed accent, turning on **Adaptive contrast (OKLCH)** uses that color as the seed.
 If the modes have separate colors, they stay in place until you choose a swatch.
 The desktop theme file records the seed and mode alongside the overrides on an
 explicit edit. Reset clears the accent colors and keeps the chosen mode.
 
-The Gallery exports the active colors, corner radii and fonts. Studio’s **DTCG JSON**
+The C++ Gallery exports the active colors, corner radii and fonts. The standalone
+Python Gallery’s accent picker applies a fixed color. Studio’s **DTCG JSON**
 tab exports the document’s Light and Dark brand overrides. A document without an
 explicit seed exports no color overrides, so it inherits the host palette.
 

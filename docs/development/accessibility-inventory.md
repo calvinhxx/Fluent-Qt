@@ -688,7 +688,7 @@ Saved window geometry records the applied level. Focus and limit-state
 contracts are covered by the Gallery shell and Python Gallery
 tests; native screen-reader announcements still require human verification.
 
-In Gallery Settings, the accent flyout labels its adaptive contrast switch and
+In the C++ Gallery Settings, the accent flyout labels its adaptive contrast switch and
 exposes its checked state to assistive technology. Space toggles the focused switch.
 HyperlinkButton uses the accent text color in both its resting and pressed states.
 
