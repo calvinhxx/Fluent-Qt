@@ -274,6 +274,10 @@ ccache initializes, before the first CMake configure. Cache setup and transfer
 failures fall back to ordinary compilation. The installed first-window trial
 clears the launchers so that it times an uncached application build.
 
+Intel macOS runners use ccache when it is preinstalled. If it is missing, they
+build Gallery directly. Building ccache and its Homebrew dependencies from
+source can exhaust the Gallery smoke check's time budget.
+
 On macOS runners, ccache's Homebrew installation can also expose a newer `fmt`
 in the global compiler include path. CI unlinks that formula from Homebrew's
 prefix before configuring the project. Its installed keg remains available to
