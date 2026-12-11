@@ -1818,6 +1818,9 @@ Shiboken::Object::keepReference(
                 <enum-type name="LineKind"/>
                 <modify-function signature="onThemeUpdated()" remove="all"/>
             </object-type>
+            <object-type name="MarkdownView">
+                <modify-function signature="onThemeUpdated()" remove="all"/>
+            </object-type>
             <object-type name="AutoSuggestBox">
                 <modify-function signature="setQueryIconDecorative(bool)" remove="all"/>
                 <enum-type name="TextChangeReason"/>
@@ -1963,6 +1966,10 @@ if (resolvedOwner) {
                      configurable until a Python value type is designed.
                      The parameterless QMetaObject signal remains visible. -->
                 <modify-function signature="^clearElements\(.*$" remove="all"/>
+            </object-type>
+            <value-type name="ThoughtStep"/>
+            <object-type name="ThoughtChain">
+                <enum-type name="StepStatus"/>
             </object-type>
             <object-type name="Toast">
                 <enum-type name="Severity"/>

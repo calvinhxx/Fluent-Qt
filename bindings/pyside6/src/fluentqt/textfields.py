@@ -13,6 +13,7 @@ DiffView = _native.fluent.DiffView
 EditingCommandRouter = _native.fluent.EditingCommandRouter
 Label = _native.fluent.Label
 LineEdit = _native.fluent.LineEdit
+MarkdownView = _native.fluent.MarkdownView
 NumberBox = _native.fluent.NumberBox
 PasswordBox = _native.fluent.PasswordBox
 TextEdit = _native.fluent.TextEdit
@@ -40,6 +41,7 @@ __all__ = [
     "FontRole",
     "Label",
     "LineEdit",
+    "MarkdownView",
     "NumberBox",
     "PasswordBox",
     "TextEdit",
