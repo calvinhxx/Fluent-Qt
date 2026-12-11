@@ -228,7 +228,7 @@ void checkStackedContent(const QString& text, Button::ButtonLayout stackedLayout
                     ASSERT_GE(iconSlot.top(), 0);
                     ASSERT_LE(labelSlot.bottom(), button.height());
                     const QColor textColor = std::is_same<Base, HyperlinkButton>::value
-                        ? button.themeColorsRef().accentDefault
+                        ? button.themeColorsRef().textAccentPrimary
                         : button.themeColorsRef().textPrimary;
                     for (qreal dpr : {1.0, 1.25, 1.5, 2.0}) {
                         SCOPED_TRACE(::testing::Message()
