@@ -870,6 +870,40 @@ def verify_batch_checkbox_exports(page, base_url, output_dir, *, wasm=False):
     assert [c["props"]["checkState"] for c in saved["root"]["children"]] == ["Checked", "Checked", "PartiallyChecked"]
 
 
+def verify_ai_controls(page, base_url, output_dir, wasm):
+    source = "## Example\r\n\r\n````markdown\r\n```cpp\r\nint n;\r\n```\r\n~~~\r\n````\r\n\r\n~~~sh\necho ready"
+    doc = {"root": {"id": "root", "type": "VBox", "children": [
+        {"id": "notes", "type": "MarkdownView", "props": {"markdown": source}},
+        {"id": "steps", "type": "ThoughtChain", "props": {"items": ["Read | Completed | 120 | Input"]}},
+        {"id": "prompt", "type": "PromptComposer", "props": {"attachments": ["plan.md | MD"]}},
+    ]}}
+    token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+    page.goto("about:blank")
+    renderer = "" if wasm else "&renderer=schematic"
+    page.goto(f"{base_url}studio/?lang=en{renderer}#state=v1.{token}")
+    if wasm:
+        wait_wasm_settled(page)
+        for node in ("notes", "steps", "prompt"):
+            page.locator(f'#canvas-shell.is-wasm-ready [data-canvas-node="{node}"]').wait_for()
+    else:
+        view = page.locator('#schematic-stage [data-sch-id="notes"]')
+        view.locator("pre").first.wait_for(state="attached")
+        blocks = view.locator(".sch-codeblock pre").all_text_contents()
+        assert blocks == ["```cpp\nint n;\n```\n~~~", "echo ready"], blocks
+        assert view.locator(".sch-lang-pill").all_text_contents() == ["MARKDOWN", "SH"]
+        assert page.locator(".sch-thought-row.is-completed .sch-thought-title").inner_text() == "Read"
+        assert "plan.md" in page.locator(".sch-composer-chip").inner_text()
+    page.locator('[data-canvas-node="prompt"]').click()
+    editor = page.locator('#inspector-body textarea[data-prop-key="text"]')
+    editor.fill("Review the plan")
+    editor.dispatch_event("change")
+    page.locator("#canvas-shell").screenshot(path=str(output_dir / "ai-controls.png"))
+    page.locator("#btn-code").click()
+    page.locator('[data-format="json"]').click()
+    saved = json.loads(page.locator("#code-output code").inner_text())
+    assert saved["root"]["children"][2]["props"]["text"] == "Review the plan"
+
+
 def verify_brand_token_download(page, base_url, output_dir, wasm):
     doc = {"design": {"theme": "dark"}, "root": {"id": "root", "type": "VBox"}}
     token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
@@ -1882,6 +1916,7 @@ def main() -> int:
             verify_batch_checkbox_exports(page, url, args.output)
             verify_batch_numeric_editor(page, url)
 
+        verify_ai_controls(page, url, args.output, args.wasm)
         verify_brand_token_download(page, url, args.output, args.wasm)
         verify_layer_isolation(page, url, args.wasm)
         verify_heat_map_editor(page, url, args.output, args.wasm)
