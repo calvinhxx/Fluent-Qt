@@ -89,7 +89,7 @@ def main():
                 f'    void setForm{suffix}(const QString& value) {{ setProperty("{key}", value); }}',
             ])
         prop = form_data_property(widget)
-        if prop in {"formTable", "formMatrix", "formSteps"}:
+        if prop in {"formTable", "formMatrix", "formSteps", "formAttachments"}:
             method = "set" + prop[0].upper() + prop[1:]
             header.extend([f"    Q_PROPERTY(QString {prop} READ {prop} WRITE {method})",
                            f"    QString {prop}() const {{ return m_formData; }}",

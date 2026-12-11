@@ -14,6 +14,7 @@ FLEX_PROPERTIES = {"direction": str, "wrap": str, "justifyContent": str, "alignI
                    "rowGap": int, "columnGap": int}
 
 FORM_ENUM_PROPERTIES = {
+    "FluentPromptComposer": ("submitBehavior",),
     "FluentHeatMapChart": ("coordinateMode", "colorScale"),
     "FluentSettingCard": ("appearance", "layoutMode"),
 }
@@ -30,6 +31,8 @@ PROPERTY_TOOLTIPS = {
 
 
 def form_data_property(entry):
+    if entry["name"] == "FluentPromptComposer":
+        return "formAttachments"
     if entry["name"] == "FluentThoughtChain":
         return "formSteps"
     if entry["name"] == "FluentHeatMapChart":

@@ -155,6 +155,28 @@ def __getattr__(name):
             self._form_table = data
 
         attributes[data_property] = Property(str, lambda self: getattr(self, "_form_table", ""), set_table)
+    elif data_property == "formAttachments":
+        import json
+        from PySide6.QtCore import Property
+        from fluentqt.textfields import PromptAttachment
+
+        def set_attachments(self, data):
+            try:
+                items = json.loads(data) if data else []
+                if not isinstance(items, list):
+                    return
+                attachments = []
+                for item in items:
+                    fields = [item[key] for key in ("label", "badgeText", "detail", "id")]
+                    if not all(isinstance(value, str) for value in fields):
+                        return
+                    attachments.append(PromptAttachment(*fields))
+            except (KeyError, TypeError, ValueError):
+                return
+            self.setAttachments(attachments)
+            self._form_attachments = data
+
+        attributes[data_property] = Property(str, lambda self: getattr(self, "_form_attachments", ""), set_attachments)
     elif data_property == "formSteps":
         import json
         from PySide6.QtCore import Property
