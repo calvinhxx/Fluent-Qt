@@ -230,6 +230,7 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "IconSize",
         "MotionPolicy",
         "PivotItem",
+        "PromptAttachment",
         "PropertyDefinition",
         "ScrollViewZoomAwareWidget",
         "SelectorBarItem",
@@ -350,6 +351,9 @@ def _python_language_member_equivalents(module: ast.AST) -> set[str]:
                 and node.value.value == ""):
             equivalents.add("clear")
         if isinstance(node, ast.Subscript):
+            if (isinstance(node.slice, ast.Slice) and node.slice.lower is None
+                    and node.slice.upper is not None and node.slice.step is None):
+                equivalents.add("left")
             if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)
                     and node.value.func.attr == "split" and node.value.args):
                 equivalents.add("section")
@@ -4644,6 +4648,33 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
                     page.close()
                     page.deleteLater()
                     QApplication.processEvents()
+
+    def test_narrow_prompt_composer_sample_can_stop_generation(self):
+        page = build_component_page(ENTRY_BY_ROUTE_ID["prompt-composer"], lambda _route: None)
+        try:
+            page.resize(420, 680)
+            page.show()
+            QApplication.processEvents()
+            composer = page.findChild(fluentqt.PromptComposer, "samplePromptComposerStreaming")
+            self.assertIsNotNone(composer)
+            button = composer.findChild(fluentqt.Button, "PromptComposerActionButton")
+            viewport = page.viewport()
+            scrollbar = page.verticalScrollBar()
+            def action_visible():
+                center = button.mapTo(viewport, button.rect().center())
+                scrollbar.setValue(scrollbar.value() + center.y() - viewport.height() // 2)
+                top_left = button.mapTo(viewport, button.rect().topLeft())
+                return viewport.rect().contains(button.rect().translated(top_left))
+
+            self.assertTrue(_wait_until(action_visible))
+            self.assertEqual(page.horizontalScrollBar().value(), 0)
+            target = viewport.childAt(button.mapTo(viewport, button.rect().center()))
+            self.assertTrue(target == button or button.isAncestorOf(target))
+            QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+            self.assertFalse(composer.isGenerating())
+        finally:
+            page.close()
+            page.deleteLater()
 
     def test_sample_card_source_transition_settles_scroll_layout(self):
         page = build_component_page(ENTRY_BY_ROUTE_ID["button"], lambda _route: None)

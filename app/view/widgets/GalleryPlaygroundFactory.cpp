@@ -88,6 +88,7 @@ QStringList playgroundRoutes()
         QStringLiteral("code-block"),
         QStringLiteral("diff-view"),
         QStringLiteral("markdown-view"),
+        QStringLiteral("prompt-composer"),
         QStringLiteral("label"),
         QStringLiteral("number-box"),
         QStringLiteral("password-box"),
@@ -321,6 +322,16 @@ PlaygroundControl createPlaygroundControl(const QString& route, QWidget* parent)
         control->setStreaming(true);
         control->setMarkdown(QStringLiteral(
             "## Streaming Analysis\n\n> Native Fluent Markdown with live fenced code.\n\n- [x] OKLCH accent adaptation\n- [ ] Agent stream integration\n\n```cpp\nauto* view = new MarkdownView(this);\nview->setStreaming(true);\nview->setCodeBlockWordWrap(true);\nview->setCodeBlockMaxVisibleLines(8);\nview->setFrameVisible(true);\nview->setScrollable(true);\nview->setTextSelectable(true);\nview->setAutoScrollOnStream(true);\nview->appendMarkdownChunk(QStringLiteral(\"A long line demonstrates how the same code wraps when the preview becomes narrow.\"));\nview->finishStreaming();\n```"));
+        return {control, control};
+    }
+    if (route == QStringLiteral("prompt-composer")) {
+        auto* control = new fluent::textfields::PromptComposer(QStringLiteral("Ask anything..."), parent);
+        control->setModeOptions(
+            {QStringLiteral("Gemini 2.5 Pro"), QStringLiteral("Claude 3.7"), QStringLiteral("Local Qwen")});
+        control->setAttachments({
+            fluent::textfields::PromptAttachment(QStringLiteral("PromptComposer.cpp"), QStringLiteral("C++")),
+            fluent::textfields::PromptAttachment(QStringLiteral("ThemeColors.h"), QStringLiteral("Context")),
+        });
         return {control, control};
     }
     if (route == QStringLiteral("label")) {

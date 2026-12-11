@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <title>PromptComposer</title>
+  <defs><linearGradient id="tile" x1="3" y1="3" x2="65" y2="69" gradientUnits="userSpaceOnUse"><stop stop-color="#2db5e7"/><stop offset="1" stop-color="#0d4688"/></linearGradient></defs>
+  <g id="artwork">
+    <rect x="3" y="3" width="66" height="66" rx="6" fill="url(#tile)"/>
+    <rect x="10.5" y="15" width="53" height="45" rx="5" fill="#12343f" opacity=".22"/>
+    <rect x="9" y="13" width="54" height="45" rx="5" fill="#fff"/>
+    <rect x="13" y="18" width="21" height="7" rx="3.5" fill="#e6f2fc" stroke="#b9d8f4" stroke-width="1"/>
+    <rect x="16" y="20.5" width="12" height="2" rx="1" fill="#1b5998"/>
+    <rect x="36" y="18" width="17" height="7" rx="3.5" fill="#eef4fa" stroke="#d4e3f2" stroke-width="1"/>
+    <rect x="39" y="20.5" width="10" height="2" rx="1" fill="#5e87b0"/>
+    <rect x="13" y="30" width="38" height="3.2" rx="1.2" fill="#4f749c"/>
+    <rect x="13" y="36" width="28" height="3.2" rx="1.2" fill="#9fc0df"/>
+    <rect x="13" y="45" width="9" height="8" rx="3" fill="#eef4fa"/>
+    <path d="M17.5 47v4m-2-2h4" stroke="#1b5998" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="24.5" y="45" width="18" height="8" rx="3" fill="#f3f7fb" stroke="#d4e3f2" stroke-width="1"/>
+    <rect x="28" y="48" width="10" height="2" rx="1" fill="#5e87b0"/>
+    <rect x="48" y="45" width="11" height="8" rx="3" fill="#0078d4"/>
+    <path d="M51.5 49h4m0 0-1.6-1.6M55.5 49l-1.6 1.6" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

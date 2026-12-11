@@ -156,6 +156,7 @@ const QVector<GalleryComponentCategory>& galleryComponentCatalog()
                 {QStringLiteral("code-block"), QStringLiteral("CodeBlock"), Typography::Icons::Edit},
                 {QStringLiteral("diff-view"), QStringLiteral("DiffView"), Typography::Icons::Edit},
                 {QStringLiteral("markdown-view"), QStringLiteral("MarkdownView"), Typography::Icons::Edit},
+                {QStringLiteral("prompt-composer"), QStringLiteral("PromptComposer"), Typography::Icons::Send},
                 {QStringLiteral("label"), QStringLiteral("Label"), Typography::Icons::Font},
                 {QStringLiteral("line-edit"), QStringLiteral("LineEdit"), Typography::Icons::Edit},
                 {QStringLiteral("number-box"), QStringLiteral("NumberBox"), Typography::Icons::Calculator},

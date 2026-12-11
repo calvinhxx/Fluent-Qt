@@ -304,6 +304,9 @@ const QHash<QString, QString>& routeDescriptions()
         {QStringLiteral("markdown-view"),
             QStringLiteral("Streaming AI Markdown viewer with native headings, quotes, task checklists, tables, and "
                            "embedded syntax-highlighted code blocks.")},
+        {QStringLiteral("prompt-composer"),
+            QStringLiteral("Multimodal AI prompt composer with attachment chips, auto-resizing input, model selector, "
+                           "character counter, and Send/Stop action bar.")},
         {QStringLiteral("auto-suggest-box"),
             QStringLiteral("A search input with local or asynchronous suggestions, loading, pagination and retry.")},
         {QStringLiteral("label"), QStringLiteral("Static text rendered with Fluent typography roles and elision.")},

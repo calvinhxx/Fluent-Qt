@@ -2,9 +2,9 @@
   "schema_version": 1,
   "canonical_source": "bindings/pyside6/gallery/src/fluentqt_gallery/samples.py",
   "summary": {
-    "component_count": 106,
+    "component_count": 107,
     "foundation_topic_count": 1,
-    "sample_count": 325
+    "sample_count": 327
   },
   "samples": [
     {
@@ -1661,6 +1661,16 @@
       "route_id": "markdown-view",
       "sample_id": "markdown-view-basic",
       "source": "view = fluentqt.MarkdownView()\nview.setStreaming(True)\nview.setMarkdown(\n    \"## Release Notes\\n\\n\"\n    \"> **Tip:** Choose Append chunk to add a paragraph.\\n\\n\"\n    \"- [x] Check the accent color\\n\"\n    \"- [ ] Review the Markdown preview\\n\\n\"\n    \"| Target | Status |\\n\"\n    \"| :--- | ---: |\\n\"\n    \"| FluentQt | Ready |\\n\\n\"\n    \"```json\\n\"\n    \"{\\\"ready\\\": true}\\n\"\n    \"```\"\n)\ndef append_chunk():\n    view.setStreaming(True)\nappend.clicked.connect(append_chunk)\nfinish.clicked.connect(view.finishStreaming)\n"
+    },
+    {
+      "route_id": "prompt-composer",
+      "sample_id": "prompt-composer-basic",
+      "source": "composer = fluentqt.PromptComposer('Ask anything about this project...')\ncomposer.setModeOptions(['Gemini 2.5 Pro', 'Claude 3.7', 'Local Qwen'])\nsource = fluentqt.PromptAttachment('PromptComposer.cpp', 'C++', 'Component source')\ntokens = fluentqt.PromptAttachment('ThemeColors.h', 'Context', 'Design tokens')\ncomposer.setAttachments([source, tokens])\nstatus = fluentqt.Label('Ready — press Enter to send or + to attach context.')\ndef show_sent(prompt, files):\n    mode = composer.currentMode()\n    status.setText(\n        f'Sent ({mode}, {len(files)} attachments): {prompt[:48]}'\n    )\ndef attach_context():\n    name = f'Context-{composer.attachmentCount() + 1}.md'\n    composer.addAttachment(fluentqt.PromptAttachment(name, 'Note'))\ncomposer.submitted.connect(show_sent)\ncomposer.attachRequested.connect(attach_context)\n"
+    },
+    {
+      "route_id": "prompt-composer",
+      "sample_id": "prompt-composer-streaming",
+      "source": "composer = fluentqt.PromptComposer('Draft a detailed specification...')\ncomposer.setSubmitBehavior(fluentqt.PromptComposer.SubmitBehavior.CtrlEnterSubmits)\ncomposer.setMaxLength(160)\ncomposer.setGenerating(True)\ntoggle.clicked.connect(lambda: composer.setGenerating(not composer.isGenerating()))\ncomposer.stopRequested.connect(lambda: composer.setGenerating(False))\n"
     },
     {
       "route_id": "label",

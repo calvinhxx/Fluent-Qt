@@ -26,6 +26,7 @@
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
 #include "components/textfields/MarkdownView.h"
+#include "components/textfields/PromptComposer.h"
 #include "components/textfields/NumberBox.h"
 #include "components/textfields/PasswordBox.h"
 #include "components/textfields/TextEdit.h"
@@ -1267,12 +1268,126 @@ QVector<GallerySample> markdownViewSamples()
     return {basic};
 }
 
+QVector<GallerySample> promptComposerSamples()
+{
+    auto basic = makeSample(
+        QStringLiteral("prompt-composer-basic"), QStringLiteral("Multimodal composer & model picker"),
+        QStringLiteral("Compose prompts with removable context chips, selectable model presets, and Enter submission."),
+        QStringLiteral(
+            "auto* composer = new PromptComposer(\"Ask anything about this project...\", this);\n"
+            "composer->setModeOptions({\"Gemini 2.5 Pro\", \"Claude 3.7\", \"Local Qwen\"});\n"
+            "composer->setAttachments({\n"
+            "    PromptAttachment(\"PromptComposer.cpp\", \"C++\", \"Component source\"),\n"
+            "    PromptAttachment(\"ThemeColors.h\", \"Context\", \"Design tokens\"),\n"
+            "});\n"
+            "auto* status = new Label(this);\n"
+            "connect(composer, &PromptComposer::submitted, status,\n"
+            "    [composer, status](const QString& prompt, const QVector<PromptAttachment>& files) {\n"
+            "        status->setText(QStringLiteral(\"Sent (%1, %2 attachments): %3\")\n"
+            "            .arg(composer->currentMode()).arg(files.size()).arg(prompt.left(48)));\n"
+            "    });\n"
+            "connect(composer, &PromptComposer::attachRequested, composer, [composer] {\n"
+            "    auto name = QStringLiteral(\"Context-%1.md\").arg(composer->attachmentCount() + 1);\n"
+            "    composer->addAttachment(PromptAttachment(name, \"Note\"));\n"
+            "});"),
+        [](QWidget* parent) -> QWidget* {
+            auto* container = new QWidget(parent);
+            auto* layout = new QVBoxLayout(container);
+            layout->setContentsMargins(0, 0, 0, 0);
+            layout->setSpacing(8);
+
+            auto* composer = new textfields::PromptComposer(QStringLiteral("Ask anything about this project..."),
+                container);
+            composer->setObjectName(QStringLiteral("samplePromptComposer"));
+            composer->setMaximumWidth(740);
+            composer->setModeOptions(
+                {QStringLiteral("Gemini 2.5 Pro"), QStringLiteral("Claude 3.7"), QStringLiteral("Local Qwen")});
+            composer->setAttachments({
+                textfields::PromptAttachment(QStringLiteral("PromptComposer.cpp"), QStringLiteral("C++"),
+                    QStringLiteral("Component source")),
+                textfields::PromptAttachment(QStringLiteral("ThemeColors.h"), QStringLiteral("Context"),
+                    QStringLiteral("Design tokens")),
+            });
+            layout->addWidget(composer);
+
+            auto* status = new Label(QStringLiteral("Ready — press Enter to send or + to attach context."), container);
+            status->setFluentTypography(Typography::FontRole::Caption);
+            status->setTextColorRole(Label::TextColorRole::Secondary);
+            layout->addWidget(status);
+
+            QObject::connect(composer, &textfields::PromptComposer::submitted, status,
+                [composer, status](const QString& prompt, const QVector<textfields::PromptAttachment>& files) {
+                    status->setText(QStringLiteral("Sent (%1, %2 attachments): %3")
+                            .arg(composer->currentMode())
+                            .arg(files.size())
+                            .arg(prompt.left(48)));
+                });
+            QObject::connect(composer, &textfields::PromptComposer::attachRequested, composer, [composer]() {
+                const int nextIdx = composer->attachmentCount() + 1;
+                composer->addAttachment(
+                    textfields::PromptAttachment(QStringLiteral("Context-%1.md").arg(nextIdx), QStringLiteral("Note")));
+            });
+            return container;
+        },
+        true);
+
+    auto streaming = makeSample(
+        QStringLiteral("prompt-composer-streaming"), QStringLiteral("Generating Stop & length limits"),
+        QStringLiteral(
+            "Switch SubmitBehavior to Ctrl+Enter, enforce soft character limits, and toggle generating Stop mode."),
+        QStringLiteral(
+            "auto* composer = new PromptComposer(\"Draft a detailed specification...\", this);\n"
+            "composer->setSubmitBehavior(PromptComposer::SubmitBehavior::CtrlEnterSubmits);\n"
+            "composer->setMaxLength(160);\n"
+            "composer->setGenerating(true);\n"
+            "connect(composer, &PromptComposer::stopRequested, composer,\n"
+            "    [composer]() { composer->setGenerating(false); });"),
+        [](QWidget* parent) -> QWidget* {
+            auto* container = new QWidget(parent);
+            auto* layout = new QVBoxLayout(container);
+            layout->setContentsMargins(0, 0, 0, 0);
+            layout->setSpacing(8);
+
+            auto* controls = new QHBoxLayout();
+            controls->setContentsMargins(0, 0, 0, 0);
+            controls->setSpacing(8);
+            auto* toggleBtn = new Button(QStringLiteral("Toggle generating"), container);
+            toggleBtn->setFluentStyle(Button::Accent);
+            controls->addWidget(toggleBtn);
+            controls->addStretch(1);
+            layout->addLayout(controls);
+
+            auto* composer = new textfields::PromptComposer(QStringLiteral("Draft a detailed specification..."),
+                container);
+            composer->setObjectName(QStringLiteral("samplePromptComposerStreaming"));
+            composer->setMaximumWidth(740);
+            composer->setSubmitBehavior(textfields::PromptComposer::SubmitBehavior::CtrlEnterSubmits);
+            composer->setMaxLength(160);
+            composer->setGenerating(true);
+            composer->setText(QStringLiteral("Edit this draft while the response is generating, or click Stop."));
+            layout->addWidget(composer);
+
+            QObject::connect(toggleBtn, &Button::clicked, composer, [composer]() {
+                composer->setGenerating(!composer->isGenerating());
+            });
+            QObject::connect(composer, &textfields::PromptComposer::stopRequested, composer, [composer]() {
+                composer->setGenerating(false);
+            });
+            return container;
+        },
+        true);
+
+    return {basic, streaming};
+}
+
 } // namespace
 
 QVector<GallerySample> textFieldsSamples(const QString& routeId)
 {
     if (routeId == QStringLiteral("markdown-view"))
         return markdownViewSamples();
+    if (routeId == QStringLiteral("prompt-composer"))
+        return promptComposerSamples();
     if (routeId == QStringLiteral("diff-view"))
         return diffViewSamples();
     if (routeId == QStringLiteral("tag-input"))
