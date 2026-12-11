@@ -109,6 +109,7 @@
 #include <components/status_info/ProgressRing.h>
 #include <components/status_info/Shimmer.h>
 #include <components/status_info/SplashScreen.h>
+#include <components/status_info/ThoughtChain.h>
 #include <components/status_info/Toast.h>
 #include <components/status_info/ToolTip.h>
 #include <components/textfields/AutoSuggestBox.h>
@@ -118,6 +119,7 @@
 #include <components/textfields/EditingCommandRouter.h>
 #include <components/textfields/Label.h>
 #include <components/textfields/LineEdit.h>
+#include <components/textfields/MarkdownView.h>
 #include <components/textfields/NumberBox.h>
 #include <components/textfields/PasswordBox.h>
 #include <components/textfields/TextEdit.h>

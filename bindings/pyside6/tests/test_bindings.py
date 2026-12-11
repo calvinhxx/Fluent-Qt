@@ -12198,6 +12198,84 @@ class FluentQtBindingTest(unittest.TestCase):
         delete_qobject(original_card_parent)
         delete_qobject(taken_card)
 
+    def test_markdown_view_streaming_and_code_blocks(self):
+        view = fluentqt.MarkdownView()
+        changes = []
+        view.markdownChanged.connect(changes.append)
+        view.setStreaming(True)
+        view.appendMarkdownChunk("## Plan\n\n- [x] Ready\n\n```py\nx = 1\n")
+        self.assertTrue(view.isStreaming())
+        self.assertEqual(view.codeBlockCount(), 1)
+        self.assertEqual(view.blockCount(), 3)
+        view.appendMarkdownChunk("print(x)\n```\n")
+        view.finishStreaming()
+        self.assertFalse(view.isStreaming())
+        self.assertEqual(len(changes), 2)
+        self.assertIn("Plan", view.plainText())
+        self.assertIn("print(x)", view.plainText())
+        view.clear()
+        self.assertEqual(view.blockCount(), 0)
+        delete_qobject(view)
+
+    def test_thought_chain_steps_streaming_and_details(self):
+        chain = fluentqt.ThoughtChain("Agent trace")
+        chain.setAutoExpandRunning(True)
+        step_changes = []
+        expanded_events = []
+        chain.stepsChanged.connect(lambda: step_changes.append(chain.stepCount()))
+        chain.stepExpandedChanged.connect(
+            lambda idx, exp: expanded_events.append((idx, exp))
+        )
+
+        s1 = fluentqt.ThoughtStep(
+            "Plan task",
+            fluentqt.ThoughtChain.StepStatus.Completed,
+            "Read workspace files",
+        )
+        s1.id = "plan"
+        s1.durationMs = 150
+        s1.badgeText = "Plan"
+
+        s2 = fluentqt.ThoughtStep(
+            "Run tool",
+            fluentqt.ThoughtChain.StepStatus.Running,
+            "Inspect API surface",
+        )
+        s2.id = "tool"
+        s2.badgeText = "Tool"
+        s2.detailMarkdown = True
+        s2.detail = "Checking "
+
+        chain.setSteps([s1, s2])
+        self.assertEqual(chain.stepCount(), 2)
+        self.assertEqual(chain.completedStepCount(), 1)
+        self.assertTrue(chain.isRunning())
+        self.assertTrue(chain.stepAt(1).expanded)
+        self.assertEqual(expanded_events, [(1, True)])
+
+        self.assertTrue(chain.appendStepDetail(1, "`ThoughtChain` stream."))
+        self.assertIn("ThoughtChain", chain.stepAt(1).detail)
+
+        s2_done = chain.stepAt(1)
+        s2_done.status = fluentqt.ThoughtChain.StepStatus.Completed
+        self.assertTrue(chain.updateStepById("tool", s2_done))
+        self.assertTrue(
+            chain.setStepStatus(
+                1, fluentqt.ThoughtChain.StepStatus.Completed, 290
+            )
+        )
+        self.assertEqual(chain.completedStepCount(), 2)
+        self.assertFalse(chain.isRunning())
+        self.assertEqual(chain.totalDurationMs(), 440)
+        self.assertEqual(fluentqt.ThoughtChain.formatDuration(2400), "2.4 s")
+
+        chain.collapseAllSteps()
+        self.assertFalse(chain.stepAt(1).expanded)
+        chain.expandAllSteps()
+        self.assertTrue(chain.stepAt(1).expanded)
+        self.assertGreaterEqual(len(step_changes), 3)
+        delete_qobject(chain)
+
 
 if __name__ == "__main__":
     unittest.main()

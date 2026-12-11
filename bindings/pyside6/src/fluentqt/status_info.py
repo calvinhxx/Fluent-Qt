@@ -15,6 +15,8 @@ _NativeInfoBar = _native.fluent.InfoBar
 ProgressBar = _native.fluent.ProgressBar
 ProgressRing = _native.fluent.ProgressRing
 SplashScreen = _native.fluent.SplashScreen
+ThoughtChain = _native.fluent.ThoughtChain
+ThoughtStep = _native.fluent.ThoughtStep
 _NativeShimmer = _native.fluent.Shimmer
 _NativeToast = _native.fluent.Toast
 ToolTip = _native.fluent.ToolTip
@@ -251,6 +253,8 @@ __all__ = [
     "ProgressRing",
     "SplashScreen",
     "Shimmer",
+    "ThoughtChain",
+    "ThoughtStep",
     "Toast",
     "ToolTip",
 ]
