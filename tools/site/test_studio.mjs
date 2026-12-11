@@ -633,6 +633,8 @@ test('PromptComposer codegen produces valid C++, PySide6, and Designer .ui outpu
   assert.match(ui, /<widget class="FluentPromptComposer"/);
   assert.match(ui, /name="formAttachments"[^>]*>.*att_1.*PromptComposer\.cpp.*C\+\+/);
   assert.match(ui, /name="formSubmitBehavior"[^>]*>.*CtrlEnterSubmits/);
+  assert.match(ui, /name="formModeOptions"[^>]*>.*Gemini 2\.5 Pro.*Claude 3\.7/);
+  assert.doesNotMatch(ui, /name="modeOptions"/);
 });
 
 test('ThoughtChain codegen produces valid C++, PySide6, and Designer .ui output', () => {

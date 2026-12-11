@@ -16,6 +16,10 @@ List, chart and DataGrid form properties store sample data with the form. A Data
 uses its own sample model for the column headers and rows until the application
 supplies its model. Exported pages inherit the host theme and accent.
 
+Studio stores PromptComposer’s mode names as a JSON string array in the Designer
+property `formModeOptions`. For example, `["Local","Review"]` adds two choices and
+`[]` clears them. This format also works with the original PySide 6.2 `pyside6-uic`.
+
 Studio stores range endpoints with an explicit UTC offset in the Designer
 properties `formStartDateTime` and `formEndDateTime`. These ISO 8601 strings
 preserve the UTC offset and the instant when a form is saved and reopened. Local

@@ -4203,6 +4203,9 @@ export function generateDesignerUi(doc) {
     if (node.type === 'PromptComposer') {
       const data = xmlEscape(JSON.stringify(promptAttachments(p.attachments)));
       lines.push(`${indent}<property name="formAttachments" stdset="0"><string notr="true">${data}</string></property>`);
+      // Qt 6.2 uic emits C++ QStringList expressions in Python, even for untranslated lists.
+      const modes = xmlEscape(JSON.stringify(promptModes(p.modeOptions)));
+      lines.push(`${indent}<property name="formModeOptions" stdset="0"><string notr="true">${modes}</string></property>`);
     }
     if (node.type === 'ThoughtChain') {
       const data = xmlEscape(JSON.stringify(thoughtSteps(p.items)));
@@ -4256,7 +4259,7 @@ export function generateDesignerUi(doc) {
         lines.push(`${indent}<property name="${formKey}" stdset="0"><string notr="true">${xmlEscape(value)}</string></property>`);
         continue;
       }
-      if (['seriesName', 'values', 'matrixRows', 'items', 'headers', 'modelData', 'attachments'].includes(key)) continue;
+      if (['seriesName', 'values', 'matrixRows', 'items', 'headers', 'modelData', 'attachments', 'modeOptions'].includes(key)) continue;
       if (key.startsWith('anchor') || ['padding','align','spacing','columns'].includes(key)) continue;
       if (isLayout && key !== 'minHeight') continue;
       if (isHost && ['title','posX','posY','posZ','rotX','rotY','rotZ','scale'].includes(key)) continue;

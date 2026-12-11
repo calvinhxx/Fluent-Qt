@@ -160,6 +160,17 @@ def __getattr__(name):
         from PySide6.QtCore import Property
         from fluentqt.textfields import PromptAttachment
 
+        def set_mode_options(self, data):
+            try:
+                modes = json.loads(data) if data else []
+            except ValueError:
+                return
+            if isinstance(modes, list) and all(isinstance(mode, str) for mode in modes):
+                self.setModeOptions(modes)
+
+        attributes["formModeOptions"] = Property(
+            str, lambda self: json.dumps(self.modeOptions(), ensure_ascii=False, separators=(",", ":")), set_mode_options)
+
         def set_attachments(self, data):
             try:
                 items = json.loads(data) if data else []

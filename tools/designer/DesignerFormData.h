@@ -17,6 +17,20 @@
 
 namespace fluentqt_designer {
 
+inline void setFormModeOptions(fluent::textfields::PromptComposer* composer, const QString& data)
+{
+    const auto doc = QJsonDocument::fromJson(data.toUtf8());
+    if (!data.isEmpty() && !doc.isArray())
+        return;
+    QStringList modes;
+    for (const auto value : doc.array()) {
+        if (!value.isString())
+            return;
+        modes.append(value.toString());
+    }
+    composer->setModeOptions(modes);
+}
+
 inline bool setFormAttachments(fluent::textfields::PromptComposer* composer, const QString& data)
 {
     const auto doc = QJsonDocument::fromJson(data.toUtf8());
