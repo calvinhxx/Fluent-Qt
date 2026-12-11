@@ -36,6 +36,7 @@ DEFAULT_STRINGS = {
     "SettingCard": ("title", "Setting title"), "SettingGroup": ("title", "Section title"),
     "InfoBar": ("title", "Information"), "ThoughtChain": ("title", "Thought process"), "FontIcon": ("glyph", "Home"), "CodeBlock": ("code", "print(42)"),
     "MarkdownView": ("markdown", "# Fluent Markdown\n\n- Streaming **AI** output\n\n```cpp\nauto ok = true;\n```"),
+    "PromptComposer": ("placeholderText", "Ask anything..."),
 }
 # A widget without model data still needs a usable drop target in an unlaid-out form.
 GROUP_SIZE = {
@@ -53,7 +54,7 @@ SIZES = {
     "ScrollBar": (16, 100), "AnnotatedScrollBar": (36, 100), "PipsPager": (140, 32),
     "InfoBadge": (24, 24), "Avatar": (48, 48), "InfoBar": (260, 54),
     "ProgressRing": (40, 40), "Shimmer": (160, 40), "ThoughtChain": (320, 210), "TextEdit": (220, 110),
-    "CodeBlock": (240, 96), "DiffView": (320, 180), "MarkdownView": (320, 200), "TitleBar": (260, 40),
+    "CodeBlock": (240, 96), "DiffView": (320, 180), "MarkdownView": (320, 200), "PromptComposer": (360, 148), "TitleBar": (260, 40),
 }
 
 

@@ -4,6 +4,7 @@
 #include <FluentQt/Collections.h>
 #include <FluentQt/Navigation.h>
 #include <FluentQt/StatusInfo.h>
+#include <FluentQt/TextFields.h>
 #include <QMetaEnum>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -15,6 +16,27 @@
 #include <limits>
 
 namespace fluentqt_designer {
+
+inline bool setFormAttachments(fluent::textfields::PromptComposer* composer, const QString& data)
+{
+    const auto doc = QJsonDocument::fromJson(data.toUtf8());
+    if (!data.isEmpty() && !doc.isArray())
+        return false;
+    QVector<fluent::textfields::PromptAttachment> attachments;
+    for (const auto value : doc.array()) {
+        const auto item = value.toObject();
+        const auto label = item.value(QStringLiteral("label"));
+        const auto badge = item.value(QStringLiteral("badgeText"));
+        const auto detail = item.value(QStringLiteral("detail"));
+        const auto id = item.value(QStringLiteral("id"));
+        if (!label.isString() || !badge.isString() || !detail.isString() || !id.isString())
+            return false;
+        attachments.append(
+            fluent::textfields::PromptAttachment(label.toString(), badge.toString(), detail.toString(), id.toString()));
+    }
+    composer->setAttachments(attachments);
+    return true;
+}
 
 inline bool setFormSteps(fluent::status_info::ThoughtChain* chain, const QString& data)
 {
