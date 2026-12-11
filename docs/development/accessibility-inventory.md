@@ -353,6 +353,19 @@ keyboard focus to its header when focus is inside. Reduced motion shortens the
 transition and disabled motion applies the requested state immediately. Embedded
 Markdown code blocks use the same motion settings through CodeBlock.
 
+`PromptComposer` sets an explicit `accessibleName` (`"Prompt composer"`),
+updates `accessibleDescription` (via `fluentNotifyAccessibleDescriptionChanged`)
+to reflect generating, read-only, attachment-count, and character-limit state,
+forwards widget focus to its inner `TextEdit` editor, assigns accessible names
+to its attach button, model selector, and Send/Stop button. Each attachment is a
+named button. Tab reaches it and its separate remove action when available.
+Enter or Space opens the attachment. Editor focus strengthens the card border.
+High Contrast uses a two-pixel focus outline. A separate underline indicates
+text over the limit. Confirming an IME candidate leaves the draft in the editor.
+Generating and exceeding the UTF-16 limit trigger polite
+announcements. `TestPromptComposer.cpp` covers these keyboard actions,
+submission policies, focus, and attachment metadata.
+
 ## Field and form coordination
 
 `PropertyPanel` generates the existing accessible Fluent editors and labels them
