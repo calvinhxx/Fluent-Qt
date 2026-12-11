@@ -1821,6 +1821,11 @@ Shiboken::Object::keepReference(
             <object-type name="MarkdownView">
                 <modify-function signature="onThemeUpdated()" remove="all"/>
             </object-type>
+            <value-type name="PromptAttachment"/>
+            <object-type name="PromptComposer">
+                <enum-type name="SubmitBehavior"/>
+                <modify-function signature="onThemeUpdated()" remove="all"/>
+            </object-type>
             <object-type name="AutoSuggestBox">
                 <modify-function signature="setQueryIconDecorative(bool)" remove="all"/>
                 <enum-type name="TextChangeReason"/>

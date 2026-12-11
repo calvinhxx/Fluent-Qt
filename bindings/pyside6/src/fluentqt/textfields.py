@@ -14,6 +14,8 @@ EditingCommandRouter = _native.fluent.EditingCommandRouter
 Label = _native.fluent.Label
 LineEdit = _native.fluent.LineEdit
 MarkdownView = _native.fluent.MarkdownView
+PromptAttachment = _native.fluent.PromptAttachment
+PromptComposer = _native.fluent.PromptComposer
 NumberBox = _native.fluent.NumberBox
 PasswordBox = _native.fluent.PasswordBox
 TextEdit = _native.fluent.TextEdit
@@ -42,6 +44,8 @@ __all__ = [
     "Label",
     "LineEdit",
     "MarkdownView",
+    "PromptAttachment",
+    "PromptComposer",
     "NumberBox",
     "PasswordBox",
     "TextEdit",
