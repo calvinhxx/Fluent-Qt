@@ -3,6 +3,8 @@
 #include <FluentQt/Charts.h>
 #include <FluentQt/Collections.h>
 #include <FluentQt/Navigation.h>
+#include <FluentQt/StatusInfo.h>
+#include <QMetaEnum>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,6 +15,33 @@
 #include <limits>
 
 namespace fluentqt_designer {
+
+inline bool setFormSteps(fluent::status_info::ThoughtChain* chain, const QString& data)
+{
+    using namespace fluent::status_info;
+    QJsonDocument doc = QJsonDocument::fromJson(data.toUtf8());
+    if (!data.isEmpty() && !doc.isArray())
+        return false;
+    QVector<ThoughtStep> steps;
+    const auto statuses = QMetaEnum::fromType<ThoughtChain::StepStatus>();
+    for (const auto value : doc.array()) {
+        const auto item = value.toObject();
+        bool ok = false;
+        const int status = statuses.keyToValue(item.value(QStringLiteral("status")).toString().toLatin1().constData(),
+            &ok);
+        const auto duration = item.value(QStringLiteral("durationMs"));
+        if (!ok || !item.value(QStringLiteral("title")).isString() || !item.value(QStringLiteral("id")).isString()
+            || !item.value(QStringLiteral("badgeText")).isString() || duration.toInt(-2) < -1)
+            return false;
+        ThoughtStep step(item.value(QStringLiteral("title")).toString(), static_cast<ThoughtChain::StepStatus>(status));
+        step.id = item.value(QStringLiteral("id")).toString();
+        step.durationMs = duration.toInt();
+        step.badgeText = item.value(QStringLiteral("badgeText")).toString();
+        steps.append(step);
+    }
+    chain->setSteps(steps);
+    return true;
+}
 
 inline void setFormItems(fluent::navigation::Breadcrumb* control, const QStringList& items)
 {

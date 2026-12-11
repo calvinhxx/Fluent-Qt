@@ -30,6 +30,8 @@ PROPERTY_TOOLTIPS = {
 
 
 def form_data_property(entry):
+    if entry["name"] == "FluentThoughtChain":
+        return "formSteps"
     if entry["name"] == "FluentHeatMapChart":
         return "formMatrix"
     if entry["name"] == "FluentDataGrid":

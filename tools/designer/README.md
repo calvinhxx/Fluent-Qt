@@ -6,7 +6,7 @@ Search the Widget Box for `Fluent`. Controls are grouped by their Gallery catego
   <img src="../../docs/assets/readme/qt-designer.webp" width="760" alt="Qt Designer showing the FluentQt Widget Box, live Workspace Preferences form, and FluentButton Property Editor">
 </p>
 
-With all modules installed, the two designers cover the Gallery's 104 entries with 100 Widget Box entries and four New Form templates. The core build includes 97 Widget Box entries and three templates. Particles adds `FluentParticleBackdrop`, Spatial adds `FluentSpatialView` and the SpatialItem template, and QmlBridge adds `FluentQmlView`.
+With all modules installed, the two designers cover the Gallery's 106 entries with 102 Widget Box entries and four New Form templates. The core build includes 99 Widget Box entries and three templates. Particles adds `FluentParticleBackdrop`, Spatial adds `FluentSpatialView` and the SpatialItem template, and QmlBridge adds `FluentQmlView`.
 
 ## Using the Widget Box
 
