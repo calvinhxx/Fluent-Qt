@@ -263,7 +263,9 @@
 "Warning":"Advertencia",
 "Wednesday":"Miércoles",
 "Year":"Año",
-"Zoom":"Zoom"
+"Zoom":"Zoom",
+"EnterSubmits":"Enter envía",
+"CtrlEnterSubmits":"Ctrl+Enter envía"
 },
 "strings": {
 "55bb52e4":"Valores de las celdas",
@@ -961,6 +963,19 @@
 "72f3fff6":"Si el texto supera la altura disponible, desplázate dentro del documento.",
 "f1810f1d":"Las líneas largas se ajustan al ancho del bloque de código.",
 "6425e1eb":"Desplázate dentro del bloque para leer las líneas que superen el límite.",
-"aa9b609c":"Los pasos en curso con detalles se abren automáticamente. Al desactivar la opción, los que ya están abiertos siguen así."
+"aa9b609c":"Los pasos en curso con detalles se abren automáticamente. Al desactivar la opción, los que ya están abiertos siguen así.",
+"9080b335":"Compositor multimodal de prompts de IA con chips de contexto extraíbles, editor autoajustable, selector de modelo, contador de caracteres y botones de Enviar/Detener.",
+"2b0f0bcc":"Texto del prompt",
+"566c15bf":"Modo de envío",
+"3607d4f4":"Generando",
+"b5f72b5b":"Botón adjuntar",
+"b58a0e27":"Soltar archivos",
+"cbcd893d":"Limpiar al enviar",
+"5f6a41c2":"Nota al pie",
+"6f3f11d0":"Etiqueta Enviar",
+"5f879c42":"Etiqueta Detener",
+"008c18f2":"Se muestra en el botón Detener mientras Generando esté activado.",
+"926e031e":"Arrastre archivos locales al campo de entrada para probar la gestión de archivos adjuntos.",
+"f8f53d3b":"Controla si al enviar un prompt se borra automáticamente el texto introducido."
 }
 }

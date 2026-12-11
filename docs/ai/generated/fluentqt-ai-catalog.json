@@ -978,6 +978,11 @@
           "avoid_when": "Users need rich-text editing or only a single plain text paragraph or standalone code snippet."
         },
         {
+          "component_id": "prompt-composer",
+          "choose_when": "An AI chat, copilot, or command surface needs an auto-sizing prompt input paired with removable context chips, optional model/mode selection, Enter vs Ctrl+Enter policies, local-file drop events, soft character counter, and Send/Stop transitions.",
+          "avoid_when": "Only a general multi-line plain-text editor without attachments or Send/Stop toolbar semantics is needed; use TextEdit instead."
+        },
+        {
           "component_id": "line-edit",
           "choose_when": "Users enter one line of general text.",
           "avoid_when": "Suggestions, numeric validation, passwords, or multiple lines are central."
@@ -1335,6 +1340,7 @@
         "code-block",
         "diff-view",
         "markdown-view",
+        "prompt-composer",
         "label",
         "line-edit",
         "number-box",
@@ -11861,6 +11867,100 @@
       ]
     },
     {
+      "id": "prompt-composer",
+      "title": "PromptComposer",
+      "name_zh": "提示词输入框",
+      "category_id": "text-fields",
+      "description": "Multimodal AI prompt composer with attachment chips, auto-resizing input, model selector, character counter, and Send/Stop action bar.",
+      "description_zh": "集成附件标签条、自适应编辑区、模型选择器、字数计数与发送/停止按钮的多模态 AI 输入组件。",
+      "capabilities": [
+        "text-and-numeric-input"
+      ],
+      "search_terms": [
+        "action",
+        "attachment",
+        "auto-resizing",
+        "bar.",
+        "character",
+        "chips",
+        "compose",
+        "composer",
+        "context",
+        "counter",
+        "ctrl+enter",
+        "enforce",
+        "enter",
+        "fields",
+        "generating",
+        "input",
+        "length",
+        "limits",
+        "mode.",
+        "model",
+        "multimodal",
+        "picker",
+        "presets",
+        "prompt",
+        "prompt-composer",
+        "prompt-composer-basic",
+        "prompt-composer-streaming",
+        "promptcomposer",
+        "prompts",
+        "removable",
+        "selectable",
+        "selector",
+        "send",
+        "soft",
+        "stop",
+        "submission.",
+        "submitbehavior",
+        "switch",
+        "text",
+        "text-and-numeric-input",
+        "toggle"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/TextFields.h>",
+        "declaration": "src/components/textfields/PromptComposer.h",
+        "qualified_type": "fluent::textfields::PromptComposer",
+        "cmake_target": "FluentQt::FluentQt"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.textfields",
+        "type": "PromptComposer",
+        "import_statement": "from fluentqt.textfields import PromptComposer"
+      },
+      "tests": [
+        {
+          "target": "test_prompt_composer",
+          "source": "tests/components/textfields/TestPromptComposer.cpp",
+          "ctest_label": "test_prompt_composer"
+        }
+      ],
+      "gallery": {
+        "route_id": "prompt-composer",
+        "sample_source": "app/view/widgets/samples/TextFieldsSamples.cpp",
+        "control_image": "tools/gallery/artwork/text-fields/PromptComposer.svg"
+      },
+      "samples": [
+        {
+          "id": "prompt-composer-basic",
+          "title": "Multimodal composer & model picker",
+          "description": "Compose prompts with removable context chips, selectable model presets, and Enter submission.",
+          "cpp_snippet": "auto* composer = new PromptComposer(\"Ask anything about this project...\", this);\ncomposer->setModeOptions({\"Gemini 2.5 Pro\", \"Claude 3.7\", \"Local Qwen\"});\ncomposer->setAttachments({\n    PromptAttachment(\"PromptComposer.cpp\", \"C++\", \"Component source\"),\n    PromptAttachment(\"ThemeColors.h\", \"Context\", \"Design tokens\"),\n});\nauto* status = new Label(this);\nconnect(composer, &PromptComposer::submitted, status,\n    [composer, status](const QString& prompt, const QVector<PromptAttachment>& files) {\n        status->setText(QStringLiteral(\"Sent (%1, %2 attachments): %3\")\n            .arg(composer->currentMode()).arg(files.size()).arg(prompt.left(48)));\n    });\nconnect(composer, &PromptComposer::attachRequested, composer, [composer] {\n    auto name = QStringLiteral(\"Context-%1.md\").arg(composer->attachmentCount() + 1);\n    composer->addAttachment(PromptAttachment(name, \"Note\"));\n});",
+          "fill_available_width": true
+        },
+        {
+          "id": "prompt-composer-streaming",
+          "title": "Generating Stop & length limits",
+          "description": "Switch SubmitBehavior to Ctrl+Enter, enforce soft character limits, and toggle generating Stop mode.",
+          "cpp_snippet": "auto* composer = new PromptComposer(\"Draft a detailed specification...\", this);\ncomposer->setSubmitBehavior(PromptComposer::SubmitBehavior::CtrlEnterSubmits);\ncomposer->setMaxLength(160);\ncomposer->setGenerating(true);\nconnect(composer, &PromptComposer::stopRequested, composer,\n    [composer]() { composer->setGenerating(false); });",
+          "fill_available_width": true
+        }
+      ]
+    },
+    {
       "id": "label",
       "title": "Label",
       "name_zh": "文本标签",
@@ -13851,6 +13951,15 @@
       "description": "Streaming AI Markdown viewer with native headings, quotes, task checklists, tables, and embedded syntax-highlighted code blocks."
     },
     {
+      "id": "prompt-composer",
+      "title": "PromptComposer",
+      "kind": "component",
+      "parent_id": "text-fields",
+      "group": "Text fields",
+      "depth": 1,
+      "description": "Multimodal AI prompt composer with attachment chips, auto-resizing input, model selector, character counter, and Send/Stop action bar."
+    },
+    {
       "id": "label",
       "title": "Label",
       "kind": "component",
@@ -13953,6 +14062,7 @@
     "Icons",
     "MotionPolicy",
     "PivotItem",
+    "PromptAttachment",
     "PropertyDefinition",
     "ScrollViewZoomAwareWidget",
     "SelectorBarItem",
@@ -13967,12 +14077,12 @@
     "Typography"
   ],
   "summary": {
-    "route_count": 132,
-    "component_count": 106,
-    "sample_count": 313,
+    "route_count": 133,
+    "component_count": 107,
+    "sample_count": 315,
     "integration_pattern_count": 6,
     "application_pattern_count": 17,
     "selection_guide_count": 15,
-    "guided_component_count": 106
+    "guided_component_count": 107
   }
 }

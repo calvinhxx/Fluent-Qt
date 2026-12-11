@@ -263,7 +263,9 @@
 "Warning":"Avertissement",
 "Wednesday":"Mercredi",
 "Year":"Année",
-"Zoom":"Zoom"
+"Zoom":"Zoom",
+"EnterSubmits":"Entrée envoie",
+"CtrlEnterSubmits":"Ctrl+Entrée envoie"
 },
 "strings": {
 "55bb52e4":"Valeurs des cellules",
@@ -961,6 +963,19 @@
 "72f3fff6":"Quand le texte dépasse la hauteur disponible, faites défiler le document.",
 "f1810f1d":"Les longues lignes de code se replient au bord du bloc.",
 "6425e1eb":"Faites défiler le bloc de code pour lire les lignes au-delà de cette limite.",
-"aa9b609c":"Une étape en cours s’ouvre dès qu’elle a des détails. Désactiver cette option laisse ouvertes les étapes déjà dépliées."
+"aa9b609c":"Une étape en cours s’ouvre dès qu’elle a des détails. Désactiver cette option laisse ouvertes les étapes déjà dépliées.",
+"9080b335":"Compositeur de prompt IA multimodal doté de puces de contexte amovibles, d'un éditeur auto-dimensionnable, d'un sélecteur de modèle, d'un compteur et des boutons Envoyer/Arrêter.",
+"2b0f0bcc":"Texte du prompt",
+"566c15bf":"Raccourci d'envoi",
+"3607d4f4":"Génération en cours",
+"b5f72b5b":"Bouton joindre",
+"b58a0e27":"Glisser-déposer",
+"cbcd893d":"Vider après envoi",
+"5f6a41c2":"Indice de pied de page",
+"6f3f11d0":"Libellé Envoyer",
+"5f879c42":"Libellé Arrêter",
+"008c18f2":"S’affiche sur le bouton Arrêter lorsque « Génération en cours » est activé.",
+"926e031e":"Déposez des fichiers locaux sur le champ de saisie pour tester la gestion des pièces jointes.",
+"f8f53d3b":"Détermine si l’envoi d’une requête efface automatiquement le texte saisi."
 }
 }
