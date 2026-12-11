@@ -1,4 +1,9 @@
 {
+"0f111d1e":"Applique le thème enregistré et renvoie le réglage d’accent à afficher dans les paramètres.",
+"2de84cfb":"Lit le choix enregistré. Si le mode est omis, le mode adaptatif est utilisé.",
+"a034283d":"Un réglage d’accent enregistré. Si la couleur de base est invalide, la couleur reste indéfinie.",
+"e0980d4d":"Enregistre le réglage d’accent. Passez editColors à true pour mettre aussi à jour les couleurs d’accent personnalisées des thèmes clair et sombre.",
+"e399333f":"Encode la couleur et le mode pour les enregistrer dans les paramètres de l’application.",
 "b09e0d20":"Préréglages intégrés de plages glissantes et alignées sur le calendrier.",
 "276552a7":"Sélectionne la semaine calendaire complète contenant la date donnée selon le premier jour de semaine actif.",
 "7546d2d9":"Sélectionne le trimestre calendaire complet (1 à 4) pour l’année indiquée.",

@@ -1,4 +1,9 @@
 {
+"0f111d1e":"Aplica el tema guardado y devuelve la preferencia de acento para el panel de ajustes.",
+"2de84cfb":"Lee la opción guardada. Si se omite el modo, usa el modo adaptativo.",
+"a034283d":"Una preferencia de acento guardada. Un color base no válido deja el color sin especificar.",
+"e0980d4d":"Guarda la preferencia de acento. Establece editColors en true para actualizar también los colores de acento personalizados de los temas claro y oscuro.",
+"e399333f":"Codifica el color y el modo para guardarlos en los ajustes de la aplicación.",
 "b09e0d20":"Preajustes integrados de rangos móviles y alineados al calendario.",
 "276552a7":"Selecciona la semana natural completa que contiene la fecha indicada según el primer día de la semana activo.",
 "7546d2d9":"Selecciona el trimestre natural completo (del 1 al 4) para el año indicado.",
