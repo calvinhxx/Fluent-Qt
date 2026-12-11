@@ -303,7 +303,15 @@
     "Word Diff": "Wort-Diff",
     "Word Wrap": "Zeilenumbruch",
     "Wrap": "Umbruch",
-    "Zoom (%)": "Zoom (%)"
+    "Zoom (%)": "Zoom (%)",
+    "Attach Button": "Anhängen-Schaltfläche",
+    "Attachments (Label | Badge | Detail)": "Anhänge (Titel | Abzeichen | Details)",
+    "Footer Hint": "Fußzeilenhinweis",
+    "Generating": "Wird generiert",
+    "Max Length": "Maximallänge",
+    "Modes (one per line)": "Modi (einer pro Zeile)",
+    "Prompt Text": "Prompt-Text",
+    "Submit Behavior": "Sendeverhalten"
   },
   "options": {
     "BottomBar": "Untere Leiste",
@@ -323,7 +331,9 @@
     "TopBar": "Obere Leiste",
     "TopCenter": "Oben mittig",
     "Viridis": "Viridis",
-    "Yes": "Ja"
+    "Yes": "Ja",
+    "EnterSubmits": "Enter sendet",
+    "CtrlEnterSubmits": "Strg+Enter sendet"
   },
   "aiErrors": {
     "emptyPrompt": "Bitte beschreiben Sie zuerst die gewünschte Seite.",

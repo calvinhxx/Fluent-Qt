@@ -10,6 +10,8 @@ import {
   STUDIO_CATEGORIES,
   STUDIO_TEMPLATES,
   thoughtSteps,
+  promptAttachments,
+  promptModes,
   buildDragPreviewDocument,
   canAcceptChild,
   cloneDoc,
@@ -3904,6 +3906,69 @@ function renderSchematicNode(node, { interactive = true } = {}) {
         footer.append(dot, textElement('span', 'Streaming...'));
         wrap.appendChild(footer);
       }
+      return wrap;
+    }
+    case 'PromptComposer': {
+      wrap.classList.add('sch-prompt-composer');
+      if (p.frameVisible === false) wrap.classList.add('is-frameless');
+      const attachments = promptAttachments(p.attachments);
+      if (attachments.length) {
+        const chips = document.createElement('div');
+        chips.className = 'sch-composer-chips';
+        for (const attachment of attachments) {
+          const chip = document.createElement('span');
+          chip.className = 'sch-composer-chip';
+          chip.title = attachment.detail || attachment.label;
+          chip.append(textElement('span', attachment.label));
+          if (attachment.badgeText) {
+            const b = textElement('span', attachment.badgeText);
+            b.className = 'sch-composer-chip-badge';
+            chip.append(b);
+          }
+          chips.appendChild(chip);
+        }
+        wrap.appendChild(chips);
+      }
+      const editor = document.createElement('div');
+      editor.className = `sch-composer-editor${p.text ? '' : ' is-placeholder'}`;
+      editor.textContent = p.text || (p.placeholderText ?? 'Ask anything...');
+      wrap.appendChild(editor);
+      const toolbar = document.createElement('div');
+      toolbar.className = 'sch-composer-toolbar';
+      const left = document.createElement('div');
+      left.className = 'sch-composer-left';
+      if (p.attachButtonVisible !== false) {
+        const attach = textElement('span', '+');
+        attach.className = 'sch-composer-iconbtn';
+        left.appendChild(attach);
+      }
+      const modes = promptModes(p.modeOptions);
+      if (modes.length) {
+        const modePill = textElement('span', `${modes[0]} ⌄`);
+        modePill.className = 'sch-composer-mode';
+        left.appendChild(modePill);
+      }
+      const right = document.createElement('div');
+      right.className = 'sch-composer-right';
+      if (p.footerHintVisible !== false) {
+        const hint = textElement(
+          'span',
+          p.generating ? 'Generating response...' : (p.submitBehavior === 'CtrlEnterSubmits' ? 'Ctrl+Enter to send' : 'Enter to send')
+        );
+        hint.className = 'sch-composer-hint';
+        right.appendChild(hint);
+      }
+      const maxLen = Number(p.maxLength ?? STUDIO_CATALOG.PromptComposer.defaultProps.maxLength);
+      if (maxLen > 0) {
+        const cnt = textElement('span', `${String(p.text || '').length} / ${maxLen}`);
+        cnt.className = 'sch-composer-counter';
+        right.appendChild(cnt);
+      }
+      const action = textElement('span', p.generating ? '■ Stop' : '➤');
+      action.className = `sch-composer-action${p.generating ? ' is-stop' : ''}`;
+      right.appendChild(action);
+      toolbar.append(left, right);
+      wrap.appendChild(toolbar);
       return wrap;
     }
     case 'ThoughtChain': {

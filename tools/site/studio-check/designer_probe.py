@@ -83,6 +83,13 @@ def verify(form, root):
             assert saved.find(f'.//widget[@name="{node["id"]}"]/property[@name="formTable"]') is not None
         if kind in ("LineChart", "BarChart", "ListView"):
             assert widget.model() and widget.model().rowCount() == len(props.get("values", props.get("items"))), node["id"]
+        if kind == "PromptComposer":
+            stored = saved.find(f'.//widget[@name="{node["id"]}"]/property[@name="formAttachments"]/string')
+            assert stored is not None, node["id"]
+            records = json.loads(stored.text or "[]")
+            assert [(a.id, a.label, a.badgeText, a.detail) for a in widget.attachments()] == [
+                (r["id"], r["label"], r["badgeText"], r["detail"]) for r in records
+            ], node["id"]
         if kind == "ThoughtChain":
             assert widget.stepCount() == len(props["items"]), node["id"]
             assert [s.title for s in widget.steps()] == [line.split("|")[0].strip() for line in props["items"]]
@@ -131,7 +138,7 @@ def inspect_forms():
             form.core().formWindowManager().setActiveFormWindow(form)
             QApplication.processEvents()
             verify(form, templates[name])
-            if name in ("zoned-range", "flex-wrap", "batch-checks", "diff-line-endings", "heat-map", "markdown-steps"):
+            if name in ("zoned-range", "flex-wrap", "batch-checks", "diff-line-endings", "heat-map", "markdown-steps", "prompt-input"):
                 (Path(os.environ["STUDIO_SAVED_FORMS"]) / (name + ".ui")).write_text(form.contents(), encoding="utf-8")
             captures = os.environ.get("STUDIO_DESIGNER_CAPTURES")
             if captures:

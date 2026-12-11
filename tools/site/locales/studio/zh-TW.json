@@ -303,7 +303,15 @@
     "Word Diff": "逐詞比對",
     "Word Wrap": "自動換行",
     "Wrap": "自動換行",
-    "Zoom (%)": "縮放比例 (%)"
+    "Zoom (%)": "縮放比例 (%)",
+    "Attach Button": "附件按鈕",
+    "Attachments (Label | Badge | Detail)": "附件標籤（名稱 | 徽章 | 說明）",
+    "Footer Hint": "底部提示",
+    "Generating": "生成中",
+    "Max Length": "最大字數",
+    "Modes (one per line)": "模式選項（每行一項）",
+    "Prompt Text": "提示詞內容",
+    "Submit Behavior": "送出快速鍵"
   },
   "options": {
     "BottomBar": "底部橫列",
@@ -323,7 +331,9 @@
     "TopBar": "頂部橫列",
     "TopCenter": "頂部置中",
     "Viridis": "翠紫",
-    "Yes": "是"
+    "Yes": "是",
+    "EnterSubmits": "Enter 傳送",
+    "CtrlEnterSubmits": "Ctrl+Enter 傳送"
   },
   "aiErrors": {
     "emptyPrompt": "請先輸入你想產生的頁面描述。",

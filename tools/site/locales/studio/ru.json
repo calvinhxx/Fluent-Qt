@@ -303,7 +303,15 @@
     "Word Diff": "Словами (diff)",
     "Word Wrap": "Перенос слов",
     "Wrap": "Перенос строк",
-    "Zoom (%)": "Масштаб (%)"
+    "Zoom (%)": "Масштаб (%)",
+    "Attach Button": "Кнопка вложений",
+    "Attachments (Label | Badge | Detail)": "Вложения (Название | Бейдж | Описание)",
+    "Footer Hint": "Подсказка внизу",
+    "Generating": "Генерация",
+    "Max Length": "Макс. длина",
+    "Modes (one per line)": "Режимы (по одному в строке)",
+    "Prompt Text": "Текст запроса",
+    "Submit Behavior": "Клавиша отправки"
   },
   "options": {
     "BottomBar": "Нижняя панель",
@@ -323,7 +331,9 @@
     "TopBar": "Верхняя панель",
     "TopCenter": "Сверху по центру",
     "Viridis": "Viridis",
-    "Yes": "Да"
+    "Yes": "Да",
+    "EnterSubmits": "Отправка по Enter",
+    "CtrlEnterSubmits": "Отправка по Ctrl+Enter"
   },
   "aiErrors": {
     "emptyPrompt": "Сначала введите описание страницы.",

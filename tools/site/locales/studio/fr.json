@@ -303,7 +303,15 @@
     "Word Diff": "Diff par mot",
     "Word Wrap": "Retour à la ligne",
     "Wrap": "Retour à la ligne auto",
-    "Zoom (%)": "Zoom (%)"
+    "Zoom (%)": "Zoom (%)",
+    "Attach Button": "Bouton joindre",
+    "Attachments (Label | Badge | Detail)": "Pièces jointes (Libellé | Badge | Détail)",
+    "Footer Hint": "Indice de pied de page",
+    "Generating": "Génération en cours",
+    "Max Length": "Longueur maximale",
+    "Modes (one per line)": "Modes (un par ligne)",
+    "Prompt Text": "Texte du prompt",
+    "Submit Behavior": "Raccourci d'envoi"
   },
   "options": {
     "BottomBar": "Barre inférieure",
@@ -323,7 +331,9 @@
     "TopBar": "Barre supérieure",
     "TopCenter": "Haut centré",
     "Viridis": "Viridis",
-    "Yes": "Oui"
+    "Yes": "Oui",
+    "EnterSubmits": "Entrée envoie",
+    "CtrlEnterSubmits": "Ctrl+Entrée envoie"
   },
   "aiErrors": {
     "emptyPrompt": "Veuillez d’abord saisir une description de la page.",

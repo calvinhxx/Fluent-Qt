@@ -602,6 +602,39 @@ test('MarkdownView codegen produces valid C++, PySide6, and Designer .ui output'
   assert.match(ui, /<widget class="FluentMarkdownView"/);
 });
 
+test('PromptComposer codegen produces valid C++, PySide6, and Designer .ui output', () => {
+  const doc = cloneDoc(STUDIO_TEMPLATES.blank.document);
+  const composer = createNode('PromptComposer', doc);
+  Object.assign(composer.props, {
+    placeholderText: 'Ask Copilot...',
+    submitBehavior: 'CtrlEnterSubmits',
+    generating: true,
+    maxLength: 500,
+    attachments: ['PromptComposer.cpp | C++'],
+    modeOptions: ['Gemini 2.5 Pro', 'Claude 3.7'],
+  });
+  composer.id = 'pc_1';
+  doc.root.children.push(composer);
+
+  const cpp = generateCpp(doc);
+  assert.match(cpp, /new PromptComposer/);
+  assert.match(cpp, /PromptAttachment/);
+  assert.match(cpp, /setAttachments\(/);
+  assert.match(cpp, /setModeOptions\(/);
+  assert.match(cpp, /CtrlEnterSubmits/);
+
+  const py = generatePython(doc);
+  assert.match(py, /from fluentqt\.textfields import PromptAttachment, PromptComposer/);
+  assert.match(py, /PromptComposer\(/);
+  assert.match(py, /PromptAttachment\(/);
+  assert.match(py, /setGenerating\(True\)/);
+
+  const ui = generateDesignerUi(doc);
+  assert.match(ui, /<widget class="FluentPromptComposer"/);
+  assert.match(ui, /name="formAttachments"[^>]*>.*att_1.*PromptComposer\.cpp.*C\+\+/);
+  assert.match(ui, /name="formSubmitBehavior"[^>]*>.*CtrlEnterSubmits/);
+});
+
 test('ThoughtChain codegen produces valid C++, PySide6, and Designer .ui output', () => {
   const doc = cloneDoc(STUDIO_TEMPLATES.blank.document);
   const chain = createNode('ThoughtChain', doc);

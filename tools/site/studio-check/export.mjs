@@ -45,6 +45,16 @@ exportPage('zoned-range', {
     } },
   ] },
 });
+exportPage('prompt-input', {
+  root: { id: 'root', type: 'VBox', children: [
+    { id: 'custom', type: 'PromptComposer', props: {
+      attachments: ['plan.md | MD | Draft <&>', ' | ignored', 'settings.py | Code'],
+      modeOptions: [' Local ', 'Review', 'Local'], submitBehavior: 'CtrlEnterSubmits',
+    } },
+    { id: 'empty', type: 'PromptComposer', props: { attachments: [], modeOptions: [] } },
+    { id: 'defaults', type: 'PromptComposer', props: {} },
+  ] },
+});
 exportPage('markdown-steps', {
   root: { id: 'root', type: 'VBox', children: [
     { id: 'notes', type: 'MarkdownView', props: { markdown: '## Release notes\n\nReady.' } },

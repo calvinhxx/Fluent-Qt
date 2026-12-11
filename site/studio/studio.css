@@ -2920,6 +2920,28 @@ body.is-studio-dragging .edit-overlay {
 .sch-markdown-para { font-size: 12.5px; color: var(--ink); line-height: 1.5; }
 .sch-markdown-stream { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
 .sch-markdown-stream-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.sch-prompt-composer {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-elevated);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sch-prompt-composer.is-frameless { border-color: transparent; background: transparent; padding: 0; }
+.sch-composer-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sch-composer-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); font-size: 11.5px; color: var(--ink); }
+.sch-composer-chip-badge { font-size: 10.5px; padding: 1px 5px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.sch-composer-editor { min-height: 44px; font-size: 13px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; }
+.sch-composer-editor.is-placeholder { color: var(--muted); }
+.sch-composer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sch-composer-left, .sch-composer-right { display: flex; align-items: center; gap: 6px; }
+.sch-composer-iconbtn { width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); }
+.sch-composer-mode { height: 28px; padding: 0 9px; border-radius: 6px; display: inline-flex; align-items: center; font-size: 11.5px; color: var(--ink); border: 1px solid var(--line); background: var(--surface); }
+.sch-composer-hint, .sch-composer-counter { font-size: 11px; color: var(--muted); }
+.sch-composer-action { height: 28px; min-width: 28px; padding: 0 9px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; background: var(--accent); color: var(--accent-fg); }
+.sch-composer-action.is-stop { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 .sch-thought-chain { border: 1px solid var(--line); border-radius: 8px; background: var(--surface-elevated); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .sch-thought-chain.is-frameless { border-color: transparent; background: transparent; padding: 0; }
 .sch-thought-chain.is-compact { gap: 4px; padding: 8px 10px; }
