@@ -434,8 +434,10 @@ ComboBox::ComboBox(QWidget* parent) : QComboBox(parent)
     // Use StrongFocus instead of WheelFocus so hovering and scrolling doesn't steal focus and switch items.
     setFocusPolicy(Qt::StrongFocus);
     m_trailingContent = std::make_unique<::fluent::detail::FieldTrailingContent>(this);
-    connect(m_trailingContent.get(), &::fluent::detail::FieldTrailingContent::geometryChanged, this,
-        &ComboBox::synchronizeFont);
+    connect(m_trailingContent.get(), &::fluent::detail::FieldTrailingContent::geometryChanged, this, [this]() {
+        // Restyling the editor here can post another LayoutRequest to this combo box.
+        synchronizeFont(false);
+    });
     connect(m_trailingContent.get(), &::fluent::detail::FieldTrailingContent::textChanged, this,
         &ComboBox::trailingTextChanged);
     connect(m_trailingContent.get(), &::fluent::detail::FieldTrailingContent::widgetChanged, this,
@@ -534,14 +536,15 @@ void ComboBox::changeEvent(QEvent* event)
     }
 }
 
-void ComboBox::synchronizeFont()
+void ComboBox::synchronizeFont(bool refreshEditorStyle)
 {
     // Only auto-adjust height when the caller hasn't overridden fixed/min/max height.
     if (minimumHeight() == m_autoHeight && maximumHeight() == m_autoHeight) {
         m_autoHeight = sizeHint().height();
         setFixedHeight(m_autoHeight);
     }
-    applyLineEditStyle();
+    if (refreshEditorStyle)
+        applyLineEditStyle();
     layoutLineEdit();
     if (m_popup)
         m_popup->refreshFont();
@@ -700,6 +703,7 @@ void ComboBox::setEditable(bool editable)
         if (m_observedLineEdit)
             m_observedLineEdit->removeEventFilter(this);
         m_observedLineEdit = nullptr;
+        m_editorStylePending = false;
         m_editorMutationInProgress = true;
         QComboBox::setEditable(false);
         if (previousEditor)
@@ -752,8 +756,22 @@ void ComboBox::synchronizeLineEdit()
     if (m_observedLineEdit)
         m_observedLineEdit->removeEventFilter(this);
     m_observedLineEdit = editor;
-    if (m_observedLineEdit)
-        m_observedLineEdit->installEventFilter(this);
+    m_editorStylePending = editor != nullptr;
+    if (!editor)
+        return;
+    editor->installEventFilter(this);
+
+    // The base setter can deliver child events before it finishes installing the editor.
+    const QPointer<QObject> installedEditor = m_observedLineEdit;
+    QTimer::singleShot(0, this, [this, installedEditor]() {
+        if (!m_editorStylePending || !installedEditor || installedEditor.data() != observedLineEdit()
+            || installedEditor.data() != QComboBox::lineEdit())
+            return;
+        const QPointer<ComboBox> guard(this);
+        applyLineEditStyle();
+        if (guard)
+            layoutLineEdit();
+    });
 }
 
 QLineEdit* ComboBox::observedLineEdit() const
@@ -802,14 +820,19 @@ void ComboBox::layoutLineEdit()
 void ComboBox::applyLineEditStyle()
 {
     synchronizeLineEdit();
-    QLineEdit* editor = observedLineEdit();
+    const QPointer<QLineEdit> editor = observedLineEdit();
     if (!editor)
         return;
-    if (auto* fluentEditor = qobject_cast<fluent::textfields::LineEdit*>(editor)) {
+    m_editorStylePending = false;
+    const QPointer<ComboBox> guard(this);
+    if (auto* fluentEditor = qobject_cast<fluent::textfields::LineEdit*>(editor.data())) {
         fluentEditor->setFontRole(m_fontRole);
+        if (!guard || !editor || editor.data() != observedLineEdit())
+            return;
         fluentEditor->onThemeUpdated();
     }
-    editor->setFont(font());
+    if (guard && editor && editor.data() == observedLineEdit())
+        editor->setFont(font());
 }
 
 bool ComboBox::event(QEvent* event)

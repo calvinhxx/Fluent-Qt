@@ -49,6 +49,68 @@
 using namespace fluent;
 using namespace fluent::basicinput;
 
+namespace {
+
+class LayoutRequestCounter : public QObject {
+public:
+    int requests = 0;
+
+private:
+    bool eventFilter(QObject*, QEvent* event) override
+    {
+        if (event->type() == QEvent::LayoutRequest)
+            ++requests;
+        return false;
+    }
+};
+
+} // namespace
+
+TEST(ComboBoxTrailingContentTest, EditableFieldStopsPostingLayoutRequestsWhenIdle)
+{
+    LayoutRequestCounter counter;
+    ComboBox combo;
+    combo.addItems({"12", "14"});
+    combo.resize(240, combo.height());
+    combo.setEditable(true);
+    combo.installEventFilter(&counter);
+    combo.show();
+
+    for (const QString& suffix : {QString(), QStringLiteral("pt"), QString()}) {
+        SCOPED_TRACE(suffix.toStdString());
+        combo.setTrailingText(suffix);
+        for (int turn = 0; turn < 20; ++turn)
+            QApplication::processEvents();
+        counter.requests = 0;
+        for (int turn = 0; turn < 100; ++turn)
+            QApplication::processEvents();
+        EXPECT_EQ(counter.requests, 0);
+    }
+}
+
+TEST(ComboBoxTrailingContentTest, TallerSuffixStillGrowsEditableFieldAfterSameTurnWidthChange)
+{
+    ComboBox combo;
+    combo.addItems({"12", "14"});
+    combo.resize(240, combo.height());
+    combo.setEditable(true);
+    auto* suffix = new QLabel("unit", &combo);
+    suffix->setTextFormat(Qt::PlainText);
+    ASSERT_TRUE(combo.setTrailingWidget(suffix, WidgetOwnership::Owned));
+    combo.show();
+    QApplication::processEvents();
+    const int initialHeight = combo.height();
+
+    suffix->setText("unit\nunit\nunit\nunit");
+    combo.resize(combo.width() + 1, initialHeight);
+    for (int turn = 0; turn < 5; ++turn)
+        QApplication::processEvents();
+
+    ASSERT_GT(combo.sizeHint().height(), initialHeight);
+    EXPECT_EQ(combo.height(), combo.sizeHint().height());
+    EXPECT_GE(suffix->height(), suffix->sizeHint().height());
+}
+
 TEST(ComboBoxTrailingContentTest, BothModesAndNativeGeometryChangesKeepSuffixOutsideEditor)
 {
     for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
@@ -874,21 +936,34 @@ TEST_F(ComboBoxTest, DirectBaseEditableCallsRemainCoherent)
 TEST_F(ComboBoxTest, Contract_BaseEditorReplacementKeepsNewEditorObserved)
 {
     ComboBox cb(window);
+    cb.setFontRole(Typography::FontRole::Subtitle);
     cb.setEditable(true);
     cb.show();
     window->show();
     QApplication::processEvents();
-    const QPointer<QObject> oldEditor = cb.lineEdit();
-    auto* replacement = new QLineEdit;
-    static_cast<QComboBox&>(cb).setLineEdit(replacement);
-    ASSERT_TRUE(QTest::qWaitFor([&] { return oldEditor.isNull(); }));
-    ASSERT_EQ(cb.lineEdit(), replacement);
-    cb.setContentPaddingH(cb.contentPaddingH() + 1);
-    replacement->setText(QStringLiteral("Replacement editor"));
-    replacement->deselect();
-    QFocusEvent focus(QEvent::FocusIn);
-    QApplication::sendEvent(replacement, &focus);
-    EXPECT_EQ(replacement->selectedText(), replacement->text());
+
+    for (bool useFluentEditor : {false, true}) {
+        SCOPED_TRACE(useFluentEditor);
+        const QPointer<QObject> oldEditor = cb.lineEdit();
+        auto* fluentEditor = useFluentEditor ? new fluent::textfields::LineEdit : nullptr;
+        auto* replacement = fluentEditor ? fluentEditor : new QLineEdit;
+        QFont custom = cb.font();
+        custom.setPixelSize(custom.pixelSize() + 16);
+        replacement->setFont(custom);
+        static_cast<QComboBox&>(cb).setLineEdit(replacement);
+        ASSERT_TRUE(QTest::qWaitFor([&] { return oldEditor.isNull(); }));
+        ASSERT_EQ(cb.lineEdit(), replacement);
+        EXPECT_TRUE(QTest::qWaitFor([&] { return replacement->font() == cb.font(); }, 1000));
+        if (fluentEditor)
+            EXPECT_EQ(fluentEditor->fontRole(), cb.fontRole());
+
+        cb.setContentPaddingH(cb.contentPaddingH() + 1);
+        replacement->setText(QStringLiteral("Replacement editor"));
+        replacement->deselect();
+        QFocusEvent focus(QEvent::FocusIn);
+        QApplication::sendEvent(replacement, &focus);
+        EXPECT_EQ(replacement->selectedText(), replacement->text());
+    }
 }
 
 TEST_F(ComboBoxTest, EditableLineEditKeepsDarkThemeTextPaletteInsideStyledHost)

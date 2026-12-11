@@ -216,7 +216,7 @@ private:
     void layoutLineEdit();
     void applyLineEditStyle();
     void applyFontRole();
-    void synchronizeFont();
+    void synchronizeFont(bool refreshEditorStyle = true);
     int chevronAreaWidth() const;
     QRect chevronButtonRect() const;
 
@@ -245,6 +245,7 @@ private:
     // --- Editable ---
     QPointer<QObject> m_observedLineEdit;
     bool m_editorMutationInProgress = false;
+    bool m_editorStylePending = false;
     bool m_editorLayoutInProgress = false;
     std::unique_ptr<::fluent::detail::FieldTrailingContent> m_trailingContent;
     int m_trailingContentWidth = 0;
