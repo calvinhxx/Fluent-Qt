@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <title>MarkdownView</title>
+  <defs><linearGradient id="tile" x1="3" y1="3" x2="65" y2="69" gradientUnits="userSpaceOnUse"><stop stop-color="#2db5e7"/><stop offset="1" stop-color="#0d4688"/></linearGradient></defs>
+  <g id="artwork">
+    <rect x="3" y="3" width="66" height="66" rx="6" fill="url(#tile)"/>
+    <rect x="11.5" y="15" width="51" height="45" rx="4" fill="#12343f" opacity=".22"/>
+    <rect x="10" y="13" width="51" height="45" rx="4" fill="#fff"/>
+    <rect x="15" y="19" width="24" height="4" rx="1.5" fill="#1b5998"/>
+    <rect x="15" y="27" width="3" height="10" rx="1.5" fill="#0078d4"/>
+    <rect x="21" y="28.5" width="32" height="3" rx="1" fill="#8cb4d8"/>
+    <rect x="21" y="33.5" width="22" height="3" rx="1" fill="#b4d0e8"/>
+    <rect x="15" y="41" width="41" height="12" rx="2.5" fill="#f2f6fb" stroke="#d4e3f2" stroke-width="1"/>
+    <path d="M19 45h12m4 0h8m-24 4h18" stroke="#286da7" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

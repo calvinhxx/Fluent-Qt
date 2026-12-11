@@ -87,6 +87,7 @@ QStringList playgroundRoutes()
         QStringLiteral("tag-input"),
         QStringLiteral("code-block"),
         QStringLiteral("diff-view"),
+        QStringLiteral("markdown-view"),
         QStringLiteral("label"),
         QStringLiteral("number-box"),
         QStringLiteral("password-box"),
@@ -104,6 +105,7 @@ QStringList playgroundRoutes()
         QStringLiteral("progress-ring"),
         QStringLiteral("splash-screen"),
         QStringLiteral("shimmer"),
+        QStringLiteral("thought-chain"),
         QStringLiteral("toast"),
         QStringLiteral("tooltip"),
         QStringLiteral("accordion"),
@@ -314,6 +316,13 @@ PlaygroundControl createPlaygroundControl(const QString& route, QWidget* parent)
         control->setLanguage(QStringLiteral("cpp"));
         return {control, control};
     }
+    if (route == QStringLiteral("markdown-view")) {
+        auto* control = new fluent::textfields::MarkdownView(parent);
+        control->setStreaming(true);
+        control->setMarkdown(QStringLiteral(
+            "## Streaming Analysis\n\n> Native Fluent Markdown with live fenced code.\n\n- [x] OKLCH accent adaptation\n- [ ] Agent stream integration\n\n```cpp\nauto* view = new MarkdownView(this);\nview->setStreaming(true);\nview->setCodeBlockWordWrap(true);\nview->setCodeBlockMaxVisibleLines(8);\nview->setFrameVisible(true);\nview->setScrollable(true);\nview->setTextSelectable(true);\nview->setAutoScrollOnStream(true);\nview->appendMarkdownChunk(QStringLiteral(\"A long line demonstrates how the same code wraps when the preview becomes narrow.\"));\nview->finishStreaming();\n```"));
+        return {control, control};
+    }
     if (route == QStringLiteral("label")) {
         auto* control = new fluent::textfields::Label(parent);
         control->setText(QStringLiteral("Fluent Qt UI Component Library"));
@@ -428,6 +437,20 @@ PlaygroundControl createPlaygroundControl(const QString& route, QWidget* parent)
             fluent::status_info::ShimmerPainter::Element(fluent::status_info::ShimmerPainter::Shape::Line,
                 QRectF(52, 88, 108, 12)),
         });
+        return {control, control};
+    }
+    if (route == QStringLiteral("thought-chain")) {
+        auto* control = new fluent::status_info::ThoughtChain(QStringLiteral("Agent trace"), parent);
+        fluent::status_info::ThoughtStep s1(QStringLiteral("Analyze tokens"),
+            fluent::status_info::ThoughtChain::StepStatus::Completed, QStringLiteral("Inspected theme palette"));
+        s1.badgeText = QStringLiteral("Plan");
+        s1.durationMs = 180;
+        fluent::status_info::ThoughtStep s2(QStringLiteral("Search symbols"),
+            fluent::status_info::ThoughtChain::StepStatus::Running, QStringLiteral("Resolving API contracts"));
+        s2.badgeText = QStringLiteral("Tool");
+        s2.detailMarkdown = true;
+        s2.detail = QStringLiteral("Streaming `ThoughtChain` output.");
+        control->setSteps({s1, s2});
         return {control, control};
     }
     if (route == QStringLiteral("toast")) {

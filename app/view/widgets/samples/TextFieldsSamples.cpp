@@ -25,6 +25,7 @@
 #include "components/textfields/EditingCommandRouter.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
+#include "components/textfields/MarkdownView.h"
 #include "components/textfields/NumberBox.h"
 #include "components/textfields/PasswordBox.h"
 #include "components/textfields/TextEdit.h"
@@ -1199,10 +1200,79 @@ QVector<GallerySample> diffViewSamples()
     return {basic};
 }
 
+QVector<GallerySample> markdownViewSamples()
+{
+    auto basic = makeSample(
+        QStringLiteral("markdown-view-basic"), QStringLiteral("Streaming AI Markdown"),
+        QStringLiteral(
+            "Render headings, quotes, task checklists, tables, and live streaming code fences with native "
+            "Fluent controls."),
+        QStringLiteral(
+            "auto* markdown = new MarkdownView(this);\n"
+            "markdown->setStreaming(true);\n"
+            "markdown->setMarkdown(\n"
+            "    \"## Release Notes\\n\\n\"\n"
+            "    \"> **Tip:** Choose Append chunk to add a paragraph.\\n\\n\"\n"
+            "    \"- [x] Check the accent color\\n\"\n"
+            "    \"- [ ] Review the Markdown preview\\n\\n\"\n"
+            "    \"| Target | Status |\\n\"\n"
+            "    \"| :--- | ---: |\\n\"\n"
+            "    \"| FluentQt | Ready |\\n\\n\"\n"
+            "    \"```json\\n\"\n"
+            "    \"{\\\"ready\\\": true}\\n\"\n"
+            "    \"```\");"),
+        [](QWidget* parent) -> QWidget* {
+            auto* container = new QWidget(parent);
+            auto* layout = new QVBoxLayout(container);
+            layout->setContentsMargins(0, 0, 0, 0);
+            layout->setSpacing(8);
+
+            auto* controls = new QHBoxLayout();
+            controls->setContentsMargins(0, 0, 0, 0);
+            controls->setSpacing(8);
+            auto* streamBtn = new Button(QStringLiteral("Append chunk"), container);
+            streamBtn->setFluentStyle(Button::Accent);
+            auto* finishBtn = new Button(QStringLiteral("Finish stream"), container);
+            controls->addWidget(streamBtn);
+            controls->addWidget(finishBtn);
+            controls->addStretch(1);
+            layout->addLayout(controls);
+
+            auto* view = new textfields::MarkdownView(container);
+            view->setObjectName(QStringLiteral("sampleMarkdownView"));
+            view->setFixedSize(760, 260);
+            view->setCodeBlockMaxVisibleLines(5);
+            view->setStreaming(true);
+            view->setMarkdown(QStringLiteral(
+                "## Release Notes\n\n"
+                "> **Tip:** Choose Append chunk to add a paragraph.\n\n"
+                "- [x] Check the accent color\n"
+                "- [ ] Review the Markdown preview\n\n"
+                "| Target | Status |\n"
+                "| :--- | ---: |\n"
+                "| FluentQt | Ready |\n\n"
+                "```json\n"
+                "{\"ready\": true}\n"
+                "```"));
+            layout->addWidget(view);
+
+            QObject::connect(streamBtn, &Button::clicked, view, [view]() {
+                view->setStreaming(true);
+                view->appendMarkdownChunk(QStringLiteral("\n\n**Delta:** Synced token snapshot cleanly."));
+            });
+            QObject::connect(finishBtn, &Button::clicked, view, &textfields::MarkdownView::finishStreaming);
+            return container;
+        },
+        true);
+    return {basic};
+}
+
 } // namespace
 
 QVector<GallerySample> textFieldsSamples(const QString& routeId)
 {
+    if (routeId == QStringLiteral("markdown-view"))
+        return markdownViewSamples();
     if (routeId == QStringLiteral("diff-view"))
         return diffViewSamples();
     if (routeId == QStringLiteral("tag-input"))

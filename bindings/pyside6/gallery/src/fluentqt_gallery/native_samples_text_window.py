@@ -1626,6 +1626,55 @@ register_source_samples(
     },
 )
 
+register_source_samples(
+    "markdown-view",
+    ("MarkdownView",),
+    {
+        "markdown-view-basic": (
+            "root",
+            _script(
+                '''
+                root = QWidget(globals().get("gallery_parent"))
+                layout = QVBoxLayout(root)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(8)
+                controls = QHBoxLayout()
+                append = fluentqt.Button("Append chunk", root)
+                append.setFluentStyle(fluentqt.Button.ButtonStyle.Accent)
+                finish = fluentqt.Button("Finish stream", root)
+                controls.addWidget(append)
+                controls.addWidget(finish)
+                controls.addStretch()
+                layout.addLayout(controls)
+                view = fluentqt.MarkdownView(root)
+                view.setObjectName("sampleMarkdownView")
+                view.setFixedSize(760, 260)
+                view.setCodeBlockMaxVisibleLines(5)
+                view.setStreaming(True)
+                view.setMarkdown(
+                    "## Release Notes\\n\\n"
+                    "> **Tip:** Choose Append chunk to add a paragraph.\\n\\n"
+                    "- [x] Check the accent color\\n"
+                    "- [ ] Review the Markdown preview\\n\\n"
+                    "| Target | Status |\\n"
+                    "| :--- | ---: |\\n"
+                    "| FluentQt | Ready |\\n\\n"
+                    "```json\\n"
+                    "{\\"ready\\": true}\\n"
+                    "```"
+                )
+                layout.addWidget(view)
+                def append_chunk():
+                    view.setStreaming(True)
+                    view.appendMarkdownChunk("\\n\\n**Delta:** Synced token snapshot cleanly.")
+                append.clicked.connect(append_chunk)
+                finish.clicked.connect(view.finishStreaming)
+                ''', _WIDGETS
+            ),
+        ),
+    },
+)
+
 register_source_samples("text-edit", ("TextEdit",), {
     "text-edit-caret-completion": ("root", _script(
         r'''

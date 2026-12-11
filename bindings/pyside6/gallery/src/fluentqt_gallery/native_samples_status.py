@@ -1079,3 +1079,131 @@ register_source_samples(
         ),
     },
 )
+
+register_source_samples(
+    "thought-chain",
+    ("ThoughtChain", "ThoughtStep"),
+    {
+        "thought-chain-agent-reasoning": (
+            "root",
+            _status_script(
+                """
+                root, layout = make_status_surface()
+                chain = fluentqt.ThoughtChain("Agent trace", root)
+                chain.setObjectName("sampleThoughtChain")
+                chain.setAutoExpandRunning(True)
+
+                def populate():
+                    plan = fluentqt.ThoughtStep(
+                        "Plan workspace edits",
+                        fluentqt.ThoughtChain.StepStatus.Completed,
+                        "Inspect semantic tokens and layout constraints",
+                    )
+                    plan.id = "plan"
+                    plan.badgeText = "Plan"
+                    plan.durationMs = 180
+
+                    search = fluentqt.ThoughtStep(
+                        "Inspect symbols",
+                        fluentqt.ThoughtChain.StepStatus.Running,
+                        "Find the component APIs",
+                    )
+                    search.id = "search"
+                    search.badgeText = "Tool"
+                    search.detailMarkdown = True
+                    search.detail = "Matched `ProgressRing` and `MarkdownView`."
+                    search.codeLanguage = "json"
+                    search.code = '["ProgressRing", "MarkdownView"]'
+
+                    verify = fluentqt.ThoughtStep(
+                        "Verify gates",
+                        fluentqt.ThoughtChain.StepStatus.Pending,
+                        "Run the API checks",
+                    )
+                    verify.id = "verify"
+                    verify.badgeText = "Verify"
+
+                    chain.setSteps([plan, search, verify])
+
+                populate()
+
+                controls, controls_layout = horizontal_group(root, 8)
+                advance = sample_button(controls, "Advance step")
+                advance.setObjectName("thoughtChainAdvance")
+                toggle = sample_button(controls, "Toggle expand all")
+                toggle.setObjectName("thoughtChainToggleDetails")
+                reset = sample_button(controls, "Reset")
+                reset.setObjectName("thoughtChainReset")
+
+                def on_advance():
+                    running = fluentqt.ThoughtChain.StepStatus.Running
+                    completed = fluentqt.ThoughtChain.StepStatus.Completed
+                    if chain.stepAt(1).status == running:
+                        chain.setStepStatus(1, completed, 320)
+                        chain.setStepStatus(2, running)
+                    elif chain.stepAt(2).status == running:
+                        chain.setStepStatus(2, completed, 410)
+                    else:
+                        populate()
+
+                def on_toggle():
+                    any_expanded = any(
+                        chain.stepAt(i).expanded for i in range(chain.stepCount())
+                    )
+                    if any_expanded:
+                        chain.collapseAllSteps()
+                    else:
+                        chain.expandAllSteps()
+
+                advance.clicked.connect(on_advance)
+                toggle.clicked.connect(on_toggle)
+                reset.clicked.connect(populate)
+
+                controls_layout.addWidget(advance)
+                controls_layout.addWidget(toggle)
+                controls_layout.addWidget(reset)
+                controls_layout.addStretch(1)
+
+                layout.addWidget(chain)
+                layout.addWidget(controls)
+                """
+            ),
+        ),
+        "thought-chain-compact-error": (
+            "root",
+            _status_script(
+                """
+                root, layout = make_status_surface()
+                chain = fluentqt.ThoughtChain("Diagnostic trace", root)
+                chain.setObjectName("sampleThoughtChainCompact")
+                chain.setCompact(True)
+
+                cache = fluentqt.ThoughtStep(
+                    "Read cached schema",
+                    fluentqt.ThoughtChain.StepStatus.Completed,
+                )
+                cache.durationMs = 45
+                retry = fluentqt.ThoughtStep(
+                    "Retry remote endpoint",
+                    fluentqt.ThoughtChain.StepStatus.Warning,
+                )
+                retry.badgeText = "Retry"
+                retry.durationMs = 210
+                failed = fluentqt.ThoughtStep(
+                    "Fetch telemetry bundle",
+                    fluentqt.ThoughtChain.StepStatus.Error,
+                )
+                failed.badgeText = "Net"
+                failed.durationMs = 420
+                skipped = fluentqt.ThoughtStep(
+                    "Upload optional artifact",
+                    fluentqt.ThoughtChain.StepStatus.Skipped,
+                )
+                chain.setSteps([cache, retry, failed, skipped])
+
+                layout.addWidget(chain)
+                """
+            ),
+        ),
+    },
+)

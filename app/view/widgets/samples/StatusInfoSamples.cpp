@@ -27,6 +27,7 @@
 #include "components/status_info/ProgressRing.h"
 #include "components/status_info/Shimmer.h"
 #include "components/status_info/SplashScreen.h"
+#include "components/status_info/ThoughtChain.h"
 #include "components/status_info/Toast.h"
 #include "components/status_info/ToolTip.h"
 #include "components/textfields/Label.h"
@@ -47,6 +48,8 @@ using fluent::status_info::ProgressRing;
 using fluent::status_info::Shimmer;
 using fluent::status_info::SplashScreen;
 using fluent::status_info::ShimmerPainter;
+using fluent::status_info::ThoughtChain;
+using fluent::status_info::ThoughtStep;
 using fluent::status_info::Toast;
 using fluent::status_info::ToolTip;
 using fluent::textfields::Label;
@@ -1269,6 +1272,141 @@ QVector<GallerySample> shimmerSamples()
             })};
 }
 
+QVector<GallerySample> thoughtChainSamples()
+{
+    return {
+        makeSample(QStringLiteral("thought-chain-agent-reasoning"), QStringLiteral("Agent reasoning chain"),
+            QStringLiteral(
+                "Tracks multi-step reasoning and tool calls with expandable Markdown findings, embedded code, "
+                "and live streaming status transitions."),
+            QStringLiteral(
+                "auto* chain = new ThoughtChain(\"Agent trace\", this);\n"
+                "chain->setAutoExpandRunning(true);\n"
+                "\n"
+                "ThoughtStep plan(\"Plan workspace edits\", ThoughtChain::StepStatus::Completed, \"Inspect semantic tokens and layout constraints\");\n"
+                "plan.badgeText = \"Plan\";\n"
+                "plan.durationMs = 180;\n"
+                "\n"
+                "ThoughtStep search(\"Inspect symbols\", ThoughtChain::StepStatus::Running, \"Find the component APIs\");\n"
+                "search.badgeText = \"Tool\";\n"
+                "search.detailMarkdown = true;\n"
+                "search.detail = \"Matched `ProgressRing` and `MarkdownView`.\";\n"
+                "search.codeLanguage = \"json\";\n"
+                "search.code = \"[\\\"ProgressRing\\\", \\\"MarkdownView\\\"]\";\n"
+                "\n"
+                "ThoughtStep verify(\"Verify gates\", ThoughtChain::StepStatus::Pending, \"Run the API checks\");\n"
+                "verify.badgeText = \"Verify\";\n"
+                "\n"
+                "chain->setSteps({plan, search, verify});"),
+            [](QWidget* parent) {
+                QWidget* surface = sampleSurface(parent, 12);
+
+                auto* chain = new ThoughtChain(QStringLiteral("Agent trace"), surface);
+                chain->setObjectName(QStringLiteral("sampleThoughtChain"));
+                chain->setAutoExpandRunning(true);
+
+                auto populate = [chain]() {
+                    ThoughtStep plan(QStringLiteral("Plan workspace edits"), ThoughtChain::StepStatus::Completed,
+                        QStringLiteral("Inspect semantic tokens and layout constraints"));
+                    plan.id = QStringLiteral("plan");
+                    plan.badgeText = QStringLiteral("Plan");
+                    plan.durationMs = 180;
+
+                    ThoughtStep search(QStringLiteral("Inspect symbols"), ThoughtChain::StepStatus::Running,
+                        QStringLiteral("Find the component APIs"));
+                    search.id = QStringLiteral("search");
+                    search.badgeText = QStringLiteral("Tool");
+                    search.detailMarkdown = true;
+                    search.detail = QStringLiteral("Matched `ProgressRing` and `MarkdownView`.");
+                    search.codeLanguage = QStringLiteral("json");
+                    search.code = QStringLiteral("[\"ProgressRing\", \"MarkdownView\"]");
+
+                    ThoughtStep verify(QStringLiteral("Verify gates"), ThoughtChain::StepStatus::Pending,
+                        QStringLiteral("Run the API checks"));
+                    verify.id = QStringLiteral("verify");
+                    verify.badgeText = QStringLiteral("Verify");
+
+                    chain->setSteps({plan, search, verify});
+                };
+                populate();
+
+                auto* controls = horizontalGroup(surface, 8);
+                auto* advanceBtn = sampleButton(controls, QStringLiteral("Advance step"));
+                advanceBtn->setObjectName(QStringLiteral("thoughtChainAdvance"));
+                auto* toggleBtn = sampleButton(controls, QStringLiteral("Toggle expand all"));
+                toggleBtn->setObjectName(QStringLiteral("thoughtChainToggleDetails"));
+                auto* resetBtn = sampleButton(controls, QStringLiteral("Reset"));
+                resetBtn->setObjectName(QStringLiteral("thoughtChainReset"));
+
+                QObject::connect(advanceBtn, &Button::clicked, chain, [chain, populate]() {
+                    if (chain->stepAt(1).status == ThoughtChain::StepStatus::Running) {
+                        chain->setStepStatus(1, ThoughtChain::StepStatus::Completed, 320);
+                        chain->setStepStatus(2, ThoughtChain::StepStatus::Running);
+                    } else if (chain->stepAt(2).status == ThoughtChain::StepStatus::Running) {
+                        chain->setStepStatus(2, ThoughtChain::StepStatus::Completed, 410);
+                    } else {
+                        populate();
+                    }
+                });
+                QObject::connect(toggleBtn, &Button::clicked, chain, [chain]() {
+                    bool anyExpanded = false;
+                    for (int i = 0; i < chain->stepCount(); ++i)
+                        anyExpanded |= chain->stepAt(i).expanded;
+                    if (anyExpanded)
+                        chain->collapseAllSteps();
+                    else
+                        chain->expandAllSteps();
+                });
+                QObject::connect(resetBtn, &Button::clicked, chain, populate);
+
+                boxLayout(controls)->addWidget(advanceBtn);
+                boxLayout(controls)->addWidget(toggleBtn);
+                boxLayout(controls)->addWidget(resetBtn);
+                boxLayout(controls)->addStretch(1);
+
+                boxLayout(surface)->addWidget(chain);
+                boxLayout(surface)->addWidget(controls);
+                return surface;
+            }),
+        makeSample(QStringLiteral("thought-chain-compact-error"), QStringLiteral("Compact & warning states"),
+            QStringLiteral("Compact density omits step descriptions while highlighting Warning, Error, and Skipped "
+                           "statuses."),
+            QStringLiteral(
+                "auto* chain = new ThoughtChain(\"Diagnostic trace\", this);\n"
+                "chain->setCompact(true);\n"
+                "\n"
+                "ThoughtStep cache(\"Read cached schema\", ThoughtChain::StepStatus::Completed);\n"
+                "cache.durationMs = 45;\n"
+                "ThoughtStep retry(\"Retry remote endpoint\", ThoughtChain::StepStatus::Warning);\n"
+                "retry.badgeText = \"Retry\";\n"
+                "retry.durationMs = 210;\n"
+                "ThoughtStep failed(\"Fetch telemetry bundle\", ThoughtChain::StepStatus::Error);\n"
+                "failed.badgeText = \"Net\";\n"
+                "failed.durationMs = 420;\n"
+                "ThoughtStep skipped(\"Upload optional artifact\", ThoughtChain::StepStatus::Skipped);\n"
+                "chain->setSteps({cache, retry, failed, skipped});"),
+            [](QWidget* parent) {
+                QWidget* surface = sampleSurface(parent, 12);
+                auto* chain = new ThoughtChain(QStringLiteral("Diagnostic trace"), surface);
+                chain->setObjectName(QStringLiteral("sampleThoughtChainCompact"));
+                chain->setCompact(true);
+
+                ThoughtStep cache(QStringLiteral("Read cached schema"), ThoughtChain::StepStatus::Completed);
+                cache.durationMs = 45;
+                ThoughtStep retry(QStringLiteral("Retry remote endpoint"), ThoughtChain::StepStatus::Warning);
+                retry.badgeText = QStringLiteral("Retry");
+                retry.durationMs = 210;
+                ThoughtStep failed(QStringLiteral("Fetch telemetry bundle"), ThoughtChain::StepStatus::Error);
+                failed.badgeText = QStringLiteral("Net");
+                failed.durationMs = 420;
+                ThoughtStep skipped(QStringLiteral("Upload optional artifact"), ThoughtChain::StepStatus::Skipped);
+                chain->setSteps({cache, retry, failed, skipped});
+
+                boxLayout(surface)->addWidget(chain);
+                return surface;
+            })};
+}
+
 QVector<GallerySample> toastSamples()
 {
     return {
@@ -1748,6 +1886,8 @@ QVector<GallerySample> statusInfoSamples(const QString& routeId)
         return splashScreenSamples();
     if (routeId == QStringLiteral("shimmer"))
         return shimmerSamples();
+    if (routeId == QStringLiteral("thought-chain"))
+        return thoughtChainSamples();
     if (routeId == QStringLiteral("toast"))
         return toastSamples();
     if (routeId == QStringLiteral("tooltip"))

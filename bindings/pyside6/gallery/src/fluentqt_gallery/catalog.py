@@ -85,11 +85,32 @@ def _load_contract() -> dict[str, object]:
                 contract.get("schema_version")
             )
         )
+    routes = contract["routes"]
+    components = contract["components"]
+    route_ids = {r["id"] for r in routes}
+    component_ids = {c["id"] for c in components}
+    samples = [(c["id"], s["id"]) for c in components for s in c["samples"]]
+    if (len(route_ids) != len(routes) or len(component_ids) != len(components)
+            or len(set(samples)) != len(samples)):
+        raise RuntimeError("Duplicate route, component or sample in native Gallery contract")
+    category_entries = [(category["id"], cid) for category in contract["categories"]
+                        for cid in category["components"]]
+    expected_entries = {(c["category_id"], c["id"]) for c in components}
+    if (len(category_entries) != len(components) or set(category_entries) != expected_entries
+            or {(r["parent_id"], r["id"]) for r in routes if r["kind"] == "component"} != expected_entries):
+        raise RuntimeError("Invalid category or route reference in native Gallery contract")
+    # The Controls section is a navigation heading without a page of its own.
+    for route in routes:
+        parent = route["parent_id"]
+        if parent == "controls" and route["kind"] in {"category", "all-controls"}:
+            continue
+        if parent and parent not in route_ids:
+            raise RuntimeError(f"Unknown parent {parent!r} for Gallery route {route['id']!r}")
     summary = contract.get("summary", {})
     expected = {
-        "route_count": 130,
-        "component_count": 104,
-        "sample_count": 310,
+        "route_count": len(routes),
+        "component_count": len(components),
+        "sample_count": len(samples),
     }
     if summary != expected:
         raise RuntimeError(
