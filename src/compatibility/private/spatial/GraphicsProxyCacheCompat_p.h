@@ -15,6 +15,15 @@ class GraphicsProxyCacheCompat : public QGraphicsProxyWidget {
 public:
     using QGraphicsProxyWidget::QGraphicsProxyWidget;
 
+    void embedWidget(QWidget* content)
+    {
+        setWidget(content);
+        // Qt copies the initial widget limits into the proxy. A later setFixedSize()
+        // must resize both surfaces, with the constraints owned by the widget.
+        setMinimumSize(0, 0);
+        setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
+    }
+
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {

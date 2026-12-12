@@ -658,6 +658,7 @@ if (!paletteGuard) {
                     </modify-argument>
                 </modify-function>
             </object-type>
+            <object-type name="TimeScrubber"/>
             <object-type name="Timeline">
                 <enum-type name="NodeAlignment"/>
                 <enum-type name="Status"/>

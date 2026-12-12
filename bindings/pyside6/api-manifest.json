@@ -132,6 +132,7 @@
     "ThoughtStep",
     "TimePicker",
     "Timeline",
+    "TimeScrubber",
     "TitleBar",
     "Toast",
     "ToggleButton",
@@ -1395,6 +1396,7 @@
       "setElements"
     ],
     "TreeView": [
+      "isStickyParentEnabled", "setStickyParentEnabled", "stickyParentEnabledChanged",
       "backgroundVisible",
       "borderVisible",
       "canReorderItems",
@@ -1903,6 +1905,15 @@
       "setAnimationEnabled",
       "isAnimationEnabled"
     ],
+    "TimeScrubber": [
+      "duration", "setDuration", "durationChanged",
+      "position", "setPosition", "positionChanged",
+      "frameStep", "setFrameStep", "frameStepChanged",
+      "playbackRate", "setPlaybackRate", "playbackRateChanged",
+      "isPlaying", "setPlaying", "playingChanged",
+      "selectionStart", "selectionEnd", "setSelection", "selectionChanged",
+      "setEventTime", "clearEvents", "eventsChanged", "seekToEvent", "stepFrames"
+    ],
     "Timeline": [
       "setModel",
       "nodeAlignment",
@@ -2056,6 +2067,7 @@
       "visibleRowCount"
     ],
     "MarkdownView": [
+      "setCitation", "citationTitle", "clearCitations", "citationsChanged", "citationActivated",
       "appendMarkdownChunk",
       "blockCount",
       "blockCountChanged",
@@ -2707,6 +2719,9 @@
           "release"
         ],
         "SpatialItem": [
+          "addAnnotation", "clearAnnotations", "annotationCount", "annotationRect",
+          "annotationPosition", "currentAnnotation", "setCurrentAnnotation", "rayIntersection",
+          "annotationCountChanged", "currentAnnotationChanged", "rayActivated",
           "widget",
           "position",
           "setPosition",
@@ -2725,6 +2740,7 @@
           "projectedPolygon"
         ],
         "SpatialView": [
+          "activateRay",
           "addWidget",
           "addOwnedWidget",
           "addBorrowedWidget",

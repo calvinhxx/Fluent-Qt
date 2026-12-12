@@ -1,18 +1,27 @@
 #include "SequenceSamples.h"
+#include <algorithm>
+#include <iterator>
+#include <QAction>
+#include <QKeySequence>
 #include <QStandardItemModel>
 #include <QVBoxLayout>
 #include "components/basicinput/Button.h"
 #include "components/collections/Timeline.h"
+#include "components/collections/TimeScrubber.h"
+#include "components/layout/FlexLayout.h"
 #include "components/navigation/Stepper.h"
 #include "components/textfields/Label.h"
+#include "CollectionsSampleSupport.h"
 #include "SampleBuilders.h"
 
 namespace fluent::gallery {
 namespace {
 using collections::Timeline;
+using layout::FlexLayout;
 using navigation::Stepper;
 using navigation::StepperItem;
 using basicinput::Button;
+using detail::flatPreviewSurface;
 using samples::makeSample;
 using samples::verticalGroup;
 
@@ -20,7 +29,7 @@ QWidget* timelineExample(QWidget* parent, Timeline::NodeAlignment alignment)
 {
     auto* group = verticalGroup(parent, 12);
     group->layout()->setAlignment(Qt::AlignTop);
-    auto* timeline = new Timeline(group);
+    auto* timeline = flatPreviewSurface(new Timeline(group));
     timeline->setObjectName(QStringLiteral("timelineExample"));
     timeline->setAccessibleName(QStringLiteral("Timeline example"));
     timeline->setNodeAlignment(alignment);
@@ -102,6 +111,8 @@ QVector<GallerySample> timelineSamples()
                            "the button to see a state transition."),
             QStringLiteral(
                 "auto* timeline = new Timeline(this);\n"
+                "timeline->setProperty(\"fluentPreserveParentSurface\", true);\n"
+                "timeline->viewport()->setProperty(\"fluentPreserveParentSurface\", true);\n"
                 "auto* model = new QStandardItemModel(3, 1, this);\n"
                 "for (int i = 0; i < 3; ++i) {\n"
                 "    model->setData(model->index(i, 0), QString(\"Node %1\").arg(i + 1));\n"
@@ -125,6 +136,8 @@ QVector<GallerySample> timelineSamples()
                            "RTL mirrors its logical layout."),
             QStringLiteral(
                 "auto* timeline = new Timeline(this);\n"
+                "timeline->setProperty(\"fluentPreserveParentSurface\", true);\n"
+                "timeline->viewport()->setProperty(\"fluentPreserveParentSurface\", true);\n"
                 "auto* model = new QStandardItemModel(3, 1, this);\n"
                 "for (int i = 0; i < 3; ++i) {\n"
                 "    model->setData(model->index(i, 0), QString(\"Node %1\").arg(i + 1));\n"
@@ -142,7 +155,164 @@ QVector<GallerySample> timelineSamples()
                 "        ? Timeline::Success : Timeline::Active, Timeline::StatusRole);\n"
                 "});\n")
                 + QStringLiteral("timeline->setNodeAlignment(Timeline::Alternate);\n"),
-            [](QWidget* parent) { return timelineExample(parent, Timeline::Alternate); }, true)};
+            [](QWidget* parent) { return timelineExample(parent, Timeline::Alternate); }, true),
+        makeSample(
+            QStringLiteral("timeline-replay"), QStringLiteral("Replay a sensor log"),
+            QStringLiteral(
+                "Click an event or press Enter to jump to it. Drag the lower handles to set the playback range."),
+            QStringLiteral(
+                "auto* panel = new QWidget(this);\n"
+                "auto* columns = new FlexLayout(panel);\n"
+                "columns->setContentsMargins(0, 0, 0, 0);\n"
+                "columns->setWrap(FlexLayout::Wrap::Wrap);\n"
+                "columns->setJustifyContent(FlexLayout::JustifyContent::Center);\n"
+                "columns->setAlignItems(FlexLayout::AlignItems::Center);\n"
+                "columns->setColumnGap(32);\n"
+                "columns->setRowGap(8);\n"
+                "auto* timeline = new Timeline(panel);\n"
+                "timeline->setAccessibleName(\"Sensor events\");\n"
+                "timeline->setProperty(\"fluentPreserveParentSurface\", true);\n"
+                "timeline->viewport()->setProperty(\"fluentPreserveParentSurface\", true);\n"
+                "timeline->setMinimumHeight(190);\n"
+                "timeline->setMaximumWidth(248);\n"
+                "auto* replay = new TimeScrubber(panel);\n"
+                "replay->setMaximumWidth(448);\n"
+                "replay->setDuration(30000);\n"
+                "replay->setFrameStep(100);\n"
+                "columns->addWidget(timeline, {1, 1, 224});\n"
+                "columns->addWidget(replay, {3, 1, 304});\n"
+                "auto* model = new QStandardItemModel(timeline);\n"
+                "struct Event { QString id, name; int ms; };\n"
+                "const Event events[] = {\n"
+                "    {\"capture-1/fan\", \"Fan slowdown\", 8500},\n"
+                "    {\"capture-1/hot\", \"Temperature warning\", 18000},\n"
+                "    {\"capture-1/ok\", \"Cooling restored\", 26000}\n"
+                "};\n"
+                "QVector<int> times;\n"
+                "for (const auto& event : events) {\n"
+                "    times.append(event.ms);\n"
+                "    auto* item = new QStandardItem(event.name);\n"
+                "    item->setData(event.id, Qt::UserRole);\n"
+                "    item->setData(Timeline::Neutral, Timeline::StatusRole);\n"
+                "    item->setData(QString(\"%1 s\").arg(event.ms / 1000.0), Timeline::TimestampRole);\n"
+                "    model->appendRow(item);\n"
+                "    replay->setEventTime(event.id, event.ms);\n"
+                "}\n"
+                "timeline->setModel(model);\n"
+                "auto locate = [replay](const QModelIndex& index) {\n"
+                "    if (!index.isValid()) return;\n"
+                "    const auto id = index.data(Qt::UserRole).toString();\n"
+                "    if (!replay->seekToEvent(id)) {\n"
+                "        replay->setSelection(0, replay->duration());\n"
+                "        replay->seekToEvent(id);\n"
+                "    }\n"
+                "};\n"
+                "connect(timeline, &Timeline::clicked, replay, locate);\n"
+                "auto bind = [timeline](const QList<QKeySequence>& keys, auto callback) {\n"
+                "    auto* action = new QAction(timeline);\n"
+                "    action->setShortcuts(keys);\n"
+                "    action->setShortcutContext(Qt::WidgetShortcut);\n"
+                "    timeline->addAction(action);\n"
+                "    connect(action, &QAction::triggered, timeline, callback);\n"
+                "};\n"
+                "for (int step : {-1, 1}) {\n"
+                "    bind({QKeySequence(step < 0 ? Qt::Key_Up : Qt::Key_Down)}, [timeline, model, step] {\n"
+                "        const int row = timeline->currentIndex().row() + step;\n"
+                "        timeline->setCurrentIndex(model->index(std::clamp(row, 0, model->rowCount() - 1), 0));\n"
+                "    });\n"
+                "}\n"
+                "bind({QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter), QKeySequence(Qt::Key_Space)},\n"
+                "    [timeline, locate] { locate(timeline->currentIndex()); });\n"
+                "connect(replay, &TimeScrubber::positionChanged, timeline,\n"
+                "    [timeline, model, times, active = -1](int ms) mutable {\n"
+                "        const int row = int(std::upper_bound(std::cbegin(times), std::cend(times), ms) - std::cbegin(times)) - 1;\n"
+                "        if (row == active) return;\n"
+                "        if (active >= 0) model->setData(model->index(active, 0), Timeline::Neutral, Timeline::StatusRole);\n"
+                "        active = row;\n"
+                "        if (row >= 0) model->setData(model->index(row, 0), Timeline::Active, Timeline::StatusRole);\n"
+                "        timeline->setCurrentIndex(model->index(row, 0));\n"
+                "    });\n"
+                "replay->seekToEvent(\"capture-1/hot\");"),
+            [](QWidget* parent) {
+                auto* group = new QWidget(parent);
+                auto* columns = new FlexLayout(group);
+                columns->setContentsMargins(0, 0, 0, 0);
+                columns->setWrap(FlexLayout::Wrap::Wrap);
+                columns->setJustifyContent(FlexLayout::JustifyContent::Center);
+                columns->setAlignItems(FlexLayout::AlignItems::Center);
+                columns->setColumnGap(32);
+                columns->setRowGap(8);
+                auto* timeline = flatPreviewSurface(new Timeline(group));
+                timeline->setAccessibleName(QStringLiteral("Sensor events"));
+                timeline->setMinimumHeight(190);
+                timeline->setMaximumWidth(248);
+                auto* replay = new collections::TimeScrubber(group);
+                replay->setObjectName(QStringLiteral("timelineReplay"));
+                replay->setMaximumWidth(448);
+                replay->setDuration(30000);
+                replay->setFrameStep(100);
+                columns->addWidget(timeline, {1, 1, 224});
+                columns->addWidget(replay, {3, 1, 304});
+                auto* model = new QStandardItemModel(timeline);
+                struct Event {
+                    QString id, name;
+                    int ms;
+                };
+                const Event events[] = {{"capture-1/fan", "Fan slowdown", 8500},
+                    {"capture-1/hot", "Temperature warning", 18000}, {"capture-1/ok", "Cooling restored", 26000}};
+                QVector<int> times;
+                for (const auto& event : events) {
+                    times.append(event.ms);
+                    auto* item = new QStandardItem(event.name);
+                    item->setData(event.id, Qt::UserRole);
+                    item->setData(Timeline::Neutral, Timeline::StatusRole);
+                    item->setData(QString("%1 s").arg(event.ms / 1000.0), Timeline::TimestampRole);
+                    model->appendRow(item);
+                    replay->setEventTime(event.id, event.ms);
+                }
+                timeline->setModel(model);
+                auto locate = [replay](const QModelIndex& index) {
+                    if (!index.isValid())
+                        return;
+                    const auto id = index.data(Qt::UserRole).toString();
+                    if (!replay->seekToEvent(id)) {
+                        replay->setSelection(0, replay->duration());
+                        replay->seekToEvent(id);
+                    }
+                };
+                QObject::connect(timeline, &Timeline::clicked, replay, locate);
+                auto bind = [timeline](const QList<QKeySequence>& keys, auto callback) {
+                    auto* action = new QAction(timeline);
+                    action->setShortcuts(keys);
+                    action->setShortcutContext(Qt::WidgetShortcut);
+                    timeline->addAction(action);
+                    QObject::connect(action, &QAction::triggered, timeline, callback);
+                };
+                for (int step : {-1, 1}) {
+                    bind({QKeySequence(step < 0 ? Qt::Key_Up : Qt::Key_Down)}, [timeline, model, step] {
+                        const int row = timeline->currentIndex().row() + step;
+                        timeline->setCurrentIndex(model->index(std::clamp(row, 0, model->rowCount() - 1), 0));
+                    });
+                }
+                bind({QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter), QKeySequence(Qt::Key_Space)},
+                    [timeline, locate] { locate(timeline->currentIndex()); });
+                QObject::connect(replay, &collections::TimeScrubber::positionChanged, timeline,
+                    [timeline, model, times, active = -1](int ms) mutable {
+                        const int row =
+                            int(std::upper_bound(std::cbegin(times), std::cend(times), ms) - std::cbegin(times)) - 1;
+                        if (row == active)
+                            return;
+                        if (active >= 0)
+                            model->setData(model->index(active, 0), Timeline::Neutral, Timeline::StatusRole);
+                        active = row;
+                        if (row >= 0)
+                            model->setData(model->index(row, 0), Timeline::Active, Timeline::StatusRole);
+                        timeline->setCurrentIndex(model->index(row, 0));
+                    });
+                replay->seekToEvent(QStringLiteral("capture-1/hot"));
+                return group;
+            },
+            true)};
 }
 QVector<GallerySample> stepperSamples()
 {

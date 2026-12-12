@@ -32,6 +32,13 @@ from fluentqt_gallery.window import GalleryWindow
 import fluentqt_gallery.settings as settings_module
 
 
+_SPATIAL_SAMPLES = tuple(
+    (entry.route_id, sample.id)
+    for entry in ENTRIES if entry.category_id == "spatial"
+    for sample in entry.samples
+)
+
+
 def _qwait(milliseconds):
     loop = QEventLoop()
     QTimer.singleShot(milliseconds, loop.quit)
@@ -184,13 +191,11 @@ class GallerySpatialTest(unittest.TestCase):
     @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
     def test_preview_activation_and_factory_failures_keep_flat_content_and_preferences(self):
         from fluentqt.spatial import SpatialSession, SpatialView
-        samples = [(entry.route_id, sample.id) for entry in ENTRIES
-                   if entry.category_id == "spatial" for sample in entry.samples]
-        self.assertEqual(len(samples), 13)
+        self.assertEqual(len(_SPATIAL_SAMPLES), 14)
         custom = {"spatial-view-scene", "spatial-item-pose"}
         for failure, method in (("activation", "activate"), ("factory", "createView"),
                                 ("attachment", "attachView")):
-            for route, sample in samples:
+            for route, sample in _SPATIAL_SAMPLES:
                 if failure == "factory" and sample in custom:
                     continue
                 if failure == "attachment" and sample not in custom:
@@ -221,6 +226,41 @@ class GallerySpatialTest(unittest.TestCase):
                         self.assertEqual(view.renderMode(), SpatialView.RenderMode.Raster)
                     finally:
                         delete(panel)
+
+    @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
+    def test_telemetry_ray_and_native_sensor_selection(self):
+        self.settings.set_spatial_availability(True)
+        self.settings.set_spatial_mode_enabled(False)
+        result = build_native_sample("spatial-view", "spatial-view-telemetry", None)
+        panel = result.widget
+        try:
+            panel.resize(640, 480)
+            panel.show()
+            QApplication.processEvents()
+            view = panel._spatial_binding.view
+            self.assertFalse(view.isSpatialEnabled())
+            view.setSpatialEnabled(True)
+            item = view.items()[0]
+            selector = panel.findChild(fluentqt.ComboBox, "spatialTelemetrySensor")
+            ray = panel.findChild(fluentqt.Button, "spatialTelemetryRay")
+            yaw = panel.findChild(fluentqt.Slider, "spatialTelemetryYaw")
+            self.assertEqual(item.annotationCount(), 12)
+            self.assertEqual(item.currentAnnotation(), 6)
+            for angle in (55, 0, -55):
+                yaw.setValue(angle)
+                selector.setCurrentIndex(0)
+                for i in range(1, 13):
+                    ray.click()
+                    self.assertEqual(item.currentAnnotation(), i % 12)
+                    self.assertEqual(selector.currentIndex(), i % 12)
+            view.setSpatialEnabled(False)
+            self.assertFalse(ray.isEnabled())
+            selector.setCurrentIndex(8)
+            self.assertEqual(item.currentAnnotation(), 8)
+            view.setSpatialEnabled(True)
+            self.assertEqual(item.currentAnnotation(), 8)
+        finally:
+            delete(panel)
 
     @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
     def test_spatial_item_pivot_door_keeps_corners_fixed_on_hinge_switch(self):
@@ -1811,14 +1851,11 @@ print("2D-only Gallery: no OpenGL imports")
         self.settings.set_spatial_availability(True)
         results = []
         try:
-            for entry in ENTRIES:
-                if entry.category_id != "spatial":
-                    continue
-                for sample in entry.samples:
-                    result = build_native_sample(entry.route_id, sample.id, host)
-                    results.append(result)
-                    self.assertFalse(result.widget._spatial_binding.view.isSpatialEnabled())
-            self.assertEqual(len(results), 13)
+            for route, sample in _SPATIAL_SAMPLES:
+                result = build_native_sample(route, sample, host)
+                results.append(result)
+                self.assertFalse(result.widget._spatial_binding.view.isSpatialEnabled())
+            self.assertEqual(len(results), len(_SPATIAL_SAMPLES))
             level = host.findChild(fluentqt.Slider, "spatialLevelSlider")
             level.setValue(73)
             self.settings.set_spatial_mode_enabled(True)
@@ -2949,7 +2986,7 @@ print("2D-only Gallery: no OpenGL imports")
             self.assertTrue(self.settings.spatial_mode_enabled)
             self.settings.set_motion_mode(fluentqt.MotionMode.Reduced)
             self.assertFalse(self.settings.spatial_mode_enabled)
-            (evidence / "native.json").write_text(json.dumps({"renderer": controller.renderer_name, "platform": QApplication.platformName(), "sample_count": 11, "snapshot_backdrop": "Normal (opaque QWidget client capture)", "checks": ["toggle through projection", "native dropdown", "nested switch input", "scroll return", "top navigation", "dark theme", "intro stacking", "narrow layout", "Mica with 3D", "reduced motion"]}, indent=2) + "\n")
+            (evidence / "native.json").write_text(json.dumps({"renderer": controller.renderer_name, "platform": QApplication.platformName(), "sample_count": len(_SPATIAL_SAMPLES), "snapshot_backdrop": "Normal (opaque QWidget client capture)", "checks": ["toggle through projection", "native dropdown", "nested switch input", "scroll return", "top navigation", "dark theme", "intro stacking", "narrow layout", "Mica with 3D", "reduced motion"]}, indent=2) + "\n")
         finally:
             delete(window)
 

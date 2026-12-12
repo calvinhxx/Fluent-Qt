@@ -389,6 +389,299 @@ TEST_F(SpatialViewTest, Contract_DefaultsAndNoOpSignals)
     view.setRenderMode(SpatialView::RenderMode::Auto);
     EXPECT_EQ(backend.count(), 0);
 }
+TEST_F(SpatialViewTest, Contract_AnnotationPriorityPlacementAndAccessToCollapsedPins)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(560, 340);
+    auto* board = new fluent::layout::Card;
+    board->setFixedSize(420, 230);
+    auto* item = view.addWidget(board, WidgetOwnership::Owned);
+    ASSERT_TRUE(item);
+    view.show();
+    QApplication::processEvents();
+    QSignalSpy selected(item, &SpatialItem::currentAnnotationChanged);
+    QSignalSpy count(item, &SpatialItem::annotationCountChanged);
+    EXPECT_EQ(item->addAnnotation({-1, 0}, "Invalid"), -1);
+    EXPECT_EQ(item->addAnnotation({0, 1}, "   "), -1);
+    EXPECT_EQ(item->addAnnotation({0, std::numeric_limits<qreal>::quiet_NaN()}, "Invalid"), -1);
+    EXPECT_EQ(count.count(), 0);
+    for (int i = 0; i < 11; ++i)
+        ASSERT_EQ(item->addAnnotation({.5, .5}, "Sensor", i), i);
+    EXPECT_EQ(count.count(), 11);
+    EXPECT_EQ(item->annotationCount(), 11);
+    EXPECT_TRUE(item->annotationRect(0).isEmpty());
+    EXPECT_FALSE(item->annotationRect(10).isEmpty());
+    item->setCurrentAnnotation(0);
+    item->setCurrentAnnotation(0);
+    item->setCurrentAnnotation(11);
+    EXPECT_EQ(selected.count(), 1);
+    const auto box = item->annotationRect(0);
+    ASSERT_FALSE(box.isEmpty());
+    EXPECT_TRUE(view.rect().contains(box.toAlignedRect()));
+    EXPECT_FALSE(box.contains(item->annotationPosition(0)));
+    for (int i = 0; i < item->annotationCount(); ++i)
+        for (int j = i + 1; j < item->annotationCount(); ++j)
+            EXPECT_FALSE(item->annotationRect(i).intersects(item->annotationRect(j)));
+    item->setPosition({2, 1, 0});
+    EXPECT_NEAR(item->annotationRect(0).x(), box.x() + 2, .01);
+    EXPECT_NEAR(item->annotationRect(0).y(), box.y() + 1, .01);
+    auto* canvas = view.findChild<QGraphicsView*>();
+    ASSERT_TRUE(canvas);
+    ASSERT_FALSE(item->annotationRect(10).isEmpty());
+    const auto target = canvas->viewport()->mapFrom(&view, item->annotationRect(10).center().toPoint());
+    QTest::mouseClick(canvas->viewport(), Qt::LeftButton, Qt::NoModifier, target);
+    EXPECT_EQ(item->currentAnnotation(), 10);
+    view.setSpatialEnabled(false);
+    EXPECT_TRUE(item->annotationRect(10).isEmpty());
+    EXPECT_EQ(item->annotationPosition(10), QPointF(-1, -1));
+    EXPECT_EQ(item->currentAnnotation(), 10);
+    item->clearAnnotations();
+    item->clearAnnotations();
+    EXPECT_EQ(item->currentAnnotation(), -1);
+    EXPECT_EQ(item->annotationCount(), 0);
+    EXPECT_EQ(selected.count(), 3);
+    EXPECT_EQ(count.count(), 12);
+}
+
+TEST_F(SpatialViewTest, Contract_AnnotationConsumesDoubleClickAndDisabledPressAboveButton)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(560, 340);
+    auto* button = new fluent::basicinput::Button("Push");
+    button->setFixedSize(420, 230);
+    auto* back = view.addWidget(button, WidgetOwnership::Owned);
+    ASSERT_TRUE(back);
+    back->addAnnotation({.5, .5}, "Front");
+    view.show();
+    QApplication::processEvents();
+    auto* canvas = view.findChild<QGraphicsView*>();
+    ASSERT_TRUE(canvas);
+    auto* viewport = canvas->viewport();
+    QSignalSpy pressed(button, &fluent::basicinput::Button::pressed);
+    QSignalSpy clicked(button, &fluent::basicinput::Button::clicked);
+    const auto doubleClick = [&](SpatialItem* item) {
+        const auto box = item->annotationRect(0);
+        ASSERT_FALSE(box.isEmpty());
+        const auto point = viewport->mapFrom(&view, box.center().toPoint());
+        QTest::mouseClick(viewport, Qt::LeftButton, Qt::NoModifier, point);
+        QTest::mouseDClick(viewport, Qt::LeftButton, Qt::NoModifier, point);
+        QTest::mouseRelease(viewport, Qt::LeftButton, Qt::NoModifier, point);
+        EXPECT_EQ(pressed.count(), 0);
+        EXPECT_EQ(clicked.count(), 0);
+    };
+    doubleClick(back);
+    EXPECT_EQ(back->currentAnnotation(), 0);
+    back->clearAnnotations();
+    auto* card = new fluent::layout::Card;
+    card->setFixedSize(38, 20);
+    auto* front = view.addWidget(card, WidgetOwnership::Owned);
+    ASSERT_TRUE(front);
+    front->setPosition({0, 0, 10});
+    front->addAnnotation({.5, .5}, "Disabled");
+    card->setEnabled(false);
+    doubleClick(front);
+    EXPECT_EQ(front->currentAnnotation(), -1);
+    QTest::mouseClick(viewport, Qt::LeftButton, Qt::NoModifier, viewport->mapFrom(&view, QPoint(140, 170)));
+    EXPECT_EQ(pressed.count(), 1);
+    EXPECT_EQ(clicked.count(), 1);
+}
+
+TEST_F(SpatialViewTest, Contract_AnnotationPinCyclesThroughCollapsedReadingsInInsertionOrder)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(560, 340);
+    auto* card = new fluent::layout::Card;
+    card->setFixedSize(420, 230);
+    auto* item = view.addWidget(card, WidgetOwnership::Owned);
+    ASSERT_TRUE(item);
+    view.show();
+    QApplication::processEvents();
+    for (int i = 0; i < 12; ++i)
+        item->addAnnotation({.5, .5}, QString::number(i), i);
+    EXPECT_TRUE(item->annotationRect(0).isEmpty());
+    auto* canvas = view.findChild<QGraphicsView*>();
+    ASSERT_TRUE(canvas);
+    const auto pin = canvas->viewport()->mapFrom(&view, item->annotationPosition(0).toPoint());
+    for (int i = -1; i < 12; ++i) {
+        QTest::mouseClick(canvas->viewport(), Qt::LeftButton, Qt::NoModifier, pin);
+        EXPECT_EQ(item->currentAnnotation(), i < 0 ? 11 : i);
+        EXPECT_FALSE(item->annotationRect(item->currentAnnotation()).isEmpty());
+    }
+}
+
+TEST_F(SpatialViewTest, Contract_AnnotationBatchKeepsReadsAndSignalsSynchronous)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(560, 340);
+    auto* card = new fluent::layout::Card;
+    card->setFixedSize(420, 230);
+    auto* item = view.addWidget(card, WidgetOwnership::Owned);
+    ASSERT_TRUE(item);
+    view.show();
+    QApplication::processEvents();
+    int changes = 0;
+    QObject::connect(item, &SpatialItem::annotationCountChanged, &view, [&](int count) {
+        EXPECT_EQ(count, ++changes);
+        if (count == 400)
+            EXPECT_FALSE(item->annotationRect(count - 1).isEmpty());
+    });
+    for (int i = 0; i < 400; ++i)
+        item->addAnnotation({(i % 20) / 19., (i / 20) / 19.}, "Pin", i);
+    EXPECT_EQ(changes, 400);
+    EXPECT_NEAR(item->annotationPosition(399).x() - item->annotationPosition(0).x(), 420, .01);
+    item->setCurrentAnnotation(0);
+    EXPECT_FALSE(item->annotationRect(0).isEmpty());
+}
+
+TEST_F(SpatialViewTest, Contract_HidingViewOrParentSuspendsRaysAndLabelsUntilShown)
+{
+    QWidget host;
+    host.resize(560, 340);
+    SpatialView view(&host);
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(host.size());
+    auto* card = new fluent::layout::Card;
+    card->setFixedSize(420, 230);
+    auto* item = view.addWidget(card, WidgetOwnership::Owned);
+    ASSERT_TRUE(item);
+    item->addAnnotation({.5, .5}, "Pin");
+    item->setCurrentAnnotation(0);
+    const QVector3D origin(0, 0, 1000), direction(0, 0, -1);
+    QSignalSpy hits(item, &SpatialItem::rayActivated);
+    host.show();
+    QApplication::processEvents();
+    ASSERT_TRUE(view.activateRay(origin, direction));
+    ASSERT_FALSE(item->annotationRect(0).isEmpty());
+    for (QWidget* target : {static_cast<QWidget*>(&view), &host}) {
+        target->hide();
+        EXPECT_FALSE(view.activateRay(origin, direction));
+        EXPECT_EQ(item->rayIntersection(origin, direction), QPointF(-1, -1));
+        EXPECT_EQ(item->annotationPosition(0), QPointF(-1, -1));
+        EXPECT_TRUE(item->annotationRect(0).isEmpty());
+        EXPECT_EQ(hits.count(), 1);
+        target->show();
+        EXPECT_EQ(item->currentAnnotation(), 0);
+        EXPECT_FALSE(item->annotationRect(0).isEmpty());
+        EXPECT_NE(item->rayIntersection(origin, direction), QPointF(-1, -1));
+    }
+    EXPECT_TRUE(view.activateRay(origin, direction));
+    EXPECT_EQ(hits.count(), 2);
+}
+
+TEST_F(SpatialViewTest, Contract_AnnotationLayoutSharesBoundsAndReclaimsSpaceOnRemoval)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.resize(640, 420);
+    auto* a = view.addWidget(new fluent::layout::Card, WidgetOwnership::Owned);
+    auto* b = view.addWidget(new fluent::layout::Card, WidgetOwnership::Owned);
+    a->widget()->setFixedSize(220, 110);
+    b->widget()->setFixedSize(220, 110);
+    view.show();
+    QApplication::processEvents();
+    a->addAnnotation({.5, .5}, "A");
+    b->addAnnotation({.5, .5}, "B");
+    EXPECT_FALSE(a->annotationRect(0).isEmpty());
+    EXPECT_FALSE(b->annotationRect(0).isEmpty());
+    EXPECT_FALSE(a->annotationRect(0).intersects(b->annotationRect(0)));
+    b->setVisible(false);
+    EXPECT_TRUE(b->annotationRect(0).isEmpty());
+    view.releaseItem(a);
+    b->setVisible(true);
+    EXPECT_FALSE(b->annotationRect(0).isEmpty());
+    b->setPosition({5000, 0, 0});
+    EXPECT_EQ(b->annotationPosition(0), QPointF(-1, -1));
+    EXPECT_FALSE(view.activateRay({5000, 0, 1000}, {0, 0, -1}));
+    b->setPosition({0, 0, 0});
+    EXPECT_FALSE(b->annotationRect(0).isEmpty());
+    view.setSpatialEnabled(false);
+    EXPECT_TRUE(b->annotationRect(0).isEmpty());
+    view.setSpatialEnabled(true);
+    EXPECT_FALSE(b->annotationRect(0).isEmpty());
+}
+
+TEST_F(SpatialViewTest, Contract_RayAndLabelsUseResizedSheetBeforeTheNextEventTurn)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(640, 420);
+    auto* board = new fluent::layout::Card;
+    board->setFixedSize(248, 268);
+    auto* item = view.addWidget(board, WidgetOwnership::Owned);
+    view.show();
+    QApplication::processEvents();
+    const QVector3D origin(0, 0, 1000);
+    const QVector3D direction(0, 0, -1);
+    QSignalSpy hits(item, &SpatialItem::rayActivated);
+    board->setFixedSize(420, 230);
+    ASSERT_TRUE(view.activateRay(origin, direction));
+    ASSERT_EQ(hits.count(), 1);
+    EXPECT_LT(QLineF(hits.at(0).at(0).toPointF(), QPointF(210, 115)).length(), .01);
+    board->setFixedSize(280, 180);
+    EXPECT_LT(QLineF(item->rayIntersection(origin, direction), QPointF(140, 90)).length(), .01);
+    item->addAnnotation({.75, .5}, "A");
+    const auto first = item->annotationPosition(0);
+    board->setFixedSize(400, 220);
+    EXPECT_NEAR(item->annotationPosition(0).x() - first.x(), 30, .01);
+    EXPECT_NEAR(item->projectedPolygon().boundingRect().width(), 400, 1);
+    EXPECT_EQ(board->minimumSize(), QSize(400, 220));
+    EXPECT_EQ(board->maximumSize(), QSize(400, 220));
+}
+
+TEST_F(SpatialViewTest, Contract_RayHitsNearestTransformedSheetAndRespectsFallback)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(640, 420);
+    auto* back = view.addWidget(new fluent::layout::Card, WidgetOwnership::Owned);
+    auto* front = view.addWidget(new fluent::layout::Card, WidgetOwnership::Owned);
+    back->widget()->setFixedSize(240, 160);
+    front->widget()->setFixedSize(180, 120);
+    front->setPosition({12, 18, 130});
+    front->setPivot({.25, .75});
+    front->setScale(.8);
+    front->setRotation({12, 28, -3});
+    view.show();
+    QApplication::processEvents();
+    const QVector3D origin(0, 0, 1000);
+    const auto direction = front->position() - origin;
+    QSignalSpy hit(front, &SpatialItem::rayActivated);
+    QSignalSpy behind(back, &SpatialItem::rayActivated);
+    EXPECT_FALSE(view.activateRay(origin, {}));
+    EXPECT_FALSE(view.activateRay(origin, -direction));
+    EXPECT_FALSE(view.activateRay(origin, {std::numeric_limits<float>::infinity(), 0, -1}));
+    EXPECT_FALSE(view.activateRay(origin, {5000, 0, -1}));
+    EXPECT_EQ(back->rayIntersection(origin, {1, 0, 0}), QPointF(-1, -1));
+    EXPECT_TRUE(view.activateRay(origin, direction));
+    ASSERT_EQ(hit.count(), 1);
+    EXPECT_LT(QLineF(hit.at(0).at(0).toPointF(), QPointF(45, 90)).length(), .01);
+    EXPECT_EQ(behind.count(), 0);
+    front->widget()->setEnabled(false);
+    EXPECT_FALSE(view.activateRay(origin, direction));
+    EXPECT_EQ(behind.count(), 0);
+    front->setVisible(false);
+    EXPECT_TRUE(view.activateRay(origin, direction));
+    EXPECT_EQ(behind.count(), 1);
+    view.setSpatialEnabled(false);
+    EXPECT_FALSE(view.activateRay(origin, direction));
+    EXPECT_EQ(back->rayIntersection(origin, direction), QPointF(-1, -1));
+    view.setSpatialEnabled(true);
+    QObject::connect(back, &SpatialItem::rayActivated, &view, [&] { view.releaseItem(back); });
+    EXPECT_TRUE(view.activateRay(origin, direction));
+    EXPECT_EQ(view.itemCount(), 1);
+}
+
 TEST_F(SpatialViewTest, Contract_PositionScaleAndCameraHaveIndependentGeometry)
 {
     SpatialView view;

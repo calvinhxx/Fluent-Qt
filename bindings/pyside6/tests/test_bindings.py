@@ -858,6 +858,27 @@ class FluentQtBindingTest(unittest.TestCase):
         view.setOrientation(Qt.Orientation.Vertical)
         self.assertEqual(view.orientation(), Qt.Orientation.Vertical)
 
+    def test_replay_citations_and_pinned_tree(self):
+        replay = fluentqt.TimeScrubber()
+        replay.setDuration(60000)
+        replay.setEventTime("capture-1/fan", 10600)
+        replay.setSelection(5000, 20000)
+        report = fluentqt.MarkdownView()
+        self.assertTrue(report.setCitation("fan", "Fan slowdown"))
+        report.setMarkdown("See [1](cite:fan)")
+        report.citationActivated.connect(lambda key: replay.seekToEvent("capture-1/" + key))
+        report.citationActivated.emit("fan")
+        self.assertEqual(replay.position(), 10600)
+        replay.setFrameStep(40)
+        replay.stepFrames(-1)
+        self.assertEqual(replay.position(), 10560)
+        replay.clearEvents()
+        self.assertFalse(replay.seekToEvent("capture-1/fan"))
+        tree = fluentqt.TreeView()
+        self.assertFalse(tree.isStickyParentEnabled())
+        tree.setStickyParentEnabled(True)
+        self.assertTrue(tree.isStickyParentEnabled())
+
     def test_timeline_borrows_python_model_and_delegate(self):
         view = fluentqt.Timeline()
         model = QStandardItemModel(2, 1)

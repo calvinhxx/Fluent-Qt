@@ -53,6 +53,7 @@
 #include <components/collections/GridView.h>
 #include <components/collections/ListView.h>
 #include <components/collections/Timeline.h>
+#include <components/collections/TimeScrubber.h>
 #include <components/collections/Transfer.h>
 #include <components/collections/SplitView.h>
 #include <components/collections/StackView.h>

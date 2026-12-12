@@ -82,6 +82,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/collections/GridView.h
     src/components/collections/ListView.h
     src/components/collections/Timeline.h
+    src/components/collections/TimeScrubber.h
     src/components/collections/SelectionMode.h
     src/components/collections/SplitView.h
     src/components/collections/StackView.h

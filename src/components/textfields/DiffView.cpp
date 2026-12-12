@@ -375,6 +375,51 @@ QVector<RawDiffLine> computeRawLineDiff(const QStringList& orig, const QStringLi
     return out;
 }
 
+// Re-evaluate on every layout request, including content and font changes at a fixed width.
+class DiffHeaderLayout final : public QBoxLayout {
+public:
+    DiffHeaderLayout(Label* title, Label* stats, QWidget* parent)
+        : QBoxLayout(LeftToRight, parent), m_title(title), m_stats(stats)
+    {
+        setContentsMargins(8, 8, 8, 8);
+        setSpacing(8);
+        auto* labels = new QHBoxLayout;
+        labels->addWidget(title, 1);
+        labels->addWidget(stats);
+        addLayout(labels, 1);
+        m_actions->setSpacing(4);
+        m_actions->addLayout(navigation);
+        m_actions->addLayout(commands);
+        addLayout(m_actions);
+    }
+
+    void setGeometry(const QRect& rect) override
+    {
+        const int available = rect.width() - contentsMargins().left() - contentsMargins().right();
+        const int buttons = navigation->minimumSize().width() + commands->minimumSize().width() + m_actions->spacing();
+        const auto font = m_title->fontMetrics();
+        const int titleWidth = qMin(font.horizontalAdvance(m_title->text()), 12 * font.averageCharWidth());
+        const bool stack = available < buttons + m_stats->sizeHint().width() + 2 * spacing() + titleWidth;
+        const Direction bar = stack ? TopToBottom : LeftToRight;
+        const Direction actions = available < buttons ? TopToBottom : LeftToRight;
+        if (direction() != bar || m_actions->direction() != actions) {
+            setDirection(bar);
+            setStretch(0, stack ? 0 : 1);
+            m_actions->setDirection(actions);
+            parentWidget()->updateGeometry();
+        }
+        QBoxLayout::setGeometry(rect);
+    }
+
+    QHBoxLayout* const navigation = new QHBoxLayout;
+    QHBoxLayout* const commands = new QHBoxLayout;
+
+private:
+    Label* m_title;
+    Label* m_stats;
+    QBoxLayout* m_actions = new QHBoxLayout;
+};
+
 class DiffScroll final : public scrolling::ScrollView {
 public:
     explicit DiffScroll(QWidget* parent) : ScrollView(parent)
@@ -613,13 +658,14 @@ DiffView::DiffView(QWidget* parent) : QWidget(parent)
 
     m_headerBar = new QWidget(this);
     m_headerBar->setObjectName(QStringLiteral("fluentDiffViewHeader"));
-    auto* headerLayout = new QHBoxLayout(m_headerBar);
-    headerLayout->setContentsMargins(12, 8, 12, 8);
-    headerLayout->setSpacing(8);
+    // Let the header shrink enough to wrap, even as a top-level window.
+    m_headerBar->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 
     m_titleLabel = new Label(m_headerBar);
     m_titleLabel->setObjectName(QStringLiteral("fluentDiffViewTitleLabel"));
     m_titleLabel->setFluentTypography(Typography::FontRole::BodyStrong);
+    m_titleLabel->setTextElideMode(Qt::ElideMiddle);
+    m_titleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     m_titleLabel->setTextColorRole(Label::TextColorRole::Primary);
 
     m_statsLabel = new Label(m_headerBar);
@@ -657,12 +703,14 @@ DiffView::DiffView(QWidget* parent) : QWidget(parent)
     m_copyButton->setIconGlyph(Typography::Icons::Copy, Typography::IconSize::Compact);
     m_copyButton->setAccessibleName(QStringLiteral("Copy unified patch"));
 
-    headerLayout->addWidget(m_titleLabel, 1);
-    headerLayout->addWidget(m_statsLabel);
-    headerLayout->addWidget(m_prevHunkButton);
-    headerLayout->addWidget(m_nextHunkButton);
-    headerLayout->addWidget(m_modeToggleButton);
-    headerLayout->addWidget(m_copyButton);
+    auto* header = new DiffHeaderLayout(m_titleLabel, m_statsLabel, m_headerBar);
+    header->navigation->setSpacing(4);
+    header->navigation->addStretch();
+    header->navigation->addWidget(m_prevHunkButton);
+    header->navigation->addWidget(m_nextHunkButton);
+    header->commands->setSpacing(4);
+    header->commands->addWidget(m_modeToggleButton);
+    header->commands->addWidget(m_copyButton);
     root->addWidget(m_headerBar);
 
     m_scrollView = new DiffScroll(this);
@@ -898,7 +946,7 @@ QSize DiffView::sizeHint() const
 
 QSize DiffView::minimumSizeHint() const
 {
-    return QSize(360, 160);
+    return QSize(260, 160);
 }
 
 void DiffView::refreshSyntaxHighlighting()

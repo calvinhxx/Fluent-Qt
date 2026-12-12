@@ -49,6 +49,23 @@ model->setData(model->index(0, 0), "Supporting text",
 timeline->setModel(model);
 ```
 
+### Replaying a log
+
+`TimeScrubber` is independent of the Timeline model. Set the recording duration
+in milliseconds, then associate stable event IDs with relative times through
+`setEventTime()`. Events may share a timestamp. Call `clearEvents()` before
+loading another recording. The control clamps the cursor to the selected
+interval. Dragging either track or stepping with the keyboard pauses playback.
+Use `positionChanged` to update the current log entry.
+
+The Gallery replay sample uses FlexLayout to place the event log beside the
+player, stacking them when space is limited. The upper slider seeks within
+the selected interval. The lower handles adjust that interval.
+Click an event or press Enter or Space on the log to seek. The sample keeps
+an interval that contains the chosen event, and expands to the full recording
+when the event is outside it. `seekToEvent()` itself returns false for an unknown
+or out-of-range event and leaves the selected interval intact.
+
 ## Stepper
 
 `fluent::navigation::Stepper` composes Button, Label and ScrollView. Each

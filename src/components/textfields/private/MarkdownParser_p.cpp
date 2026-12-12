@@ -393,7 +393,19 @@ QString formatPlainInlineSegment(const QString& segment, const MarkdownInlineSty
         const QUrl parsed = QUrl(rawUrl, QUrl::TolerantMode);
         const QString formattedLabel = formatEmphasis(rawLabel.toHtmlEscaped());
         const bool safeLink = parsed.isValid() && !rawUrl.isEmpty() && isSafeExternalUrl(parsed);
-        if (safeLink) {
+        auto citation = style.citations.constEnd();
+        if (rawUrl.startsWith(QStringLiteral("cite:"))) {
+            const auto id = rawUrl.mid(5);
+            if (style.referencedIds)
+                style.referencedIds->insert(id);
+            citation = style.citations.constFind(id);
+        }
+        if (citation != style.citations.constEnd()) {
+            const QString caption = rawLabel.isEmpty() ? citation.value().toHtmlEscaped() : formattedLabel;
+            out.append(
+                QStringLiteral("<a href=\"%1\" title=\"%2\" style=\"color:%3;text-decoration:underline;\">[%4]</a>")
+                    .arg(rawUrl.toHtmlEscaped(), citation.value().toHtmlEscaped(), linkHex, caption));
+        } else if (safeLink) {
             out.append(QStringLiteral("<a href=\"%1\" style=\"color:%2;text-decoration:underline;\">%3</a>")
                     .arg(rawUrl.toHtmlEscaped(), linkHex, formattedLabel));
         } else {
@@ -680,13 +692,11 @@ QString formatInlineMarkdownToHtml(const QString& text, const MarkdownInlineStyl
     return inlineHtml(text, style, true);
 }
 
-static QString inlinePlainText(const QString& text)
+QString extractPlainText(const QVector<MarkdownBlock>& blocks, const MarkdownInlineStyle& style)
 {
-    return QTextDocumentFragment::fromHtml(inlineHtml(text, {}, false)).toPlainText();
-}
-
-QString extractPlainText(const QVector<MarkdownBlock>& blocks)
-{
+    const auto inlinePlainText = [&style](const QString& text) {
+        return QTextDocumentFragment::fromHtml(inlineHtml(text, style, false)).toPlainText();
+    };
     QStringList chunks;
     chunks.reserve(blocks.size());
     for (const MarkdownBlock& block : blocks) {
@@ -719,7 +729,7 @@ QString extractPlainText(const QVector<MarkdownBlock>& blocks)
         }
         case MarkdownBlock::Kind::Table: {
             QStringList lines;
-            auto rowText = [](const QStringList& row) {
+            auto rowText = [&inlinePlainText](const QStringList& row) {
                 QStringList cells;
                 for (const QString& cell : row)
                     cells.append(inlinePlainText(cell));

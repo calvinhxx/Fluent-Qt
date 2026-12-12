@@ -1,4 +1,5 @@
 #include "compatibility/QtCompat.h"
+#include <QAbstractAnimation>
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QColor>
@@ -10,15 +11,19 @@
 #include <QMetaType>
 #include <QPaintEvent>
 #include <QPainter>
+#include <QPointer>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QStandardItemModel>
 #include <QStyleOptionViewItem>
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 #include <gtest/gtest.h>
+#include "components/basicinput/Button.h"
 
 #include "FluentTreeItemDelegate.h"
 #include "components/collections/TreeView.h"
+#include "components/foundation/MotionPolicy.h"
 #include "components/foundation/ThemeRegistry.h"
 #include "design/Spacing.h"
 #include "design/Typography.h"
@@ -117,6 +122,20 @@ QStandardItemModel* attachSampleModel(TreeView* tv)
     tv->setModel(model);
     attachFluentDelegate(tv);
     return model;
+}
+
+void populateStickyTree(TreeView& tree, QStandardItemModel& model)
+{
+    model.setHorizontalHeaderLabels({QStringLiteral("Name")});
+    for (const auto& title : {QStringLiteral("Rack A"), QStringLiteral("Rack B")}) {
+        auto* rack = new QStandardItem(title);
+        for (int i = 0; i < 30; ++i)
+            rack->appendRow(new QStandardItem(QString::number(i)));
+        model.appendRow(rack);
+    }
+    tree.setModel(&model);
+    tree.expandAll();
+    tree.resize(360, 240);
 }
 
 /** 离屏显示: 触发布局计算但不弹出可见窗口 */
@@ -271,6 +290,259 @@ protected:
 // ═══════════════════════════════════════════════════════════════════════════════
 // Model & Data
 // ═══════════════════════════════════════════════════════════════════════════════
+
+TEST_F(TreeViewTest, Contract_AccessibilityStickyParentFollowsViewportNotSelection)
+{
+    QStandardItemModel model;
+    TreeView tree;
+    populateStickyTree(tree, model);
+    tree.show();
+    QApplication::processEvents();
+    const QRect viewport = tree.viewport()->geometry();
+    const int maximum = tree.verticalScrollBar()->maximum();
+    EXPECT_FALSE(tree.isStickyParentEnabled());
+    tree.setCurrentIndex(model.index(0, 0));
+    tree.setStickyParentEnabled(true);
+    auto* pin = tree.findChild<fluent::basicinput::Button*>(QStringLiteral("fluentTreeStickyParent"));
+    ASSERT_NE(pin, nullptr);
+    EXPECT_TRUE(pin->isHidden());
+    const auto second = model.index(1, 0);
+    tree.scrollTo(model.index(7, 0, second), QAbstractItemView::PositionAtTop);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return pin->isVisible(); }, 1500));
+    EXPECT_EQ(pin->text(), QStringLiteral("Rack B"));
+    EXPECT_TRUE(pin->accessibleName().contains("Rack B"));
+    EXPECT_EQ(tree.viewport()->geometry(), viewport);
+    EXPECT_EQ(tree.verticalScrollBar()->maximum(), maximum);
+    EXPECT_EQ(tree.currentIndex(), model.index(0, 0));
+    model.setData(second, QStringLiteral("Rack C"));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return pin->text() == QStringLiteral("Rack C"); }, 1500));
+    pin->click();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return tree.visualRect(second).top() == 0; }, 1500));
+    EXPECT_EQ(tree.currentIndex(), model.index(0, 0));
+    EXPECT_FALSE(pin->isEnabled());
+    EXPECT_EQ(tree.childAt(pin->geometry().center()), tree.viewport());
+    tree.scrollTo(model.index(12, 0, second), QAbstractItemView::PositionAtTop);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return pin->isVisible(); }, 1500));
+    model.clear();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return pin->isHidden(); }, 1500));
+    tree.setStickyParentEnabled(false);
+}
+
+TEST_F(TreeViewTest, Contract_StickyParentChangesInPlaceAcrossFoldersInBothDirections)
+{
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        SCOPED_TRACE(direction);
+        QStandardItemModel model;
+        TreeView tree;
+        tree.setLayoutDirection(direction);
+        attachFluentDelegate(&tree);
+        populateStickyTree(tree, model);
+        tree.setHeaderText(QStringLiteral("Files"));
+        tree.setHeaderHidden(false);
+        tree.setStickyParentEnabled(true);
+        showOffscreen(&tree);
+        auto* pin = tree.findChild<basicinput::Button*>(QStringLiteral("fluentTreeStickyParent"));
+        ASSERT_NE(pin, nullptr);
+        auto* bar = tree.verticalScrollBar();
+        const QRect header = tree.header()->geometry();
+        const QRect viewport = tree.viewport()->geometry();
+        const int height = tree.visualRect(model.index(0, 0)).height();
+        ASSERT_GT(height, 1);
+        bar->setValue(1);
+        ASSERT_TRUE(pin->isVisible());
+        EXPECT_EQ(pin->height(), height);
+        EXPECT_EQ(pin->text(), QStringLiteral("Rack A"));
+
+        const auto second = model.index(1, 0);
+        tree.scrollTo(second, QAbstractItemView::PositionAtTop);
+        const int boundary = bar->value();
+        ASSERT_GT(boundary, height);
+        for (int step : {-1, 1}) {
+            for (int y = step < 0 ? height : -1; y >= -1 && y <= height; y += step) {
+                SCOPED_TRACE(y);
+                bar->setValue(boundary - y);
+                ASSERT_EQ(tree.visualRect(second).top(), y);
+                EXPECT_EQ(tree.viewport()->geometry(), viewport);
+                EXPECT_EQ(tree.header()->geometry(), header);
+                ASSERT_TRUE(pin->isVisible());
+                EXPECT_EQ(pin->geometry(), QRect(viewport.topLeft(), QSize(viewport.width(), height)));
+                EXPECT_EQ(pin->isEnabled(), y != 0);
+                EXPECT_EQ(pin->text(), y > 0 ? QStringLiteral("Rack A") : QStringLiteral("Rack B"));
+            }
+        }
+    }
+}
+
+TEST_F(TreeViewTest, Contract_StickyParentStaysFullHeightDuringFastWheelAndMomentumReversals)
+{
+    QStandardItemModel model;
+    TreeView tree;
+    attachFluentDelegate(&tree);
+    for (int i = 0; i < 9; ++i) {
+        auto* folder = new QStandardItem(QStringLiteral("Folder %1").arg(i + 1));
+        for (int j = 0; j < 3; ++j)
+            folder->appendRow(new QStandardItem(QString::number(j)));
+        model.appendRow(folder);
+    }
+    tree.setModel(&model);
+    tree.expandAll();
+    tree.resize(360, 258);
+    tree.setStickyParentEnabled(true);
+    showOffscreen(&tree);
+    auto* pin = tree.findChild<basicinput::Button*>(QStringLiteral("fluentTreeStickyParent"));
+    ASSERT_NE(pin, nullptr);
+    auto* bar = tree.verticalScrollBar();
+    const auto viewport = tree.viewport()->geometry();
+    const auto height = tree.visualRect(model.index(0, 0)).height();
+    ASSERT_GT(height, 1);
+    const auto group = 4 * height;
+    const auto point = tree.viewport()->rect().center();
+    for (int position : {height, group - 1, group, group + 1, 3 * group - height / 2, 5 * group, 6 * group + 1,
+             6 * group, 6 * group - 1, 2 * group, 2 * group + 1, group - 1, height}) {
+        SCOPED_TRACE(position);
+        const int delta = bar->value() - position;
+        const auto phase = delta > 0 ? Qt::ScrollMomentum : Qt::ScrollUpdate;
+        FLUENT_MAKE_WHEEL_EVENT_WITH_PHASE(wheel, point, tree.viewport()->mapToGlobal(point), QPoint(0, delta),
+            QPoint(), Qt::NoButton, Qt::NoModifier, phase, false);
+        QApplication::sendEvent(tree.viewport(), &wheel);
+        ASSERT_EQ(bar->value(), position);
+        ASSERT_TRUE(pin->isVisible());
+        EXPECT_EQ(pin->geometry(), QRect(viewport.topLeft(), QSize(viewport.width(), height)));
+        EXPECT_EQ(pin->text(), model.index(position / group, 0).data().toString());
+        EXPECT_TRUE(pin->accessibleName().contains(pin->text()));
+        EXPECT_EQ(tree.viewport()->geometry(), viewport);
+    }
+}
+
+TEST_F(TreeViewTest, Contract_StickyParentKeepsKeyboardDestinationVisible)
+{
+    QStandardItemModel model;
+    TreeView tree;
+    populateStickyTree(tree, model);
+    tree.setStickyParentEnabled(true);
+    showOffscreen(&tree);
+    const auto rack = model.index(0, 0);
+    const auto previous = model.index(4, 0, rack);
+    tree.setCurrentIndex(model.index(5, 0, rack));
+    auto* bar = tree.verticalScrollBar();
+    bar->setValue(bar->value() + tree.visualRect(previous).top());
+    auto* pin = tree.findChild<basicinput::Button*>(QStringLiteral("fluentTreeStickyParent"));
+    ASSERT_TRUE(pin && pin->isVisible());
+    ASSERT_EQ(tree.visualRect(previous).top(), 0);
+    QTest::keyClick(&tree, Qt::Key_Up);
+    EXPECT_EQ(tree.currentIndex(), previous);
+    EXPECT_GE(tree.visualRect(previous).top(), pin->height());
+    EXPECT_LE(tree.visualRect(previous).bottom(), tree.viewport()->rect().bottom());
+
+    // A folder entering under the pin must be reachable before it is fully visible.
+    const auto next = model.index(1, 0);
+    tree.setCurrentIndex(model.index(29, 0, rack));
+    bar->setValue(bar->value() + tree.visualRect(next).top() - pin->height() / 2);
+    ASSERT_EQ(tree.visualRect(next).top(), pin->height() / 2);
+    QTest::keyClick(&tree, Qt::Key_Down);
+    ASSERT_EQ(tree.currentIndex(), next);
+    EXPECT_EQ(tree.visualRect(next).top(), 0);
+    const QPoint arrow(22, tree.visualRect(next).center().y());
+    ASSERT_EQ(tree.childAt(tree.viewport()->mapTo(&tree, arrow)), tree.viewport());
+    QTest::mouseClick(tree.viewport(), Qt::LeftButton, Qt::NoModifier, arrow);
+    EXPECT_FALSE(tree.isExpanded(next));
+}
+
+TEST_F(TreeViewTest, Contract_StickyParentPreservesOriginalRowIndentation)
+{
+    QStandardItemModel model;
+    TreeView tree;
+    populateStickyTree(tree, model);
+    tree.setStickyParentEnabled(true);
+    showOffscreen(&tree);
+    const int height = tree.visualRect(model.index(0, 0)).height();
+    const QRect content(4, 2, tree.viewport()->width() / 2, height - 4);
+    const auto original = tree.viewport()->grab(content).toImage();
+    tree.verticalScrollBar()->setValue(height + 1);
+    auto* pin = tree.findChild<basicinput::Button*>(QStringLiteral("fluentTreeStickyParent"));
+    ASSERT_TRUE(pin && pin->isVisible());
+    EXPECT_EQ(pin->grab(content).toImage(), original);
+    auto* bar = tree.verticalScrollBar();
+    bar->setValue(bar->value() + tree.visualRect(model.index(1, 0)).top() - 1);
+    ASSERT_EQ(tree.visualRect(model.index(1, 0)).top(), 1);
+    EXPECT_EQ(pin->grab(content).toImage(), original);
+}
+
+TEST_F(TreeViewTest, Contract_StickyParentSmoothsWheelNotchesWithoutDelayingPixelInput)
+{
+    auto& policy = MotionPolicy::instance();
+    const auto restore = qScopeGuard([&policy, previous = policy.mode()] { policy.setMode(previous); });
+    policy.setMode(MotionPolicy::Mode::Full);
+    QStandardItemModel model;
+    TreeView tree;
+    populateStickyTree(tree, model);
+    tree.setStickyParentEnabled(true);
+    showOffscreen(&tree);
+    auto* bar = tree.verticalScrollBar();
+    auto* pin = tree.findChild<basicinput::Button*>(QStringLiteral("fluentTreeStickyParent"));
+    auto* motion = tree.findChild<QAbstractAnimation*>(QStringLiteral("fluentTreeStickyReturn"));
+    ASSERT_TRUE(pin && motion);
+    QSignalSpy stateChanges(motion, &QAbstractAnimation::stateChanged);
+    auto notch = [](QWidget* target, int delta) {
+        FLUENT_MAKE_WHEEL_EVENT(event, 12, 12, delta, Qt::NoModifier);
+        QApplication::sendEvent(target, &event);
+    };
+    notch(tree.viewport(), -120);
+    ASSERT_EQ(motion->state(), QAbstractAnimation::Running);
+    notch(tree.viewport(), -120);
+    EXPECT_EQ(stateChanges.count(), 1);
+    motion->setCurrentTime(motion->duration() / 2);
+    ASSERT_GT(bar->value(), 0);
+    ASSERT_LT(bar->value(), 2 * Spacing::ControlHeight::Large);
+    ASSERT_TRUE(pin->isVisible());
+    notch(pin, -120);
+    motion->setCurrentTime(motion->duration());
+    EXPECT_EQ(bar->value(), 3 * Spacing::ControlHeight::Large);
+    notch(pin, -120);
+    motion->setCurrentTime(motion->duration() / 2);
+    const int reverse = bar->value();
+    notch(pin, 120);
+    motion->setCurrentTime(motion->duration());
+    EXPECT_EQ(bar->value(), reverse - Spacing::ControlHeight::Large);
+    notch(pin, -120);
+    const int prior = bar->value();
+    FLUENT_MAKE_WHEEL_EVENT_WITH_PHASE(trackpad, QPoint(12, 12), QPoint(12, 12), QPoint(0, -3), QPoint(), Qt::NoButton,
+        Qt::NoModifier, Qt::ScrollUpdate, false);
+    QApplication::sendEvent(pin, &trackpad);
+    EXPECT_EQ(motion->state(), QAbstractAnimation::Stopped);
+    EXPECT_EQ(bar->value(), prior + 3);
+}
+
+TEST_F(TreeViewTest, Contract_StickyParentReturnYieldsToScrollingAndMotionPolicy)
+{
+    auto& policy = MotionPolicy::instance();
+    const auto restore = qScopeGuard([&policy, previous = policy.mode()] { policy.setMode(previous); });
+    policy.setMode(MotionPolicy::Mode::Full);
+    QStandardItemModel model;
+    TreeView tree;
+    populateStickyTree(tree, model);
+    tree.setStickyParentEnabled(true);
+    showOffscreen(&tree);
+    auto* bar = tree.verticalScrollBar();
+    tree.scrollTo(model.index(10, 0, model.index(0, 0)), QAbstractItemView::PositionAtTop);
+    auto* pin = tree.findChild<basicinput::Button*>(QStringLiteral("fluentTreeStickyParent"));
+    ASSERT_TRUE(pin && pin->isVisible());
+    const int start = bar->value();
+    pin->click();
+    QPointer<QAbstractAnimation> motion = tree.findChild<QAbstractAnimation*>(QStringLiteral("fluentTreeStickyReturn"));
+    ASSERT_TRUE(motion && motion->state() == QAbstractAnimation::Running);
+    motion->setCurrentTime(motion->duration() / 2);
+    ASSERT_GT(bar->value(), 0);
+    ASSERT_LT(bar->value(), start);
+    const int interrupted = bar->value() + 5;
+    bar->setValue(interrupted);
+    EXPECT_TRUE(!motion || motion->state() == QAbstractAnimation::Stopped);
+    policy.setMode(MotionPolicy::Mode::Disabled);
+    EXPECT_EQ(bar->value(), interrupted);
+    pin->click();
+    EXPECT_EQ(bar->value(), 0);
+    EXPECT_TRUE(pin->isHidden());
+}
 
 TEST_F(TreeViewTest, EmptyTreeView)
 {

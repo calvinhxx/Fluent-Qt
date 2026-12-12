@@ -57,6 +57,14 @@ public:
     /** @brief Number of items currently in the view. zh_CN: 当前容器中的条目数量。 */
     int itemCount() const;
 
+    /**
+     * @brief Emits rayActivated on the closest visible sheet. Returns false for a miss, a disabled target or 2D mode.
+     * View-space units are logical pixels centered in the view, +Y down, +Z towards the viewer, before camera projection.
+     * zh_CN: 在最近命中的可见平面上发出 rayActivated，未命中、目标禁用或处于 2D 模式时返回 false。
+     * 使用投影前的视图空间逻辑像素，以视图中心为原点，+Y 向下，+Z 朝向观察者。
+     */
+    bool activateRay(const QVector3D& origin, const QVector3D& direction);
+
     /** @brief Enables 3D perspective (default true when allowed); disabling switches to a 2D vertical layout. zh_CN: 是否启用 3D 透视（允许时默认开启）；关闭后切回普通 2D 纵向布局。 */
     bool isSpatialEnabled() const;
     void setSpatialEnabled(bool enabled);
@@ -117,6 +125,7 @@ private:
     friend class SpatialPlugin;
     bool isHostTearingDown() const;
     void updateProjection();
+    void layoutAnnotations();
     QWidget* detachItem(SpatialItem* item, bool applyOwnership);
     struct Private;
     std::unique_ptr<Private> d;

@@ -159,6 +159,17 @@ public:
         WRITE setOverscrollEnabled
         NOTIFY overscrollEnabledChanged)
 
+    /**
+     * @brief Pins the offscreen parent of the first visible row. Activating it scrolls back without selecting.
+     * zh_CN: 在顶部固定首个可见行已滚出视口的父节点，点击可回到父节点并保留选择。默认关闭。
+     */
+    Q_PROPERTY(bool stickyParentEnabled
+        READ isStickyParentEnabled
+        WRITE setStickyParentEnabled
+        NOTIFY stickyParentEnabledChanged)
+    bool isStickyParentEnabled() const { return m_stickyParentEnabled; }
+    void setStickyParentEnabled(bool enabled);
+
     explicit TreeView(QWidget* parent = nullptr);
     ~TreeView() override;
 
@@ -279,6 +290,7 @@ signals:
     void borderVisibleChanged();
     void backgroundVisibleChanged();
     void headerTextChanged();
+    void stickyParentEnabledChanged();
     void headerlessTopInsetChanged();
     void placeholderTextChanged();
     /**
@@ -328,6 +340,8 @@ private:
     void layoutHeader();
     void setViewportHovered(bool hovered);
     void updateViewportMargins();
+    class StickyParentButton;
+    void updateStickyParent();
 
     void connectIndicatorMotionModel(QAbstractItemModel* model);
     void disconnectIndicatorMotionModel();
@@ -379,6 +393,8 @@ private:
     int m_headerlessTopInset = 2;
     QString m_placeholderText;
     QLabel* m_headerLabel = nullptr;
+    StickyParentButton* m_stickyButton = nullptr;
+    bool m_stickyParentEnabled = false;
 
     ::fluent::scrolling::ScrollBar* m_vScrollBar = nullptr;
     ::fluent::scrolling::ScrollBar* m_hScrollBar = nullptr;

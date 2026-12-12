@@ -2,6 +2,8 @@
 #define FLUENTQT_MARKDOWNPARSER_P_H
 
 #include <QColor>
+#include <QHash>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QUrl>
@@ -56,13 +58,16 @@ struct MarkdownInlineStyle {
     QColor inlineCodeFg;
     QColor mutedColor;
     QString monoFontFamily;
+    QHash<QString, QString> citations;
+    // Optional sink during block reconciliation, including references that have not arrived yet.
+    QSet<QString>* referencedIds = nullptr;
 };
 
 QVector<MarkdownBlock> parseMarkdownBlocks(const QString& source);
 QString normalizeCodeLanguage(const QString& rawLanguage);
 bool isSafeExternalUrl(const QUrl& url);
 QString formatInlineMarkdownToHtml(const QString& text, const MarkdownInlineStyle& style);
-QString extractPlainText(const QVector<MarkdownBlock>& blocks);
+QString extractPlainText(const QVector<MarkdownBlock>& blocks, const MarkdownInlineStyle& style = {});
 
 } // namespace fluent::textfields::detail
 

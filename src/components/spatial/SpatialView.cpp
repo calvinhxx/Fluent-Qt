@@ -3,6 +3,7 @@
 #include "compatibility/private/spatial/GraphicsViewPaintCompat_p.h"
 #include "compatibility/InputEventCompat.h"
 #include "SpatialRuntime.h"
+#include "SpatialAnnotationLayout_p.h"
 #include "SpatialSurface_p.h"
 
 #include <QApplication>
@@ -31,6 +32,8 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <limits>
+#include <utility>
 #include "components/foundation/MotionPolicy.h"
 #include "components/layout/Card.h"
 #include "components/scrolling/ScrollView.h"
@@ -150,8 +153,110 @@ public:
     }
     std::function<void(QPointF)> pointer;
     std::function<void()> resized, nativeRequested;
+    std::function<void()> prepareLabelHit;
+    std::function<void(QPainter&)> paintLabels;
+    QVector<detail::ProjectedAnnotation> labels;
+    QPointer<SpatialItem> pressedItem;
+    int pressedLabel = -1;
+    QPointer<SpatialItem> lastPinItem;
+    int lastPin = -1;
+
+    void cancelLabelPress()
+    {
+        pressedItem.clear();
+        pressedLabel = -1;
+    }
+
+    const detail::ProjectedAnnotation* labelAt(const QPointF& point)
+    {
+        if (prepareLabelHit)
+            prepareLabelHit();
+        const detail::ProjectedAnnotation* nearest = nullptr;
+        const detail::ProjectedAnnotation* previous = nullptr;
+        qreal distance = 10;
+        for (const auto& label : std::as_const(labels)) {
+            if (!label.item || !label.item->widget())
+                continue;
+            if (!label.box.isEmpty() && label.box.contains(point))
+                return &label;
+            if (label.item == lastPinItem && label.index == lastPin)
+                previous = &label;
+            const auto delta = QLineF(label.point, point).length();
+            if (delta < distance) {
+                nearest = &label;
+                distance = delta;
+            }
+        }
+        if (!nearest || !nearest->item->widget()->isEnabled() || !previous
+            || previous->point.toPoint() != nearest->point.toPoint())
+            return nearest;
+
+        // A selection reshuffles the paint order. Cycle coincident pins in stable
+        // authoring order instead, including labels collapsed by collision checks.
+        const detail::ProjectedAnnotation* first = nullptr;
+        const detail::ProjectedAnnotation* next = nullptr;
+        for (const auto& label : std::as_const(labels)) {
+            if (!label.item || !label.item->widget() || !label.item->widget()->isEnabled()
+                || label.point.toPoint() != previous->point.toPoint())
+                continue;
+            if (!first || label.order < first->order)
+                first = &label;
+            if (label.order > previous->order && (!next || label.order < next->order))
+                next = &label;
+        }
+        return next ? next : (first ? first : nearest);
+    }
+
+    bool beginLabelPress(QMouseEvent* event)
+    {
+        if (event->button() != Qt::LeftButton)
+            return false;
+        cancelLabelPress();
+        const auto* label = labelAt(fluentMousePos(event));
+        if (!label)
+            return false;
+        // A disabled label consumes the gesture too, without becoming an activation target.
+        if (label->item->widget()->isEnabled())
+            pressedItem = label->item;
+        pressedLabel = label->index;
+        event->accept();
+        return true;
+    }
 
 protected:
+    void drawForeground(QPainter* painter, const QRectF& rect) override
+    {
+        QGraphicsView::drawForeground(painter, rect);
+        if (paintLabels)
+            paintLabels(*painter);
+    }
+    void mousePressEvent(QMouseEvent* event) override
+    {
+        if (!beginLabelPress(event))
+            QGraphicsView::mousePressEvent(event);
+    }
+    void mouseDoubleClickEvent(QMouseEvent* event) override
+    {
+        if (!beginLabelPress(event))
+            QGraphicsView::mouseDoubleClickEvent(event);
+    }
+    void mouseReleaseEvent(QMouseEvent* event) override
+    {
+        if (event->button() == Qt::LeftButton && pressedLabel >= 0) {
+            event->accept();
+            const auto* label = labelAt(fluentMousePos(event));
+            const bool activate = label && label->item == pressedItem && label->index == pressedLabel
+                && label->item->widget()->isEnabled();
+            cancelLabelPress();
+            if (activate) {
+                lastPinItem = label->item;
+                lastPin = label->index;
+                label->item->setCurrentAnnotation(label->index);
+            }
+            return;
+        }
+        QGraphicsView::mouseReleaseEvent(event);
+    }
     void paintEvent(QPaintEvent* event) override
     {
         auto* gl = dynamic_cast<SpatialViewport*>(viewport());
@@ -215,6 +320,34 @@ struct SpatialItem::Private {
     qreal scale = 1;
     qreal surfaceIntensity = 0, hoverLift = 0;
     bool visible = true, inheritsHostTheme = true;
+    QVector<detail::Annotation> labels;
+    int current = -1;
+    QMatrix4x4 sheet;
+
+    // Invert the presented sheet, including the hover offset and pointer tilt.
+    // All sheets share the same ray parameter, even at different scales.
+    double intersect(const QVector3D& origin, const QVector3D& direction, QPointF& hit) const
+    {
+        if (!owner || !owner->isVisible() || !owner->isSpatialEnabled() || !widget || !proxy || !proxy->isVisible()
+            || !finite(origin) || !finite(direction))
+            return -1;
+        bool invertible = false;
+        const auto inverse = sheet.inverted(&invertible);
+        const auto start = inverse.map(origin);
+        const auto delta = inverse.mapVector(direction);
+        if (!invertible || !finite(start) || !finite(delta) || delta.z() == 0)
+            return -1;
+        const double t = -double(start.z()) / delta.z();
+        if (t <= 0 || !std::isfinite(t))
+            return -1;
+        const QPointF local(start.x() + t * delta.x(), start.y() + t * delta.y());
+        if (!finite(local) || local.x() < 0 || local.x() >= widget->width() || local.y() < 0
+            || local.y() >= widget->height() || !proxy->scene()
+            || !proxy->scene()->sceneRect().contains(proxy->mapToScene(local)))
+            return -1;
+        hit = local;
+        return t;
+    }
 };
 
 struct SpatialView::Private {
@@ -245,6 +378,33 @@ struct SpatialView::Private {
     QList<const QObject*> destroyingAncestors;
     bool ancestorDestroying = false;
     bool ancestorsDirty = true, environmentRaster = true;
+    bool labelsDirty = false;
+
+    void invalidateAnnotations()
+    {
+        if (!labelsDirty && !destroying && !ancestorDestroying) {
+            labelsDirty = true;
+            canvas->viewport()->update();
+        }
+    }
+
+    void ensureAnnotations(bool flushGeometry = true)
+    {
+        if (flushGeometry)
+            flushPendingGeometry();
+        if (labelsDirty && !projecting && !destroying && !ancestorDestroying) {
+            labelsDirty = false;
+            q->layoutAnnotations();
+        }
+    }
+
+    void flushPendingGeometry()
+    {
+        if (!geometryQueued || projecting)
+            return;
+        geometryQueued = false;
+        q->updateProjection();
+    }
 
     void inspectEnvironment(QEvent::Type type)
     {
@@ -349,7 +509,7 @@ struct SpatialView::Private {
             settle();
             return;
         }
-        if (scene->mouseGrabberItem()) {
+        if (scene->mouseGrabberItem() || canvas->pressedItem) {
             motion->stop();
             target = pointer;
             return;
@@ -372,7 +532,7 @@ struct SpatialView::Private {
         widget->setParent(nullptr);
         item->d->proxy = new SpatialSurfaceProxy;
         scene->addItem(item->d->proxy);
-        item->d->proxy->setWidget(widget);
+        item->d->proxy->embedWidget(widget);
         item->d->proxy->moved = [this] { q->updateProjection(); };
         item->d->proxy->setPos(0, 0);
         item->d->proxy->setCacheMode(cache ? QGraphicsItem::ItemCoordinateCache : QGraphicsItem::NoCache);
@@ -629,12 +789,86 @@ QPolygonF SpatialItem::projectedPolygon() const
     if (!owner->isSpatialEnabled()) {
         return QPolygonF(QRectF(d->widget->mapTo(owner, QPoint()), d->widget->size()));
     }
+    owner->d->flushPendingGeometry();
     if (!d->proxy || !d->proxy->isVisible())
         return {};
     const auto scenePolygon = d->proxy->mapToScene(d->proxy->boundingRect());
     QPolygonF result(owner->d->canvas->mapFromScene(scenePolygon));
     result.translate(owner->d->canvas->viewport()->mapTo(owner, QPoint()));
     return result;
+}
+int SpatialItem::addAnnotation(const QPointF& anchor, const QString& text, int priority)
+{
+    if (!d->owner || !finite(anchor) || !QRectF(0, 0, 1, 1).contains(anchor) || text.trimmed().isEmpty())
+        return -1;
+    const int index = annotationCount();
+    d->labels.append(detail::Annotation{anchor, text.simplified(), priority, 0, {-1, -1}, {}});
+    d->owner->d->invalidateAnnotations();
+    emit annotationCountChanged(index + 1);
+    return index;
+}
+void SpatialItem::clearAnnotations()
+{
+    if (d->labels.isEmpty())
+        return;
+    d->labels.clear();
+    const bool selected = d->current >= 0;
+    d->current = -1;
+    if (d->owner) {
+        auto* canvas = d->owner->d->canvas;
+        if (canvas->pressedItem == this)
+            canvas->cancelLabelPress();
+        if (canvas->lastPinItem == this)
+            canvas->lastPinItem.clear();
+        d->owner->d->invalidateAnnotations();
+    }
+    const QPointer<SpatialItem> guard(this);
+    emit annotationCountChanged(0);
+    if (guard && selected && d->current == -1)
+        emit currentAnnotationChanged(-1);
+}
+int SpatialItem::annotationCount() const
+{
+    return d->labels.size();
+}
+QRectF SpatialItem::annotationRect(int index) const
+{
+    if (!d->owner || !d->owner->isVisible() || index < 0 || index >= annotationCount())
+        return {};
+    d->owner->d->ensureAnnotations();
+    if (d->labels.at(index).box.isEmpty())
+        return {};
+    return d->labels.at(index).box.translated(d->owner->d->canvas->viewport()->mapTo(d->owner, QPoint()));
+}
+QPointF SpatialItem::annotationPosition(int index) const
+{
+    if (!d->owner || !d->owner->isVisible() || index < 0 || index >= annotationCount())
+        return {-1, -1};
+    d->owner->d->ensureAnnotations();
+    if (d->labels.at(index).point.x() < 0)
+        return {-1, -1};
+    return d->labels.at(index).point + d->owner->d->canvas->viewport()->mapTo(d->owner, QPoint());
+}
+int SpatialItem::currentAnnotation() const
+{
+    return d->current;
+}
+void SpatialItem::setCurrentAnnotation(int index)
+{
+    if (index < -1 || index >= annotationCount() || d->current == index)
+        return;
+    d->current = index;
+    if (d->owner)
+        d->owner->d->invalidateAnnotations();
+    emit currentAnnotationChanged(index);
+}
+QPointF SpatialItem::rayIntersection(const QVector3D& origin, const QVector3D& direction) const
+{
+    if (d->owner)
+        d->owner->d->flushPendingGeometry();
+    QPointF hit(-1, -1);
+    d->intersect(origin, direction, hit);
+    return hit;
 }
 bool SpatialItem::isVisible() const
 {
@@ -690,6 +924,19 @@ SpatialView::SpatialView(QWidget* parent) : QWidget(parent), d(new Private)
     d->modeChange->setSingleShot(true);
     connect(d->modeChange, &QTimer::timeout, this, [this] { setSpatialEnabled(d->requestedSpatial); });
     d->canvas->pointer = [this](QPointF p) { d->pointAt(p); };
+    d->canvas->prepareLabelHit = [this] { d->ensureAnnotations(); };
+    d->canvas->paintLabels = [this](QPainter& painter) {
+        // Paint against the projection already drawn by the scene. A queued
+        // sheet resize will invalidate this snapshot again before its next frame.
+        d->ensureAnnotations(false);
+        if (d->canvas->labels.isEmpty())
+            return;
+        painter.save();
+        painter.translate(d->canvas->mapToScene(QPoint()));
+        painter.setFont(themeFont(Typography::FontRole::Caption).toQFont());
+        detail::drawAnnotations(painter, d->canvas->labels, themeColorsRef());
+        painter.restore();
+    };
     d->canvas->resized = [this] {
         updateProjection();
         d->queueCheck();
@@ -727,6 +974,8 @@ SpatialView::~SpatialView()
     d->canvas->pointer = {};
     d->canvas->resized = {};
     d->canvas->nativeRequested = {};
+    d->canvas->prepareLabelHit = {};
+    d->canvas->paintLabels = {};
     while (!d->items.isEmpty())
         delete d->items.last();
 }
@@ -762,6 +1011,8 @@ SpatialItem* SpatialView::addWidget(QWidget* widget, WidgetOwnership ownership)
             object->removeEventFilter(this);
             item->d->owner = nullptr;
             item->d->widget.clear();
+            if (!item->d->labels.isEmpty())
+                d->invalidateAnnotations();
             // Focus chain is broken during widget destruction; let Qt unbind before emitting itemCountChanged().
             if (auto* proxy = item->d->proxy.data())
                 proxy->moved = {};
@@ -803,6 +1054,8 @@ QWidget* SpatialView::detachItem(SpatialItem* item, bool applyOwnership)
         disconnect(item->d->destroyedConnection);
     }
     d->unembed(item);
+    if (!d->destroying && !item->d->labels.isEmpty())
+        d->invalidateAnnotations();
     if (widget) {
         d->flatLayout->removeWidget(widget);
         widget->hide();
@@ -854,6 +1107,28 @@ int SpatialView::itemCount() const
 {
     return d->items.size();
 }
+bool SpatialView::activateRay(const QVector3D& origin, const QVector3D& direction)
+{
+    if (!isVisible() || !isEnabled() || isHostTearingDown() || !d->spatial)
+        return false;
+    d->flushPendingGeometry();
+    double nearest = std::numeric_limits<double>::infinity();
+    SpatialItem* target = nullptr;
+    QPointF hit;
+    for (auto* item : d->items) {
+        QPointF local;
+        const auto t = item->d->intersect(origin, direction, local);
+        if (t > 0 && t <= nearest) {
+            nearest = t;
+            target = item;
+            hit = local;
+        }
+    }
+    if (!target || !target->widget()->isEnabled())
+        return false;
+    emit target->rayActivated(hit);
+    return true;
+}
 bool SpatialView::isSpatialEnabled() const
 {
     return d->spatial;
@@ -875,6 +1150,8 @@ void SpatialView::setSpatialEnabled(bool enabled)
     d->motion->stop();
     d->pointer = d->target = {};
     d->spatial = enabled;
+    d->canvas->cancelLabelPress();
+    d->canvas->lastPinItem.clear();
     for (auto* item : d->items) {
         if (enabled)
             d->embed(item);
@@ -1026,7 +1303,9 @@ void SpatialView::updateProjection()
     QMatrix4x4 observer;
     observer.rotate(float(d->pointer.x() * d->tilt.y()), 0, 1, 0);
     observer.rotate(float(-d->pointer.y() * d->tilt.x()), 1, 0, 0);
+    bool hasAnnotations = false;
     for (auto* item : d->items) {
+        hasAnnotations |= !item->d->labels.isEmpty();
         if (!item->d->proxy || !item->widget())
             continue;
         const QRectF rect(QPointF(), item->widget()->size());
@@ -1058,13 +1337,45 @@ void SpatialView::updateProjection()
         valid = valid && QTransform::quadToQuad(source, projected, transform) && transform.isInvertible();
         item->d->proxy->setVisible(valid && item->d->visible);
         if (valid) {
+            item->d->sheet = model;
+            item->d->sheet.translate(-float(pivot.x()), -float(pivot.y()), 0);
             item->d->proxy->setTransform(transform);
             item->d->proxy->setZValue(
                 model.map(QVector3D(float(rect.center().x() - pivot.x()), float(rect.center().y() - pivot.y()), 0))
                     .z());
         }
     }
+    if (hasAnnotations)
+        d->invalidateAnnotations();
     d->projecting = false;
+}
+void SpatialView::layoutAnnotations()
+{
+    if (isHostTearingDown())
+        return;
+    auto* canvas = d->canvas;
+    detail::AnnotationLayout layout;
+    const QRectF viewport(canvas->viewport()->rect());
+    for (auto* item : d->items) {
+        if (item->d->labels.isEmpty())
+            continue;
+        const auto* proxy = item->d->proxy.data();
+        for (int i = 0; i < item->annotationCount(); ++i) {
+            auto& label = item->d->labels[i];
+            label.point = {-1, -1};
+            label.box = {};
+            if (!isVisible() || !d->spatial || !proxy || !proxy->isVisible())
+                continue;
+            const auto size = proxy->boundingRect().size();
+            const QPointF local(label.anchor.x() * size.width(), label.anchor.y() * size.height());
+            const auto point = canvas->viewportTransform().map(proxy->mapToScene(local));
+            if (finite(point) && viewport.contains(point)) {
+                label.point = point;
+                layout.add(item, i, label);
+            }
+        }
+    }
+    canvas->labels = layout.place(viewport.adjusted(4, 4, -4, -4), themeFont(Typography::FontRole::Caption).toQFont());
 }
 bool SpatialView::eventFilter(QObject* watched, QEvent* event)
 {
@@ -1079,11 +1390,10 @@ bool SpatialView::eventFilter(QObject* watched, QEvent* event)
             }
     }
     if (!d->destroying && !d->projecting && event->type() == QEvent::Resize && !d->geometryQueued) {
+        // A mode-change handler can resize a sheet and issue a pick in the same turn.
+        // Let geometry readers consume the pending projection before the queued refresh.
         d->geometryQueued = true;
-        QTimer::singleShot(0, this, [this] {
-            d->geometryQueued = false;
-            updateProjection();
-        });
+        QTimer::singleShot(0, this, [this] { d->flushPendingGeometry(); });
     }
     return QWidget::eventFilter(watched, event);
 }
@@ -1100,11 +1410,14 @@ bool SpatialView::event(QEvent* event)
 void SpatialView::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
+    d->invalidateAnnotations();
     // Defer backend switch so replacing the viewport doesn't mutate QWidget's child list mid-show.
     d->queueBackend();
 }
 void SpatialView::hideEvent(QHideEvent* event)
 {
+    d->canvas->cancelLabelPress();
+    d->canvas->lastPinItem.clear();
     d->settle();
     if (auto* grabber = d->scene->mouseGrabberItem())
         grabber->ungrabMouse();

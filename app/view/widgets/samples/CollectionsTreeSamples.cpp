@@ -348,13 +348,14 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 group->layout()->addWidget(controls);
                 return group;
             }),
-        makeSample(QStringLiteral("tree-view-scroll-bounce"), QStringLiteral("Contained tree scrolling"),
+        makeSample(QStringLiteral("tree-view-scroll-bounce"), QStringLiteral("Sticky folders and contained scrolling"),
             QStringLiteral(
-                "TreeView exposes the same scrollChaining and overscroll controls as the wrapped collection views."),
+                "Scroll past a folder to pin its name. Activate the pinned folder to return without changing selection."),
             QStringLiteral(
                 "auto* tree = new TreeView(this);\n"
                 "tree->setScrollChainingEnabled(false);\n"
                 "tree->setOverscrollEnabled(true);\n"
+                "tree->setStickyParentEnabled(true);\n"
                 "tree->setModel(model);\n"
                 "tree->expandAll();"),
             [folderColor, fileColor, rowHeight](QWidget* parent) {
@@ -363,6 +364,7 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 tree->setFixedHeight(258);
                 tree->setScrollChainingEnabled(false);
                 tree->setOverscrollEnabled(true);
+                tree->setStickyParentEnabled(true);
                 tree->setItemDelegate(
                     new TreeRowDelegate(static_cast<fluent::FluentElement*>(tree), rowHeight, tree, tree));
 

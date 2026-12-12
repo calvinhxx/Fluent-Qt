@@ -322,6 +322,89 @@ TEST(HeatMapChartTest, SnapshotColorsReadoutAndCsvAgreeAcrossFiniteRanges)
     EXPECT_EQ(clipped.pixelColor(chart.cellRect(0, 2).center().toPoint()).rgb(), QColor(Qt::white).rgb());
 }
 
+TEST(HeatMapChartTest, HiddenResizeUpdatesExportAndCellGeometryWithoutRebuildingRaster)
+{
+    HeatMapModel model;
+    ASSERT_TRUE(model.setMatrix({{5, 7}, {10, 6}}));
+    HeatMapChart chart;
+    chart.setModel(&model);
+    chart.resize(420, 300);
+    ASSERT_FALSE(chart.exportImage().isNull());
+    const auto firstPlot = chart.plotRect();
+    const auto firstBar = chart.colorBarRect();
+    const auto builds = chart.rasterBuildCount();
+
+    chart.resize(720, 460);
+    HeatMapChart reference;
+    reference.setModel(&model);
+    reference.resize(chart.size());
+    EXPECT_EQ(chart.exportImage(2), reference.exportImage(2));
+    EXPECT_EQ(chart.plotRect(), reference.plotRect());
+    EXPECT_EQ(chart.colorBarRect(), reference.colorBarRect());
+    EXPECT_GT(chart.plotRect().width(), firstPlot.width());
+
+    chart.resize(420, 300);
+    EXPECT_EQ(chart.colorBarRect(), firstBar);
+    EXPECT_EQ(chart.plotRect(), firstPlot);
+    chart.resize(720, 460);
+    int row = -1, column = -1;
+    ASSERT_TRUE(chart.cellAt(reference.cellRect(1, 1).center(), row, column));
+    EXPECT_EQ(row, 1);
+    EXPECT_EQ(column, 1);
+    EXPECT_EQ(chart.cellRect(1, 1), reference.cellRect(1, 1));
+    EXPECT_EQ(chart.rasterBuildCount(), builds);
+}
+
+TEST(HeatMapChartTest, DenseMatrixSpacesAxisTicksInLogicalPixels)
+{
+    HeatMapModel model;
+    ASSERT_TRUE(model.setValues(1000, 1000, QVector<double>(1000000, 1.0)));
+    HeatMapChart chart;
+    chart.setModel(&model);
+    chart.resize(480, 310);
+    const auto image = chart.exportImage();
+    ASSERT_FALSE(image.isNull());
+    const auto plot = chart.plotRect();
+    // Count the tick strokes between the plot and its labels, independent of glyph rasterization.
+    const auto ticks = [&](QPoint start, QPoint direction, int length) {
+        const QRgb background = image.pixel(start - direction * 4);
+        int count = 0;
+        bool previous = false;
+        for (int i = 0; i < length; ++i) {
+            const bool stroke = image.pixel(start + direction * i) != background;
+            if (stroke && !previous)
+                ++count;
+            previous = stroke;
+        }
+        return count;
+    };
+    const int xTicks = ticks(plot.bottomLeft().toPoint() + QPoint(0, 2), QPoint(1, 0), int(plot.width()));
+    const int yTicks = ticks(plot.topLeft().toPoint() - QPoint(2, 0), QPoint(0, 1), int(plot.height()));
+    EXPECT_GE(xTicks, 2);
+    EXPECT_LE(xTicks, std::ceil(plot.width() / 40));
+    EXPECT_GE(yTicks, 2);
+    EXPECT_LE(yTicks, std::ceil(plot.height() / 22));
+}
+
+TEST(HeatMapChartTest, DenseMatrixPressKeepsSubpixelCoordinates)
+{
+    HeatMapModel model;
+    ASSERT_TRUE(model.setValues(1000, 1000, QVector<double>(1000000, 1.0)));
+    HeatMapChart chart;
+    chart.setModel(&model);
+    chart.resize(480, 310);
+    QSignalSpy activated(&chart, &HeatMapChart::cellActivated);
+    const auto cell = chart.cellRect(1, 1);
+    ASSERT_LT(cell.width(), 1.0);
+    ASSERT_LT(cell.height(), 1.0);
+    const auto center = cell.center();
+    QMouseEvent press(QEvent::MouseButtonPress, center, center, Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(&chart, &press);
+    ASSERT_EQ(activated.count(), 1);
+    EXPECT_EQ(chart.currentRow(), 1);
+    EXPECT_EQ(chart.currentColumn(), 1);
+}
+
 TEST(HeatMapChartTest, PendingCellEditsCoalesceAcrossRepaintsAndExportUsesLatestData)
 {
     HeatMapModel model;

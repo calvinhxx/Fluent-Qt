@@ -24,6 +24,7 @@
 #include "ChartReadout_p.h"
 #include "compatibility/InputEventCompat.h"
 #include "compatibility/private/ClipboardCompat_p.h"
+#include "compatibility/private/PointerEventCompat_p.h"
 #include "design/ChartTokens_p.h"
 #include "design/Typography.h"
 
@@ -463,7 +464,7 @@ public:
     bool fullRasterDirty = true;
     int pendingDroppedRows = 0;
     int pendingAppendedRows = 0;
-    bool layoutDirty = true;
+    QSize layoutSize;
     bool keyboardFocusVisible = false;
     bool currentReadoutVisible = false;
     bool readoutSyncPending = false;
@@ -615,7 +616,7 @@ public:
 
     void invalidateLayoutOnly()
     {
-        layoutDirty = true;
+        layoutSize = {};
         dismissReadout();
         q->updateGeometry();
         q->update();
@@ -633,7 +634,7 @@ public:
     {
         const bool firstChange = !rasterDirty;
         rasterDirty = true;
-        layoutDirty = true;
+        layoutSize = {};
         dismissReadout();
         q->updateGeometry();
         if (immediate || !q->isVisible()) {
@@ -807,6 +808,12 @@ public:
         return metrics;
     }
 
+    bool needsLayout() const
+    {
+        // Qt may defer resizeEvent until show. Hidden exports and hit testing still use the current size.
+        return layoutSize != q->size() || dpr != q->devicePixelRatioF();
+    }
+
     void layout()
     {
         const ChromeMetrics chrome = measureChrome();
@@ -830,7 +837,8 @@ public:
         } else {
             colorBarBox = {};
         }
-        layoutDirty = false;
+        layoutSize = q->size();
+        dpr = q->devicePixelRatioF();
     }
 
     void rebuildRaster()
@@ -943,11 +951,8 @@ public:
             timer.stop();
             rebuildRaster();
         }
-        const qreal currentDpr = q->devicePixelRatioF();
-        if (layoutDirty || dpr != currentDpr) {
-            dpr = currentDpr;
+        if (needsLayout())
             layout();
-        }
         if (currentReadoutVisible || hoverRow >= 0)
             queueReadoutSync();
     }
@@ -1001,7 +1006,7 @@ public:
     {
         const bool surfaceActive = q->isVisible()
             || (q->window() && q->window()->testAttribute(Qt::WA_DontShowOnScreen) && !q->isHidden());
-        if ((rasterDirty || layoutDirty) && !timer.isActive() && surfaceActive && q->width() > 0 && q->height() > 0)
+        if ((rasterDirty || needsLayout()) && !timer.isActive() && surfaceActive && q->width() > 0 && q->height() > 0)
             prepareRenderState();
 
         const int r = hoverRow >= 0 ? hoverRow : (currentReadoutVisible ? currentRow : -1);
@@ -1088,11 +1093,13 @@ public:
                     maxColW = std::max(maxColW, p.fontMetrics().horizontalAdvance(txt) + 10);
                 }
                 const int colSlotW = std::clamp(maxColW, 40, 88);
-                const double colStepPx = std::max(1.0, geom.actualW + geom.effPadX);
+                // A dense matrix can fit several cells in a logical pixel. Use the
+                // same fractional pitch as the raster and pointer hit testing.
+                const double colStepPx = geom.actualW + geom.effPadX;
                 const int colStride = std::max(1, int(std::ceil(double(colSlotW) / colStepPx)));
                 for (int vc = 0; vc < geom.cc; vc += colStride) {
                     const int c = geom.c0 + vc;
-                    const qreal cx = plot.left() + vc * (geom.actualW + geom.effPadX) + geom.actualW * 0.5;
+                    const qreal cx = plot.left() + vc * colStepPx + geom.actualW * 0.5;
                     p.setPen(QPen(tickPenColor, 1));
                     p.drawLine(QPointF(cx, plot.bottom()), QPointF(cx, plot.bottom() + 4.0));
                     p.setPen(colors.textSecondary);
@@ -1103,12 +1110,12 @@ public:
                         Qt::AlignHCenter | Qt::AlignTop, p.fontMetrics().elidedText(txt, Qt::ElideRight, int(drawW)));
                 }
 
-                const double rowStepPx = std::max(1.0, geom.actualH + geom.effPadY);
+                const double rowStepPx = geom.actualH + geom.effPadY;
                 const int rowStride = std::max(1, int(std::ceil(22.0 / rowStepPx)));
                 const qreal labelW = std::max<qreal>(24.0, plot.left() - (yAxisTitle.isEmpty() ? 16.0 : 36.0));
                 for (int vr = 0; vr < geom.rc; vr += rowStride) {
                     const int r = geom.r0 + vr;
-                    const qreal cy = plot.top() + vr * (geom.actualH + geom.effPadY) + geom.actualH * 0.5;
+                    const qreal cy = plot.top() + vr * rowStepPx + geom.actualH * 0.5;
                     p.setPen(QPen(tickPenColor, 1));
                     p.drawLine(QPointF(plot.left() - 4.0, cy), QPointF(plot.left(), cy));
                     p.setPen(colors.textSecondary);
@@ -1866,21 +1873,21 @@ QString HeatMapChart::currentCellText() const
 
 QRectF HeatMapChart::plotRect() const
 {
-    if (d->layoutDirty)
+    if (d->needsLayout())
         d->layout();
     return d->plot;
 }
 
 QRectF HeatMapChart::colorBarRect() const
 {
-    if (d->layoutDirty)
+    if (d->needsLayout())
         d->layout();
     return d->colorBarBox;
 }
 
 QRectF HeatMapChart::cellRect(int row, int column) const
 {
-    if (d->layoutDirty)
+    if (d->needsLayout())
         d->layout();
     const auto geom = d->computeCellGeometry(d->plot);
     return d->cellRectFor(geom, d->plot, row, column);
@@ -1888,7 +1895,7 @@ QRectF HeatMapChart::cellRect(int row, int column) const
 
 bool HeatMapChart::cellAt(const QPointF& position, int& row, int& column) const
 {
-    if (d->layoutDirty)
+    if (d->needsLayout())
         d->layout();
     if (!d->plot.contains(position))
         return false;
@@ -2019,8 +2026,7 @@ void HeatMapChart::onThemeUpdated()
 
 void HeatMapChart::paintEvent(QPaintEvent*)
 {
-    if ((d->rasterDirty && (!d->timer.isActive() || d->dimensionMismatch())) || d->layoutDirty
-        || d->dpr != devicePixelRatioF())
+    if ((d->rasterDirty && (!d->timer.isActive() || d->dimensionMismatch())) || d->needsLayout())
         d->prepareRenderState();
     QPainter painter(this);
     paintChart(painter, true);
@@ -2252,13 +2258,13 @@ void HeatMapChart::mouseMoveEvent(QMouseEvent* event)
     d->currentReadoutVisible = false;
     const bool surfaceActive = isVisible()
         || (window() && window()->testAttribute(Qt::WA_DontShowOnScreen) && !isHidden());
-    if ((d->rasterDirty || d->layoutDirty) && !d->timer.isActive() && surfaceActive && width() > 0 && height() > 0)
+    if ((d->rasterDirty || d->needsLayout()) && !d->timer.isActive() && surfaceActive && width() > 0 && height() > 0)
         d->prepareRenderState();
 
     int r = -1;
     int c = -1;
-    const QPoint pos = fluentMousePos(event);
-    if (isEnabled() && cellAt(QPointF(pos), r, c)) {
+    const QPointF pos = compatibility::detail::mouseLocalPosition(event);
+    if (isEnabled() && cellAt(pos, r, c)) {
         d->hoverRow = r;
         d->hoverColumn = c;
         d->hoverPosition = pos;
@@ -2275,12 +2281,12 @@ void HeatMapChart::mousePressEvent(QMouseEvent* event)
     d->keyboardFocusVisible = false;
     update();
     if (event->button() == Qt::LeftButton && isEnabled()) {
-        if (d->layoutDirty)
+        if (d->needsLayout())
             d->prepareRenderState();
         int r = -1;
         int c = -1;
-        const QPoint pos = fluentMousePos(event);
-        if (cellAt(QPointF(pos), r, c)) {
+        const QPointF pos = compatibility::detail::mouseLocalPosition(event);
+        if (cellAt(pos, r, c)) {
             d->hoverRow = r;
             d->hoverColumn = c;
             d->hoverPosition = pos;

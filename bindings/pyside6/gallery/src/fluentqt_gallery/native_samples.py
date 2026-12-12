@@ -2398,6 +2398,22 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
     if key == ("heat-map-chart", "heat-map-chart-interactive"):
         from .native_samples_charts import heat_map_workbench_usage
         return heat_map_workbench_usage()
+    if key == ("heat-map-chart", "heat-map-chart-inspector"):
+        return focused(
+            """
+            # Follow the selected cell with a full row profile.
+            def update_profile(row, column):
+                if row < 0:
+                    return
+                points = [QPointF(i, model.valueAt(row, i))
+                          for i in range(model.columnCount())]
+                series.setPoints(points)
+                line.setCurrentPoint(0, column)
+
+            chart.currentCellChanged.connect(update_profile)
+            """,
+            imports="from PySide6.QtCore import QPointF",
+        )
     if key == ("chart-view", "chart-view-linked-analysis"):
         return focused(
             """

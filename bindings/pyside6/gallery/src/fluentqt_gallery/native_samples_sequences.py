@@ -17,6 +17,8 @@ def timeline_source(alignment):
         layout.setSpacing(12)
         layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         timeline = fluentqt.Timeline(root)
+        timeline.setProperty("fluentPreserveParentSurface", True)
+        timeline.viewport().setProperty("fluentPreserveParentSurface", True)
         timeline.setObjectName("timelineExample")
         timeline.setAccessibleName("Timeline example")
         timeline.setMinimumWidth(240)
@@ -95,7 +97,90 @@ def stepper_source(orientation):
     )
 
 
-register_source_samples("timeline", ("Timeline",), {
+register_source_samples("timeline", ("Timeline", "TimeScrubber", "FlexLayout", "FlexItemOptions"), {
+    "timeline-replay": ("root", dedent("""\
+        from bisect import bisect_right
+        import fluentqt
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QAction, QKeySequence, QStandardItemModel, QStandardItem
+        from PySide6.QtWidgets import QWidget
+
+        root = QWidget(globals().get("gallery_parent"))
+        layout = fluentqt.FlexLayout(root)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+        layout.setJustifyContent(fluentqt.FlexLayout.JustifyContent.Center)
+        layout.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
+        layout.setColumnGap(32)
+        layout.setRowGap(8)
+        timeline, replay = fluentqt.Timeline(root), fluentqt.TimeScrubber(root)
+        timeline.setProperty("fluentPreserveParentSurface", True)
+        timeline.viewport().setProperty("fluentPreserveParentSurface", True)
+        timeline.setAccessibleName("Sensor events")
+        timeline.setMinimumHeight(190)
+        replay.setObjectName("timelineReplay")
+        replay.setDuration(30000)
+        replay.setFrameStep(100)
+        for widget, grow, basis, limit in ((timeline, 1, 224, 248), (replay, 3, 304, 448)):
+            widget.setMaximumWidth(limit)
+            options = fluentqt.FlexItemOptions()
+            options.flexGrow, options.flexBasis = grow, basis
+            layout.addWidget(widget, options)
+        model = QStandardItemModel(timeline)
+        events = [("capture-1/fan", "Fan slowdown", 8500),
+                  ("capture-1/hot", "Temperature warning", 18000),
+                  ("capture-1/ok", "Cooling restored", 26000)]
+        times = []
+        role, node_state = fluentqt.Timeline.DataRole.StatusRole, fluentqt.Timeline.Status
+        for key, label, time_ms in events:
+            times.append(time_ms)
+            item = QStandardItem(label)
+            item.setData(key, Qt.ItemDataRole.UserRole)
+            item.setData(node_state.Neutral, role)
+            item.setData(f"{time_ms / 1000:g} s", fluentqt.Timeline.DataRole.TimestampRole)
+            model.appendRow(item)
+            replay.setEventTime(key, time_ms)
+        timeline.setModel(model)
+
+        def locate(index):
+            event_id = index.data(Qt.ItemDataRole.UserRole) if index.isValid() else None
+            if event_id and not replay.seekToEvent(event_id):
+                replay.setSelection(0, replay.duration())
+                replay.seekToEvent(event_id)
+
+        def playback_handler():
+            active = -1
+            def update_event(ms):
+                nonlocal active
+                row = bisect_right(times, ms) - 1
+                if row == active:
+                    return
+                if active >= 0:
+                    model.setData(model.index(active, 0), node_state.Neutral, role)
+                active = row
+                if row >= 0:
+                    model.setData(model.index(row, 0), node_state.Active, role)
+                timeline.setCurrentIndex(model.index(row, 0))
+            return update_event
+
+        def move_focus(step):
+            row = max(0, min(timeline.currentIndex().row() + step, model.rowCount() - 1))
+            timeline.setCurrentIndex(model.index(row, 0))
+
+        def bind(keys, callback):
+            action = QAction(timeline)
+            action.setShortcuts([QKeySequence(key) for key in keys])
+            action.setShortcutContext(Qt.WidgetShortcut)
+            action.triggered.connect(callback)
+            timeline.addAction(action)
+        timeline.clicked.connect(locate)
+        bind([Qt.Key_Up], lambda: move_focus(-1))
+        bind([Qt.Key_Down], lambda: move_focus(1))
+        seek_keys = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space]
+        bind(seek_keys, lambda: locate(timeline.currentIndex()))
+        replay.positionChanged.connect(playback_handler())
+        replay.seekToEvent("capture-1/hot")
+    """)),
     "timeline-basic": ("root", timeline_source("Leading")),
     "timeline-alternate": ("root", timeline_source("Alternate")),
 })

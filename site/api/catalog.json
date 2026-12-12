@@ -24,7 +24,7 @@
   ],
   "summary": {
     "components": 107,
-    "public_headers": 190,
+    "public_headers": 191,
     "categories": 16
   },
   "categories": [
@@ -1851,7 +1851,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/charts/TestHeatMapChart.cpp"
         }
       ],
-      "sample_count": 4,
+      "sample_count": 5,
       "documentation": {
         "name": {
           "en": "HeatMapChart",
@@ -2339,7 +2339,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/collections/TestTimeline.cpp"
         }
       ],
-      "sample_count": 2,
+      "sample_count": 3,
       "documentation": {
         "name": {
           "en": "Timeline",
@@ -4049,7 +4049,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/spatial/TestSpatialView.cpp"
         }
       ],
-      "sample_count": 11,
+      "sample_count": 12,
       "properties": [
         {
           "name": "spatialEnabled",
@@ -6248,7 +6248,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/textfields/TestMarkdownView.cpp"
         }
       ],
-      "sample_count": 1,
+      "sample_count": 2,
       "documentation": {
         "name": {
           "en": "MarkdownView",
@@ -7477,6 +7477,15 @@
         "DataRole"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/collections/Timeline.h"
+    },
+    {
+      "include": "<FluentQt/components/collections/TimeScrubber.h>",
+      "source": "src/components/collections/TimeScrubber.h",
+      "summary": "Horizontal replay control. All positions are milliseconds relative to the start of the recording.",
+      "declarations": [
+        "TimeScrubber"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/collections/TimeScrubber.h"
     },
     {
       "include": "<FluentQt/components/collections/SelectionMode.h>",

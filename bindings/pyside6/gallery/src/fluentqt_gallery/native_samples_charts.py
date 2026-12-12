@@ -33,6 +33,10 @@ def heat_map_workbench_source_files(result):
     return complete_sample_source_files(result, "heat_map_workbench.py")
 
 
+def heat_map_inspector_source_files(result):
+    return complete_sample_source_files(result, "heat_map_inspector.py")
+
+
 def heat_map_workbench_usage():
     return _matrix_script("""
         # The 8 x 6 preset uses the reference sensor matrix.
@@ -757,6 +761,331 @@ register_source_samples(
             layout.addLayout(toggle_bar)
             layout.addWidget(chart)
             layout.addLayout(actions)
+        """)),
+    },
+)
+
+
+register_source_samples(
+    "heat-map-chart",
+    ("HeatMapChart", "HeatMapModel", "RangeSlider", "ChartModel", "LineChart",
+     "ComboBox", "Button", "Slider", "Label", "FlexLayout"),
+    {
+        "heat-map-chart-inspector": ("panel", _script("""
+            import math
+            from PySide6.QtCore import QLineF, QPoint, QSignalBlocker
+            from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen, QPolygonF
+            from PySide6.QtWidgets import QStackedLayout
+
+            tiles = 40
+            detail_size = 17
+
+            def ring(painter, point, radius):
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                for color, width in ((Qt.GlobalColor.black, 3), (Qt.GlobalColor.white, 1)):
+                    painter.setPen(QPen(color, width))
+                    painter.drawEllipse(point, radius, radius)
+
+            class SensorMap(fluentqt.HeatMapChart):
+                def __init__(self, parent):
+                    super().__init__(parent)
+                    self.matches = []
+
+                def markers(self):
+                    for row, col in self.matches:
+                        bounds = self.cellRect(row, col)
+                        if not bounds.isEmpty():
+                            yield bounds, min(bounds.width(), bounds.height()) < 14
+
+                def paintEvent(self, event):
+                    super().paintEvent(event)
+                    with QPainter(self) as painter:
+                        painter.setClipRect(self.plotRect())
+                        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                        for bounds, compact in self.markers():
+                            if compact:
+                                ring(painter, bounds.center(), 4)
+                            else:
+                                for color, width in ((Qt.GlobalColor.black, 3), (Qt.GlobalColor.white, 1)):
+                                    painter.setPen(QPen(color, width))
+                                    painter.drawRect(bounds.adjusted(2, 2, -2, -2))
+
+                def redirect_to_ring(self, event, handler):
+                    # Use the chart's own hover, selection and activation for subpixel cells.
+                    pos = event.position().toPoint()
+                    if not self.plotRect().contains(pos):
+                        return handler(event)
+                    center, nearest = QPointF(), 6
+                    for bounds, compact in self.markers():
+                        if not compact:
+                            continue
+                        distance = QLineF(pos, bounds.center()).length()
+                        if distance <= nearest:
+                            center, nearest = bounds.center(), distance
+                    if center.isNull():
+                        return handler(event)
+                    snapped = QMouseEvent(event.type(), center, self.mapTo(self.window(), center),
+                                          self.mapToGlobal(center), event.button(), event.buttons(),
+                                          event.modifiers(), event.pointingDevice())
+                    handler(snapped)
+                    event.setAccepted(snapped.isAccepted())
+
+                def mouseMoveEvent(self, event):
+                    self.redirect_to_ring(event, super().mouseMoveEvent)
+
+                def mousePressEvent(self, event):
+                    if event.button() == Qt.MouseButton.LeftButton:
+                        self.redirect_to_ring(event, super().mousePressEvent)
+                    else:
+                        super().mousePressEvent(event)
+
+            class Terrain(QWidget):
+                def __init__(self, parent):
+                    super().__init__(parent)
+                    self.means = []
+                    self.tilt = 45
+                    self.setAccessibleName("Block averages and 10 C contours")
+
+                def paintEvent(self, event):
+                    if not self.means:
+                        return
+                    contours = []
+                    depth = self.tilt / 90
+                    def project(x, y, value):
+                        u = x + depth * 0.45 * (1 - y - x)
+                        v = y * (1 - depth) + depth * (0.32 * x + 0.68 * (1 - value / 100))
+                        return QPointF(10 + (self.width() - 20) * u, 10 + (self.height() - 20) * v)
+
+                    def point(row, col, value):
+                        return project(col / tiles, row / tiles, value)
+
+                    def edge(start, end, neighbor, shade):
+                        if not math.isfinite(neighbor):
+                            return
+                        if value > neighbor and self.tilt > 0:
+                            offset = point(row, col, neighbor) - a
+                            painter.setPen(Qt.PenStyle.NoPen)
+                            painter.setBrush(color.darker(shade))
+                            painter.drawPolygon(QPolygonF([start, end, end + offset, start + offset]))
+                        if int(value / 10) != int(neighbor / 10):
+                            contours.append(QLineF(start, end))
+
+                    def mark(row, col, radius):
+                        x = (col + 0.5) / chart.model().columnCount()
+                        y = (row + 0.5) / chart.model().rowCount()
+                        mean = self.means[int(y * tiles) * tiles + int(x * tiles)]
+                        if math.isfinite(mean):
+                            ring(painter, project(x, y, mean), radius)
+
+                    with QPainter(self) as painter:
+                        for index, value in enumerate(self.means):
+                            if not math.isfinite(value):
+                                continue
+                            row, col = divmod(index, tiles)
+                            color = chart.colorForValue(value)
+                            a = point(row, col, value)
+                            b = point(row, col + 1, value)
+                            c = point(row + 1, col + 1, value)
+                            d = point(row + 1, col, value)
+                            painter.setBrush(color)
+                            painter.setPen(QPen(color, 1))
+                            painter.drawPolygon(QPolygonF([a, b, c, d]))
+                            edge(b, c, self.means[index + 1] if col + 1 < tiles else 0, 135)
+                            edge(d, c, self.means[index + tiles] if row + 1 < tiles else 0, 165)
+                        painter.setPen(QPen(QColor(255, 255, 255, 165), 1))
+                        painter.drawLines(contours)
+                        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                        for row, col in chart.matches:
+                            mark(row, col, 3)
+                        if chart.currentRow() >= 0:
+                            mark(chart.currentRow(), chart.currentColumn(), 8)
+
+            panel = QWidget()
+            layout = QVBoxLayout(panel)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(10)
+
+            def toolbar(*widgets):
+                bar = fluentqt.FlexLayout()
+                bar.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+                bar.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
+                bar.setColumnGap(10)
+                bar.setRowGap(8)
+                for widget in widgets:
+                    bar.addWidget(widget)
+                layout.addLayout(bar)
+
+            def combo(object_name, name, items):
+                control = fluentqt.ComboBox(panel)
+                control.setObjectName(object_name)
+                control.setAccessibleName(name)
+                control.addItems(items)
+                return control
+
+            sizes = combo("heatInspectorSize", "Matrix size", ["120 x 120", "1000 x 1000"])
+            brush = fluentqt.RangeSlider(Qt.Orientation.Horizontal, panel)
+            brush.setObjectName("heatInspectorRange")
+            brush.setAccessibleName("Temperature interval in degrees Celsius")
+            brush.setRange(70, 100)
+            brush.setValues(80, 90)
+            brush.setMinimumWidth(160)
+            summary = fluentqt.Label(panel)
+            summary.setObjectName("heatInspectorSummary")
+            toolbar(sizes, brush, summary)
+            hits = combo("heatInspectorHits", "Matching cells", [])
+            hits.setMinimumWidth(180)
+            view = combo("heatInspectorView", "Surface", ["Heat map", "10 C contours", "Mean relief"])
+            reset = fluentqt.Button("Full matrix", panel)
+            reset.setObjectName("heatInspectorReset")
+            tilt = fluentqt.Slider(Qt.Orientation.Horizontal, panel)
+            tilt.setObjectName("heatInspectorTilt")
+            tilt.setAccessibleName("Relief tilt")
+            tilt.setRange(10, 65)
+            tilt.setValue(45)
+            tilt.setTracking(False)
+            tilt.setMinimumWidth(110)
+            tilt.hide()
+            toolbar(hits, reset, view, tilt)
+
+            chart = SensorMap(panel)
+            model = fluentqt.HeatMapModel(chart)
+            chart.setObjectName("heatInspectorChart")
+            chart.setAccessibleName("Sensor temperature")
+            chart.setColorScale(fluentqt.HeatMapChart.ColorScale.Viridis)
+            chart.setValueRange(0, 100)
+            chart.setValueSuffix(" C")
+            chart.setGridLinesVisible(False)
+            chart.setMinimumHeight(310)
+            chart.setModel(model)
+            terrain = Terrain(panel)
+            terrain.setObjectName("heatInspectorTerrain")
+            views = QStackedLayout()
+            views.addWidget(chart)
+            views.addWidget(terrain)
+            layout.addLayout(views)
+            axis = combo("heatInspectorAxis", "Profile direction", ["Row profile", "Column profile"])
+            reading = fluentqt.Label(panel)
+            reading.setObjectName("heatInspectorReading")
+            toolbar(axis, reading)
+            line = fluentqt.LineChart(panel)
+            line.setObjectName("heatInspectorProfile")
+            line.setAccessibleName("Temperature profile")
+            line.setValueSuffix(" C")
+            line.setYRange(0, 100)
+            line.setLegendVisible(False)
+            line.setMinimumHeight(210)
+            series = fluentqt.ChartModel(panel)
+            line.setModel(series)
+            layout.addWidget(line)
+
+            candidates = []
+
+            def load(index):
+                size = 1000 if index == 1 else 120
+                candidates.clear()
+                # Equal blocks, with one entire block missing.
+                means = [0.] * (tiles * tiles)
+                span = size // tiles
+                area = span**2
+                columns = [(math.exp(-12 * (c / size - 0.32)**2),
+                            math.sin(8 * c / size), math.cos(8 * c / size))
+                           for c in range(size)]
+                values = []
+                for row in range(size):
+                    y = row / size
+                    peak = 34 * math.exp(-12 * (y - 0.55)**2)
+                    a, b = 6 * math.cos(4 * y), 6 * math.sin(4 * y)
+                    cells = [26 + peak * base + a * sine + b * cosine
+                             for base, sine, cosine in columns]
+                    if row // span == 17:
+                        cells[23 * span:24 * span] = [math.nan] * span
+                    if row % (size // 10) == size // 20:
+                        for col in range(size // 20, size, size // 10):
+                            cells[col] = 80 + (row * 10 // size + 3 * (col * 10 // size)) % 11
+                    if row == 1:
+                        cells[1] = 97
+                    values.extend(cells)
+                    candidates.extend(QPoint(c, row) for c, value in enumerate(cells) if value >= 70)
+                    start = row // span * tiles
+                    for col in range(0, size, span):
+                        means[start + col // span] += sum(cells[col:col + span]) / area
+                terrain.means = means
+                model.setValues(size, size, values)
+                chart.resetVisibleRegion()
+                filter_cells()
+                chart.setCurrentCell(-1, -1)
+                chart.setCurrentCell(size // 20, size // 20)
+
+            def filter_cells():
+                low, high = brush.lowerValue(), brush.upperValue()
+                with QSignalBlocker(hits):
+                    hits.clear()
+                    chart.matches.clear()
+                    for cell in candidates:
+                        r, c = cell.y(), cell.x()
+                        value = model.valueAt(r, c)
+                        if low <= value <= high:
+                            chart.matches.append((r, c))
+                            hits.addItem(f"R{r} · C{c} · {value:g} C")
+                    hits.setCurrentIndex(-1)
+                    hits.setPlaceholderText("Locate a cell" if chart.matches else "No matches")
+                    hits.setEnabled(bool(chart.matches))
+                summary.setText(f"{low}–{high} C · {len(chart.matches)} matches")
+                chart.update()
+                terrain.update()
+
+            def profile():
+                r, c = chart.currentRow(), chart.currentColumn()
+                if r < 0 or c < 0:
+                    return
+                if hits.currentIndex() >= 0 and chart.matches[hits.currentIndex()] != (r, c):
+                    hits.setCurrentIndex(-1)
+                row = axis.currentIndex() == 0
+                series.setPoints([QPointF(i, model.valueAt(r, i) if row else model.valueAt(i, c))
+                                  for i in range(model.rowCount())])
+                line.setCurrentPoint(0, c if row else r)
+                value = model.valueAt(r, c)
+                text = f"{value:.1f} C" if math.isfinite(value) else "Missing"
+                reading.setText(f"Row {r} · Column {c} · {text}")
+                terrain.update()
+
+            def locate(index):
+                if 0 <= index < len(chart.matches):
+                    r, c = chart.matches[index]
+                    view.setCurrentIndex(0)
+                    last = model.rowCount() - detail_size
+                    chart.setVisibleRegion(min(max(r - detail_size // 2, 0), last), detail_size,
+                                           min(max(c - detail_size // 2, 0), last), detail_size)
+                    chart.setCurrentCell(r, c)
+
+            def region_changed():
+                if chart.visibleRowCount() != detail_size or chart.visibleColumnCount() != detail_size:
+                    hits.setCurrentIndex(-1)
+
+            def change_view():
+                index = view.currentIndex()
+                tilt.setVisible(index == 2)
+                if index != 0:
+                    hits.setCurrentIndex(-1)
+                terrain.tilt = tilt.value() if index == 2 else 0
+                views.setCurrentIndex(0 if index == 0 else 1)
+                terrain.update()
+
+            def full_matrix():
+                chart.resetVisibleRegion()
+                hits.setCurrentIndex(-1)
+                view.setCurrentIndex(0)
+
+            sizes.currentIndexChanged.connect(load)
+            view.currentIndexChanged.connect(change_view)
+            tilt.valueChanged.connect(change_view)
+            reset.clicked.connect(full_matrix)
+            brush.valuesChanged.connect(filter_cells)
+            hits.currentIndexChanged.connect(locate)
+            chart.visibleRegionChanged.connect(region_changed)
+            chart.currentCellChanged.connect(profile)
+            axis.currentIndexChanged.connect(profile)
+            load(0)
         """)),
     },
 )

@@ -1630,6 +1630,37 @@ register_source_samples(
     "markdown-view",
     ("MarkdownView",),
     {
+        "markdown-view-citations": (
+            "root",
+            _script(
+                """
+                root = QWidget(globals().get("gallery_parent"))
+                layout = QVBoxLayout(root)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(8)
+                report = fluentqt.MarkdownView(root)
+                report.setObjectName("citationReport")
+                report.setCitation("cfg.fan", "Fan speed")
+                report.setCitation("cfg.temp", "Temperature limit")
+                report.setScrollable(False)
+                report.setFrameVisible(False)
+                fan = "Fan speed increased [1](cite:cfg.fan)."
+                limit = "Temperature limit lowered [2](cite:cfg.temp)."
+                report.setMarkdown(fan + " " + limit)
+                diff = fluentqt.DiffView(root)
+                diff.setObjectName("citationDiff")
+                diff.setViewMode(fluentqt.DiffView.ViewMode.Unified)
+                diff.setFixedHeight(230)
+                diff.setContextLines(1)
+                common = "\\nmode=auto\\nport=3\\nunit=C\\nlog=true\\nzone=1\\nsensor=board\\ncycle=20\\n"
+                diff.setOriginalText("rpm=900" + common + "limit=95")
+                diff.setModifiedText("rpm=1200" + common + "limit=85")
+                report.citationActivated.connect(lambda key: diff.jumpToHunk(0 if key == "cfg.fan" else 1))
+                layout.addWidget(report)
+                layout.addWidget(diff)
+                """, _WIDGETS
+            ),
+        ),
         "markdown-view-basic": (
             "root",
             _script(

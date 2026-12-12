@@ -18,6 +18,7 @@ Transfer = _native.fluent.Transfer
 _NativeListView = _native.fluent.ListView
 _NativeFileListView = _native.fluent.FileListView
 _NativeTimeline = _native.fluent.Timeline
+TimeScrubber = _native.fluent.TimeScrubber
 _NativeSplitView = _native.fluent.SplitView
 SplitViewPaneOptions = _native.fluent.SplitViewPaneOptions
 _NativeStackView = _native.fluent.StackView
@@ -1533,6 +1534,7 @@ __all__ = [
     "ListView",
     "FileListView",
     "Timeline",
+    "TimeScrubber",
     "Transfer",
     "SelectionMode",
     "SplitView",

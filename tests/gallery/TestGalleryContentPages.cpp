@@ -67,6 +67,7 @@
 #include "components/layout/PropertyPanel.h"
 #include "components/basicinput/ColorPicker.h"
 #include "components/charts/ChartView.h"
+#include "components/charts/ChartModel.h"
 #include "components/charts/HeatMapChart.h"
 #include "components/textfields/NumberBox.h"
 #include "components/layout/ListDetailView.h"
@@ -85,6 +86,10 @@
 #include "components/collections/CollectionViewBackdrop_p.h"
 #include "components/dialogs_flyouts/Popup.h"
 #include "components/collections/TreeView.h"
+#include "components/collections/Timeline.h"
+#include "components/collections/TimeScrubber.h"
+#include "components/textfields/DiffView.h"
+#include "components/textfields/MarkdownView.h"
 #include "components/dialogs_flyouts/CoachMark.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/MotionPolicy.h"
@@ -2934,7 +2939,7 @@ TEST_F(GalleryContentPagesTest, Contract_SamplesFitNarrowPreviews)
     };
 
     const QPair<QString, int> routes[] = {{QStringLiteral("range-slider"), 3}, {QStringLiteral("image-viewer"), 4},
-        {QStringLiteral("markdown-view"), 1}};
+        {QStringLiteral("markdown-view"), 2}};
     for (const auto& [route, expectedCount] : routes) {
         const auto samples = fluent::gallery::gallerySamplesForRoute(route);
         ASSERT_EQ(samples.size(), expectedCount);
@@ -4343,15 +4348,20 @@ TEST_F(GalleryContentPagesTest, CollectionAndNavigationSamplesHostLivePreviews)
 
 TEST_F(GalleryContentPagesTest, BackgroundlessCollectionSamplesPreservePreviewSurface)
 {
+    QWidget host;
+    host.setAttribute(Qt::WA_TranslucentBackground);
+    fluent::windowing::BackdropState state;
+    state.surfaceMode = fluent::windowing::BackdropSurfaceMode::CompositedTransparent;
+    fluent::windowing::publishWindowBackdropState(&host, state);
     int checkedViews = 0;
-    for (const QString& routeId :
-        {QStringLiteral("list-view"), QStringLiteral("tree-view"), QStringLiteral("file-list-view")}) {
+    for (const QString& routeId : {QStringLiteral("list-view"), QStringLiteral("tree-view"),
+             QStringLiteral("file-list-view"), QStringLiteral("timeline")}) {
         const auto samples = fluent::gallery::gallerySamplesForRoute(routeId);
         ASSERT_FALSE(samples.isEmpty()) << routeId.toStdString();
         for (const auto& sample : samples) {
             if (!sample.createPreview)
                 continue;
-            GallerySampleCard card(sample);
+            GallerySampleCard card(sample, &host);
             QVector<QAbstractItemView*> views;
             for (auto* view : card.findChildren<fluent::collections::ListView*>())
                 views.append(view);
@@ -4359,6 +4369,9 @@ TEST_F(GalleryContentPagesTest, BackgroundlessCollectionSamplesPreservePreviewSu
                 views.append(view);
             ASSERT_FALSE(views.isEmpty()) << routeId.toStdString() << ":" << sample.id.toStdString();
             for (QAbstractItemView* view : views) {
+                EXPECT_EQ(view->window(), &host);
+                EXPECT_FALSE(fluent::collections::detail::shouldClearCompositedViewport(view))
+                    << routeId.toStdString() << ":" << sample.id.toStdString();
                 EXPECT_TRUE(view->property("fluentPreserveParentSurface").toBool())
                     << routeId.toStdString() << ":" << sample.id.toStdString();
                 ASSERT_NE(view->viewport(), nullptr);
@@ -5487,6 +5500,203 @@ TEST_F(GalleryContentPagesTest, HeatMapWorkbenchDisplaysItsCompiledSourceAndVari
         EXPECT_LT(model->minimumValue(), model->maximumValue());
         EXPECT_NEAR(model->valueAt(0, 0), i == 0 ? 12.0 : first, 1e-10);
     }
+}
+
+TEST_F(GalleryContentPagesTest, ReplayReflowsWithoutClippingEventsOrLosingThePlaybackRange)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("timeline", "timeline-replay", &sample));
+    GallerySampleCard card(sample);
+    auto* root = card.previewWidget();
+    ASSERT_TRUE(root);
+    auto* timeline = root->findChild<fluent::collections::Timeline*>();
+    auto* replay = root->findChild<fluent::collections::TimeScrubber*>();
+    ASSERT_TRUE(timeline && replay);
+    replay->setSelection(8000, 20000);
+    replay->setPosition(9000);
+    card.show();
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        card.setLayoutDirection(direction);
+        for (int width : {1200, 760, 390, 330, 1200}) {
+            SCOPED_TRACE(width);
+            card.resize(width, 640);
+            QApplication::processEvents();
+            const auto events = timeline->geometry();
+            const auto controls = replay->geometry();
+            EXPECT_TRUE(root->rect().contains(events.united(controls)));
+            EXPECT_TRUE(root->parentWidget()->rect().contains(root->geometry()));
+            EXPECT_LE(controls.width(), 448);
+            EXPECT_EQ(timeline->verticalScrollBar()->maximum(), 0);
+            if (width >= 760) {
+                EXPECT_LT(root->height(), events.height() + controls.height());
+                if (direction == Qt::LeftToRight)
+                    EXPECT_LT(events.right(), controls.left());
+                else
+                    EXPECT_LT(controls.right(), events.left());
+            } else {
+                EXPECT_LT(events.bottom(), controls.top());
+            }
+            EXPECT_EQ(timeline->currentIndex().row(), 0);
+            EXPECT_EQ(replay->position(), 9000);
+            EXPECT_EQ(replay->selectionStart(), 8000);
+            EXPECT_EQ(replay->selectionEnd(), 20000);
+        }
+    }
+}
+
+TEST_F(GalleryContentPagesTest, ReplayAndLocalCitationsNavigateToSource)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("timeline", "timeline-replay", &sample));
+    std::unique_ptr<QWidget> replaySample(sample.createPreview(nullptr));
+    auto* replay = replaySample->findChild<fluent::collections::TimeScrubber*>();
+    auto* timeline = replaySample->findChild<fluent::collections::Timeline*>();
+    ASSERT_TRUE(replay && timeline);
+    EXPECT_EQ(timeline->currentIndex().row(), 1);
+    emit timeline->clicked(timeline->model()->index(2, 0));
+    EXPECT_EQ(replay->position(), 26000);
+    replay->setPosition(9000);
+    EXPECT_EQ(timeline->currentIndex().row(), 0);
+    replaySample->resize(520, 420);
+    replaySample->show();
+    replaySample->activateWindow();
+    timeline->setFocus();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return timeline->hasFocus(); }));
+    replay->setSelection(8000, 20000);
+    QTest::keyClick(timeline, Qt::Key_Down);
+    EXPECT_EQ(replay->position(), 9000);
+    QTest::keyClick(timeline, Qt::Key_Return);
+    EXPECT_EQ(replay->position(), 18000);
+    EXPECT_EQ(replay->selectionStart(), 8000);
+    EXPECT_EQ(replay->selectionEnd(), 20000);
+    QTest::keyClick(timeline, Qt::Key_Down);
+    QTest::keyClick(timeline, Qt::Key_Space);
+    EXPECT_EQ(replay->position(), 26000);
+    EXPECT_EQ(replay->selectionEnd(), replay->duration());
+    ASSERT_TRUE(findSampleById("markdown-view", "markdown-view-citations", &sample));
+    std::unique_ptr<QWidget> cited(sample.createPreview(nullptr));
+    auto* report = cited->findChild<fluent::textfields::MarkdownView*>();
+    auto* diff = cited->findChild<fluent::textfields::DiffView*>();
+    ASSERT_TRUE(report && diff);
+    auto* link = report->findChild<QLabel*>("fluentMarkdownParagraphBlock");
+    ASSERT_NE(link, nullptr);
+    emit link->linkActivated("cite:cfg.temp");
+    EXPECT_EQ(diff->currentHunkIndex(), 1);
+    emit link->linkActivated("cite:cfg.fan");
+    EXPECT_EQ(diff->currentHunkIndex(), 0);
+}
+
+TEST_F(GalleryContentPagesTest, HeatMapInspectorKeepsExactMatchesAndProfilesAcrossViews)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("heat-map-chart", "heat-map-chart-inspector", &sample));
+    QFile source(":/app/samples/HeatMapInspectorSample.h");
+    ASSERT_TRUE(source.open(QIODevice::ReadOnly | QIODevice::Text));
+    EXPECT_EQ(sample.codeSnippet.trimmed(), QString::fromUtf8(source.readAll()).trimmed());
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* chart = panel->findChild<fluent::charts::HeatMapChart*>("heatInspectorChart");
+    auto* line = panel->findChild<fluent::charts::ChartView*>("heatInspectorProfile");
+    auto* sizes = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorSize");
+    auto* hits = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorHits");
+    auto* mode = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorView");
+    auto* axis = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorAxis");
+    auto* range = panel->findChild<fluent::basicinput::RangeSlider*>("heatInspectorRange");
+    auto* reset = panel->findChild<fluent::basicinput::Button*>("heatInspectorReset");
+    auto* terrain = panel->findChild<QWidget*>("heatInspectorTerrain");
+    ASSERT_TRUE(chart && line && sizes && hits && mode && axis && range && reset && terrain);
+    ASSERT_EQ(hits->count(), 100);
+    sizes->setCurrentIndex(1);
+    ASSERT_EQ(hits->count(), 100);
+    mode->setCurrentIndex(1);
+    const auto contours = terrain->grab().toImage();
+    ASSERT_FALSE(contours.isNull());
+    mode->setCurrentIndex(2);
+    EXPECT_NE(terrain->grab().toImage(), contours);
+    hits->setCurrentIndex(1);
+    EXPECT_EQ(mode->currentIndex(), 0);
+    EXPECT_EQ(chart->visibleRowCount(), 17);
+    EXPECT_EQ(chart->currentRow(), 50);
+    EXPECT_EQ(chart->currentColumn(), 150);
+    ASSERT_EQ(line->model()->rowCount(), 1000);
+    EXPECT_EQ(line->currentRow(), 150);
+    EXPECT_EQ(line->model()->pointAt(150).y(), 83);
+    QTest::keyClick(chart, Qt::Key_Escape);
+    ASSERT_FALSE(chart->isZoomed());
+    EXPECT_EQ(hits->currentIndex(), -1);
+    hits->setCurrentIndex(1);
+    EXPECT_EQ(chart->visibleRowCount(), 17);
+    axis->setCurrentIndex(1);
+    EXPECT_EQ(line->currentRow(), 50);
+    EXPECT_EQ(line->model()->pointAt(51).y(), chart->model()->valueAt(51, 150));
+    range->setValues(92, 95);
+    EXPECT_EQ(hits->count(), 0);
+    EXPECT_FALSE(hits->isEnabled());
+    range->setValues(96, 100);
+    ASSERT_EQ(hits->count(), 1);
+    hits->setCurrentIndex(0);
+    EXPECT_EQ(chart->firstVisibleRow(), 0);
+    EXPECT_EQ(chart->firstVisibleColumn(), 0);
+    EXPECT_EQ(chart->currentRow(), 1);
+    EXPECT_EQ(chart->currentColumn(), 1);
+    reset->click();
+    EXPECT_FALSE(chart->isZoomed());
+    chart->setCurrentCell(425, 575);
+    EXPECT_TRUE(std::isnan(line->model()->pointAt(425).y()));
+}
+
+TEST_F(GalleryContentPagesTest, HeatMapInspectorMarksAllCellShapesAndActivatesTheHoveredSource)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("heat-map-chart", "heat-map-chart-inspector", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* chart = panel->findChild<fluent::charts::HeatMapChart*>("heatInspectorChart");
+    auto* sizes = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorSize");
+    auto* hits = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorHits");
+    auto* range = panel->findChild<fluent::basicinput::RangeSlider*>("heatInspectorRange");
+    ASSERT_TRUE(chart && sizes && hits && range);
+    panel->setAttribute(Qt::WA_DontShowOnScreen);
+    panel->resize(2048, 850);
+    panel->show();
+    QApplication::processEvents();
+    const auto wide = chart->cellRect(6, 6);
+    ASSERT_GE(wide.width(), 14);
+    ASSERT_LT(wide.height(), 14);
+    const auto checkMarker = [&] {
+        const auto marked = chart->grab().toImage();
+        range->setValues(92, 95);
+        EXPECT_NE(marked, chart->grab().toImage());
+        range->setValues(80, 90);
+    };
+    checkMarker();
+
+    panel->resize(860, 920);
+    sizes->setCurrentIndex(1);
+    QApplication::processEvents();
+    const auto cell = chart->cellRect(50, 150);
+    ASSERT_LT(cell.width(), 1);
+    const QPoint pos = cell.center().toPoint() + QPoint(4, 1);
+    QSignalSpy activated(chart, &fluent::charts::HeatMapChart::cellActivated);
+    FLUENT_MAKE_MOUSE_EVENT(move, QEvent::MouseMove, chart, pos, Qt::NoButton, Qt::NoButton, Qt::NoModifier);
+    QApplication::sendEvent(chart, &move);
+    const auto showsMatch = [&] {
+        for (const auto* label : panel->findChildren<fluent::textfields::Label*>()) {
+            if (label->isVisible() && label->text() == QStringLiteral("83 C"))
+                return true;
+        }
+        return false;
+    };
+    EXPECT_TRUE(showsMatch());
+    EXPECT_TRUE(activated.isEmpty());
+    QTest::mouseClick(chart, Qt::LeftButton, Qt::NoModifier, pos);
+    ASSERT_EQ(activated.count(), 1);
+    EXPECT_EQ(activated.first().at(0).toInt(), 50);
+    EXPECT_EQ(activated.first().at(1).toInt(), 150);
+    EXPECT_EQ(chart->currentRow(), 50);
+    EXPECT_EQ(chart->currentColumn(), 150);
+    EXPECT_TRUE(showsMatch());
+    hits->setCurrentIndex(1);
+    ASSERT_GE(chart->cellRect(50, 150).height(), 14);
+    checkMarker();
 }
 
 TEST_F(GalleryContentPagesTest, ChartLinkedAnalyticsWorkbenchSynchronizesGridAndCharts)

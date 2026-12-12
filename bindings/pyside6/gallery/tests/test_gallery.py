@@ -242,6 +242,7 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "TabViewItem",
         "ThemeTokens",
         "ThoughtStep",
+        "TimeScrubber",
         "Typography",
     }
 )
@@ -1094,6 +1095,51 @@ class PythonGalleryTest(unittest.TestCase):
         document.close()
         delete_qobject(document)
 
+    def test_replay_and_local_citation_examples(self):
+        replay_result = build_sample("timeline", "timeline-replay")
+        replay = replay_result.widget.findChild(fluentqt.TimeScrubber)
+        log = replay_result.widget.findChild(fluentqt.Timeline)
+        self.assertEqual(replay.position(), 18000)
+        self.assertEqual(log.currentIndex().row(), 1)
+        log.clicked.emit(log.model().index(2, 0))
+        self.assertEqual(replay.position(), 26000)
+        replay.setPosition(9000)
+        self.assertEqual(log.currentIndex().row(), 0)
+        panel = replay_result.widget
+        panel.resize(520, 420)
+        panel.show()
+        panel.activateWindow()
+        log.setFocus()
+        _qwait(60)
+        self.assertTrue(log.hasFocus())
+        replay.setSelection(8000, 20000)
+        QTest.keyClick(log, Qt.Key_Down)
+        self.assertEqual(replay.position(), 9000)
+        QTest.keyClick(log, Qt.Key_Return)
+        self.assertEqual(replay.position(), 18000)
+        self.assertEqual((replay.selectionStart(), replay.selectionEnd()), (8000, 20000))
+        QTest.keyClick(log, Qt.Key_Down)
+        QTest.keyClick(log, Qt.Key_Space)
+        self.assertEqual(replay.position(), 26000)
+        self.assertEqual(replay.selectionEnd(), replay.duration())
+        # The copied example must also connect the position handler.
+        snippet = {"fluentqt": fluentqt}
+        exec(compile(replay_result.source, "timeline-replay", "exec"), snippet)
+        self.assertEqual(snippet["timeline"].currentIndex().row(), 1)
+        snippet["replay"].setPosition(9000)
+        self.assertEqual(snippet["timeline"].currentIndex().row(), 0)
+        snippet["timeline"].close()
+        snippet["replay"].close()
+        cited = build_sample("markdown-view", "markdown-view-citations")
+        report = cited.widget.findChild(fluentqt.MarkdownView)
+        diff = cited.widget.findChild(fluentqt.DiffView)
+        report.citationActivated.emit("cfg.temp")
+        self.assertEqual(diff.currentHunkIndex(), 1)
+        report.citationActivated.emit("cfg.fan")
+        self.assertEqual(diff.currentHunkIndex(), 0)
+        replay_result.widget.close()
+        cited.widget.close()
+
     def test_heat_map_workbench_sizes_preserve_scalar_field_and_missing_cells(self):
         result = build_sample("heat-map-chart", "heat-map-chart-interactive")
         panel = result.widget
@@ -1128,6 +1174,108 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertAlmostEqual(copied_model.valueAt(0, 0), first)
         copied.close()
         panel.close()
+
+    def test_heat_map_inspector_filters_source_cells_and_links_both_profiles(self):
+        from fluentqt_gallery.native_source_files import source_files_for_sample
+        result = build_sample("heat-map-chart", "heat-map-chart-inspector")
+        panel = result.widget
+        chart = panel.findChild(fluentqt.HeatMapChart, "heatInspectorChart")
+        line = panel.findChild(fluentqt.LineChart, "heatInspectorProfile")
+        hits = panel.findChild(fluentqt.ComboBox, "heatInspectorHits")
+        sizes = panel.findChild(fluentqt.ComboBox, "heatInspectorSize")
+        view = panel.findChild(fluentqt.ComboBox, "heatInspectorView")
+        axis = panel.findChild(fluentqt.ComboBox, "heatInspectorAxis")
+        brush = panel.findChild(fluentqt.RangeSlider, "heatInspectorRange")
+        terrain = panel.findChild(QWidget, "heatInspectorTerrain")
+        self.assertEqual(hits.count(), 100)
+        sizes.setCurrentIndex(1)
+        self.assertEqual(hits.count(), 100)
+        view.setCurrentIndex(1)
+        contours = terrain.grab().toImage()
+        self.assertFalse(contours.isNull())
+        view.setCurrentIndex(2)
+        self.assertNotEqual(terrain.grab().toImage(), contours)
+        hits.setCurrentIndex(1)
+        self.assertEqual(view.currentIndex(), 0)
+        self.assertEqual((chart.currentRow(), chart.currentColumn()), (50, 150))
+        self.assertEqual(chart.visibleRowCount(), 17)
+        self.assertEqual(line.model().rowCount(), 1000)
+        self.assertEqual(line.currentRow(), 150)
+        self.assertEqual(line.model().pointAt(150).y(), 83)
+        QTest.keyClick(chart, Qt.Key.Key_Escape)
+        self.assertFalse(chart.isZoomed())
+        self.assertEqual(hits.currentIndex(), -1)
+        hits.setCurrentIndex(1)
+        self.assertEqual(chart.visibleRowCount(), 17)
+        axis.setCurrentIndex(1)
+        self.assertEqual(line.currentRow(), 50)
+        self.assertEqual(line.model().pointAt(51).y(), chart.model().valueAt(51, 150))
+        brush.setValues(92, 95)
+        self.assertEqual(hits.count(), 0)
+        self.assertFalse(hits.isEnabled())
+        brush.setValues(96, 100)
+        self.assertEqual(hits.count(), 1)
+        hits.setCurrentIndex(0)
+        self.assertEqual((chart.currentRow(), chart.currentColumn()), (1, 1))
+        self.assertEqual((chart.firstVisibleRow(), chart.firstVisibleColumn()), (0, 0))
+        panel.findChild(fluentqt.Button, "heatInspectorReset").click()
+        self.assertFalse(chart.isZoomed())
+        chart.setCurrentCell(425, 575)
+        self.assertTrue(math.isnan(line.model().pointAt(425).y()))
+        example, = source_files_for_sample("heat-map-chart-inspector", result)
+        namespace = {"__name__": "copied_inspector"}
+        exec(compile(example["code"], example["name"], "exec"), namespace)
+        copied = namespace["panel"]
+        self.assertEqual(copied.findChild(fluentqt.ComboBox, "heatInspectorHits").count(), 100)
+        copied.close()
+        panel.close()
+
+    def test_heat_map_inspector_marks_all_cell_shapes_and_activates_the_hovered_source(self):
+        panel = build_sample("heat-map-chart", "heat-map-chart-inspector").widget
+        self.addCleanup(panel.close)
+        chart = panel.findChild(fluentqt.HeatMapChart, "heatInspectorChart")
+        hits = panel.findChild(fluentqt.ComboBox, "heatInspectorHits")
+        brush = panel.findChild(fluentqt.RangeSlider, "heatInspectorRange")
+        sizes = panel.findChild(fluentqt.ComboBox, "heatInspectorSize")
+        panel.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        panel.resize(2048, 850)
+        panel.show()
+        QApplication.processEvents()
+        wide = chart.cellRect(6, 6)
+        self.assertGreaterEqual(wide.width(), 14)
+        self.assertLess(wide.height(), 14)
+
+        def check_marker():
+            marked = chart.grab().toImage()
+            brush.setValues(92, 95)
+            self.assertNotEqual(marked, chart.grab().toImage())
+            brush.setValues(80, 90)
+
+        check_marker()
+        panel.resize(860, 920)
+        sizes.setCurrentIndex(1)
+        QApplication.processEvents()
+        cell = chart.cellRect(50, 150)
+        self.assertLess(cell.width(), 1)
+        pos = cell.center().toPoint() + QPoint(4, 1)
+        activated = QSignalSpy(chart.cellActivated)
+        move = QMouseEvent(QEvent.Type.MouseMove, pos, chart.mapToGlobal(pos), Qt.MouseButton.NoButton,
+                           Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+        QApplication.sendEvent(chart, move)
+
+        def shows_match():
+            return any(label.isVisible() and label.text() == "83 C" for label in panel.findChildren(fluentqt.Label))
+
+        self.assertTrue(shows_match())
+        self.assertEqual(activated.count(), 0)
+        QTest.mouseClick(chart, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, pos)
+        self.assertEqual(activated.count(), 1)
+        self.assertEqual(activated.at(0), [50, 150])
+        self.assertEqual((chart.currentRow(), chart.currentColumn()), (50, 150))
+        self.assertTrue(shows_match())
+        hits.setCurrentIndex(1)
+        self.assertGreaterEqual(chart.cellRect(50, 150).height(), 14)
+        check_marker()
 
     def test_setting_card_and_setting_group_samples_drive_responsive_stacking_and_ownership(self):
         responsive = build_sample("setting-card", "setting-card-responsive")
@@ -3584,7 +3732,7 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
         parent = QWidget()
         checked_views = 0
         try:
-            for route_id in ("list-view", "tree-view"):
+            for route_id in ("list-view", "tree-view", "timeline"):
                 entry = ENTRY_BY_ROUTE_ID[route_id]
                 for sample in entry.samples:
                     with self.subTest(route=route_id, sample=sample.id):
@@ -4592,17 +4740,54 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
                     self.assertTrue(sample.fill_available_width)
                     card, result = _build_sample_card(entry, sample, None)
                     try:
-                        for width in (880, 400):
+                        root = result.widget
+                        control = root.findChild(
+                            fluentqt.Timeline if route == "timeline" else fluentqt.Stepper
+                        )
+                        is_replay = sample.id == "timeline-replay"
+                        if is_replay:
+                            replay = root.findChild(fluentqt.TimeScrubber, "timelineReplay")
+                            self.assertIsNotNone(replay)
+                            advance = next(b for b in replay.findChildren(fluentqt.Button) if b.text() == "+1")
+                        widths = (880, 400, 880) if is_replay else (880, 400)
+                        for width in widths:
                             card.resize(width, 650)
                             card.show()
                             _qwait(30)
-                            root = result.widget
                             self.assertEqual(root.width(), root.parentWidget().width() - 40)
-                            control = root.findChild(
-                                fluentqt.Timeline if route == "timeline" else fluentqt.Stepper
-                            )
-                            self.assertEqual(control.width(), root.width())
-                        if route == "timeline":
+                            if not is_replay:
+                                self.assertEqual(control.width(), root.width())
+                                continue
+
+                            events = QRect(control.mapTo(root, QPoint()), control.size())
+                            player = QRect(replay.mapTo(root, QPoint()), replay.size())
+                            self.assertTrue(root.rect().contains(events.united(player)))
+                            self.assertTrue(root.parentWidget().rect().contains(root.geometry()))
+                            self.assertLessEqual(player.width(), 448)
+                            if width == 880:
+                                self.assertLess(events.right(), player.left())
+                                self.assertAlmostEqual(events.center().y(), player.center().y(), delta=1)
+                                self.assertAlmostEqual(
+                                    events.united(player).center().x(), root.rect().center().x(), delta=1
+                                )
+                            else:
+                                self.assertLess(events.bottom(), player.top())
+                                self.assertAlmostEqual(events.center().x(), player.center().x(), delta=1)
+
+                            self.assertEqual(control.model().rowCount(), 3)
+                            rows = [control.visualRect(control.model().index(row, 0)) for row in range(3)]
+                            for row in rows:
+                                self.assertTrue(control.viewport().rect().contains(row))
+                            QTest.mouseClick(control.viewport(), Qt.LeftButton, Qt.NoModifier, rows[-1].center())
+                            self.assertEqual(replay.position(), 26000)
+                            self.assertEqual(control.currentIndex().row(), 2)
+                            self.assertTrue(advance.isVisible())
+                            QTest.mouseClick(advance, Qt.LeftButton)
+                            self.assertEqual(replay.position(), 26000 + replay.frameStep())
+                        if is_replay:
+                            replay.setPosition(9000)
+                            self.assertEqual(control.currentIndex().row(), 0)
+                        elif route == "timeline":
                             change = root.findChild(fluentqt.Button, "timelineChangeState")
                             QTest.mouseClick(change, Qt.LeftButton)
                             self.assertEqual(
