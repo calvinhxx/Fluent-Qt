@@ -1672,6 +1672,64 @@ body.is-studio-dragging .edit-overlay {
   flex: none;
 }
 .tree-type { font-weight: 500; color: var(--text); }
+.outline-scroll.is-play .tree-actions { display: none; }
+.icon-btn.tree-actions { flex: none; margin-left: auto; height: 22px; }
+.icon-btn.tree-actions.is-flagged {
+  width: auto;
+  max-width: 50%;
+  height: auto;
+  min-height: 22px;
+  padding-inline: 4px;
+  font-size: 11.5px;
+  color: var(--accent-text);
+}
+.canvas-hitbox.is-pick-locked,
+.layer3d-card.is-pick-locked { pointer-events: none; }
+.is-pick-preview {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#layer-picker {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  width: min(454px, 100vw - 16px);
+  max-height: min(420px, 100vh - 16px);
+  overflow: auto;
+  padding: 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+  box-shadow: var(--card-shadow);
+}
+#layer-picker::backdrop { background: transparent; }
+#layer-picker-title { padding: 4px 8px 6px; font-weight: 600; }
+.pick-hint { padding: 7px 8px 3px; color: var(--muted); font-size: 12px; }
+.pick-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 6px;
+}
+.pick-row:hover, #layer-picker-items:not(:hover) .pick-row:focus-within { background: var(--active); }
+.pick-row button {
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  color: var(--accent-text);
+}
+.pick-row button[data-action="select"] {
+  flex: 1 1 150px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: var(--text);
+}
+.pick-row button:hover { background: var(--surface-hover); }
 .tree-id {
   color: var(--muted);
   font-size: 11.5px;
@@ -3749,6 +3807,10 @@ dialog.ai-modal-backdrop::backdrop { background: transparent; }
   }
   .pane-scroll { max-height: 360px; }
 }
+@media (max-width: 960px) {
+  .studio-header { display: flex; flex-wrap: wrap; gap: 8px; }
+  .header-left, .header-right { flex-wrap: wrap; }
+}
 
 /* Marquee Multi-Select & Batch Property Inspector */
 .marquee-box {
@@ -3853,9 +3915,7 @@ dialog.ai-modal-backdrop::backdrop { background: transparent; }
   font-size: 11.5px;
   margin-right: auto;
 }
-.layer3d-depth-field[hidden],
-#btn-layer3d-focus[hidden],
-#btn-layer3d-isolate[hidden] {
+.layer3d-controls [hidden] {
   display: none;
 }
 #btn-layer3d-isolate:disabled {
@@ -3995,6 +4055,10 @@ body.is-play-3d-orbiting .schematic-stage {
 .layer3d-card.is-dimmed {
   opacity: 0.2;
 }
+.layer3d-card.is-pick-preview {
+  opacity: 1;
+  z-index: 1;
+}
 .layer3d-card:hover {
   border-color: var(--accent);
   box-shadow: 0 14px 32px color-mix(in srgb, var(--accent) 22%, rgba(15, 23, 42, 0.2));
@@ -4041,12 +4105,14 @@ body.is-play-3d-orbiting .schematic-stage {
 .layer3d-card.is-root > .layer3d-card-head,
 .layer3d-card.is-local-root > .layer3d-card-head,
 .layer3d-card.is-obscured > .layer3d-card-head,
+.layer3d-card.is-pick-preview > .layer3d-card-head,
 .layer3d-card:focus-visible > .layer3d-card-head,
 .layer3d-card.is-selected > .layer3d-card-head,
 .layer3d-card:hover > .layer3d-card-head {
   opacity: 1;
 }
-.layer3d-card.is-selected > .layer3d-card-head {
+.layer3d-card.is-selected > .layer3d-card-head,
+.layer3d-card.is-pick-preview > .layer3d-card-head {
   background: var(--accent);
   color: var(--accent-fg);
   border-color: transparent;

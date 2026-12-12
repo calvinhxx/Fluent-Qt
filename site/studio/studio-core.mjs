@@ -4867,6 +4867,49 @@ export function resolveLocalViewContainerId(root, selectedId, catalog = STUDIO_C
   return parent && parent !== root ? parent.id : null;
 }
 
+// Spread each connected set of intersecting siblings in the inspection plane.
+// Descendants inherit their parent's offset so a card moves with its contents.
+export function layerSpreadOffsets(root, rects, hiddenIds) {
+  const offsets = new Map();
+  function visit(parent, inherited) {
+    const remaining = new Set((parent.children || []).filter(node =>
+      !hiddenIds.has(node.id) && rects[node.id]?.visible));
+    while (remaining.size) {
+      const group = [remaining.values().next().value];
+      remaining.delete(group[0]);
+      for (const node of group) {
+        const a = rects[node.id];
+        for (const candidate of remaining) {
+          const b = rects[candidate.id];
+          if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) {
+            group.push(candidate);
+            remaining.delete(candidate);
+          }
+        }
+      }
+      group.sort((a, b) => rects[a.id].y - rects[b.id].y);
+      // Keep long stacks within reach. The layer picker remains available at any density.
+      const gaps = group.length - 1;
+      const step = gaps ? Math.min(100, 260 / gaps, Math.max(...group.map(n => rects[n.id].h)) + 34) : 0;
+      const minY = rects[group[0].id].y;
+      const last = rects[group[gaps].id];
+      const maxY = last.y + last.h;
+      const viewport = rects[root.id];
+      let start = -gaps * step / 2;
+      if (gaps && viewport && maxY - minY + gaps * step <= viewport.h) {
+        start = Math.max(viewport.y - minY, Math.min(start, viewport.y + viewport.h - maxY - gaps * step));
+      }
+      group.forEach((node, i) => {
+        const offset = inherited + start + i * step;
+        offsets.set(node.id, offset);
+        if (node.children?.length) visit(node, offset);
+      });
+    }
+  }
+  visit(root, 0);
+  return offsets;
+}
+
 export function computeLocalViewFraming(containerRect, shellW = 860, shellH = 540) {
   const safeShellW = Math.max(360, Number(shellW) || 860);
   const safeShellH = Math.max(320, Number(shellH) || 540);

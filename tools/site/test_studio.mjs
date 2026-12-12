@@ -35,6 +35,7 @@ import {
   generatePython,
   insertNode,
   isStudioContainerNode,
+  layerSpreadOffsets,
   mapInteractionEventToProps,
   moveNode,
   removeMultipleNodes,
@@ -59,6 +60,26 @@ import {
   generateStudioPageWithAi,
   sanitizeAiDocument,
 } from '../../site/studio/studio-ai.mjs';
+
+test('3D spread follows overlapping siblings and their children without moving other branches', () => {
+  const root = { id: 'root', children: [
+    { id: 'card', children: [{ id: 'label' }] }, { id: 'button' }, { id: 'edge' }, { id: 'inactive' },
+  ] };
+  const box = { x: 10, y: 100, w: 100, h: 32, visible: true };
+  const rects = {
+    root: { x: 0, y: 0, w: 400, h: 320, visible: true },
+    card: box, label: box, button: box, edge: { ...box, x: 110 }, inactive: { ...box, visible: false },
+  };
+  const offsets = layerSpreadOffsets(root, rects, new Set());
+  assert.equal(offsets.get('label'), offsets.get('card'));
+  assert.ok(offsets.get('button') - offsets.get('card') > box.h);
+  assert.equal(offsets.get('edge'), 0);
+  assert.equal(offsets.has('inactive'), false);
+  const hidden = layerSpreadOffsets(root, rects, new Set(['card']));
+  assert.equal(hidden.get('button'), 0);
+  assert.equal(hidden.has('label'), false);
+  assert.equal(rects.card.y, 100);
+});
 
 test('catalog types can be created in their registered categories', () => {
   const categoryIds = new Set(STUDIO_CATEGORIES.map((c) => c.id));
