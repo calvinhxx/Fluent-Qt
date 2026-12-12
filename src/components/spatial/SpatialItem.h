@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QPolygonF>
+#include <QRectF>
 #include <QVector3D>
 #include <memory>
 
@@ -56,6 +57,38 @@ public:
     /** @brief Projected corners in SpatialView coordinates, or empty if unavailable. zh_CN: 投影到 SpatialView 坐标系中的四个顶点，无法投影时返回空。 */
     QPolygonF projectedPolygon() const;
 
+    /**
+     * @brief Adds a label at a normalized widget point in [0, 1]². Higher priorities place first. Returns its index or -1.
+     * zh_CN: 在控件 [0, 1]² 归一化坐标添加标注，优先放置高优先级标签。返回索引，失败返回 -1。
+     */
+    int addAnnotation(const QPointF& anchor, const QString& text, int priority = 0);
+    /** @brief Removes all labels and clears the selection. zh_CN: 移除所有标注并清空选择。 */
+    void clearAnnotations();
+    /** @brief Number of labels, including collapsed ones. zh_CN: 标注总数，包含折叠项。 */
+    int annotationCount() const;
+    /**
+     * @brief Label bounds in view coordinates, empty for collapsed, missing or unprojected labels.
+     * zh_CN: 返回视图坐标系中的标签矩形，折叠、无效或未投影时为空。
+     */
+    QRectF annotationRect(int index) const;
+    /**
+     * @brief Projected pin in view coordinates, or (-1, -1) for a missing or unprojected pin.
+     * zh_CN: 返回视图坐标系中的标注锚点，无效或未投影时返回 (-1, -1)。
+     */
+    QPointF annotationPosition(int index) const;
+    /** @brief Selected label index or -1. zh_CN: 当前选中标注索引，无选择时为 -1。 */
+    int currentAnnotation() const;
+    /**
+     * @brief Prioritizes a label across the view. Pass -1 to clear. Other invalid indices are ignored.
+     * zh_CN: 优先展示选中的标注。传入 -1 清空选择，忽略其他无效索引。
+     */
+    void setCurrentAnnotation(int index);
+    /**
+     * @brief Intersects a forward view-space ray with this sheet. Returns widget-local pixels or (-1, -1) on a miss.
+     * zh_CN: 求视图空间的正向射线与该平面的交点，返回控件局部逻辑像素，未命中时返回 (-1, -1)。
+     */
+    QPointF rayIntersection(const QVector3D& origin, const QVector3D& direction) const;
+
 signals:
     void positionChanged(const QVector3D& position);
     void rotationChanged(const QVector3D& rotation);
@@ -64,6 +97,12 @@ signals:
     void visibleChanged(bool visible);
     void surfaceIntensityChanged(qreal intensity);
     void hoverLiftChanged(qreal pixels);
+    /** @brief Emitted when labels are added or cleared. zh_CN: 添加或清空标注时发出。 */
+    void annotationCountChanged(int count);
+    /** @brief Emitted on a selection change, with -1 for no label. zh_CN: 选中标注改变时发出，无选择时传入 -1。 */
+    void currentAnnotationChanged(int index);
+    /** @brief Local hit from SpatialView::activateRay(). zh_CN: SpatialView::activateRay() 命中时的控件局部坐标。 */
+    void rayActivated(const QPointF& position);
 
 private:
     friend class SpatialView;

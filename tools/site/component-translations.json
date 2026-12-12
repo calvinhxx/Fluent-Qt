@@ -210,8 +210,8 @@
     "description_en": "Displays a rectangular matrix of measurements as colored cells with row and column labels or Cartesian axes and an optional color bar.",
     "capture_size": "1060x1000",
     "example": "温度分布",
-    "usage": "把矩形矩阵传给 HeatMapModel，再用 setModel() 绑定控件。重绘等待期间仍可选择单元格，读数和 CSV 使用当前模型值。",
-    "usage_en": "Load a rectangular matrix into a HeatMapModel and attach it with setModel(). Cells remain selectable between frames. Readouts and CSV use the current model values."
+    "usage": "把矩形矩阵传给 HeatMapModel，再用 setModel() 绑定控件。重绘等待期间仍可选择单元格，读数和 CSV 使用当前模型值。Gallery 检查器能筛选原始单元格并查看整行或整列的剖面，等高线和立体图按分块均值绘制。",
+    "usage_en": "Load a rectangular matrix into a HeatMapModel and attach it with setModel(). Cells remain selectable between frames. Readouts and CSV use the current model values. The Gallery inspector filters source cells and plots a full row or column. Its contours and relief use block averages."
   },
   "sparkline": {
     "name": "迷你趋势图",
@@ -273,7 +273,8 @@
     "description": "按时间顺序展示事件与状态节点。",
     "capture_size": "1060x1000",
     "example": "由模型提供节点",
-    "usage": "通过 DescriptionRole、TimestampRole 和 StatusRole 传入节点描述、时间和状态；更新 StatusRole 会刷新节点图标。"
+    "usage": "通过 DescriptionRole、TimestampRole 和 StatusRole 传入节点描述、时间和状态；更新 StatusRole 会刷新节点图标。配合 TimeScrubber 回放事件。用 TimeScrubber::setEventTime() 关联稳定的事件标识与相对毫秒值，调用 TimeScrubber::seekToEvent() 暂停并定位区间内的事件。在 Gallery 回放示例中，用方向键浏览事件，按回车键或空格键定位。拖动上方滑块调整进度，用下方双滑块设置回放区间。",
+    "usage_en": "Set the description, timestamp and status roles on the application model. Pair Timeline with TimeScrubber for replay. Use TimeScrubber::setEventTime() to associate stable event IDs with relative milliseconds and TimeScrubber::seekToEvent() to pause and locate an event within the selected interval. In the Gallery replay example, browse the log with the arrow keys and press Enter or Space to seek. Drag the upper slider to seek within the range set by the two lower handles."
   },
   "split-view": {
     "name": "分隔视图",
@@ -291,8 +292,8 @@
     "name": "树形视图",
     "description": "浏览、展开和选择树形层级数据。",
     "example": "文件夹层级",
-    "usage": "用 setModel() 绑定树形模型。内置默认条目支持展开/收起、键盘导航与选中高亮，也可通过自定义 delegate 定制行样式。列头默认隐藏；用 setHeaderHidden(false) 显示模型的水平表头数据，用 header() 配置列宽与表头行为。setHeaderText() 是列头上方的独立标题。使用外置表头时，隐藏列头并保持标题为空，将外层布局间距设为 0，再调用 setHeaderlessTopInset(0) 去掉首行上方默认的 2 个逻辑像素。",
-    "usage_en": "Bind hierarchical data with setModel(). Built-in rows provide expand/collapse, keyboard navigation, and selection state; attach a custom delegate for richer rows. Column headers are hidden by default. Call setHeaderHidden(false) to show the model's horizontal header data, and use header() to configure column sizing and header behavior. setHeaderText() adds a separate caption above the columns. For an external header, hide the column headers, leave the caption empty, and set the enclosing layout spacing to zero. Call setHeaderlessTopInset(0) to remove the default two logical pixels above the first row."
+    "usage": "用 setModel() 绑定树形模型。内置默认条目支持展开/收起、键盘导航与选中高亮，也可通过自定义 delegate 定制行样式。列头默认隐藏；用 setHeaderHidden(false) 显示模型的水平表头数据，用 header() 配置列宽与表头行为。setHeaderText() 是列头上方的独立标题。使用外置表头时，隐藏列头并保持标题为空，将外层布局间距设为 0，再调用 setHeaderlessTopInset(0) 去掉首行上方默认的 2 个逻辑像素。调用 setStickyParentEnabled(true) 后，父行会固定在顶部。切换目录时，标题在原位更新。点击固定行可平滑返回父节点并保留选择，继续滚动可中断返回。",
+    "usage_en": "Bind hierarchical data with setModel(). Built-in rows provide expand/collapse, keyboard navigation, and selection state; attach a custom delegate for richer rows. Column headers are hidden by default. Call setHeaderHidden(false) to show the model's horizontal header data, and use header() to configure column sizing and header behavior. setHeaderText() adds a separate caption above the columns. For an external header, hide the column headers, leave the caption empty, and set the enclosing layout spacing to zero. Call setHeaderlessTopInset(0) to remove the default two logical pixels above the first row. Call setStickyParentEnabled(true) to pin a parent row as it scrolls past the top. The title changes in place as the next group reaches the top. Activate the pinned row to scroll back without changing selection. Scroll again to interrupt the transition."
   },
   "calendar-date-picker": {
     "name": "日历日期选择器",
@@ -468,7 +469,8 @@
     "height": 560,
     "capture_size": "1060x1000",
     "example": "调整场景透视",
-    "usage": "调整镜头角度和缩放即可预览透视效果；涉及文字输入或弹窗时请切回平面模式。"
+    "usage": "调整镜头角度和缩放预览透视效果。activateRay() 可将视图空间射线发送给最近命中的平面。隐藏视图不响应射线。文字输入和弹窗使用平面模式。",
+    "usage_en": "Adjust the camera and zoom, then move the pointer over the cards. Use activateRay() to target the nearest sheet with a view-space ray. Hidden views ignore rays. Use the native layout for text input and popups."
   },
   "spatial-item": {
     "name": "空间项",
@@ -476,8 +478,8 @@
     "height": 560,
     "capture_size": "1060x1000",
     "example": "调整卡片姿态",
-    "usage": "SpatialView::addWidget() 返回对应控件的 SpatialItem，可独立调整该控件及其子树的 3D 姿态。",
-    "usage_en": "SpatialView::addWidget() returns a SpatialItem for positioning, rotating, and scaling that widget independently."
+    "usage": "SpatialView::addWidget() 返回 SpatialItem，可分别调整控件姿态。用 addAnnotation() 在控件的归一化坐标添加避让标注。空间不足时保留锚点。重复点击同一个锚点可切换重合的标注。",
+    "usage_en": "SpatialView::addWidget() returns a SpatialItem for adjusting the widget pose. Use addAnnotation() with normalized widget coordinates. Labels avoid one another and collapse to pins when space is tight. Click a shared pin repeatedly to cycle through its labels."
   },
   "qml-view": {
     "name": "QML 视图",
@@ -706,8 +708,8 @@
     "description_en": "Native streaming AI Markdown viewer supporting headings, quotes, GFM task checklists, tables, and embedded syntax-highlighted CodeBlocks.",
     "example": "流式 AI Markdown",
     "example_en": "Streaming AI Markdown",
-    "usage": "用 setMarkdown() 传入手写文档，或开启 setStreaming(true) 并持续调用 appendMarkdownChunk() 增量追加内容，完成后调用 finishStreaming()。",
-    "usage_en": "Provide static Markdown via setMarkdown(), or enable setStreaming(true) and call appendMarkdownChunk() incrementally before finishStreaming()."
+    "usage": "用 setMarkdown() 传入手写文档，或开启 setStreaming(true) 并持续调用 appendMarkdownChunk() 增量追加内容，完成后调用 finishStreaming()。用 setCitation(\"fan\", \"风扇转速\") 注册来源。激活 [1](cite:fan) 时，citationActivated 返回本地标识，目标数据由应用定位。",
+    "usage_en": "Provide static Markdown via setMarkdown(), or enable setStreaming(true) and call appendMarkdownChunk() incrementally before finishStreaming(). Register a source with setCitation(\"fan\", \"Fan speed\"). Activating [1](cite:fan) emits citationActivated with the local id. The application resolves the destination."
   },
   "prompt-composer": {
     "name": "提示词输入框",

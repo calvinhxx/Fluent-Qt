@@ -3,6 +3,7 @@
 #include "compatibility/PaintCompat.h"
 #include "compatibility/WidgetCompat.h"
 #include "TreeView.h"
+#include "components/basicinput/Button.h"
 #include <QAbstractItemModel>
 #include <QApplication>
 #include <QItemSelectionModel>
@@ -12,6 +13,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
+#include <QPropertyAnimation>
 #include <QProxyStyle>
 #include <QResizeEvent>
 #include <QScopeGuard>
@@ -190,6 +192,119 @@ qreal indicatorTrailingProgress(qreal progress)
 
 } // namespace
 
+// Keep a single full row across folder changes, using the original delegate.
+// zh_CN: 切换目录时复用同一个完整行，沿用树的行委托。
+class TreeView::StickyParentButton final : public basicinput::Button {
+public:
+    explicit StickyParentButton(TreeView* tree) : basicinput::Button(tree), motion(this), view(tree)
+    {
+        setObjectName(QStringLiteral("fluentTreeStickyParent"));
+        setFocusPolicy(Qt::TabFocus);
+        hide();
+        motion.setObjectName(QStringLiteral("fluentTreeStickyReturn"));
+        motion.setPropertyName("value");
+        connect(this, &basicinput::Button::clicked, this, [this] {
+            if (!anchor.isValid())
+                return;
+            motion.stop();
+            view->m_overscroll->cancel();
+            const auto row = view->visualRect(anchor);
+            if (view->verticalScrollMode() != QAbstractItemView::ScrollPerPixel || row.isEmpty()) {
+                view->scrollTo(anchor, QAbstractItemView::PositionAtTop);
+                return;
+            }
+            animateBy(row.top(), false);
+        });
+    }
+
+    bool animateBy(int delta, bool wheel)
+    {
+        auto* bar = view->verticalScrollBar();
+        const int from = bar->value();
+        int base = from;
+        if (wheel && wheelMotion && motion.state() == QAbstractAnimation::Running) {
+            const int pending = motion.endValue().toInt();
+            if ((delta > 0 && pending > from) || (delta < 0 && pending < from))
+                base = pending;
+        }
+        const int target = int(qBound(qint64(bar->minimum()), qint64(base) + delta, qint64(bar->maximum())));
+        if (base == target && base != from)
+            return true;
+        // Accumulate notches arriving before the first tick without restarting the clock.
+        if (base != from && motion.currentTime() == 0) {
+            motion.setEndValue(target);
+            return true;
+        }
+        motion.stop();
+        if (target == from)
+            return false;
+        wheelMotion = wheel;
+        const auto timing = view->themeAnimation();
+        motion.setTargetObject(bar);
+        motion.setEasingCurve(wheel ? timing.decelerate : timing.standard);
+        motion.setStartValue(from);
+        motion.setEndValue(target);
+        fluent::detail::startMotionTransition(&motion, wheel ? timing.fast : timing.normal);
+        return true;
+    }
+
+    QPersistentModelIndex anchor;
+    QStyleOptionViewItem rowOption;
+    QPropertyAnimation motion;
+    bool wheelMotion = false;
+    bool discreteWheel = false;
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        const auto& colors = view->themeColorsRef();
+        QPainter painter(this);
+        if (testAttribute(Qt::WA_TransparentForMouseEvents)) {
+            // The actual row is exactly aligned. Leave its hover and chevron to the view.
+            painter.fillRect(0, height() - 1, width(), 1, colors.strokeDivider);
+            return;
+        }
+        painter.fillRect(rect(), view->backgroundVisible() ? colors.bgLayer : colors.bgLayerAlt);
+        if (!anchor.isValid())
+            return;
+        // drawRow() uses the current paint traversal's indentation, which can
+        // belong to a child. Use the actual parent's cell at the pinned y.
+        auto option = rowOption;
+        option.rect.moveTop(0);
+        if (!option.rect.intersects(rect()))
+            option.rect = QRect(0, option.rect.top(), width(), option.rect.height());
+        detail::applyCollectionItemState(option.state, view->isEnabled() && (anchor.flags() & Qt::ItemIsEnabled),
+            view->selectionModel() && view->selectionModel()->isSelected(anchor), underMouse(), isDown(), hasFocus());
+        option.state.setFlag(QStyle::State_Open, true);
+        auto* delegate = view->itemDelegateForRow(anchor.row());
+        if (!delegate)
+            delegate = view->itemDelegateForColumn(anchor.column());
+        if (!delegate)
+            delegate = view->itemDelegate();
+        if (delegate)
+            delegate->paint(&painter, option, anchor);
+        painter.fillRect(0, height() - 1, width(), 1, colors.strokeDivider);
+        if (hasFocus()) {
+            painter.setRenderHint(QPainter::Antialiasing);
+            painter.setPen(QPen(colors.textPrimary, 2));
+            painter.setBrush(Qt::NoBrush);
+            painter.drawRoundedRect(rect().adjusted(1, 1, -1, -1), CornerRadius::Control, CornerRadius::Control);
+        }
+    }
+
+    void wheelEvent(QWheelEvent* event) override { view->wheelEvent(event); }
+
+    void hideEvent(QHideEvent* event) override
+    {
+        if (!wheelMotion || !view->isVisible())
+            motion.stop();
+        basicinput::Button::hideEvent(event);
+    }
+
+private:
+    TreeView* view;
+};
+
 TreeView::TreeView(QWidget* parent) : QTreeView(parent)
 {
     ::compatibility::detail::disableNativeFocusRing(this);
@@ -239,6 +354,8 @@ TreeView::TreeView(QWidget* parent) : QTreeView(parent)
     hooks.horizontalScrollBar = [this] { return horizontalScrollBar(); };
     hooks.scrollBar = [this] { return verticalScrollBar(); };
     hooks.normalScroll = [this](qreal scrollPx) {
+        if (m_stickyParentEnabled && m_stickyButton->discreteWheel)
+            return m_stickyButton->animateBy(-qRound(scrollPx), true);
         QScrollBar* sb = verticalScrollBar();
         const int before = sb->value();
         sb->setValue(before - qRound(scrollPx));
@@ -317,6 +434,8 @@ TreeView::~TreeView()
     // Suppress signals from animation/model reset and detach external model/delegate before ~QTreeView
     // so PySide6/Shiboken teardown doesn't race Qt's internal disconnect order.
     blockSignals(true);
+    if (m_stickyButton)
+        m_stickyButton->motion.stop();
     if (m_indicatorMotionAnim)
         m_indicatorMotionAnim->stop();
     if (m_expandRevealAnim)
@@ -350,11 +469,15 @@ QModelIndex TreeView::indexAt(const QPoint& point) const
 
 void TreeView::setModel(QAbstractItemModel* model)
 {
+    if (m_stickyButton)
+        m_stickyButton->motion.stop();
     disconnectIndicatorMotionModel();
     clearIndicatorMotionState();
     clearExpandRevealState();
     QTreeView::setModel(model);
     connectIndicatorMotionModel(model);
+    if (m_stickyButton)
+        updateStickyParent();
 }
 
 void TreeView::setSelectionModel(QItemSelectionModel* selectionModel)
@@ -452,6 +575,83 @@ void TreeView::setBackgroundVisible(bool visible)
     if (viewport())
         viewport()->update();
     emit backgroundVisibleChanged();
+}
+
+void TreeView::setStickyParentEnabled(bool enabled)
+{
+    if (enabled == m_stickyParentEnabled)
+        return;
+    m_stickyParentEnabled = enabled;
+    if (enabled && !m_stickyButton) {
+        m_stickyButton = new StickyParentButton(this);
+        connect(verticalScrollBar(), &QScrollBar::valueChanged, m_stickyButton, [this](int value) {
+            auto& motion = m_stickyButton->motion;
+            if (motion.state() == QAbstractAnimation::Running && value != motion.currentValue().toInt())
+                motion.stop();
+            updateStickyParent();
+        });
+    }
+    if (!enabled)
+        m_stickyButton->motion.stop();
+    updateStickyParent();
+    emit stickyParentEnabledChanged();
+}
+
+void TreeView::updateStickyParent()
+{
+    auto* pin = m_stickyButton;
+    if (!pin)
+        return;
+
+    const auto bounds = viewport()->geometry();
+    QModelIndex parent;
+    QRect row;
+    if (m_stickyParentEnabled && model() && verticalScrollBar()->value() > 0) {
+        // expandAll() can mark leaves as expanded. Pin only branches with visible children.
+        const auto branch = [this](const QModelIndex& index) {
+            return index.isValid() && isExpanded(index) && indexBelow(index).parent() == index;
+        };
+        const int edge = isRightToLeft() ? bounds.width() - 1 : 0;
+        const auto first = indexAt(QPoint(edge, 0)).siblingAtColumn(0);
+        parent = branch(first) ? first : first.parent();
+        if (parent.isValid() && parent != rootIndex())
+            row = visualRect(parent);
+    }
+    if (row.height() <= 0 || row.top() > 0 || bounds.height() < 3 * row.height()) {
+        pin->anchor = QPersistentModelIndex();
+        pin->hide();
+        return;
+    }
+
+    FLUENT_INIT_VIEW_ITEM_OPTION(&pin->rowOption);
+    pin->rowOption.rect = row;
+    // Keep geometry and stacking stable even when a wheel step lands exactly on a folder.
+    // zh_CN: 整行滚动恰好停在目录顶端时，保持吸顶区域不变，交互交还原行。
+    const bool aligned = row.top() == 0;
+    if (pin->testAttribute(Qt::WA_TransparentForMouseEvents) != aligned) {
+        if (aligned && pin->hasFocus())
+            setFocus(Qt::OtherFocusReason);
+        pin->setAttribute(Qt::WA_TransparentForMouseEvents, aligned);
+        pin->setEnabled(!aligned);
+    }
+    if (pin->anchor != parent) {
+        if (!pin->wheelMotion)
+            pin->motion.stop();
+        pin->anchor = parent;
+        pin->update();
+    }
+    const auto title = parent.data(Qt::DisplayRole).toString();
+    if (pin->text() != title || pin->accessibleName().isEmpty()) {
+        pin->setText(title);
+        pin->setAccessibleName(tr("Scroll to parent %1").arg(title));
+    }
+    const QRect geometry(bounds.topLeft(), QSize(bounds.width(), row.height()));
+    if (pin->geometry() != geometry)
+        pin->setGeometry(geometry);
+    if (pin->isHidden()) {
+        pin->show();
+        m_vScrollBar->raise();
+    }
 }
 
 void TreeView::setHeaderText(const QString& text)
@@ -752,6 +952,9 @@ void TreeView::paintEvent(QPaintEvent* event)
 
     // --- 3. Tree items (QTreeView default) ---
     QTreeView::paintEvent(event);
+    // Model edits and expansion can change the top row without moving the scrollbar.
+    if (m_stickyParentEnabled)
+        updateStickyParent();
 
     // --- 3.5 Drop indicator: OnItem highlight ---
     if (m_isDragging && m_dropMode == DropMode::OnItem && m_dropOnIndex.isValid()) {
@@ -908,6 +1111,17 @@ void TreeView::leaveEvent(QEvent* event)
 
 void TreeView::wheelEvent(QWheelEvent* event)
 {
+    if (m_stickyParentEnabled) {
+        // Preserve native tracking and momentum. Only interpolate discrete wheel notches.
+        // zh_CN: 触控板及惯性滚动保持原始位移，仅平滑鼠标滚轮的离散步进。
+        auto* pin = m_stickyButton;
+        pin->discreteWheel = event->pixelDelta().isNull() && event->phase() == Qt::NoScrollPhase
+            && verticalScrollMode() == ScrollPerPixel;
+        if (!pin->discreteWheel || !pin->wheelMotion
+            || (event->angleDelta().y() > 0 && verticalScrollBar()->value() == verticalScrollBar()->minimum())
+            || (event->angleDelta().y() < 0 && verticalScrollBar()->value() == verticalScrollBar()->maximum()))
+            pin->motion.stop();
+    }
     m_overscroll->handleWheel(event);
 }
 
@@ -922,6 +1136,16 @@ int TreeView::verticalOffset() const
 void TreeView::currentChanged(const QModelIndex& current, const QModelIndex& previous)
 {
     QTreeView::currentChanged(current, previous);
+    if (m_stickyParentEnabled && current.isValid() && verticalScrollMode() == ScrollPerPixel) {
+        m_stickyButton->motion.stop();
+        if (!m_stickyButton->isHidden()) {
+            const int top = visualRect(current).top();
+            if (top >= 0 && top < m_stickyButton->height()) {
+                const int inset = current.parent() == m_stickyButton->anchor ? m_stickyButton->height() : 0;
+                verticalScrollBar()->setValue(verticalScrollBar()->value() + top - inset);
+            }
+        }
+    }
     updateIndicatorMotionForIndex(current, previous);
 }
 
@@ -1776,7 +2000,8 @@ void TreeView::updateViewportMargins()
     // zh_CN: 保留 Qt 列头的高度，标题位于列头之前；无列头时保留原有首行间距。
     auto margins = viewportMargins();
     const int headerHeight = titleHeight + columnHeight;
-    margins.setTop((hasColumns || titleHeight > 0) ? headerHeight : m_headerlessTopInset);
+    const int base = (hasColumns || titleHeight > 0) ? headerHeight : m_headerlessTopInset;
+    margins.setTop(base);
     setViewportMargins(margins);
     if (hasColumns) {
         const QRect viewRect = viewport()->geometry();

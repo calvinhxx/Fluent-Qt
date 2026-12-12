@@ -131,6 +131,15 @@ public:
      */
     QString plainText() const;
 
+    /**
+     * @brief Registers a local [label](cite:id) target and plain-text source title. Empty title removes the id.
+     * IDs contain only ASCII letters, digits, dots, underscores or hyphens. Targets live until removed or cleared.
+     * zh_CN: 注册行内引用及纯文本来源标题。空标题移除引用，标识仅允许英文字母、数字、点、下划线和连字符。
+     */
+    bool setCitation(const QString& id, const QString& title);
+    QString citationTitle(const QString& id) const;
+    void clearCitations();
+
     void onThemeUpdated() override;
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
@@ -172,6 +181,10 @@ signals:
     void codeBlockMaxVisibleLinesChanged(int lines);
     void frameVisibleChanged(bool visible);
     void linkActivated(const QUrl& url);
+    void citationsChanged();
+    /** @brief A registered reference was activated. The application resolves the id locally.
+     * zh_CN: 已注册的引用被激活，由应用根据标识定位数据。 */
+    void citationActivated(const QString& id);
     void codeCopied(const QString& language, const QString& code);
     void copyFinished(bool success);
 

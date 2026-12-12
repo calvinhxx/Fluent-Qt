@@ -22,6 +22,7 @@
 #include <QPalette>
 #include <QPointer>
 #include <QScrollBar>
+#include <QRegularExpression>
 #include <QShowEvent>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -56,10 +57,19 @@ Typography::FontRole fontRoleForHeading(int level)
     }
 }
 
-void configureRichLabel(Label* label,
-    bool selectable,
-    std::function<void(const QString&)> onLinkActivated,
-    QWidget* ownerContext)
+void setRichText(Label* label, const QString& text, const detail::MarkdownInlineStyle& style, bool selectable)
+{
+    const QString html = detail::formatInlineMarkdownToHtml(text, style);
+    Qt::TextInteractionFlags flags = Qt::LinksAccessibleByMouse;
+    if (selectable)
+        flags |= Qt::TextSelectableByMouse;
+    if (html.contains(QStringLiteral("<a href=")))
+        flags |= Qt::LinksAccessibleByKeyboard;
+    label->setTextInteractionFlags(flags);
+    label->setText(html);
+}
+
+void configureRichLabel(Label* label, std::function<void(const QString&)> onLinkActivated, QWidget* ownerContext)
 {
     label->setTextFormat(Qt::RichText);
     label->setWordWrap(true);
@@ -67,16 +77,13 @@ void configureRichLabel(Label* label,
     label->setAlignment(Qt::AlignLeft | Qt::AlignTop);
     label->setMinimumWidth(0);
     label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    label->setTextInteractionFlags(
-        selectable ? (Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse) : Qt::LinksAccessibleByMouse);
+
     QObject::connect(label, &QLabel::linkActivated, ownerContext, std::move(onLinkActivated));
 }
 
 class MarkdownHeadingBlock final : public QWidget, public FluentElement {
 public:
-    explicit MarkdownHeadingBlock(std::function<void(const QString&)> onLink,
-        bool selectable,
-        QWidget* parent = nullptr)
+    explicit MarkdownHeadingBlock(std::function<void(const QString&)> onLink, QWidget* parent = nullptr)
         : QWidget(parent)
     {
         setObjectName(QStringLiteral("fluentMarkdownHeadingBlock"));
@@ -85,7 +92,7 @@ public:
         layout->setSpacing(6);
 
         m_label = new Label(this);
-        configureRichLabel(m_label, selectable, std::move(onLink), this);
+        configureRichLabel(m_label, std::move(onLink), this);
         m_label->setTextColorRole(Label::TextColorRole::Primary);
         layout->addWidget(m_label);
 
@@ -98,9 +105,7 @@ public:
     {
         m_block = block;
         m_label->setFluentTypography(fontRoleForHeading(block.headingLevel));
-        m_label->setTextInteractionFlags(
-            selectable ? (Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse) : Qt::LinksAccessibleByMouse);
-        m_label->setText(detail::formatInlineMarkdownToHtml(block.text, style));
+        setRichText(m_label, block.text, style, selectable);
         m_divider->setVisible(block.headingLevel <= 2);
         m_label->onThemeUpdated();
         m_divider->onThemeUpdated();
@@ -127,23 +132,19 @@ private:
 
 class MarkdownParagraphBlock final : public Label {
 public:
-    explicit MarkdownParagraphBlock(std::function<void(const QString&)> onLink,
-        bool selectable,
-        QWidget* parent = nullptr)
+    explicit MarkdownParagraphBlock(std::function<void(const QString&)> onLink, QWidget* parent = nullptr)
         : Label(parent)
     {
         setObjectName(QStringLiteral("fluentMarkdownParagraphBlock"));
         setFluentTypography(Typography::FontRole::Body);
         setTextColorRole(Label::TextColorRole::Primary);
-        configureRichLabel(this, selectable, std::move(onLink), this);
+        configureRichLabel(this, std::move(onLink), this);
     }
 
     void updateBlock(const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style, bool selectable)
     {
         m_block = block;
-        setTextInteractionFlags(
-            selectable ? (Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse) : Qt::LinksAccessibleByMouse);
-        setText(detail::formatInlineMarkdownToHtml(block.text, style));
+        setRichText(this, block.text, style, selectable);
         onThemeUpdated();
     }
 
@@ -158,8 +159,7 @@ private:
 
 class MarkdownQuoteBlock final : public QWidget, public FluentElement {
 public:
-    explicit MarkdownQuoteBlock(std::function<void(const QString&)> onLink, bool selectable, QWidget* parent = nullptr)
-        : QWidget(parent)
+    explicit MarkdownQuoteBlock(std::function<void(const QString&)> onLink, QWidget* parent = nullptr) : QWidget(parent)
     {
         setObjectName(QStringLiteral("fluentMarkdownQuoteBlock"));
         setAutoFillBackground(false);
@@ -170,16 +170,14 @@ public:
         m_label = new Label(this);
         m_label->setFluentTypography(Typography::FontRole::Body);
         m_label->setTextColorRole(Label::TextColorRole::Secondary);
-        configureRichLabel(m_label, selectable, std::move(onLink), this);
+        configureRichLabel(m_label, std::move(onLink), this);
         layout->addWidget(m_label);
     }
 
     void updateBlock(const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style, bool selectable)
     {
         m_block = block;
-        m_label->setTextInteractionFlags(
-            selectable ? (Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse) : Qt::LinksAccessibleByMouse);
-        m_label->setText(detail::formatInlineMarkdownToHtml(block.text, style));
+        setRichText(m_label, block.text, style, selectable);
         m_label->onThemeUpdated();
         update();
     }
@@ -338,8 +336,8 @@ public:
             textLabel->setFluentTypography(Typography::FontRole::Body);
             textLabel->setTextColorRole(
                 entry.isTask && entry.checked ? Label::TextColorRole::Secondary : Label::TextColorRole::Primary);
-            configureRichLabel(textLabel, selectable, m_onLink, textLabel);
-            textLabel->setText(detail::formatInlineMarkdownToHtml(entry.text, style));
+            configureRichLabel(textLabel, m_onLink, textLabel);
+            setRichText(textLabel, entry.text, style, selectable);
             m_labels.append(textLabel);
             row->addWidget(textLabel, 1);
 
@@ -353,9 +351,7 @@ public:
             Label* label = m_labels.at(idx);
             if (!label)
                 continue;
-            label->setTextInteractionFlags(
-                selectable ? (Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse) : Qt::LinksAccessibleByMouse);
-            label->setText(detail::formatInlineMarkdownToHtml(m_block.listItems.at(idx).text, style));
+            setRichText(label, m_block.listItems.at(idx).text, style, selectable);
             label->onThemeUpdated();
         }
         onThemeUpdated();
@@ -419,9 +415,9 @@ public:
             cell->setFluentTypography(Typography::FontRole::BodyStrong);
             cell->setTextColorRole(Label::TextColorRole::Primary);
             cell->setContentsMargins(12, 8, 12, 8);
-            configureRichLabel(cell, selectable, m_onLink, cell);
+            configureRichLabel(cell, m_onLink, cell);
             cell->setAlignment(align | Qt::AlignVCenter);
-            cell->setText(detail::formatInlineMarkdownToHtml(block.tableHeaders.at(c), style));
+            setRichText(cell, block.tableHeaders.at(c), style, selectable);
             m_headerLabels.append(cell);
             m_grid->addWidget(cell, 0, c);
             m_grid->setColumnStretch(c, 1);
@@ -436,9 +432,9 @@ public:
                 cell->setFluentTypography(Typography::FontRole::Body);
                 cell->setTextColorRole(Label::TextColorRole::Primary);
                 cell->setContentsMargins(12, 7, 12, 7);
-                configureRichLabel(cell, selectable, m_onLink, cell);
+                configureRichLabel(cell, m_onLink, cell);
                 cell->setAlignment(align | Qt::AlignVCenter);
-                cell->setText(detail::formatInlineMarkdownToHtml(rowCells.value(c), style));
+                setRichText(cell, rowCells.value(c), style, selectable);
                 m_cellLabels.append(cell);
                 m_grid->addWidget(cell, r + 1, c);
             }
@@ -451,9 +447,7 @@ public:
         const int cols = m_block.tableHeaders.size();
         for (int c = 0; c < cols && c < m_headerLabels.size(); ++c) {
             if (Label* cell = m_headerLabels.at(c)) {
-                cell->setTextInteractionFlags(
-                    selectable ? (Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse) : Qt::LinksAccessibleByMouse);
-                cell->setText(detail::formatInlineMarkdownToHtml(m_block.tableHeaders.at(c), style));
+                setRichText(cell, m_block.tableHeaders.at(c), style, selectable);
                 cell->onThemeUpdated();
             }
         }
@@ -461,10 +455,7 @@ public:
         for (int r = 0; r < m_block.tableRows.size(); ++r) {
             for (int c = 0; c < cols && cellIdx < m_cellLabels.size(); ++c, ++cellIdx) {
                 if (Label* cell = m_cellLabels.at(cellIdx)) {
-                    cell->setTextInteractionFlags(selectable
-                            ? (Qt::TextSelectableByMouse | Qt::LinksAccessibleByMouse)
-                            : Qt::LinksAccessibleByMouse);
-                    cell->setText(detail::formatInlineMarkdownToHtml(m_block.tableRows.at(r).value(c), style));
+                    setRichText(cell, m_block.tableRows.at(r).value(c), style, selectable);
                     cell->onThemeUpdated();
                 }
             }
@@ -739,6 +730,26 @@ private:
 } // namespace
 
 struct MarkdownView::Private {
+    QHash<QString, QString> citations;
+    QHash<QString, QVector<int>> citationBlocks;
+
+    void discardReferencesFrom(int first)
+    {
+        if (!first) {
+            citationBlocks.clear();
+            return;
+        }
+        for (auto it = citationBlocks.begin(); it != citationBlocks.end();) {
+            auto& indices = it.value();
+            while (!indices.isEmpty() && indices.last() >= first)
+                indices.removeLast();
+            if (indices.isEmpty())
+                it = citationBlocks.erase(it);
+            else
+                ++it;
+        }
+    }
+
     QVector<detail::MarkdownBlock> blocks;
     int codeBlocks = 0;
     int firstHeading = -1;
@@ -757,6 +768,7 @@ struct MarkdownView::Private {
         const bool dark = owner->effectiveThemeUsesDarkAppearance();
         const bool highContrast = owner->effectiveTheme() == HighContrast;
         detail::MarkdownInlineStyle style;
+        style.citations = citations;
         style.linkColor = colors.textAccentPrimary.isValid() ? colors.textAccentPrimary : colors.accentDefault;
         style.inlineCodeBg =
             highContrast ? colors.bgLayerAlt : blendOpaque(colors.bgLayer, colors.textPrimary, dark ? 0.11 : 0.06);
@@ -768,6 +780,12 @@ struct MarkdownView::Private {
 
     void handleLinkClicked(MarkdownView* owner, const QString& rawHref)
     {
+        if (rawHref.startsWith(QStringLiteral("cite:"))) {
+            const auto id = rawHref.mid(5);
+            if (citations.contains(id))
+                emit owner->citationActivated(id);
+            return;
+        }
         const QUrl url(rawHref, QUrl::TolerantMode);
         if (!url.isValid())
             return;
@@ -777,9 +795,9 @@ struct MarkdownView::Private {
             QDesktopServices::openUrl(url);
     }
 
-    QWidget* createBlockWidget(MarkdownView* owner, const detail::MarkdownBlock& block)
+    QWidget*
+    createBlockWidget(MarkdownView* owner, const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style)
     {
-        const detail::MarkdownInlineStyle style = buildInlineStyle(owner);
         const QPointer<MarkdownView> ownerGuard(owner);
         auto onLink = [this, ownerGuard](const QString& href) {
             if (ownerGuard)
@@ -789,12 +807,12 @@ struct MarkdownView::Private {
 
         switch (block.kind) {
         case detail::MarkdownBlock::Kind::Heading: {
-            auto* widget = new MarkdownHeadingBlock(onLink, selectable, contentWidget);
+            auto* widget = new MarkdownHeadingBlock(onLink, contentWidget);
             widget->updateBlock(block, style, selectable);
             return widget;
         }
         case detail::MarkdownBlock::Kind::Paragraph: {
-            auto* widget = new MarkdownParagraphBlock(onLink, selectable, contentWidget);
+            auto* widget = new MarkdownParagraphBlock(onLink, contentWidget);
             widget->updateBlock(block, style, selectable);
             return widget;
         }
@@ -811,7 +829,7 @@ struct MarkdownView::Private {
             return codeBlock;
         }
         case detail::MarkdownBlock::Kind::BlockQuote: {
-            auto* widget = new MarkdownQuoteBlock(onLink, selectable, contentWidget);
+            auto* widget = new MarkdownQuoteBlock(onLink, contentWidget);
             widget->updateBlock(block, style, selectable);
             return widget;
         }
@@ -874,48 +892,63 @@ struct MarkdownView::Private {
         }
     }
 
+    void refreshBlockStyle(int idx, const detail::MarkdownInlineStyle& style, MarkdownView* owner)
+    {
+        const bool selectable = owner->isTextSelectable();
+        QWidget* widget = blockWidgets.at(idx);
+        switch (blocks.at(idx).kind) {
+        case detail::MarkdownBlock::Kind::Heading:
+            if (auto* w = dynamic_cast<MarkdownHeadingBlock*>(widget))
+                w->refreshStyle(style, selectable);
+            break;
+        case detail::MarkdownBlock::Kind::Paragraph:
+            if (auto* w = dynamic_cast<MarkdownParagraphBlock*>(widget))
+                w->refreshStyle(style, selectable);
+            break;
+        case detail::MarkdownBlock::Kind::CodeFence:
+            if (auto* codeBlock = qobject_cast<CodeBlock*>(widget)) {
+                codeBlock->setWordWrap(owner->isCodeBlockWordWrapEnabled());
+                codeBlock->setMaxVisibleLines(owner->codeBlockMaxVisibleLines());
+                codeBlock->onThemeUpdated();
+            }
+            break;
+        case detail::MarkdownBlock::Kind::BlockQuote:
+            if (auto* w = dynamic_cast<MarkdownQuoteBlock*>(widget))
+                w->refreshStyle(style, selectable);
+            break;
+        case detail::MarkdownBlock::Kind::List:
+            if (auto* w = dynamic_cast<MarkdownListBlock*>(widget))
+                w->refreshStyle(style, selectable);
+            break;
+        case detail::MarkdownBlock::Kind::Table:
+            if (auto* w = dynamic_cast<MarkdownTableBlock*>(widget))
+                w->refreshStyle(style, selectable);
+            break;
+        case detail::MarkdownBlock::Kind::ThematicBreak:
+            if (auto* divider = qobject_cast<layout::Divider*>(widget))
+                divider->onThemeUpdated();
+            break;
+        }
+    }
+
     void refreshBlockStyles(MarkdownView* owner)
     {
-        const detail::MarkdownInlineStyle style = buildInlineStyle(owner);
-        const bool selectable = owner->isTextSelectable();
-        for (int idx = 0; idx < blockWidgets.size() && idx < blocks.size(); ++idx) {
-            QWidget* widget = blockWidgets.at(idx);
-            switch (blocks.at(idx).kind) {
-            case detail::MarkdownBlock::Kind::Heading:
-                if (auto* w = dynamic_cast<MarkdownHeadingBlock*>(widget))
-                    w->refreshStyle(style, selectable);
-                break;
-            case detail::MarkdownBlock::Kind::Paragraph:
-                if (auto* w = dynamic_cast<MarkdownParagraphBlock*>(widget))
-                    w->refreshStyle(style, selectable);
-                break;
-            case detail::MarkdownBlock::Kind::CodeFence:
-                if (auto* codeBlock = qobject_cast<CodeBlock*>(widget)) {
-                    codeBlock->setWordWrap(owner->isCodeBlockWordWrapEnabled());
-                    codeBlock->setMaxVisibleLines(owner->codeBlockMaxVisibleLines());
-                    codeBlock->onThemeUpdated();
-                }
-                break;
-            case detail::MarkdownBlock::Kind::BlockQuote:
-                if (auto* w = dynamic_cast<MarkdownQuoteBlock*>(widget))
-                    w->refreshStyle(style, selectable);
-                break;
-            case detail::MarkdownBlock::Kind::List:
-                if (auto* w = dynamic_cast<MarkdownListBlock*>(widget))
-                    w->refreshStyle(style, selectable);
-                break;
-            case detail::MarkdownBlock::Kind::Table:
-                if (auto* w = dynamic_cast<MarkdownTableBlock*>(widget))
-                    w->refreshStyle(style, selectable);
-                break;
-            case detail::MarkdownBlock::Kind::ThematicBreak:
-                if (auto* divider = qobject_cast<layout::Divider*>(widget))
-                    divider->onThemeUpdated();
-                break;
-            }
-        }
+        const auto style = buildInlineStyle(owner);
+        for (int idx = 0; idx < blockWidgets.size() && idx < blocks.size(); ++idx)
+            refreshBlockStyle(idx, style, owner);
         if (streamingFooter)
             streamingFooter->onThemeUpdated();
+    }
+
+    template <typename Indices> void refreshReferences(MarkdownView* owner, const Indices& indices)
+    {
+        if (indices.isEmpty())
+            return;
+        const auto style = buildInlineStyle(owner);
+        for (int idx : indices)
+            refreshBlockStyle(idx, style, owner);
+        contentWidget->updateGeometry();
+        owner->updateGeometry();
     }
 };
 
@@ -998,6 +1031,9 @@ void MarkdownView::finishStreaming()
 
 void MarkdownView::clear()
 {
+    // Publish the cleared registry before markdownChanged can install the next document.
+    const bool hadCitations = !d->citations.isEmpty();
+    d->citations.clear();
     const bool hadStreaming = m_streaming;
     if (hadStreaming) {
         m_streaming = false;
@@ -1009,6 +1045,8 @@ void MarkdownView::clear()
         applyMarkdown(QString(), false);
     else if (hadStreaming)
         updateAccessibilitySummary();
+    if (guard && hadCitations && d->citations.isEmpty())
+        emit citationsChanged();
     if (guard && hadStreaming && !m_streaming)
         emit streamingChanged(false);
 }
@@ -1063,6 +1101,42 @@ void MarkdownView::setAutoScrollOnStream(bool enabled)
     if (!enabled)
         d->followTail = false;
     emit autoScrollOnStreamChanged(m_autoScrollOnStream);
+}
+
+bool MarkdownView::setCitation(const QString& id, const QString& title)
+{
+    static const QRegularExpression validId(QStringLiteral("\\A[A-Za-z0-9._-]+\\z"));
+    if (!validId.match(id).hasMatch())
+        return false;
+    if (d->citations.value(id) == title)
+        return true;
+    if (title.isEmpty())
+        d->citations.remove(id);
+    else
+        d->citations.insert(id, title);
+    d->refreshReferences(this, d->citationBlocks.value(id));
+    emit citationsChanged();
+    return true;
+}
+
+QString MarkdownView::citationTitle(const QString& id) const
+{
+    return d->citations.value(id);
+}
+
+void MarkdownView::clearCitations()
+{
+    if (d->citations.isEmpty())
+        return;
+    QSet<int> affected;
+    for (auto it = d->citations.cbegin(); it != d->citations.cend(); ++it) {
+        const auto indices = d->citationBlocks.value(it.key());
+        for (int idx : indices)
+            affected.insert(idx);
+    }
+    d->citations.clear();
+    d->refreshReferences(this, affected);
+    emit citationsChanged();
 }
 
 void MarkdownView::setOpenExternalLinks(bool enabled)
@@ -1142,7 +1216,7 @@ int MarkdownView::codeBlockCount() const
 
 QString MarkdownView::plainText() const
 {
-    return detail::extractPlainText(d->blocks);
+    return detail::extractPlainText(d->blocks, d->buildInlineStyle(this));
 }
 
 void MarkdownView::onThemeUpdated()
@@ -1273,6 +1347,8 @@ void MarkdownView::reconcileBlocks(int firstBlock)
         ++prefix;
     }
     // Keep the stable prefix and replace metadata only for the changed suffix.
+    if (prefix < d->blocks.size())
+        d->discardReferencesFrom(prefix);
     while (d->blocks.size() > prefix) {
         if (d->blocks.constLast().kind == detail::MarkdownBlock::Kind::CodeFence)
             --d->codeBlocks;
@@ -1288,13 +1364,21 @@ void MarkdownView::reconcileBlocks(int firstBlock)
             d->firstHeading = d->blocks.size();
         d->blocks.append(std::move(block));
     }
-    const detail::MarkdownInlineStyle style = d->buildInlineStyle(this);
+    auto style = d->buildInlineStyle(this);
+    QSet<QString> referencedIds;
+    style.referencedIds = &referencedIds;
+    const auto indexBlock = [&](int index) {
+        for (const auto& id : std::as_const(referencedIds))
+            d->citationBlocks[id].append(index);
+        referencedIds.clear();
+    };
     // Update changed tail blocks in place whenever the block kind matches so streaming
     // paragraphs and unclosed CodeBlocks keep their widget identity cleanly.
     int reuseCount = prefix;
     while (reuseCount < d->blockWidgets.size() && reuseCount < d->blocks.size()
         && d->widgetKinds.at(reuseCount) == d->blocks.at(reuseCount).kind) {
         d->updateBlockWidget(this, d->blockWidgets.at(reuseCount), d->blocks.at(reuseCount), style);
+        indexBlock(reuseCount);
         ++reuseCount;
     }
 
@@ -1308,7 +1392,8 @@ void MarkdownView::reconcileBlocks(int firstBlock)
 
     for (int idx = reuseCount; idx < d->blocks.size(); ++idx) {
         const detail::MarkdownBlock& block = d->blocks.at(idx);
-        QWidget* created = d->createBlockWidget(this, block);
+        QWidget* created = d->createBlockWidget(this, block, style);
+        indexBlock(idx);
         if (!created)
             continue;
         d->blockWidgets.append(created);

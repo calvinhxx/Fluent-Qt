@@ -3273,6 +3273,7 @@ register_source_samples(
                 tree.setBorderVisible(False)
                 tree.setScrollChainingEnabled(False)
                 tree.setOverscrollEnabled(True)
+                tree.setStickyParentEnabled(True)
                 row_delegate = TreeRowDelegate(tree, 36)
                 tree.setItemDelegate(row_delegate)
                 model = QStandardItemModel(tree)

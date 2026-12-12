@@ -1,4 +1,5 @@
 #include "ChartsSamples.h"
+#include "HeatMapInspectorSample.h"
 #include "HeatMapWorkbenchSample.h"
 #include "LinkedAnalyticsWorkbenchSample.h"
 #include "SampleBuilders.h"
@@ -514,6 +515,31 @@ chart->setModel(model);)cpp"),
                            "Ctrl+Wheel zoom, and copy image or CSV."),
             QString::fromUtf8(source.readAll()), [](QWidget* parent) { return new HeatMapWorkbenchSample(parent); },
             true),
+        [] {
+            QFile file(QStringLiteral(":/app/samples/HeatMapInspectorSample.h"));
+            file.open(QIODevice::ReadOnly | QIODevice::Text);
+            auto inspector = makeSample(
+                QStringLiteral("heat-map-chart-inspector"), QStringLiteral("Find hot cells and inspect profiles"),
+                QStringLiteral(
+                    "Filter original readings from 70 to 100 C. Choose a match to zoom to 17 x 17 cells. "
+                    "Contours and relief show block means on a 40 x 40 grid. Profiles use the full matrix."),
+                QString::fromUtf8(file.readAll()), [](QWidget* parent) { return new HeatMapInspectorSample(parent); },
+                true);
+            inspector.usageSnippet = QStringLiteral(
+                "// Follow the selected cell with a full row profile.\n"
+                "connect(chart, &HeatMapChart::currentCellChanged, this,\n"
+                "    [model, series, line](int row, int column) {\n"
+                "        if (row < 0) return;\n"
+                "        QVector<QPointF> points;\n"
+                "        for (int i = 0; i < model->columnCount(); ++i)\n"
+                "            points.append(QPointF(i, model->valueAt(row, i)));\n"
+                "        series->setPoints(points);\n"
+                "        line->setCurrentPoint(0, column);\n"
+                "    });");
+            inspector.sourceFiles = {{QStringLiteral("HeatMapInspectorSample.h"), QStringLiteral("cpp"),
+                inspector.codeSnippet, inspector.usageSnippet}};
+            return inspector;
+        }(),
     };
 }
 QVector<GallerySample> chartViewSamples()

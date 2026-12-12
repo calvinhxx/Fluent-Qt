@@ -97,13 +97,15 @@ protected:
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
+    /** @brief Maps a value to the thumb center, respecting orientation and direction.
+     * zh_CN: 根据朝向与布局方向将数值映射到滑块中心。 */
+    int valueToPixelPos(int value) const;
 
 private:
     void drawHorizontal(QPainter& p, const QStyleOptionSlider& opt);
     void drawVertical(QPainter& p, const QStyleOptionSlider& opt);
 
     int pixelPosToRangeValue(int pos) const;
-    int valueToPixelPos(int value) const;
     void showToolTip();
     void updateToolTipPos();
     void hideToolTip();

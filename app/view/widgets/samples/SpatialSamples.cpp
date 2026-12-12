@@ -7,6 +7,7 @@
 #include <QHBoxLayout>
 #include <QGridLayout>
 #include "CabinetDoorSample.h"
+#include "SpatialTelemetrySample.h"
 #include <QFile>
 #include <QStringListModel>
 #include <QStandardItemModel>
@@ -36,6 +37,34 @@ QString spatialPanelLifetimeSource()
         "            session->deactivate();\n"
         "    }\n"
         "};\n\n");
+}
+
+void setSpatialPanelSource(GallerySample& sample, const QString& name)
+{
+    const QString header = sample.codeSnippet;
+    const QString file = name + QStringLiteral("Sample.h");
+    const QString factory = spatialPanelLifetimeSource()
+        + QStringLiteral(
+            "QWidget* create%1(QWidget* parent)\n"
+            "{\n"
+            "    auto* panel = new SpatialPreviewPanel(parent);\n"
+            "    auto* session = new spatial::SpatialSession(panel, panel);\n"
+            "    spatial::SpatialView* view = nullptr;\n"
+            "    if (session->activate())\n"
+            "        view = session->createView(panel);\n"
+            "    if (!view) {\n"
+            "        view = new spatial::SpatialView(panel);\n"
+            "        view->setSpatialEnabled(false);\n"
+            "        view->setRenderMode(spatial::SpatialView::RenderMode::Raster);\n"
+            "    }\n"
+            "    fluent::gallery::populate%1(panel, view);\n"
+            "    return panel;\n"
+            "}\n")
+              .arg(name);
+    sample.sourceFiles = {{file, QStringLiteral("cpp"), header, sample.usageSnippet},
+        {QStringLiteral("Create%1.cpp").arg(name), QStringLiteral("cpp"),
+            QStringLiteral("#include \"%1\"\n\n").arg(file) + factory, {}}};
+    sample.codeSnippet = header + QLatin1Char('\n') + factory;
 }
 
 // Show the small Spatial integration first; keep the complete preview source available.
@@ -136,6 +165,14 @@ QString spatialUsage(const QString& id)
             "item->setSurfaceIntensity(0.75);\n"
             "item->setHoverLift(4.5);\n"
             "// formats stays outside view; its signal updates the labels inside card.\n");
+    if (id == QStringLiteral("spatial-view-telemetry"))
+        return QStringLiteral(
+            "// Full example builds the sensor grid and connects rayActivated to the selection.\n"
+            "auto* item = view->addWidget(board, fluent::WidgetOwnership::Owned);\n"
+            "item->addAnnotation(QPointF(0.625, 0.5), QStringLiteral(\"T07 · 89 °C\"), 1);\n"
+            "item->setCurrentAnnotation(0);\n"
+            "// The application converts controller input to view-space logical pixels.\n"
+            "view->activateRay(origin, direction);\n");
     if (id == QStringLiteral("spatial-view-annotations"))
         return QStringLiteral(
             "using namespace fluent;\n"
@@ -195,6 +232,8 @@ QString spatialUsage(const QString& id)
 
 QVector<GallerySample> spatialViewSamples()
 {
+    QFile telemetry(QStringLiteral(":/app/samples/SpatialTelemetrySample.h"));
+    telemetry.open(QIODevice::ReadOnly);
     QVector<GallerySample> samples = {
         makeSample(
             QStringLiteral("spatial-view-scene"), QStringLiteral("Scene perspective"),
@@ -1780,14 +1819,32 @@ QVector<GallerySample> spatialViewSamples()
                 new SpatialPreviewBinding(panel, preview.attached);
                 return panel;
             },
+            true),
+        makeSample(
+            QStringLiteral("spatial-view-telemetry"), QStringLiteral("Sensor labels and ray picking"),
+            QStringLiteral("Rotate the board to see labels avoid one another. Select any sensor from the list or "
+                           "simulate a controller ray in 3D."),
+            QString::fromUtf8(telemetry.readAll()),
+            [](QWidget* parent) {
+                auto* panel = new SpatialPreviewPanel(parent);
+                auto* session = new spatial::SpatialSession(panel, panel);
+                const auto preview = samples::createSpatialPreview(session, panel);
+                populateSpatialTelemetry(panel, preview.view);
+                new SpatialPreviewBinding(panel, preview.attached);
+                return panel;
+            },
             true)};
     for (auto& sample : samples) {
-        sample.codeSnippet.prepend(spatialPanelLifetimeSource());
         sample.usageSnippet = spatialUsage(sample.id);
+        if (sample.id == QStringLiteral("spatial-view-telemetry"))
+            setSpatialPanelSource(sample, QStringLiteral("SpatialTelemetry"));
+        else
+            sample.codeSnippet.prepend(spatialPanelLifetimeSource());
         sample.supplementary = sample.id != QStringLiteral("spatial-view-scene")
             && sample.id != QStringLiteral("spatial-view-cards") && sample.id != QStringLiteral("spatial-view-donut")
             && sample.id != QStringLiteral("spatial-view-hybrid")
-            && sample.id != QStringLiteral("spatial-view-annotations");
+            && sample.id != QStringLiteral("spatial-view-annotations")
+            && sample.id != QStringLiteral("spatial-view-telemetry");
     }
     return samples;
 }
@@ -2052,32 +2109,10 @@ QVector<GallerySample> spatialItemSamples()
             })};
     for (auto& sample : samples) {
         sample.usageSnippet = spatialUsage(sample.id);
-        if (sample.id == QStringLiteral("spatial-item-pivot-door")) {
-            const QString header = sample.codeSnippet;
-            const QString factory = spatialPanelLifetimeSource()
-                + QStringLiteral(
-                    "QWidget* createCabinetDoor(QWidget* parent)\n"
-                    "{\n"
-                    "    auto* panel = new SpatialPreviewPanel(parent);\n"
-                    "    auto* session = new spatial::SpatialSession(panel, panel);\n"
-                    "    spatial::SpatialView* view = nullptr;\n"
-                    "    if (session->activate())\n"
-                    "        view = session->createView(panel);\n"
-                    "    if (!view) {\n"
-                    "        view = new spatial::SpatialView(panel);\n"
-                    "        view->setSpatialEnabled(false);\n"
-                    "        view->setRenderMode(spatial::SpatialView::RenderMode::Raster);\n"
-                    "    }\n"
-                    "    fluent::gallery::populateCabinetDoor(panel, view);\n"
-                    "    return panel;\n"
-                    "}\n");
-            sample.sourceFiles = {{QStringLiteral("CabinetDoorSample.h"), QStringLiteral("cpp"), header, {}},
-                {QStringLiteral("CreateCabinetDoor.cpp"), QStringLiteral("cpp"),
-                    QStringLiteral("#include \"CabinetDoorSample.h\"\n\n") + factory, {}}};
-            sample.codeSnippet = header + QLatin1Char('\n') + factory;
-        } else {
+        if (sample.id == QStringLiteral("spatial-item-pivot-door"))
+            setSpatialPanelSource(sample, QStringLiteral("CabinetDoor"));
+        else
             sample.codeSnippet.prepend(spatialPanelLifetimeSource());
-        }
     }
     return samples;
 }

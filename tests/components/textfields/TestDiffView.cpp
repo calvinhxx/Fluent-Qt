@@ -7,12 +7,58 @@
 #include <QKeyEvent>
 #include <QScrollBar>
 #include <QSignalSpy>
+#include <QTest>
 
 #include "components/basicinput/Button.h"
 #include "components/foundation/FluentElement.h"
 #include "components/scrolling/ScrollView.h"
 
 using fluent::textfields::DiffView;
+
+TEST(DiffViewTest, NarrowHeaderPreservesActionsAndRestoresSingleRow)
+{
+    DiffView view;
+    view.setOriginalText("rpm=900");
+    view.setModifiedText("rpm=1200");
+    view.setOriginalTitle(QString(250, QLatin1Char('a')));
+    auto* header = view.findChild<QWidget*>("fluentDiffViewHeader");
+    auto* title = view.findChild<QWidget*>("fluentDiffViewTitleLabel");
+    auto* copy = view.findChild<fluent::basicinput::Button*>("fluentDiffViewCopyButton");
+    ASSERT_TRUE(header && title && copy);
+    view.show();
+    for (int width : {780, 260, 300, 780}) {
+        view.resize(width, 240);
+        QApplication::processEvents();
+        EXPECT_EQ(view.width(), width);
+        EXPECT_EQ(title->geometry().bottom() < copy->geometry().top(), width <= 300);
+        for (auto* button : header->findChildren<fluent::basicinput::Button*>()) {
+            EXPECT_TRUE(header->rect().contains(button->geometry()));
+            EXPECT_GE(button->width(), button->minimumSizeHint().width());
+        }
+    }
+}
+
+TEST(DiffViewTest, Contract_HeaderReflowsWithoutAWindowResize)
+{
+    DiffView view;
+    view.setOriginalText("a");
+    view.setModifiedText("b");
+    auto* title = view.findChild<QWidget*>("fluentDiffViewTitleLabel");
+    auto* copy = view.findChild<QWidget*>("fluentDiffViewCopyButton");
+    ASSERT_TRUE(title && copy);
+    view.resize(490, 240);
+    view.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&view));
+    const auto stacked = [&] { return title->geometry().bottom() < copy->geometry().top(); };
+    const bool initiallyStacked = stacked();
+    view.setOriginalText(QStringLiteral("a\n").repeated(6000));
+    view.setModifiedText(QStringLiteral("b\n").repeated(6000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return stacked() && title->width() > 90; }));
+    EXPECT_EQ(view.width(), 490);
+    view.setOriginalText("a");
+    view.setModifiedText("b");
+    ASSERT_TRUE(QTest::qWaitFor([&] { return stacked() == initiallyStacked; }));
+}
 
 TEST(DiffViewTest, Contract_DefaultsInheritanceAndNoOpSignals)
 {

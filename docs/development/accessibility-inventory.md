@@ -60,6 +60,16 @@ live zoom to 80% followed by clicking Settings in both 2D and 3D. Native screen
 captures cover the composited focus-ring boundary, which is absent from GL
 texture captures. These checks do not constitute screen-reader certification.
 
+The optional sticky parent uses a keyboard-focusable Fluent button at the top
+of the viewport. The title changes in place as the next folder reaches the
+top, without resizing the row or changing the scroll range. When aligned
+with the actual folder, the button yields pointer and keyboard input to the
+tree. Its accessible name includes the full parent title, even when elided.
+Keyboard navigation keeps the destination below the pinned row. Activation
+scrolls back without changing selection. New scroll input interrupts this
+transition, which follows MotionPolicy. The root index is excluded.
+See the sticky-parent cases in TestTreeView.cpp.
+
 TreeView keeps its native QHeaderView available through `setHeaderHidden(false)`.
 The optional `headerText` caption precedes the column header. The rows and
 scroll overlay start below it. With both headers hidden, applications can set
@@ -340,7 +350,14 @@ through highlighted source still requires platform review.
 buttons alongside `F7` / `Shift+F7` / `Alt+Up` / `Alt+Down` keyboard hunk navigation,
 and updates `accessibleDescription` (notified via `fluentNotifyAccessibleDescriptionChanged`)
 with added, removed, and hunk counts. When a large region uses approximate matching, the visible summary and accessible description identify it. `TestDiffView.cpp` covers computation, folding,
-navigation, patch copy, and Light/Dark/HighContrast themes.
+navigation, patch copy, and Light/Dark/HighContrast themes. The header reflows
+on content and font changes, keeping the navigation and copy actions available
+at narrow widths without requiring a window resize.
+
+Registered Markdown citations are keyboard and pointer links in rich labels.
+The label identifies the reference, the title supplies its source, and the
+application resolves the activated id. Unregistered references remain text.
+See the streaming citation contract in TestMarkdownView.cpp.
 
 `MarkdownView` updates `accessibleName` and `accessibleDescription` from the rendered document heading, block count, embedded code-block count, and streaming state, reuses accessible `CodeBlock` copy buttons and selectable `Label` prose/table cells, and is covered by `TestMarkdownView.cpp` across Light, Dark, and HighContrast themes.
 
@@ -742,6 +759,16 @@ separates adjacent Buttons, including dynamically added outputs. The focused
 geometry contract in [TestButton.cpp](../../tests/components/basicinput/TestButton.cpp)
 covers native-style layout insets and multiple Buttons.
 
+The companion TimeScrubber in Timeline's replay example composes a native
+slider, the two accessible range thumbs, icon buttons for frame stepping and
+playback, and a speed button. The icon buttons expose tooltips, keyboard focus
+and accessible names. The play button switches its glyph and name to Pause
+without moving the hit target. The slider uses relative milliseconds and arrow
+keys step by the configured frame interval. Moving the cursor with the keyboard
+or dragging the interval pauses playback. In the Gallery example, arrow keys
+browse the log without seeking. Enter or Space seeks to the focused event.
+TestTimeline.cpp and TestGalleryContentPages.cpp cover both paths.
+
 Timeline exposes a read-only list with logical model rows, including caller
 names, supporting text, timestamps and node status. Stepper exposes a page-tab
 list whose native focus buttons share the same step interfaces, with selected,
@@ -862,6 +889,11 @@ surrounding native controls remain intact; motion and contrast policy still
 apply. This rendering boundary does not change the host's accessibility
 classification or certify projected screen-reader or IME behavior.
 
+The telemetry example pairs its projected sensor labels with a keyboard
+selector. A collapsed label remains reachable using the selector. View-space
+rays are an application input path. The native selector also works in 2D.
+Hardware XR input and headset accessibility require device verification.
+
 `SpatialView` is a C++ composition surface in the **Spatial** category. Its
 native accessibility contract applies in **2D mode**: the same widgets, values,
 names and ownership remain in a normal scrollable layout. Scene Tab/Escape,
@@ -870,7 +902,9 @@ is not a platform screen-reader or IME contract. `SpatialItem` is a non-visual
 QObject pose and finish handle; semantics belong to the hosted content. Optional
 shadow and rim decoration has no input or accessibility target. Hover lift freezes
 during pointer input and disappears in native 2D, reduced-motion and high-contrast
-layouts, preserving the original controls and values.
+layouts, preserving the original controls and values. Repeated clicks cycle
+through enabled readings at the same pin. The telemetry sample also exposes
+the readings through a keyboard-accessible list. Hidden views reject ray activation.
 
 `SpatialPlugin` and `SpatialSession` add nonvisual lifecycle infrastructure.
 Deactivating a session returns its tracked views to flat raster/native 2D
@@ -1108,6 +1142,11 @@ propagating. Visible padding is outside the hit area. Mouse and keyboard selecti
 While the loading placeholder is visible, the accessible value is empty and cell actions are suspended.
 Inline numeric labels choose a light or dark foreground against the
 composited cell background, including custom translucent color scales.
+The Gallery inspector lists matching source coordinates and temperatures in a
+keyboard-accessible ComboBox. Choosing a result opens a 17 × 17 region, while
+the row or column profile retains the entire source slice. The contour and
+relief views summarize 40 × 40 blocks. Use the heat map and profile to inspect
+individual values, including missing cells.
 
 
 FileDropZone retains a native browse Button as its single tab stop and exposes

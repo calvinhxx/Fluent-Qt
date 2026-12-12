@@ -1076,7 +1076,7 @@ TEST_F(GallerySpatialTest, AdditionalCombinationsAreDisclosedAndShareTheGlobalMo
     ASSERT_NE(more, nullptr);
     EXPECT_FALSE(more->isExpanded());
     EXPECT_EQ(more->findChildren<spatial::SpatialView*>().size(), 6);
-    EXPECT_EQ(page.findChildren<spatial::SpatialView*>().size(), 11);
+    EXPECT_EQ(page.findChildren<spatial::SpatialView*>().size(), 12);
     auto* chart = page.findChild<charts::DonutChart*>("spatialAllocationChart");
     ASSERT_NE(chart, nullptr);
     EXPECT_FALSE(more->isAncestorOf(chart));
@@ -6811,6 +6811,48 @@ TEST_F(GallerySpatialTest, SpatialAnnotationsHotspotsUpdateCalloutAndSurviveFall
     EXPECT_EQ(badge->value(), 3);
     EXPECT_TRUE(title->text().contains(QStringLiteral("I/O")));
     EXPECT_EQ(pinIo->fluentStyle(), basicinput::Button::Accent);
+}
+
+TEST_F(GallerySpatialTest, SpatialTelemetryRaySelectionAndFallback)
+{
+    const auto samples = gallerySamplesForRoute(QStringLiteral("spatial-view"));
+    const auto sample = std::find_if(samples.cbegin(), samples.cend(), [](const auto& entry) {
+        return entry.id == QStringLiteral("spatial-view-telemetry");
+    });
+    ASSERT_NE(sample, samples.cend());
+    EXPECT_FALSE(sample->supplementary);
+    EXPECT_TRUE(sample->codeSnippet.contains("addAnnotation("));
+    EXPECT_TRUE(sample->codeSnippet.contains("activateRay("));
+    std::unique_ptr<QWidget> panel(sample->createPreview(nullptr));
+    panel->resize(640, 480);
+    panel->show();
+    QApplication::processEvents();
+    auto* view = panel->findChild<spatial::SpatialView*>("spatialPreviewView");
+    auto* ray = panel->findChild<basicinput::Button*>("spatialTelemetryRay");
+    auto* yaw = panel->findChild<basicinput::Slider*>("spatialTelemetryYaw");
+    auto* selector = panel->findChild<basicinput::ComboBox*>("spatialTelemetrySensor");
+    ASSERT_TRUE(view && ray && yaw && selector);
+    view->setSpatialEnabled(true);
+    ASSERT_EQ(view->itemCount(), 1);
+    auto* item = view->items().first();
+    ASSERT_EQ(item->annotationCount(), 12);
+    EXPECT_EQ(item->currentAnnotation(), 6);
+    for (int angle : {55, 0, -55}) {
+        yaw->setValue(angle);
+        selector->setCurrentIndex(0);
+        for (int i = 1; i <= 12; ++i) {
+            ray->click();
+            EXPECT_EQ(item->currentAnnotation(), i % 12);
+            EXPECT_EQ(selector->currentIndex(), i % 12);
+        }
+    }
+    view->setSpatialEnabled(false);
+    EXPECT_FALSE(ray->isEnabled());
+    selector->setCurrentIndex(8);
+    EXPECT_EQ(item->currentAnnotation(), 8);
+    view->setSpatialEnabled(true);
+    EXPECT_EQ(item->currentAnnotation(), 8);
+    EXPECT_TRUE(ray->isEnabled());
 }
 
 TEST_F(GallerySpatialTest, SpatialItemPivotDoorKeepsCornersFixedAcrossHingeSwitch)

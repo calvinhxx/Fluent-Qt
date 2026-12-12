@@ -152,13 +152,20 @@ public:
     void transition(const QPersistentModelIndex& key)
     {
         const QColor target = targetColor(q, key);
-        if (!colors.contains(key) || colors.value(key) == target)
+        if (!colors.contains(key))
             return;
-        if (auto* previous = motion.take(key)) {
+        // A rapid seek can reverse the target before the first animation tick.
+        // zh_CN: 快速跳转可能在首帧前反向，先核对动画终点再比较当前颜色。
+        if (auto* previous = motion.value(key)) {
+            if (previous->endValue().value<QColor>() == target)
+                return;
+            motion.remove(key);
             previous->disconnect(q);
             previous->stop();
             previous->deleteLater();
         }
+        if (colors.value(key) == target)
+            return;
         if (!animations || !q->isVisible() || !q->isEnabled()) {
             colors.insert(key, target);
             return;

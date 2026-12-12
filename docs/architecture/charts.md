@@ -159,6 +159,22 @@ up to 16M cells built off-thread via `HeatMapData::fromValues()`,
   input event so the browser can grant clipboard access.
   The functions `exportImage()` / `copyImage()` / `copyData()` share
   the `ChartView` non-interactive export and clipboard guarantees.
+  Hidden widgets use their current size for export and cell geometry even
+  when Qt has deferred the resize event.
+- Matrix axes use the actual spacing between cell centers to skip labels
+  on dense grids. Mouse hover and activation preserve fractional coordinates
+  so a subpixel cell center maps back to its original row and column.
+
+The Gallery **Find hot cells and inspect profiles** example indexes the
+original values from 70 to 100 °C before rendering. Rings identify matches
+in dense rows or columns. Hovering or clicking a ring targets the nearest
+matching cell center. Larger cells have inset outlines. Choosing a match calls
+`setVisibleRegion()` and `setCurrentCell()` on the original matrix. Pressing
+Escape restores the full matrix so the same match can be located again. The linked
+`LineChart` uses all values in the selected row or column, including gaps.
+The example's alternative contour and relief views use a 40 × 40 grid of
+block means. The contours follow discrete 10 °C bands. These summaries are
+separate from the chart's color mapping and raw CSV export.
 
 ## Presentations and aggregation
 

@@ -14,5 +14,6 @@
 #include "components/collections/TreeView.h"
 #include "components/collections/Transfer.h"
 #include "components/collections/Timeline.h"
+#include "components/collections/TimeScrubber.h"
 
 #endif // FLUENTQT_COLLECTIONS_H

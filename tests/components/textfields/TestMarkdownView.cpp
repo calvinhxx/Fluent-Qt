@@ -299,6 +299,87 @@ TEST_F(MarkdownViewTest, Contract_LinksSanitizeUnsafeSchemesAndEmitActivatedUrl)
     view.hide();
 }
 
+TEST_F(MarkdownViewTest, Contract_AccessibilityCitationsStayLocalWhileStreaming)
+{
+    MarkdownView view;
+    view.setOpenExternalLinks(true);
+    QSignalSpy activated(&view, &MarkdownView::citationActivated);
+    QSignalSpy links(&view, &MarkdownView::linkActivated);
+    QSignalSpy changed(&view, &MarkdownView::citationsChanged);
+    view.appendMarkdownChunk("Trace [1](cite:cfg.");
+    view.appendMarkdownChunk("fan) [2](cite:missing) [3](file:///x)");
+    auto* para = view.findChild<Label*>("fluentMarkdownParagraphBlock");
+    ASSERT_NE(para, nullptr);
+    EXPECT_FALSE(para->text().contains("href="));
+    EXPECT_FALSE(view.setCitation("bad/path", "bad"));
+    EXPECT_TRUE(view.setCitation("cfg.fan", "Fan <source>"));
+    EXPECT_TRUE(view.setCitation("cfg.fan", "Fan <source>"));
+    EXPECT_EQ(changed.count(), 1);
+    EXPECT_EQ(para->text().count("href="), 1);
+    EXPECT_TRUE(para->text().contains("Fan &lt;source&gt;"));
+    EXPECT_TRUE(para->textInteractionFlags().testFlag(Qt::LinksAccessibleByKeyboard));
+    emit para->linkActivated("cite:cfg.fan");
+    ASSERT_EQ(activated.count(), 1);
+    EXPECT_EQ(activated.first().first().toString(), "cfg.fan");
+    view.clearCitations();
+    EXPECT_FALSE(para->text().contains("href="));
+    emit para->linkActivated("cite:cfg.fan");
+    EXPECT_EQ(activated.count(), 1);
+    EXPECT_EQ(links.count(), 0);
+    view.setCitation("cfg.fan", "Fan");
+    EXPECT_TRUE(view.plainText().contains("[1]"));
+    view.setMarkdown("See [](cite:cfg.fan)");
+    EXPECT_EQ(view.plainText(), QStringLiteral("See [Fan]"));
+    view.clear();
+    EXPECT_TRUE(view.citationTitle("cfg.fan").isEmpty());
+}
+
+TEST_F(MarkdownViewTest, Contract_ClearPreservesCitationsRegisteredByNextDocument)
+{
+    MarkdownView view;
+    view.setCitation("old", "Previous");
+    view.setMarkdown("[old](cite:old)");
+    QObject::connect(&view, &MarkdownView::markdownChanged, &view, [&](const QString& text) {
+        if (text.isEmpty()) {
+            EXPECT_TRUE(view.citationTitle("old").isEmpty());
+            view.setCitation("new", "Next");
+            view.setMarkdown("[](cite:new)");
+        }
+    });
+    QSignalSpy changes(&view, &MarkdownView::citationsChanged);
+    view.clear();
+    EXPECT_EQ(view.citationTitle("new"), QStringLiteral("Next"));
+    EXPECT_EQ(view.plainText(), QStringLiteral("[Next]"));
+    EXPECT_EQ(changes.count(), 1);
+}
+
+TEST_F(MarkdownViewTest, Contract_CitationDependenciesFollowReusedBlocksAndStreamedTables)
+{
+    MarkdownView view;
+    view.setMarkdown("Introduction\n\n[a](cite:old)");
+    auto labels = view.findChildren<Label*>("fluentMarkdownParagraphBlock");
+    ASSERT_EQ(labels.size(), 2);
+    labels.first()->setSelection(0, 5);
+    view.setCitation("old", "Old");
+    EXPECT_EQ(labels.first()->selectedText(), QStringLiteral("Intro"));
+    EXPECT_TRUE(labels.last()->text().contains("href="));
+    view.setMarkdown(
+        "Introduction\n\n[b](<cite:replacement>)\n\n- [](cite:replacement)\n\n"
+        "| Source |\n| --- |\n| [](cite:repl");
+    view.appendMarkdownChunk("acement) |");
+    view.setCitation("replacement", "Updated");
+    EXPECT_TRUE(labels.last()->text().contains("cite:replacement"));
+    EXPECT_EQ(view.plainText().count("[Updated]"), 2);
+    view.setCitation("old", {});
+    EXPECT_TRUE(labels.last()->text().contains("href="));
+    view.clearCitations();
+    EXPECT_FALSE(labels.last()->text().contains("href="));
+    EXPECT_FALSE(view.plainText().contains("[Updated]"));
+    view.setMarkdown("Plain");
+    view.setCitation("replacement", "No stale indices");
+    EXPECT_EQ(view.plainText(), QStringLiteral("Plain"));
+}
+
 TEST_F(MarkdownViewTest, Contract_LightDarkAndHighContrastRenderCleanly)
 {
     const QString doc = QStringLiteral("# Contrast Check\n\nBody with `inline` code and **emphasis**.\n");

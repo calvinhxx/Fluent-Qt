@@ -208,6 +208,10 @@ Start with the main examples:
   model and center label inside the projected card.
 - **SpatialView / File preview**: keep the dropdown
   outside the scene and connect its selection to the projected card.
+- **SpatialView / Sensor labels and ray picking** shows twelve sensors.
+  Rotate the board, select a label or point, or choose a sensor in the list.
+  **Ray to next sensor** simulates a controller ray from the camera.
+  Switching to 2D keeps the same selection and exposes the readings on native buttons.
 - **SpatialItem / Card finish and pose**: the settings card contains just three
   sliders for surface intensity, Y rotation and Z position. The
   preview uses a real Sparkline. Settings keep their own pose while dragging;
@@ -739,6 +743,49 @@ instead of hiding its root widget directly.
 Start with position, rotation and maximumTilt. See the public API reference
 for advanced pivot, backend and cache settings.
 
+### Annotations and controller rays
+
+`SpatialItem::addAnnotation(anchor, text, priority)` takes a normalized
+widget position, with (0, 0) at the upper left and (1, 1) at the lower right.
+It returns an insertion index or -1 for invalid input. Keep the application
+record associated with each index until `clearAnnotations()`. These operations
+and their Python counterparts run on the GUI thread. Count and selection
+changes emit their signals immediately. Insert a batch before querying its
+geometry so the view can place the labels together. The first geometry read,
+pointer hit test or paint uses the updated layout.
+
+The view places selected labels first, then labels with higher priority.
+The layout checks the previous position before trying the other sides of the
+pin. A label that cannot fit remains a selectable point. When several pins
+share a screen pixel, click the pin repeatedly to cycle through the readings
+in insertion order. Clicking a label box selects that reading directly.
+Labels and pins consume left clicks and double-clicks. On a disabled sheet,
+these gestures leave the selection unchanged.
+
+For visible pins, `annotationPosition(index)` gives the view coordinate and an empty
+`annotationRect(index)` indicates a collapsed label. Offscreen, hidden,
+unprojected and missing pins report (-1, -1). Use an external list to reach
+every reading by keyboard and to preserve access in 2D. Connect the list to
+`setCurrentAnnotation(index)` and `currentAnnotationChanged(index)`.
+
+For a controller or gaze input, the host converts the ray from its tracking
+space into the view's pre-projection logical pixels. The origin is the center
+of the scene, +X points right, +Y down and +Z towards the viewer. A ray
+starting at (0, 0, cameraDistance) and pointing along (0, 0, -1) aims at
+the center. For a screen offset (dx, dy) measured from the view center,
+use the direction (dx / zoom, dy / zoom, -cameraDistance).
+
+`item->rayIntersection(origin, direction)` returns the local widget position
+for a forward hit on that visible sheet, or (-1, -1) for a miss.
+`view->activateRay(origin, direction)` selects the nearest intersected plane
+and emits its `rayActivated(localPoint)` signal. A disabled front sheet blocks
+activation behind it. Hiding the view or any parent suspends ray hits and
+label geometry while preserving selection. No signal fires on a miss or in 2D.
+The application decides how to handle that position.
+The [Gallery example](../../app/view/widgets/samples/SpatialTelemetrySample.h)
+maps it to a sensor. The host owns XR session setup, head tracking, unit
+conversion and the gesture that triggers activation.
+
 ## Rendering and dependency boundary
 
 Spatial is off by default in source builds. Enable it with
@@ -779,7 +826,7 @@ The [Python Gallery](../../bindings/pyside6/gallery/README.md#spatial-mode)
 follows the same boundary: `fluentqt.spatial` supplies the native SpatialSession,
 SpatialView, and SpatialItem bindings, while a Python shell controller owns the canvas,
 projected input and overlay ordering. Its Settings switch drives both
-the shell and the same eleven live examples. The C++, Python and WebAssembly
+the shell and its Spatial examples. The C++, Python and WebAssembly
 Galleries share their sample catalog and display complete Python example source.
 Installing only the base Python binding leaves Spatial routes and Qt OpenGL
 imports out of the Gallery runtime.

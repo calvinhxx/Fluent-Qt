@@ -737,6 +737,115 @@ _USAGE_BY_ID["spatial-view-annotations"] = _source("""
     # Clicking any projected hotspot pin updates the callout card below.
 """)
 
+_SCRIPTS["spatial-view-telemetry"] = _panel(340, camera=1000) + _source("""
+    from PySide6.QtCore import QObject
+    from PySide6.QtGui import QMatrix4x4
+    from PySide6.QtWidgets import QSizePolicy
+
+    class TelemetryFit(QObject):
+        def eventFilter(self, watched, event):
+            if event.type() == QEvent.Resize:
+                watched.setZoom(min(1., watched.width() / 460))
+            return False
+
+    view.setPointerTrackingEnabled(False)
+    fit = TelemetryFit(view)
+    view.installEventFilter(fit)
+    board = fluentqt.Card()
+    board.setFixedSize(420, 230)
+    grid = QGridLayout(board)
+    grid.setContentsMargins(4, 4, 4, 4)
+    grid.setSpacing(8)
+    item = view.addOwnedWidget(board)
+    sensor = fluentqt.ComboBox(panel)
+    sensor.setObjectName("spatialTelemetrySensor")
+    sensor.setAccessibleName("Sensor and temperature")
+    temperatures = [48, 82, 51, 39, 45, 52, 89, 40, 50, 85, 47, 43]
+    tiles = []
+    for i, temperature in enumerate(temperatures):
+        text = f"T{i + 1:02d} · {temperature} °C"
+        sensor.addItem(text)
+        tile = fluentqt.Button("", board)
+        tile.setAccessibleName(text)
+        tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        tiles.append(tile)
+        point = QPointF((i % 4 + 0.5) / 4, (i // 4 + 0.5) / 3)
+        item.addAnnotation(point, text, 1 if temperature >= 80 else 0)
+        tile.clicked.connect(lambda checked=False, index=i: item.setCurrentAnnotation(index))
+
+    orientation = QHBoxLayout()
+    angle = fluentqt.Label("", panel)
+    yaw = fluentqt.Slider(panel)
+    yaw.setObjectName("spatialTelemetryYaw")
+    yaw.setAccessibleName("Board rotation in degrees")
+    yaw.setRange(-55, 55)
+    orientation.addWidget(angle)
+    orientation.addWidget(yaw, 1)
+    column.addLayout(orientation)
+    actions = QHBoxLayout()
+    ray = fluentqt.Button("Ray to next sensor", panel)
+    ray.setObjectName("spatialTelemetryRay")
+    actions.addWidget(sensor, 1)
+    actions.addWidget(ray)
+    column.addLayout(actions)
+
+    def rotate(degrees):
+        angle.setText(f"Yaw {degrees}°")
+        item.setRotation(QVector3D(10, degrees, 0))
+
+    def select_sensor(index):
+        sensor.setCurrentIndex(index)
+        for i, tile in enumerate(tiles):
+            tile.setFluentStyle(fluentqt.Button.Accent if i == index else fluentqt.Button.Standard)
+
+    def set_mode(projected):
+        ray.setEnabled(projected)
+        yaw.setEnabled(projected)
+        angle.setEnabled(projected)
+        columns = 4 if projected else 2
+        width, height = (420, 230) if projected else (248, 268)
+        item.widget().setFixedSize(width, height)
+        for i, tile in enumerate(tiles):
+            grid.removeWidget(tile)
+            tile.setText("" if projected else sensor.itemText(i))
+            grid.addWidget(tile, i // columns, i % columns)
+
+    def aim_at_next():
+        i = (item.currentAnnotation() + 1) % item.annotationCount()
+        rotation = QMatrix4x4()
+        rotation.rotate(item.rotation().y(), 0, 1, 0)
+        rotation.rotate(item.rotation().x(), 1, 0, 0)
+        target = QVector3D(((i % 4 + 0.5) / 4 - 0.5) * board.width(),
+                           ((i // 4 + 0.5) / 3 - 0.5) * board.height(), 0)
+        origin = QVector3D(0, 0, view.cameraDistance())
+        view.activateRay(origin, rotation.map(target) - origin)
+
+    def select_hit(point):
+        row = int(point.y() * 3 / board.height())
+        col = int(point.x() * 4 / board.width())
+        item.setCurrentAnnotation(4 * row + col)
+
+    yaw.valueChanged.connect(rotate)
+    yaw.setValue(55)
+    sensor.currentIndexChanged.connect(lambda index: item.setCurrentAnnotation(index))
+    item.currentAnnotationChanged.connect(select_sensor)
+    item.setCurrentAnnotation(6)
+    view.spatialEnabledChanged.connect(set_mode)
+    set_mode(view.isSpatialEnabled())
+    ray.clicked.connect(aim_at_next)
+    item.rayActivated.connect(select_hit)
+""")
+_USAGE_BY_ID["spatial-view-telemetry"] = _source("""
+    from PySide6.QtCore import QPointF
+
+    # Full example connects rayActivated to the sensor selection.
+    item = view.addOwnedWidget(board)
+    item.addAnnotation(QPointF(0.625, 0.5), "T07 · 89 °C", 1)
+    item.setCurrentAnnotation(0)
+    # The application converts controller input to view-space logical pixels.
+    view.activateRay(origin, direction)
+""")
+
 _SCRIPTS["spatial-item-pivot-door"] = _panel(360, camera=1300) + _source("""
     from math import atan2, degrees, hypot
     from PySide6.QtCore import QLineF
