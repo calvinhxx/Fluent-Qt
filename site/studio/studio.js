@@ -35,6 +35,7 @@ import {
   generatePython,
   insertNode,
   isStudioContainerNode,
+  layerSpreadOffsets,
   mapInteractionEventToProps,
   moveNode,
   nodeDepth,
@@ -73,6 +74,16 @@ const UI_STRINGS = {
     'layer3d.localBadge': '只看 · {name}',
     'layer3d.localHint': '仅显示此容器及其子控件 · 拖拽旋转 · 滚轮缩放 · 按 Esc 恢复原视角与选择',
     'layer3d.isolateDisabledHint': '请先选中一个容器或其内部控件',
+    'pick.title': '选择图层',
+    'pick.actions': '图层操作',
+    'pick.lock': '锁定选取',
+    'pick.unlock': '解锁',
+    'pick.hide': '在 3D 中隐藏',
+    'pick.show': '在 3D 中显示',
+    'pick.spread': '拆开重叠层',
+    'pick.showAll': '显示全部',
+    'pick.unlockAll': '全部解锁',
+    'pick.hint': 'Alt + 点击可切换重叠图层',
     'layer3d.reset': '重置视角',
     'layer3d.close': '退出 3D',
     'layer3d.hint': '拖拽旋转视角 · 滚轮缩放 · 点击选中层',
@@ -269,6 +280,16 @@ const UI_STRINGS = {
     'layer3d.localBadge': 'Local · {name}',
     'layer3d.localHint': 'Showing only this container & children · Drag to orbit · Scroll to zoom · Esc to restore',
     'layer3d.isolateDisabledHint': 'Select a container or a control inside one',
+    'pick.title': 'Select layer',
+    'pick.actions': 'Layer actions',
+    'pick.lock': 'Lock picking',
+    'pick.unlock': 'Unlock',
+    'pick.hide': 'Hide in 3D',
+    'pick.show': 'Show in 3D',
+    'pick.spread': 'Spread overlaps',
+    'pick.showAll': 'Show all',
+    'pick.unlockAll': 'Unlock all',
+    'pick.hint': 'Alt + click to cycle through overlapping layers',
     'layer3d.reset': 'Reset View',
     'layer3d.close': 'Exit 3D',
     'layer3d.hint': 'Drag to orbit · Scroll to zoom · Click layer to select',
@@ -447,6 +468,11 @@ const els = {
   btnDuplicate: qs('#btn-duplicate'),
   btnDelete: qs('#btn-delete'),
   btnLayer3d: qs('#btn-layer-3d'),
+  btnUnlockPicking: qs('#btn-unlock-picking'),
+  layerPicker: qs('#layer-picker'),
+  layerPickerItems: qs('#layer-picker-items'),
+  btnLayer3dShow: qs('#btn-layer3d-show'),
+  btnLayer3dSpread: qs('#btn-layer3d-spread'),
   btnCode: qs('#btn-code'),
   matrixError: qs('#studio-matrix-error'),
   layer3dControls: qs('#layer3d-controls'),
@@ -611,6 +637,7 @@ const state = {
   selectedIds: ['root'],
   hasUserSelection: false,
   collapsedIds: new Set(),
+  lockedPicking: new Set(),
   marquee: null,
   layer3d: {
     active: false,
@@ -618,6 +645,8 @@ const state = {
     rotateY: 26,
     zoom: 0.78,
     focusChain: false,
+    hiddenIds: new Set(),
+    spread: false,
     localView: null,
     snapshot: null,
     snapshotReqId: 0,
@@ -1155,6 +1184,8 @@ function setMode(nextMode) {
   if (nextMode === 'play' && state.layer3d.localView) exitLayer3dLocalView();
   state.mode = nextMode === 'play' ? 'play' : 'edit';
   const isPlay = state.mode === 'play';
+  els.btnUnlockPicking.hidden = isPlay || !state.lockedPicking.size;
+  els.outlineTree.classList.toggle('is-play', isPlay);
   els.modeEdit.classList.toggle('is-active', !isPlay);
   els.modePlay.classList.toggle('is-active', isPlay);
   els.modeEdit.setAttribute('aria-pressed', String(!isPlay));
@@ -1450,6 +1481,7 @@ function renderBreadcrumbs() {
 
 function renderOutline() {
   const doc = currentDoc();
+  els.btnUnlockPicking.hidden = state.mode === 'play' || !state.lockedPicking.size;
   els.nodeCount.textContent = `${countNodes(doc.root)} / ${MAX_NODES}`;
   els.outlineTree.innerHTML = '';
 
@@ -1508,6 +1540,29 @@ function renderOutline() {
       row.appendChild(slot);
     }
 
+    if (node.id !== doc.root.id) {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'icon-btn compact tree-actions';
+      const locked = state.lockedPicking.has(node.id);
+      const hidden = state.layer3d.hiddenIds.has(node.id);
+      action.textContent = hidden ? t('pick.show') : locked ? t('pick.unlock') : '…';
+      action.classList.toggle('is-flagged', locked || hidden);
+      if (!locked && !hidden) action.setAttribute('aria-haspopup', 'dialog');
+      action.title = hidden || locked ? action.textContent : t('pick.actions');
+      action.setAttribute('aria-label', action.title + ' · ' + node.id);
+      action.addEventListener('click', event => {
+        event.stopPropagation();
+        if (hidden || locked) {
+          togglePickingFlag(node.id, hidden ? state.layer3d.hiddenIds : state.lockedPicking);
+          if (event.detail === 0) focusLayerAction(node.id);
+          return;
+        }
+        const rect = action.getBoundingClientRect();
+        openLayerPicker([node.id], rect.left, rect.bottom, true);
+      });
+      row.appendChild(action);
+    }
     row.addEventListener('click', (e) => {
       if (e.shiftKey || e.metaKey || e.ctrlKey) {
         toggleNodeSelection(node.id, true);
@@ -1520,7 +1575,7 @@ function renderOutline() {
       setInspectorTab('props');
     });
     if (node.id !== 'root') {
-      attachPointerDrag(row, () => ({ kind: 'move', nodeId: node.id }), { ignoreSelector: '.tree-toggle' });
+      attachPointerDrag(row, () => ({ kind: 'move', nodeId: node.id }), { ignoreSelector: 'button' });
     }
 
     els.outlineTree.appendChild(row);
@@ -2921,6 +2976,10 @@ function applyDocumentDesign(doc) {
 }
 
 function renderAll() {
+  const { root } = currentDoc();
+  for (const flags of [state.lockedPicking, state.layer3d.hiddenIds]) {
+    for (const id of flags) if (!findNode(root, id)) flags.delete(id);
+  }
   applyDocumentDesign(currentDoc());
   updateToolbarButtons();
   renderBreadcrumbs();
@@ -4867,11 +4926,7 @@ function syncOverlay() {
         box.addEventListener('click', (e) => {
           if (state.suppressNextClick) return;
           e.stopPropagation();
-          if (e.shiftKey || e.metaKey || e.ctrlKey) {
-            toggleNodeSelection(node.id, true);
-          } else {
-            selectNode(node.id, true);
-          }
+          pickCanvasNode(e, node.id);
         });
         box.addEventListener('mouseenter', () => {
           if (state.dragSession?.active) return;
@@ -4887,6 +4942,7 @@ function syncOverlay() {
       box.style.width = `${r.w}px`;
       box.style.height = `${r.h}px`;
       box.style.zIndex = String(10 + depth);
+      box.classList.toggle('is-pick-locked', state.lockedPicking.has(node.id));
       box.dataset.draggable = node.id !== 'root' ? '1' : '0';
       orderedBoxes.push(box);
     }
@@ -6265,6 +6321,7 @@ function toggleAiModal() {
 }
 
 function loadTemplate(template) {
+  resetLayerPicking();
   commitDocument(template.document, 'root', true, false);
   presetForSnapshot.set(state.history.current(), template.id);
 }
@@ -6350,6 +6407,7 @@ function formatAiSourceLabel(result) {
 
 function applyAiGeneratedDocument(result) {
   if (state.mode === 'play') setMode('edit');
+  if (state.aiMode === 'create') resetLayerPicking();
   const nextFocusId = result.focusNodeId || result.document.root.id;
   commitDocument(result.document, nextFocusId, true, nextFocusId !== result.document.root.id);
   const sourceLabel = formatAiSourceLabel(result);
@@ -6531,6 +6589,161 @@ function isLayer3dEditing() {
   return state.layer3d.active && state.mode === 'edit';
 }
 
+// Browser hit order respects perspective, clipping and pointer transparency.
+function layersAtPoint(x, y) {
+  const spatial = isLayer3dEditing();
+  return document.elementsFromPoint(x, y)
+    .filter(el => el.matches(spatial ? '.layer3d-card' : '.canvas-hitbox'))
+    .map(el => spatial ? el.dataset.layerNodeId : el.dataset.canvasNode)
+    .filter(id => id !== currentDoc().root.id);
+}
+
+function pickCanvasNode(event, id) {
+  if (state.lockedPicking.has(id)) return;
+  if (event.shiftKey || event.metaKey || event.ctrlKey) {
+    toggleNodeSelection(id);
+    return;
+  }
+  if (event.altKey) {
+    const stack = layersAtPoint(event.clientX, event.clientY);
+    if (stack.length) id = stack[(stack.indexOf(state.selectedId) + 1) % stack.length];
+  }
+  selectNode(id);
+}
+
+function resetLayerPicking() {
+  state.lockedPicking.clear();
+  state.layer3d.hiddenIds.clear();
+  state.layer3d.spread = false;
+  state.layer3d.localView = null;
+}
+
+function refreshLayerPicking() {
+  renderOutline();
+  syncOverlay();
+  if (isLayer3dEditing()) renderLayer3d();
+}
+
+function togglePickingFlag(id, flags) {
+  if (flags.delete(id)) {
+    refreshLayerPicking();
+    return;
+  }
+  const node = findNode(currentDoc().root, id);
+  if (!node || id === currentDoc().root.id) return;
+  const hiding = flags === state.layer3d.hiddenIds;
+  if (hiding && !isLayer3dEditing()) toggleLayer3d(true);
+  if (hiding && state.layer3d.localView && findNode(node, state.layer3d.localView.nodeId)) {
+    exitLayer3dLocalView();
+  }
+  flags.add(id);
+  state.hoveredNodeId = null;
+  els.hoverBox.hidden = true;
+  setSelection(state.selectedIds.filter(selected => hiding ? !findNode(node, selected) : id !== selected));
+}
+
+function previewLayer(id) {
+  for (const el of document.querySelectorAll('.is-pick-preview')) el.classList.remove('is-pick-preview');
+  if (!id) return;
+  const escaped = CSS.escape(id);
+  const target = isLayer3dEditing()
+    ? qs(`[data-layer-node-id="${escaped}"]`, els.layer3dStage)
+    : qs(`[data-canvas-node="${escaped}"]`, els.hitboxLayer);
+  target?.classList.add('is-pick-preview');
+  qs(`.tree-row[data-node-id="${escaped}"]`, els.outlineTree)?.classList.add('is-pick-preview');
+}
+
+function focusLayerAction(id) {
+  const action = qs(`.tree-row[data-node-id="${CSS.escape(id)}"] .tree-actions`, els.outlineTree);
+  (action?.getClientRects().length ? action : els.btnLayer3d).focus({ preventScroll: true });
+}
+
+// Capture the order before the action removes a card or a whole branch.
+function focusAfterLayerAction(id, fromOutline) {
+  if (fromOutline || !isLayer3dEditing()) return () => focusLayerAction(id);
+  const cards = [...els.layer3dStage.querySelectorAll('.layer3d-card')];
+  const index = cards.findIndex(card => card.dataset.layerNodeId === id);
+  const candidates = [...cards.slice(index), ...cards.slice(0, index).reverse()];
+  return () => {
+    const next = candidates.find(card => card.isConnected && !card.disabled && !card.classList.contains('is-root'));
+    const fallback = els.btnLayer3dShow.hidden ? els.btnLayer3dClose : els.btnLayer3dShow;
+    (next || fallback).focus({ preventScroll: true });
+  };
+}
+
+function openLayerPicker(ids, x, y, fromOutline = false) {
+  const dialog = els.layerPicker;
+  const items = els.layerPickerItems;
+  closeActiveComboMenu();
+  items.replaceChildren();
+  for (const id of ids) {
+    const node = findNode(currentDoc().root, id);
+    if (!node) continue;
+    const row = document.createElement('div');
+    row.className = 'pick-row';
+    row.dataset.pickNode = id;
+    const addAction = (name, text, apply) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.action = name;
+      btn.textContent = text;
+      btn.title = text;
+      if (name !== 'select') btn.setAttribute('aria-label', text + ' · ' + id);
+      btn.addEventListener('click', event => {
+        const restore = event.detail === 0 ? focusAfterLayerAction(id, fromOutline) : null;
+        dialog.close();
+        apply();
+        restore?.();
+      });
+      row.appendChild(btn);
+    };
+    addAction('select', [nodeHumanLabel(node), nodeHintSnippet(node), '#' + node.id].filter(Boolean).join(' · '),
+      () => selectNode(id));
+    addAction('lock', t('pick.lock'), () => togglePickingFlag(id, state.lockedPicking));
+    addAction('hide', t('pick.hide'), () => togglePickingFlag(id, state.layer3d.hiddenIds));
+    row.addEventListener('mouseenter', () => previewLayer(id));
+    row.addEventListener('focusin', () => previewLayer(id));
+    items.appendChild(row);
+  }
+  if (!items.childElementCount) return;
+  qs('.pick-hint', dialog).hidden = ids.length < 2;
+  dialog.style.left = '0';
+  dialog.style.top = '0';
+  dialog.showModal();
+  // Leave the inspected point exposed when the flyout flips near a viewport edge.
+  const lastTop = innerHeight - dialog.offsetHeight - 8;
+  const top = y + 24 <= lastTop ? y + 24 : y - dialog.offsetHeight - 24;
+  dialog.style.left = Math.max(8, Math.min(x + 10, innerWidth - dialog.offsetWidth - 8)) + 'px';
+  dialog.style.top = Math.max(8, Math.min(top, lastTop)) + 'px';
+}
+
+els.canvasShell.addEventListener('contextmenu', event => {
+  if (state.mode !== 'edit' || state.dragSession?.active || state.marquee?.active) return;
+  const ids = layersAtPoint(event.clientX, event.clientY);
+  if (!ids.length) return;
+  event.preventDefault();
+  openLayerPicker(ids, event.clientX, event.clientY);
+});
+els.layerPicker.addEventListener('close', () => previewLayer(null));
+els.layerPicker.addEventListener('click', event => {
+  if (event.target === els.layerPicker) els.layerPicker.close();
+});
+els.layerPicker.addEventListener('keydown', event => {
+  const row = event.target.closest('.pick-row');
+  if (!row || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const next = event.key === 'Home' ? row.parentElement.firstElementChild
+    : event.key === 'End' ? row.parentElement.lastElementChild
+    : event.key === 'ArrowDown' ? row.nextElementSibling : row.previousElementSibling;
+  next?.querySelector(`[data-action="${event.target.dataset.action}"]`)?.focus();
+});
+els.btnUnlockPicking.addEventListener('click', event => {
+  const [first] = state.lockedPicking;
+  state.lockedPicking.clear();
+  refreshLayerPicking();
+  if (event.detail === 0 && first) focusAfterLayerAction(first, false)();
+});
+
 function clearLayer3dImage() {
   if (!state.layer3d.snapshot) return;
   URL.revokeObjectURL(state.layer3d.snapshot.url);
@@ -6605,6 +6818,16 @@ function getLayer3dLocalNode(doc = currentDoc()) {
   return nodeId ? findNode(doc.root, nodeId) : null;
 }
 
+function inspectableContainer(root, selectedId) {
+  const id = resolveLocalViewContainerId(root, selectedId);
+  if (id && state.layer3d.hiddenIds.size) {
+    for (const hidden of state.layer3d.hiddenIds) {
+      if (findNode(findNode(root, hidden), id)) return null;
+    }
+  }
+  return id;
+}
+
 function exitLayer3dLocalView({ restoreSelection = true } = {}) {
   const active = state.layer3d.localView;
   if (!active) return false;
@@ -6633,7 +6856,7 @@ function exitLayer3dLocalView({ restoreSelection = true } = {}) {
 function enterLayer3dLocalView(targetId = state.selectedId) {
   if (!isLayer3dEditing()) return false;
   const doc = currentDoc();
-  const containerId = resolveLocalViewContainerId(doc.root, targetId);
+  const containerId = inspectableContainer(doc.root, targetId);
   if (!containerId) return false;
   if (state.layer3d.localView?.nodeId === containerId) {
     return exitLayer3dLocalView({ restoreSelection: true });
@@ -6700,6 +6923,10 @@ function syncLayer3dControlsUi() {
     );
   }
   if (els.layer3dDepthField) els.layer3dDepthField.hidden = isPlay3d;
+  els.btnLayer3dSpread.hidden = isPlay3d;
+  els.btnLayer3dSpread.setAttribute('aria-pressed', String(state.layer3d.spread));
+  els.btnLayer3dSpread.classList.toggle('is-active', state.layer3d.spread);
+  els.btnLayer3dShow.hidden = isPlay3d || !state.layer3d.hiddenIds.size;
   if (els.btnLayer3dFocus) {
     els.btnLayer3dFocus.hidden = isPlay3d;
     const active = Boolean(state.layer3d.focusChain);
@@ -6709,7 +6936,7 @@ function syncLayer3dControlsUi() {
   if (els.btnLayer3dIsolate) {
     els.btnLayer3dIsolate.hidden = isPlay3d;
     const localActive = Boolean(localNode);
-    const candidateId = localActive ? localNode.id : resolveLocalViewContainerId(doc.root, state.selectedId);
+    const candidateId = localActive ? localNode.id : inspectableContainer(doc.root, state.selectedId);
     els.btnLayer3dIsolate.setAttribute('aria-pressed', String(localActive));
     els.btnLayer3dIsolate.classList.toggle('is-active', localActive);
     els.btnLayer3dIsolate.disabled = !localActive && !candidateId;
@@ -6722,7 +6949,7 @@ function syncLayer3dControlsUi() {
 }
 
 function collectLayerEntries(node, rects, depth = 0, out = []) {
-  if (!node) return out;
+  if (!node || state.layer3d.hiddenIds.has(node.id)) return out;
   const r = rects?.[node.id];
   if (r && r.visible) out.push({ node, depth, rect: r });
   for (const child of node.children || []) collectLayerEntries(child, rects, depth + 1, out);
@@ -6747,7 +6974,7 @@ function renderLayer3d() {
   const snap = state.layer3d.snapshot;
   const rects = snap?.layout.nodes ?? getLayoutRects();
   const localRect = localNode ? rects[localNode.id] : null;
-  if (state.layer3d.localView && !localRect?.visible) {
+  if (state.layer3d.localView && (!localRect?.visible || state.layer3d.hiddenIds.has(localNode.id))) {
     exitLayer3dLocalView({ restoreSelection: false });
     return;
   }
@@ -6757,6 +6984,7 @@ function renderLayer3d() {
   els.layer3dStage.classList.toggle('is-local-view', activeLocal);
   const scopeRoot = activeLocal ? localNode : doc.root;
   const entries = collectLayerEntries(scopeRoot, rects);
+  const offsets = state.layer3d.spread ? layerSpreadOffsets(scopeRoot, rects, state.layer3d.hiddenIds) : null;
   let scene = els.layer3dStage.firstElementChild;
   if (!scene) {
     scene = document.createElement('div');
@@ -6793,7 +7021,8 @@ function renderLayer3d() {
 
   const focusIds = state.layer3d.focusChain ? collectSelectedChainIds(doc.root, state.selectedIds) : null;
 
-  const tabId = entries.some(({ node }) => node.id === state.selectedId) ? state.selectedId : entries[0]?.node.id;
+  const eligible = entries.filter(({ node }) => !state.lockedPicking.has(node.id));
+  const tabId = eligible.some(({ node }) => node.id === state.selectedId) ? state.selectedId : eligible[0]?.node.id;
   let nextCard = scene.firstElementChild;
   for (const { node, depth, rect } of entries) {
     let card = cards.get(node.id);
@@ -6817,7 +7046,10 @@ function renderLayer3d() {
     const isLeaf = !isBasePlane && !isContainer;
     const isSelected = state.selectedIds.includes(node.id);
     const isDimmed = Boolean(focusIds && !isBasePlane && !focusIds.has(node.id));
-    const hasCardSnap = Boolean(snap && (isBasePlane || (isLeaf && rect.canCrop)));
+    // The base screenshot already contains every leaf. Omit it during inspection
+    // so hidden or separated layers don't leave copies at their old positions.
+    const baseSnapshot = isBasePlane && !offsets && state.layer3d.hiddenIds.size === 0;
+    const hasCardSnap = Boolean(snap && (baseSnapshot || (isLeaf && rect.canCrop)));
 
     const classNames = ['layer3d-card'];
     if (isRoot) classNames.push('is-root');
@@ -6825,6 +7057,9 @@ function renderLayer3d() {
     else if (isContainer) classNames.push('is-container');
     else classNames.push('is-leaf');
     if (isSelected) classNames.push('is-selected');
+    const locked = state.lockedPicking.has(node.id);
+    if (locked) classNames.push('is-pick-locked');
+    card.disabled = locked;
     if (isDimmed) classNames.push('is-dimmed');
     if (hasCardSnap) classNames.push('has-snapshot');
     else if (snap && isLeaf) classNames.push('is-obscured');
@@ -6838,7 +7073,7 @@ function renderLayer3d() {
     card.setAttribute('aria-pressed', String(isSelected));
     card.dataset.depth = String(depth);
     card.style.left = `${relLeft}px`;
-    card.style.top = `${relTop}px`;
+    card.style.top = `${relTop + (offsets?.get(node.id) || 0)}px`;
     card.style.width = `${Math.max(24, rect.w)}px`;
     card.style.height = `${Math.max(20, rect.h)}px`;
     card.style.transform = `translateZ(calc(${depth} * var(--layer3d-spacing)))`;
@@ -6856,12 +7091,11 @@ els.layer3dStage?.addEventListener('click', (event) => {
   if (!card || state.suppressNextClick) return;
   event.stopPropagation();
   const id = card.dataset.layerNodeId;
-  if (event.shiftKey || event.metaKey || event.ctrlKey) toggleNodeSelection(id, true);
-  else selectNode(id, true);
+  pickCanvasNode(event, id);
 });
 els.layer3dStage?.addEventListener('dblclick', (event) => {
   const card = event.target.closest('.layer3d-card');
-  if (!card || !isLayer3dEditing()) return;
+  if (!card || !isLayer3dEditing() || event.altKey) return;
   event.stopPropagation();
   const id = card.dataset.layerNodeId;
   if (!id || id === currentDoc().root.id) return;
@@ -6869,12 +7103,24 @@ els.layer3dStage?.addEventListener('dblclick', (event) => {
 });
 els.layer3dStage?.addEventListener('keydown', (event) => {
   const card = event.target.closest('.layer3d-card');
-  if (!card || !['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+  if (!card || !isLayer3dEditing()) return;
+  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    if (card.dataset.layerNodeId === currentDoc().root.id) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const rect = card.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    openLayerPicker([...new Set([card.dataset.layerNodeId, ...layersAtPoint(x, y)])], x, y);
+    return;
+  }
+  if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
   event.preventDefault();
   event.stopPropagation();
-  const next = event.key === 'Home' ? card.parentElement.firstElementChild
-    : event.key === 'End' ? card.parentElement.lastElementChild
-    : ['ArrowDown', 'ArrowRight'].includes(event.key) ? card.nextElementSibling : card.previousElementSibling;
+  const cards = [...card.parentElement.querySelectorAll('.layer3d-card:enabled')];
+  const index = cards.indexOf(card);
+  const next = event.key === 'Home' ? cards[0] : event.key === 'End' ? cards.at(-1)
+    : cards[index + (['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1)];
   if (next) {
     selectNode(next.dataset.layerNodeId, true);
     next.focus({ preventScroll: true });
@@ -6892,6 +7138,11 @@ function toggleLayer3d(force) {
     if (state.mode === 'edit') requestWasmSnapshot();
   } else {
     state.layer3d.focusChain = false;
+    state.layer3d.spread = false;
+    if (state.layer3d.hiddenIds.size) {
+      state.layer3d.hiddenIds.clear();
+      renderOutline();
+    }
     state.layer3d.localView = null;
     clearLayer3dOrbiting();
     resetLayer3dSnapshot();
@@ -6916,7 +7167,18 @@ function toggleLayer3dLocalView() {
   else enterLayer3dLocalView();
 }
 els.btnLayer3dIsolate?.addEventListener('click', toggleLayer3dLocalView);
+els.btnLayer3dSpread.addEventListener('click', () => {
+  state.layer3d.spread = !state.layer3d.spread;
+  renderLayer3d();
+});
+els.btnLayer3dShow.addEventListener('click', event => {
+  const [first] = state.layer3d.hiddenIds;
+  state.layer3d.hiddenIds.clear();
+  refreshLayerPicking();
+  if (event.detail === 0 && first) focusAfterLayerAction(first, false)();
+});
 els.btnLayer3dReset?.addEventListener('click', () => {
+  state.layer3d.spread = false;
   const doc = currentDoc();
   const rects = state.layer3d.snapshot?.layout.nodes ?? getLayoutRects();
   const localNode = getLayer3dLocalNode(doc);
@@ -6942,7 +7204,7 @@ els.layer3dDepth?.addEventListener('input', () => {
 });
 els.layer3dStage?.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 || !state.layer3d.active || state.mode !== 'edit') return;
-  if (e.target.closest('.layer3d-card') && (e.shiftKey || e.metaKey || e.ctrlKey)) return;
+  if (e.target.closest('.layer3d-card') && (e.altKey || e.shiftKey || e.metaKey || e.ctrlKey)) return;
   state.layer3d.orbiting = {
     pointerId: e.pointerId,
     isPlay3d: false,
@@ -7005,7 +7267,7 @@ function updateMarqueeAt(m, clientX, clientY) {
   const doc = currentDoc();
   const hit = [];
   const walkHits = (node) => {
-    if (node.id !== doc.root.id) {
+    if (node.id !== doc.root.id && !state.lockedPicking.has(node.id)) {
       const r = rects[node.id];
       if (r && r.visible && r.x < right && (r.x + r.w) > left && r.y < bottom && (r.y + r.h) > top) {
         hit.push(node.id);
@@ -7043,7 +7305,7 @@ els.editOverlay?.addEventListener('click', (e) => {
 
 els.editOverlay?.addEventListener('pointerdown', () => { cancelledMarqueeClick = false; }, true);
 els.editOverlay?.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0 || state.mode !== 'edit' || state.layer3d.active || state.dragSession) return;
+  if (e.button !== 0 || e.altKey || state.mode !== 'edit' || state.layer3d.active || state.dragSession) return;
   if (e.target.closest('.selection-bar')) return;
   const hitbox = e.target.closest('.canvas-hitbox');
   if (hitbox && hitbox.dataset.canvasNode !== 'root') return;
@@ -7313,7 +7575,7 @@ window.addEventListener('resize', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (els.templatesModal?.open || document.body.inert) return;
+  if (els.templatesModal?.open || els.layerPicker.open || document.body.inert) return;
   if (state.tourOpen) {
     if (e.key === 'Escape') {
       e.preventDefault();

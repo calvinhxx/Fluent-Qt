@@ -98,6 +98,7 @@
           <div class="stage-status">
             <span id="runtime-badge" class="runtime-badge" data-state="loading">WASM Initializing…</span>
             <button id="btn-retry-wasm" type="button" class="mini-btn" hidden data-i18n="stage.retryWasm">重试 WASM</button>
+            <button id="btn-unlock-picking" type="button" class="mini-btn" hidden data-i18n="pick.unlockAll">全部解锁</button>
             <span id="event-pill" class="event-pill" aria-live="polite"></span>
           </div>
           <nav id="node-crumb" class="node-crumb" aria-label="Selected hierarchy"></nav>
@@ -140,6 +141,8 @@
               </label>
               <button id="btn-layer3d-focus" type="button" class="artboard-seg-btn" aria-pressed="false" data-i18n="layer3d.focusChain">仅突出选中链</button>
               <button id="btn-layer3d-isolate" type="button" class="artboard-seg-btn" aria-pressed="false" data-i18n="layer3d.isolateContainer">只看此容器</button>
+              <button id="btn-layer3d-spread" type="button" class="artboard-seg-btn" aria-pressed="false" data-i18n="pick.spread">拆开重叠层</button>
+              <button id="btn-layer3d-show" type="button" class="artboard-seg-btn" hidden data-i18n="pick.showAll">显示全部</button>
               <button id="btn-layer3d-reset" type="button" class="artboard-seg-btn" data-i18n="layer3d.reset">重置视角</button>
               <button id="btn-layer3d-close" type="button" class="artboard-seg-btn" data-i18n="layer3d.close">退出 3D</button>
             </div>
@@ -249,6 +252,12 @@
         </section>
       </aside>
     </main>
+
+    <dialog id="layer-picker" aria-labelledby="layer-picker-title">
+      <div id="layer-picker-title" data-i18n="pick.title">选择图层</div>
+      <div id="layer-picker-items"></div>
+      <div class="pick-hint" data-i18n="pick.hint">Alt + 点击可切换重叠图层</div>
+    </dialog>
 
     <section id="code-drawer" class="code-drawer" hidden aria-label="Code export drawer">
       <div class="drawer-header">

@@ -968,13 +968,90 @@ def verify_batch_numeric_editor(page, base_url):
     assert [c["props"]["value"] for c in saved["root"]["children"]] == [2, 2]
 
 
-def verify_layer_snapshot_and_keyboard(page, base_url, output_dir):
+def overlapping_buttons_url(base_url, wasm):
     buttons = [{"id": name, "type": "Button", "props": {"text": text, "fluentStyle": style, "anchorPosition": "Center"}}
                for name, text, style in (("back", "AAAA", "Accent"), ("front", "BBBB", "Standard"))]
     doc = {"schemaVersion": 1, "root": {"id": "root", "type": "AnchorBox", "children": buttons}}
     token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
+    renderer = "" if wasm else "&renderer=schematic"
+    return base_url + "studio/?lang=en" + renderer + "#state=v1." + token
+
+
+def verify_overlap_picking(page, base_url, output_dir, wasm):
     page.goto("about:blank")
-    page.goto(base_url + "studio/?lang=en#state=v1." + token)
+    page.goto(overlapping_buttons_url(base_url, wasm))
+    if wasm:
+        wait_wasm_settled(page)
+    front = page.locator('[data-canvas-node="front"]')
+    rear = page.locator('[data-canvas-node="back"]')
+    picked = page.locator("#selected-id-pill")
+    dialog = page.locator("#layer-picker")
+    front.click()
+    front.click(modifiers=["Alt"])
+    assert picked.inner_text() == "#back"
+    front.click(modifiers=["Alt"])
+    assert picked.inner_text() == "#front"
+    front.click(button="right")
+    assert dialog.locator(".pick-row").evaluate_all("rs => rs.map(r => r.dataset.pickNode)") == ["front", "back"]
+    page.keyboard.press("ArrowDown")
+    assert rear.evaluate("n => n.classList.contains('is-pick-preview')")
+    page.keyboard.press("Enter")
+    assert picked.inner_text() == "#back"
+    front.click(button="right")
+    dialog.locator('[data-pick-node="front"] [data-action="lock"]').click()
+    rear.click()
+    assert picked.inner_text() == "#back"
+    page.locator("#btn-unlock-picking").click()
+    front.click()
+    page.locator("#btn-layer-3d").click()
+    if wasm:
+        page.locator('#layer3d-stage[data-has-snapshot="1"]').wait_for()
+    top = page.locator('.layer3d-card[data-layer-node-id="front"]')
+    bottom = page.locator('.layer3d-card[data-layer-node-id="back"]')
+    top.click(modifiers=["Alt"])
+    assert picked.inner_text() == "#back"
+    top.click(button="right")
+    dialog.locator('[data-pick-node="back"] [data-action="select"]').hover()
+    assert bottom.evaluate("n => n.classList.contains('is-pick-preview')")
+    page.keyboard.press("Escape")
+    assert top.is_visible()
+    initial = top.evaluate("n => n.style.top")
+    spread = page.locator("#btn-layer3d-spread")
+    spread.click()
+    assert top.evaluate("n => n.style.top") != bottom.evaluate("n => n.style.top")
+    bottom.click()
+    assert picked.inner_text() == "#back"
+    page.locator("#canvas-shell").screenshot(path=str(output_dir / "studio-separated-layers.png"))
+    spread.click()
+    assert top.evaluate("n => n.style.top") == initial
+    top.click(button="right")
+    dialog.locator('[data-pick-node="front"] [data-action="hide"]').click()
+    assert not top.count() and bottom.is_visible()
+    page.locator("#mode-play").click()
+    assert spread.is_hidden() and page.locator("#btn-layer3d-show").is_hidden()
+    page.locator("#mode-edit").click()
+    page.locator("#btn-layer3d-show").click()
+    assert top.is_visible()
+    # Removing a focused card should let keyboard navigation continue in the scene.
+    top.focus()
+    page.keyboard.press("Shift+F10")
+    assert dialog.is_visible()
+    page.keyboard.press("Escape")
+    assert top.evaluate("n => document.activeElement === n")
+    for action, restore in [("hide", "#btn-layer3d-show"), ("lock", "#btn-unlock-picking")]:
+        page.keyboard.press("Shift+F10")
+        dialog.locator(f'[data-pick-node="front"] [data-action="{action}"]').press("Enter")
+        assert bottom.evaluate("n => document.activeElement === n")
+        page.keyboard.press("Home")
+        assert page.locator(".layer3d-card.is-root").evaluate("n => document.activeElement === n")
+        page.locator(restore).press("Enter")
+        assert top.evaluate("n => document.activeElement === n")
+    assert page.locator("#btn-undo").is_disabled()
+
+
+def verify_layer_snapshot_and_keyboard(page, base_url, output_dir):
+    page.goto("about:blank")
+    page.goto(overlapping_buttons_url(base_url, True))
     wait_wasm_settled(page)
     page.locator("#btn-layer-3d").click()
     back = page.locator('.layer3d-card.is-obscured[data-layer-node-id="back"]')
@@ -1013,7 +1090,7 @@ def verify_layer_snapshot_and_keyboard(page, base_url, output_dir):
 
 
 def verify_layer_isolation(page, base_url, wasm):
-    page.add_init_script("localStorage.setItem('fluent-qt-studio-intro-v1', 'seen')")
+    page.add_init_script("if (location.origin !== 'null') localStorage.setItem('fluent-qt-studio-intro-v1', 'seen')")
     page.goto(base_url + "studio/?lang=en" + ("" if wasm else "&renderer=schematic"))
     page.locator("#btn-templates").click()
     page.locator('#templates-grid [data-template-id="serial-console"]').click()
@@ -1919,6 +1996,7 @@ def main() -> int:
         verify_ai_controls(page, url, args.output, args.wasm)
         verify_brand_token_download(page, url, args.output, args.wasm)
         verify_layer_isolation(page, url, args.wasm)
+        verify_overlap_picking(page, url, args.output, args.wasm)
         verify_heat_map_editor(page, url, args.output, args.wasm)
         verify_responsive_setting_card(page, url, args.wasm)
         browser.close()

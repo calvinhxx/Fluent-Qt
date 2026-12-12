@@ -507,6 +507,17 @@ This serves the generated website from `site/` and `/gallery/` from `build/wasm/
 copying compiled binaries into tracked assets. Build the `wasm` Gallery first;
 a site-only `http.server --directory site` does not contain the runtime.
 
+To check overlapping controls in Page Studio, center two buttons in the same
+AnchorBox. In Edit mode, Alt-click to cycle between them or right-click and
+use the arrow keys to preview a layer. **Lock picking** lets clicks pass through
+that layer. Use **Unlock all** or the Layers panel to restore picking.
+In **3D Layers**, **Spread overlaps** offsets siblings for inspection and
+**Hide in 3D** temporarily removes a subtree. **Show all** restores hidden
+layers. Exiting 3D clears both view adjustments. Confirm that Play and exported
+forms still use the authored layout. With a 3D card focused, press Shift+F10
+to open the layer picker. Escape returns to that card. Hiding or locking it
+with the keyboard moves focus to another available card or a toolbar action.
+
 After deployment, verify the homepage URLs in the locale registry and submit `sitemap.xml` to the
 configured search-engine webmaster tools. Search Console ownership and sitemap
 submission are external operations and are not performed by repository CI.
