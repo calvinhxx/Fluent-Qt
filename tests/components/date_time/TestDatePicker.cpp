@@ -492,9 +492,9 @@ TEST_F(DatePickerTest, ThemeFontRefreshPreservesPendingFlyoutDate)
     const QSize defaultPopupSize = popup->size();
     const int defaultColumnHeight = dayColumn->height();
 
+    ASSERT_TRUE(tests::support::showAndFocusWidget(dayColumn));
     QTest::keyClick(dayColumn, Qt::Key_Down);
-    QWidget* focusedBeforeTheme = QApplication::focusWidget();
-    ASSERT_NE(focusedBeforeTheme, nullptr);
+    ASSERT_EQ(QApplication::focusWidget(), dayColumn);
 
     auto& registry = fluent::ThemeRegistry::instance();
     auto themed = registry.snapshot();
@@ -505,7 +505,7 @@ TEST_F(DatePickerTest, ThemeFontRefreshPreservesPendingFlyoutDate)
     EXPECT_TRUE(picker->isDropDownOpen());
     EXPECT_TRUE(popup->isOpen());
     EXPECT_EQ(picker->selectedDate(), QDate(2026, 5, 21));
-    EXPECT_EQ(QApplication::focusWidget(), focusedBeforeTheme);
+    EXPECT_EQ(QApplication::focusWidget(), dayColumn);
     EXPECT_EQ(tests::support::normalizedFontFamilies(picker->font()),
         tests::support::normalizedFontFamilies(picker->themeFont(Typography::FontRole::Body).toQFont()));
     EXPECT_EQ(tests::support::normalizedFontFamilies(dayColumn->font()),

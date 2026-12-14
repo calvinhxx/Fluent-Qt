@@ -5555,7 +5555,10 @@ TEST_F(GalleryContentPagesTest, ReplayReflowsWithoutClippingEventsOrLosingThePla
 {
     fluent::gallery::GallerySample sample;
     ASSERT_TRUE(findSampleById("timeline", "timeline-replay", &sample));
-    GallerySampleCard card(sample);
+    // Resize the embedded card without racing native top-level resize acknowledgements.
+    QWidget host;
+    host.resize(1200, 640);
+    GallerySampleCard card(sample, &host);
     auto* root = card.previewWidget();
     ASSERT_TRUE(root);
     auto* timeline = root->findChild<fluent::collections::Timeline*>();
@@ -5563,13 +5566,15 @@ TEST_F(GalleryContentPagesTest, ReplayReflowsWithoutClippingEventsOrLosingThePla
     ASSERT_TRUE(timeline && replay);
     replay->setSelection(8000, 20000);
     replay->setPosition(9000);
-    card.show();
+    host.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&host));
     for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
         card.setLayoutDirection(direction);
         for (int width : {1200, 760, 390, 330, 1200}) {
             SCOPED_TRACE(width);
             card.resize(width, 640);
-            QApplication::processEvents();
+            ASSERT_TRUE(tests::support::waitForStableLayouts({&card, root}));
+            ASSERT_EQ(card.width(), width);
             const auto events = timeline->geometry();
             const auto controls = replay->geometry();
             EXPECT_TRUE(root->rect().contains(events.united(controls)));
@@ -5607,19 +5612,20 @@ TEST_F(GalleryContentPagesTest, ReplayAndLocalCitationsNavigateToSource)
     replay->setPosition(9000);
     EXPECT_EQ(timeline->currentIndex().row(), 0);
     replaySample->resize(520, 420);
-    replaySample->show();
-    replaySample->activateWindow();
-    timeline->setFocus();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return timeline->hasFocus(); }));
+    ASSERT_TRUE(tests::support::showAndFocusWidget(timeline));
+    auto* window = replaySample->windowHandle();
+    ASSERT_NE(window, nullptr);
     replay->setSelection(8000, 20000);
-    QTest::keyClick(timeline, Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Down);
+    EXPECT_EQ(timeline->currentIndex().row(), 1);
     EXPECT_EQ(replay->position(), 9000);
-    QTest::keyClick(timeline, Qt::Key_Return);
+    QTest::keyClick(window, Qt::Key_Return);
     EXPECT_EQ(replay->position(), 18000);
     EXPECT_EQ(replay->selectionStart(), 8000);
     EXPECT_EQ(replay->selectionEnd(), 20000);
-    QTest::keyClick(timeline, Qt::Key_Down);
-    QTest::keyClick(timeline, Qt::Key_Space);
+    QTest::keyClick(window, Qt::Key_Down);
+    EXPECT_EQ(timeline->currentIndex().row(), 2);
+    QTest::keyClick(window, Qt::Key_Space);
     EXPECT_EQ(replay->position(), 26000);
     EXPECT_EQ(replay->selectionEnd(), replay->duration());
     ASSERT_TRUE(findSampleById("markdown-view", "markdown-view-citations", &sample));
@@ -5713,21 +5719,20 @@ TEST_F(GalleryContentPagesTest, HeatMapInspectorEscapeHonorsPopupAndPickerFocus)
     auto* hits = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorHits");
     ASSERT_TRUE(chart && hits);
     panel->resize(820, 840);
-    panel->show();
-    panel->activateWindow();
-    hits->setFocus();
-    ASSERT_TRUE(QTest::qWaitFor([&] { return hits->hasFocus(); }));
-    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Down);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(hits));
+    auto* window = panel->windowHandle();
+    ASSERT_NE(window, nullptr);
+    QTest::keyClick(window, Qt::Key_Down);
     ASSERT_EQ(chart->visibleRowCount(), 17);
     hits->showPopup();
     ASSERT_TRUE(QTest::qWaitFor([&] { return QApplication::focusWidget() && !hits->hasFocus(); }));
     QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
     ASSERT_TRUE(QTest::qWaitFor([&] { return hits->hasFocus(); }));
     EXPECT_EQ(chart->visibleRowCount(), 17);
-    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+    QTest::keyClick(window, Qt::Key_Escape);
     EXPECT_EQ(chart->visibleRowCount(), 120);
     EXPECT_EQ(hits->currentIndex(), -1);
-    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Down);
+    QTest::keyClick(window, Qt::Key_Down);
     EXPECT_EQ(chart->visibleRowCount(), 17);
     EXPECT_EQ(hits->currentIndex(), 0);
 }
