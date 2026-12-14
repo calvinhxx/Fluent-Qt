@@ -25,10 +25,30 @@ def verify_qml_source_parser() -> None:
         QML_VIEW_SOURCES,
         _cpp_string_expression,
         _function_bodies,
+        _matching_delimiter,
         _qml_bridge_source_expressions,
         _qml_bridge_source_files,
         _samples_in_body,
+        _split_arguments,
     )
+
+    # Both consumers of the lexical scan must agree on embedded punctuation.
+    args = [
+        """choose(')', 1'000)""",
+        '/* , ]) */ [a, b] { return u8R"tag(),(,])tag"; }',
+        '// , )\n"quoted \\"),\\""',
+    ]
+    call = 'run(' + ', '.join(args) + ')'
+    end = _matching_delimiter(call, 3, '(', ')')
+    if end != len(call) - 1 or _split_arguments(call[4:end]) != args:
+        raise AssertionError("Gallery arguments must retain nested literals and comments")
+    for malformed in ("one, [two, three)", "one], two", "one, call({two, three}"):
+        try:
+            _split_arguments(malformed)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Unbalanced argument list was accepted: {malformed}")
 
     # Quoted braces and commas inside raw code belong to the exported file.
     cpp = '// Focused example\nconst auto value = QStringLiteral("},) and \\"quoted\\"");\n'
