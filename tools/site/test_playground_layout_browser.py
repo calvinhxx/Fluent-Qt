@@ -9,8 +9,8 @@ from urllib.parse import urljoin
 ROOT = Path(__file__).resolve().parents[2]
 STATE = 'JSON.parse(document.documentElement.dataset.fluentQtPlaygroundState)'
 GEOMETRY = '''() => Object.fromEntries(['.playground-popover', '.playground-preview', '.playground-category-tabs', '.playground-category-panels', '.playground-live-frame'].map(selector => {
-  const e = document.querySelector(selector), r = e.getBoundingClientRect();
-  return [selector, {x:r.x,y:r.y,width:r.width,height:r.height}];
+  const r = document.querySelector(selector)?.getBoundingClientRect();
+  return [selector, r ? {x:r.x,y:r.y,width:r.width,height:r.height} : null];
 }))'''
 
 
@@ -23,7 +23,12 @@ def run(browser, base_url, output, screenshots=False):
 
     def open_route(route):
         page.goto(urljoin(base_url, 'zh-CN/api/'+route+'/?playground=1'))
-        expect(page.locator('.playground-popover')).to_have_attribute('data-preview-state','ready',timeout=90000)
+        # Report a failed editor load immediately, even if no dialog was created.
+        ready = page.locator('.playground-popover[data-preview-state="ready"]')
+        error = page.locator('[data-preview-error]:visible')
+        ready.or_(error).first.wait_for(state='attached', timeout=90000)
+        assert not error.count(), (route, error.inner_text())
+        expect(ready).to_have_count(1)
         expect(page.locator('.playground-copy')).to_be_enabled(timeout=90000)
         page.wait_for_timeout(300)  # Finish the one-time dialog entrance, before tracing interactions.
         return page.locator('.playground-live-frame').element_handle().content_frame()
@@ -72,6 +77,7 @@ def run(browser, base_url, output, screenshots=False):
         samples=page.evaluate('layoutTracing=false; layoutSamples')
         assert len(samples)>2
         for selector in samples[0]:
+            assert all(s[selector] is not None for s in samples), (label,selector,'missing element')
             for key in ('x','y','width','height'):
                 values=[s[selector][key] for s in samples]
                 assert max(values)-min(values)<1, (label,selector,key,min(values),max(values))
