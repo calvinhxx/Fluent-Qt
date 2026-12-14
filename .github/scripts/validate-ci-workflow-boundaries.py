@@ -729,7 +729,7 @@ def wasm_supply_chain_errors(contents: str) -> list[str]:
             uses: actions/cache/restore@<commit>
             with:
               path: build/wasm-reusable
-              key: fluentqt-wasm-build-v1-${{ steps.wasm-inputs.outputs.digest }}
+              key: fluentqt-wasm-build-v1-${{ steps.wasm-inputs.outputs.digest }}-${{ vars.FLUENTQT_WASM_CACHE_EPOCH || '0' }}
         ''',
         "Verify restored WebAssembly build": '''
             id: wasm-reuse
@@ -740,6 +740,9 @@ def wasm_supply_chain_errors(contents: str) -> list[str]:
                  python .github/scripts/wasm_build_cache.py verify; then
                 usable=true
               else
+                if [[ "${{ steps.wasm-cache.outputs.cache-hit }}" == "true" ]]; then
+                  echo "::warning::Invalid exact WASM cache. Rotate FLUENTQT_WASM_CACHE_EPOCH if this persists."
+                fi
                 echo "::notice::No valid exact-input build cache; compiling from source."
               fi
               echo "usable=$usable" >> "$GITHUB_OUTPUT"
@@ -766,7 +769,7 @@ def wasm_supply_chain_errors(contents: str) -> list[str]:
             uses: actions/cache/save@<commit>
             with:
               path: build/wasm-reusable
-              key: fluentqt-wasm-build-v1-${{ steps.wasm-inputs.outputs.digest }}
+              key: fluentqt-wasm-build-v1-${{ steps.wasm-inputs.outputs.digest }}-${{ vars.FLUENTQT_WASM_CACHE_EPOCH || '0' }}
         ''',
         "Stage browser payload": r'''
             shell: bash

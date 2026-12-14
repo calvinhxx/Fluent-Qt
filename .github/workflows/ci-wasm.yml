@@ -176,7 +176,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: build/wasm-reusable
-          key: fluentqt-wasm-build-v1-${{ steps.wasm-inputs.outputs.digest }}
+          key: fluentqt-wasm-build-v1-${{ steps.wasm-inputs.outputs.digest }}-${{ vars.FLUENTQT_WASM_CACHE_EPOCH || '0' }}
 
       - name: Verify restored WebAssembly build
         id: wasm-reuse
@@ -187,6 +187,9 @@ jobs:
              python .github/scripts/wasm_build_cache.py verify; then
             usable=true
           else
+            if [[ "${{ steps.wasm-cache.outputs.cache-hit }}" == "true" ]]; then
+              echo "::warning::Invalid exact WASM cache. Rotate FLUENTQT_WASM_CACHE_EPOCH if this persists."
+            fi
             echo "::notice::No valid exact-input build cache; compiling from source."
           fi
           echo "usable=$usable" >> "$GITHUB_OUTPUT"
@@ -276,7 +279,7 @@ jobs:
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: build/wasm-reusable
-          key: fluentqt-wasm-build-v1-${{ steps.wasm-inputs.outputs.digest }}
+          key: fluentqt-wasm-build-v1-${{ steps.wasm-inputs.outputs.digest }}-${{ vars.FLUENTQT_WASM_CACHE_EPOCH || '0' }}
 
       - name: Save WebAssembly compiler cache
         if: ${{ steps.wasm-objects.outputs.enabled == 'true' && steps.restore-objects.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch')) && github.event_name != 'pull_request' }}
