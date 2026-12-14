@@ -35,6 +35,14 @@ public:
      * zh_CN: 注册动作或更新其分组与关键词（不负责销毁 QAction）。
      */
     bool addCommand(QAction* action, const QString& group = QString(), const QStringList& keywords = QStringList());
+    /**
+     * @brief Registers or updates distinct borrowed actions in order with one result refresh.
+     * Returns the number accepted. Invalid actions are skipped. All accepted actions share the group and keywords.
+     * zh_CN: 按顺序批量注册或更新借用的动作，共用分组与关键词，合并刷新结果。跳过无效和重复项，返回接受的动作数。
+     */
+    int addCommands(const QList<QAction*>& actions,
+        const QString& group = QString(),
+        const QStringList& keywords = QStringList());
     /** @brief Unregisters a command without deleting its QAction.
      *  zh_CN: 移除命令注册（不销毁 QAction）。
      */

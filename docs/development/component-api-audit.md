@@ -10,6 +10,16 @@
 [← System capability delivery record](system-capability-roadmap.md) · [Contents](../SUMMARY.md) · [Development index](README.md)
 <!-- docs-nav:top:end -->
 
+## 2026-12-12 Command registration and rendering review
+
+`CommandPalette::addCommands()` registers a borrowed group in one refresh.
+Single-action calls retain their synchronous notifications. The PySide6
+adapter keeps wrappers for the final registry, including after callbacks.
+C++ and Python Gallery examples use the batch entry point for navigation.
+The focused command palette tests cover duplicates, rejection, replacement,
+lifetime and reentrant clearing. Existing ownership and property exceptions
+are unchanged.
+
 ## 2026-10-08 Shared Plugins across C++, Python, and WebAssembly
 
 `WidgetPlugin` adds an abstract QObject bridge over `WidgetPluginInterface`.

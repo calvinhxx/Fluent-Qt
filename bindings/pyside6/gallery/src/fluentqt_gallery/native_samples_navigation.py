@@ -3350,16 +3350,18 @@ register_source_samples(
                     ("Documents", fluentqt.Typography.Icons.Document),
                     ("Folders", fluentqt.Typography.Icons.Folder),
                 )
+                actions = []
                 for page, glyph in pages:
                     action = QAction(page, root)
                     root.set_action_glyph(action, glyph)
-                    palette.addCommand(action, "Navigation")
+                    actions.append(action)
                     action.triggered.connect(
                         lambda checked=False, name=page, icon_glyph=glyph: (
                             location.setText(f"Current page: {name}"),
                             page_icon.setGlyph(icon_glyph),
                         )
                     )
+                palette.addCommands(actions, "Navigation")
                 open_button = fluentqt.Button("Search pages", panel)
                 open_button.setObjectName("Gallery.CommandPalette.OpenBasic")
                 open_button.setFluentStyle(fluentqt.Button.ButtonStyle.Accent)

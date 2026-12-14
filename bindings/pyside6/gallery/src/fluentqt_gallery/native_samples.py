@@ -3340,14 +3340,16 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
             palette.setPlaceholderText("Search pages...")
             palette.setDim(True)
             palette.setDimOpacity(0.12)
+            actions = []
             for page in ("Home", "Inbox", "Documents", "Folders"):
                 action = QAction(page, window)
-                palette.addCommand(action, "Navigation")
+                actions.append(action)
                 action.triggered.connect(
                     lambda checked=False, name=page: location.setText(
                         f"Current page: {name}"
                     )
                 )
+            palette.addCommands(actions, "Navigation")
             open_button = fluentqt.Button("Search pages", window)
             open_button.setFluentStyle(fluentqt.Button.ButtonStyle.Accent)
             open_button.setIconGlyph(fluentqt.Typography.Icons.Search)

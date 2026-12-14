@@ -1246,6 +1246,14 @@ static inline void addLayoutOwnership(QLayout *layout, QLayoutItem *item)
                         <insert-template name="command_palette_references_after"/>
                     </inject-code>
                 </modify-function>
+                <modify-function signature="addCommands(const QList&lt;QAction*&gt;&amp;,const QString&amp;,const QStringList&amp;)">
+                    <inject-code class="target" position="beginning">
+                        <insert-template name="command_palette_references_before"/>
+                    </inject-code>
+                    <inject-code class="target" position="end">
+                        <insert-template name="command_palette_references_after"/>
+                    </inject-code>
+                </modify-function>
                 <modify-function signature="removeCommand(QAction*)">
                     <inject-code class="target" position="beginning">
                         <insert-template name="command_palette_references_before"/>
