@@ -262,12 +262,18 @@ not elapsed time. Covered and hidden controls keep their animations stopped.
 Moving or hiding the window pauses startup work; closing cancels pending work.
 
 A cold route shows Shimmer, then builds one sample per event-loop turn. Changing
-routes cancels its unpublished page. Completed pages retain their models and
-interaction state; revisits reuse the same widgets. There is no full-catalog
-background warm-up competing with interactive rendering. QWidget construction
-remains on the GUI thread, so an individually expensive sample can still block
-for its own factory duration. Code highlighting waits for expansion. WebAssembly
-retains its bounded resident cache; desktop retains only the finite visited set.
+routes cancels its unpublished page. Desktop Gallery keeps the 12 most recently
+visited eligible demos that have not received input. Opening another eligible
+demo can release the oldest of these pages. On the next visit the released
+page starts at the top. Interacting with a sample (including a keyboard edit
+or chart zoom) takes that page out of the eviction queue. Plugin sessions,
+navigation, editors, DataGrid and shell pages stay resident independently of
+this limit. The browser uses its separate 16-route limit.
+
+There is no full-catalog background warm-up competing with interactive
+rendering. QWidget construction remains on the GUI thread, so an individually
+expensive sample can still block for its own factory duration. Code
+highlighting waits for expansion.
 
 ### Shared session entry and runtime compatibility
 

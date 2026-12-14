@@ -5495,6 +5495,74 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
             window.deleteLater()
             QApplication.processEvents()
 
+    def test_cached_scroll_demo_suspends_until_its_page_returns(self):
+        window = GalleryWindow(startup_visuals=False)
+        window.show()
+        try:
+            window.navigate("scroll-view", animated=False)
+            QApplication.processEvents()
+            page = window._pages["scroll-view"][1]
+            card = next(
+                card for card in page._gallery_sample_cards
+                if card.property("gallerySampleId") == "scroll-view-constant-velocity"
+            )
+            root = card._gallery_preview_widget
+            view = root.findChild(fluentqt.ScrollView)
+            timer = next(
+                t for t in view.findChildren(QTimer)
+                if t.property("velocity") is not None
+            )
+            buttons = {b.text(): b for b in root.findChildren(fluentqt.Button)}
+            buttons["Down"].click()
+            self.assertTrue(_wait_until(lambda: view.verticalOffset() > 0))
+            window.navigate("home", animated=False)
+            self.assertFalse(timer.isActive())
+            offset = view.verticalOffset()
+            _qwait(110)
+            self.assertEqual(view.verticalOffset(), offset)
+            window.navigate("scroll-view", animated=False)
+            self.assertIs(window._pages["scroll-view"][1], page)
+            self.assertTrue(timer.isActive())
+            self.assertTrue(_wait_until(lambda: view.verticalOffset() > offset))
+            buttons["Stop"].click()
+            window.navigate("home", animated=False)
+            window.navigate("scroll-view", animated=False)
+            self.assertFalse(timer.isActive())
+        finally:
+            window.close()
+            window.deleteLater()
+
+    def test_cached_component_theme_sync_runs_only_when_the_page_returns(self):
+        window = GalleryWindow(startup_visuals=False)
+        original_mode = int(window._settings.theme_mode)
+        window.show()
+        try:
+            window.navigate("button", animated=False)
+            page = window._pages["button"][1]
+            page._gallery_theme_button.click()
+            override = page._gallery_sample_theme
+            window.navigate("home", animated=False)
+            with patch.object(
+                gallery_window_module, "_sync_component_sample_theme",
+                wraps=gallery_window_module._sync_component_sample_theme,
+            ) as sync:
+                window._set_theme_mode(1)
+                window._set_theme_mode(2)
+                sync.assert_not_called()
+                window.navigate("button", animated=False)
+                sync.assert_called_once_with(page)
+                self.assertEqual(page._gallery_sample_theme, override)
+                self.assertTrue(page._gallery_sample_theme_explicit)
+                for card in page._gallery_sample_cards:
+                    self.assertEqual(
+                        card._gallery_preview_surface.property("fluentThemeOverride"),
+                        int(override),
+                    )
+        finally:
+            window._set_theme_mode(original_mode)
+            window.close()
+            window.deleteLater()
+
     def test_global_theme_switch_refreshes_scroll_view_viewport_palette(self):
         window = GalleryWindow(startup_visuals=False)
         original_mode = int(window._settings.theme_mode)
@@ -6428,10 +6496,12 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
         QApplication.processEvents()
         try:
             self.assertEqual(window.all_route_ids(), tuple(route.id for route in ROUTES))
-            self.assertEqual(window.visit_all_routes(), [])
-            self.assertEqual(len(window._pages), len(ROUTES))
             built_sample_count = 0
-            for entry in ENTRIES:
+            for route in ROUTES:
+                self.assertIsNone(window.visit_route(route.id), route.id)
+                entry = ENTRY_BY_ROUTE_ID.get(route.id)
+                if entry is None:
+                    continue
                 _index, page = window._pages[entry.route_id]
                 results = page._gallery_sample_results
                 self.assertEqual(
@@ -6469,6 +6539,43 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
                 )
                 built_sample_count += len(results)
             self.assertEqual(built_sample_count, len(SAMPLE_BY_KEY))
+            self.assertLess(len(window._pages), len(ROUTES))
+        finally:
+            window.close()
+            window.deleteLater()
+            QApplication.processEvents()
+
+    def test_passive_pages_recycle_without_losing_interactive_or_edited_pages(self):
+        window = GalleryWindow(startup_visuals=False)
+        window.show()
+        try:
+            window.navigate("button")
+            first = window._pages["button"][1]
+            window.navigate("checkbox")
+            interacted = window._pages["checkbox"][1]
+            QTest.mouseClick(interacted._gallery_theme_button, Qt.LeftButton)
+            self.assertTrue(interacted._gallery_sample_theme_explicit)
+            window.navigate("line-edit")
+            editor = window._pages["line-edit"][1]
+            for route in (
+                "slider", "rating-control", "toggle-button", "toggle-switch",
+                "compound-button", "radio-button", "card", "divider", "expander",
+                "progress-ring", "progress-bar", "info-badge",
+            ):
+                window.navigate(route)
+            self.assertFalse(shiboken6.isValid(first))
+            self.assertNotIn("button", window._page_visual_generations)
+            self.assertEqual(len(window._pages), 15)  # Home, two retained pages and 12 demos.
+            window.navigate("checkbox")
+            self.assertIs(interacted, window._pages["checkbox"][1])
+            self.assertTrue(interacted._gallery_sample_theme_explicit)
+            window.navigate("line-edit")
+            self.assertIs(editor, window._pages["line-edit"][1])
+            window.navigate("button")
+            window.navigate_back()
+            for index, page in window._pages.values():
+                self.assertIs(window._content_host.pageWidget(index), page)
+            self.assertIs(window._content_host.pageWidget(window._content_host.currentIndex()), editor)
         finally:
             window.close()
             window.deleteLater()
@@ -6481,6 +6588,7 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
         QApplication.processEvents()
         try:
             self.assertEqual(window.visit_all_routes(), [])
+            window.navigate("button", record_history=False)
             window.navigate("settings", record_history=False)
             QApplication.processEvents()
             button_generation = window._page_visual_generations["button"]

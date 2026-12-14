@@ -66,8 +66,9 @@ project. Those versions remain the desktop compatibility baseline.
   placement, update polling, filesystem theme folders, and desktop packaging.
 - Browser settings use `QSettings::WebLocalStorageFormat`; logging is written to
   the browser console; routes are built lazily rather than bulk-prewarmed. The
-  browser adapter retains at most 16 recently used routes, while desktop keeps
-  its unbounded resident-page behavior.
+  browser adapter retains at most 16 recently used routes. The desktop
+  [Gallery cache](../architecture/spatial-view.md) applies its 12-page limit
+  only to eligible demos that have not received input.
 - The Web shell adaptively selects a 1x–1.25x QWidget backing store under a
   1.6-million-pixel budget. The footer exposes balanced/native choices and
   `?render-scale=native` still opts into native resolution; this policy remains

@@ -1,11 +1,23 @@
 #include "GalleryContentPresenter.h"
 
+#include <QAbstractButton>
+#include <QAbstractItemView>
+#include <QItemSelectionModel>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QSlider>
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QPixmap>
 #include <QTimer>
+#include <QWheelEvent>
 #include <QWidget>
+#include <functional>
+#include <utility>
 
+#include "components/basicinput/RangeSlider.h"
+#include "components/basicinput/RatingControl.h"
+#include "components/basicinput/ToggleSwitch.h"
 #include "components/navigation/StackContentHost.h"
 #include "model/GalleryContentCatalog.h"
 #include "model/GalleryNavigationItem.h"
@@ -18,6 +30,98 @@
 
 namespace fluent::gallery {
 namespace {
+
+// Only passive desktop demonstrations compete for this budget. Editors, extension sessions,
+// shell pages and any sample the visitor has used retain their actual widgets.
+// zh_CN: 桌面端仅回收浏览过但未操作的普通示例。编辑器、插件会话、外壳页和已操作示例保留原控件。
+constexpr int kPassivePageLimit = 12;
+
+bool isPassiveCandidate(const QString& routeId)
+{
+    const auto* entry = galleryContentEntry(routeId);
+    if (!entry || entry->kind != GalleryPageKind::Component)
+        return false;
+    const auto& category = entry->categoryId;
+    return category == QStringLiteral("basic-input") || category == QStringLiteral("charts")
+        || category == QStringLiteral("date-time") || category == QStringLiteral("status-info")
+        || category == QStringLiteral("scrolling") || category == QStringLiteral("menus-toolbars")
+        || (category == QStringLiteral("collections") && routeId != QStringLiteral("data-grid"))
+        || routeId == QStringLiteral("card") || routeId == QStringLiteral("divider")
+        || routeId == QStringLiteral("expander") || routeId == QStringLiteral("accordion");
+}
+
+bool isPageInput(QEvent::Type type)
+{
+    switch (type) {
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonDblClick:
+    case QEvent::TouchBegin:
+    case QEvent::TabletPress:
+    case QEvent::KeyPress:
+    case QEvent::InputMethod:
+    case QEvent::ContextMenu:
+    case QEvent::DragEnter:
+    case QEvent::Drop:
+    case QEvent::Shortcut:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Observe only this demo subtree, not the application event stream. Signal connections
+// also catch accessible and programmatic changes that do not send a pointer event.
+class PassivePageObserver final : public QObject {
+public:
+    PassivePageObserver(QWidget* page, std::function<void()> retain) : QObject(page), m_retain(std::move(retain))
+    {
+        for (auto* child : page->findChildren<QWidget*>()) {
+            if (auto* button = qobject_cast<QAbstractButton*>(child)) {
+                connect(button, &QAbstractButton::clicked, this, &PassivePageObserver::markUsed);
+                connect(button, &QAbstractButton::toggled, this, &PassivePageObserver::markUsed);
+            } else if (auto* slider = qobject_cast<QSlider*>(child))
+                connect(slider, &QSlider::valueChanged, this, &PassivePageObserver::markUsed);
+            else if (auto* combo = qobject_cast<QComboBox*>(child))
+                connect(combo, qOverload<int>(&QComboBox::currentIndexChanged), this, &PassivePageObserver::markUsed);
+            else if (auto* editor = qobject_cast<QLineEdit*>(child))
+                connect(editor, &QLineEdit::textEdited, this, &PassivePageObserver::markUsed);
+            else if (auto* toggle = qobject_cast<basicinput::ToggleSwitch*>(child))
+                connect(toggle, &basicinput::ToggleSwitch::toggled, this, &PassivePageObserver::markUsed);
+            else if (auto* rating = qobject_cast<basicinput::RatingControl*>(child))
+                connect(rating, &basicinput::RatingControl::valueChanged, this, &PassivePageObserver::markUsed);
+            else if (auto* range = qobject_cast<basicinput::RangeSlider*>(child))
+                connect(range, &basicinput::RangeSlider::valuesChanged, this, &PassivePageObserver::markUsed);
+            else if (auto* view = qobject_cast<QAbstractItemView*>(child); view && view->selectionModel())
+                connect(view->selectionModel(), &QItemSelectionModel::selectionChanged, this,
+                    &PassivePageObserver::markUsed);
+            if (child->focusPolicy() != Qt::NoFocus || child->testAttribute(Qt::WA_AcceptTouchEvents)
+                || child->objectName() == QStringLiteral("gallerySamplePreviewWidget")
+                || child->objectName() == QStringLiteral("qt_scrollarea_viewport"))
+                child->installEventFilter(this);
+        }
+    }
+
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        if (isPageInput(event->type())
+            || (event->type() == QEvent::Wheel
+                && (static_cast<QWidget*>(watched)->hasFocus()
+                    || static_cast<QWheelEvent*>(event)->modifiers().testFlag(Qt::ControlModifier))))
+            markUsed();
+        return false;
+    }
+
+private:
+    void markUsed()
+    {
+        if (m_retain) {
+            m_retain();
+            m_retain = {};
+            deleteLater();
+        }
+    }
+    std::function<void()> m_retain;
+};
 
 // Delay between showing the skeleton and building a cold page, long enough for the skeleton
 // to paint a frame first (so it actually appears) before the build briefly blocks the thread.
@@ -415,26 +519,35 @@ int GalleryContentPresenter::registerPage(const QString& routeId, QWidget* page)
     const int index = m_contentHost->count();
     m_contentHost->insertPage(index, page);
     m_routeStackIndex.insert(routeId, index);
-    touchResidentRoute(routeId);
+    if (m_maxResidentRoutes > 0 || isPassiveCandidate(routeId)) {
+        m_routeRecency.append(routeId);
+        if (m_maxResidentRoutes == 0)
+            new PassivePageObserver(page, [guard = QPointer<GalleryContentPresenter>(this), routeId] {
+                if (guard)
+                    guard->m_routeRecency.removeAll(routeId);
+            });
+    }
     trimResidentRoutes(routeId);
     return m_routeStackIndex.value(routeId, -1);
 }
 
 void GalleryContentPresenter::touchResidentRoute(const QString& routeId)
 {
-    m_routeRecency.removeAll(routeId);
-    m_routeRecency.append(routeId);
+    if (m_routeRecency.removeAll(routeId))
+        m_routeRecency.append(routeId);
 }
 
 void GalleryContentPresenter::trimResidentRoutes(const QString& protectedRouteId)
 {
-    if (!m_contentHost || m_maxResidentRoutes <= 0)
+    if (!m_contentHost)
         return;
 
-    while (m_routeStackIndex.size() > m_maxResidentRoutes) {
+    const int limit = m_maxResidentRoutes > 0 ? m_maxResidentRoutes : kPassivePageLimit;
+    while (m_routeRecency.size() > limit) {
         QString victimRouteId;
         for (const QString& routeId : m_routeRecency) {
-            if (routeId != protectedRouteId && m_routeStackIndex.contains(routeId)) {
+            if (routeId != protectedRouteId && routeId != m_currentRouteId
+                && m_routeStackIndex.value(routeId, -1) != m_contentHost->currentIndex()) {
                 victimRouteId = routeId;
                 break;
             }
@@ -462,7 +575,7 @@ void GalleryContentPresenter::trimResidentRoutes(const QString& protectedRouteId
         LOG_DEBUG(QStringLiteral("GalleryContentPresenter cache evicted routeId=%1 resident=%2 limit=%3")
                 .arg(victimRouteId)
                 .arg(m_routeStackIndex.size())
-                .arg(m_maxResidentRoutes));
+                .arg(limit));
     }
 }
 
