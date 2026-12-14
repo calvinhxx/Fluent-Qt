@@ -422,6 +422,12 @@ PyPI → attestation and install verification. Release is not green until the
 linked Python workflow succeeds. Manual candidate and Python dispatches are
 recovery tools, not standard release steps.
 
+The two index verification jobs share the wheel smoke script inside the
+workflow so recovery can check out older source tags. Each job creates its
+own environment. TestPyPI uses pinned Qt dependencies and installs the
+candidate wheels with `--no-deps`. Public PyPI resolves dependencies normally
+and retains its separate attestation checks.
+
 Each public stable Release also includes `fluent-qt-vX.Y.Z-vcpkg.zip` in its
 assets and checksum list. Release renders this overlay from the tagged port
 recipe using the version and SHA512 of GitHub's tag archive.

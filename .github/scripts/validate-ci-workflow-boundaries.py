@@ -2294,6 +2294,33 @@ def validate_boundaries() -> list[str]:
             errors.append(
                 f"python-release.yml is missing publication contract: {required}"
             )
+    smoke_anchor = "run: &verify_published_wheels |"
+    smoke_alias = "run: *verify_published_wheels"
+    smoke_order = [line.strip() for line in uncommented_workflow_lines(python_release)
+                   if line.strip() in (smoke_anchor, smoke_alias)]
+    if smoke_order != [smoke_anchor, smoke_alias]:
+        errors.append("python-release.yml must define the wheel smoke anchor before its alias")
+    smoke_tests = {}
+    for index, step, run in (
+        ("testpypi", "Install and smoke-test TestPyPI wheels", smoke_anchor),
+        ("pypi", "Install and smoke-test public PyPI wheels", smoke_alias),
+    ):
+        smoke = named_step_section(job_section(python_release, "verify_" + index), step)
+        lines = [line.strip() for line in uncommented_workflow_lines(smoke)]
+        smoke_tests[index] = lines
+        if f"VERIFY_INDEX: {index}" not in lines or run not in lines or any(
+            line.startswith(("if:", "continue-on-error:")) for line in lines
+        ):
+            errors.append(f"python-release.yml must verify {index} wheels in its own environment")
+    for command in (
+        "index_args=(--index-url https://test.pypi.org/simple --no-deps)",
+        "index_args=(--index-url https://pypi.org/simple)",
+        '"$smoke_python" -m pip check',
+        '"$smoke_python" bindings/pyside6/tests/test_wheel_smoke.py',
+        '"$smoke_python" bindings/pyside6/gallery/tests/test_gallery_wheel_smoke.py --project-root .',
+    ):
+        if command not in smoke_tests["testpypi"]:
+            errors.append(f"python-release.yml is missing published wheel validation: {command}")
     if "workflow_call:" in python_release:
         errors.append(
             "python-release.yml must remain a top-level Trusted Publisher workflow"

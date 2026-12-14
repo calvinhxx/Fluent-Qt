@@ -287,6 +287,27 @@ class ValidateCiWorkflowBoundariesTest(unittest.TestCase):
                 errors = self.workflow_errors_with_replacement(workflow, command, "echo skipped")
                 self.assertTrue(any("generate catalog inputs" in error for error in errors))
 
+    def test_smoke_anchor_precedes_its_alias_even_during_recovery(self):
+        workflow = MODULE.read_workflow("python-release.yml")
+        definition = MODULE.job_section(workflow, "verify_testpypi")
+        reference = MODULE.job_section(workflow, "verify_pypi")
+        reordered = workflow.replace(definition, "").replace(reference, reference + "\n" + definition)
+        errors = self.workflow_errors_with_replacement("python-release.yml", workflow, reordered)
+        self.assertTrue(any("anchor before its alias" in error for error in errors))
+
+    def test_published_wheel_checks_keep_their_index_and_both_smoke_tests(self):
+        for command in (
+            "VERIFY_INDEX: pypi", "VERIFY_INDEX: testpypi", "run: *verify_published_wheels",
+            "index_args=(--index-url https://pypi.org/simple)",
+            "index_args=(--index-url https://test.pypi.org/simple --no-deps)",
+            '"$smoke_python" bindings/pyside6/tests/test_wheel_smoke.py',
+            '"$smoke_python" bindings/pyside6/gallery/tests/test_gallery_wheel_smoke.py --project-root .',
+        ):
+            with self.subTest(command=command):
+                errors = self.workflow_errors_with_replacement("python-release.yml", command, "echo missing")
+                self.assertTrue(any("wheels in its own environment" in error or
+                                    "published wheel validation" in error for error in errors))
+
     def test_site_packaging_verifies_the_same_preparation_as_preview_discovery(self):
         errors = self.workflow_errors_with_replacement(
             "ci-site.yml", '--commit "$GITHUB_SHA" --catalog-stamp "$RUNNER_TEMP/site-catalogs.sha256"',

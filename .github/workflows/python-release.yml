@@ -514,39 +514,37 @@ jobs:
 
       - name: Install and smoke-test TestPyPI wheels
         shell: bash
-        run: |
+        env:
+          VERIFY_INDEX: testpypi
+        # Keep this step in the workflow so recovery can check out older release tags.
+        run: &verify_published_wheels |
           set -euo pipefail
           version="$(jq -r '.version' fluentqt-python-publish-candidate/python-release-manifest.json)"
-          python -m venv "${RUNNER_TEMP}/fluentqt-testpypi-smoke"
-          smoke_python="${RUNNER_TEMP}/fluentqt-testpypi-smoke/bin/python"
-          "$smoke_python" -m pip install \
-            PySide6-Essentials==6.9.3 \
-            shiboken6==6.9.3
+          smoke_env="${RUNNER_TEMP}/fluentqt-${VERIFY_INDEX}-smoke"
+          python -m venv "$smoke_env"
+          smoke_python="$smoke_env/bin/python"
+          case "$VERIFY_INDEX" in
+            testpypi)
+              "$smoke_python" -m pip install PySide6-Essentials==6.9.3 shiboken6==6.9.3
+              index_args=(--index-url https://test.pypi.org/simple --no-deps)
+              ;;
+            pypi)
+              index_args=(--index-url https://pypi.org/simple)
+              ;;
+            *) exit 1 ;;
+          esac
           python3 .github/scripts/install-python-release-from-index.py \
             --python "$smoke_python" \
-            --index-url https://test.pypi.org/simple \
-            --no-deps \
+            "${index_args[@]}" \
             --attempts 20 \
             --delay-seconds 15 \
             --package "FluentQt==$version" \
             --package "FluentQt-Gallery==$version"
           "$smoke_python" -m pip check
-          env \
-            -u PYTHONPATH \
-            -u LD_LIBRARY_PATH \
-            -u QT_PLUGIN_PATH \
-            -u QT_QPA_PLATFORM_PLUGIN_PATH \
-            QT_QPA_PLATFORM=offscreen \
-            FLUENTQT_EXPECTED_VERSION="$version" \
-            "$smoke_python" bindings/pyside6/tests/test_wheel_smoke.py
-          env \
-            -u PYTHONPATH \
-            -u LD_LIBRARY_PATH \
-            -u QT_PLUGIN_PATH \
-            -u QT_QPA_PLATFORM_PLUGIN_PATH \
-            QT_QPA_PLATFORM=offscreen \
-            FLUENTQT_EXPECTED_VERSION="$version" \
-            "$smoke_python" bindings/pyside6/gallery/tests/test_gallery_wheel_smoke.py --project-root .
+          unset PYTHONPATH LD_LIBRARY_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH
+          export QT_QPA_PLATFORM=offscreen FLUENTQT_EXPECTED_VERSION="$version"
+          "$smoke_python" bindings/pyside6/tests/test_wheel_smoke.py
+          "$smoke_python" bindings/pyside6/gallery/tests/test_gallery_wheel_smoke.py --project-root .
 
       - name: Upload TestPyPI evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -668,35 +666,9 @@ jobs:
 
       - name: Install and smoke-test public PyPI wheels
         shell: bash
-        run: |
-          set -euo pipefail
-          version="$(jq -r '.version' fluentqt-python-publish-candidate/python-release-manifest.json)"
-          python -m venv "${RUNNER_TEMP}/fluentqt-pypi-smoke"
-          smoke_python="${RUNNER_TEMP}/fluentqt-pypi-smoke/bin/python"
-          python3 .github/scripts/install-python-release-from-index.py \
-            --python "$smoke_python" \
-            --index-url https://pypi.org/simple \
-            --attempts 20 \
-            --delay-seconds 15 \
-            --package "FluentQt==$version" \
-            --package "FluentQt-Gallery==$version"
-          "$smoke_python" -m pip check
-          env \
-            -u PYTHONPATH \
-            -u LD_LIBRARY_PATH \
-            -u QT_PLUGIN_PATH \
-            -u QT_QPA_PLATFORM_PLUGIN_PATH \
-            QT_QPA_PLATFORM=offscreen \
-            FLUENTQT_EXPECTED_VERSION="$version" \
-            "$smoke_python" bindings/pyside6/tests/test_wheel_smoke.py
-          env \
-            -u PYTHONPATH \
-            -u LD_LIBRARY_PATH \
-            -u QT_PLUGIN_PATH \
-            -u QT_QPA_PLATFORM_PLUGIN_PATH \
-            QT_QPA_PLATFORM=offscreen \
-            FLUENTQT_EXPECTED_VERSION="$version" \
-            "$smoke_python" bindings/pyside6/gallery/tests/test_gallery_wheel_smoke.py --project-root .
+        env:
+          VERIFY_INDEX: pypi
+        run: *verify_published_wheels
 
       - name: Upload PyPI publication evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
