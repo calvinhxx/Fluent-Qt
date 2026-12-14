@@ -1770,13 +1770,15 @@ TEST_F(GallerySpatialTest, NativeOpenGLPreviewsRevealWithoutHover)
         scroll.setWidgetResizable(true);
         scroll.setWidget(content);
         scroll.resize(740, 540);
-        scroll.show();
-        ASSERT_TRUE(QTest::qWaitForWindowExposed(&scroll));
         auto* view = panel->findChild<spatial::SpatialView*>("spatialPreviewView");
+        ASSERT_NE(view, nullptr);
+        // Hover animates the surface shadow even with zero lift. Keep input out of both frames.
+        view->setAttribute(Qt::WA_TransparentForMouseEvents);
         view->setPointerTrackingEnabled(false);
-        // Keep the reveal fixture stationary even when the real cursor is over a card.
         for (auto* item : view->items())
             item->setHoverLift(0);
+        scroll.show();
+        ASSERT_TRUE(QTest::qWaitForWindowExposed(&scroll));
         view->setSpatialEnabled(true);
         const int top = view->mapTo(content, QPoint()).y();
         const auto frame = [view] {
