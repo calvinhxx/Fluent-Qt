@@ -21,6 +21,8 @@ public:
     enum class Mode {
         // In an active application, an unassigned active window does not pause a status control.
         EventDriven,
+        // Also suspend continuous status animations outside their ancestor clip.
+        ViewportAware,
         // Treats an inactive application or inactive host window as paused (ParticleBackdrop).
         Strict,
     };
@@ -104,7 +106,7 @@ public:
         return activeWin != nullptr && activeWin != win;
     }
 
-    bool isPaused() const { return isWindowMinimized() || isInactive(); }
+    bool isPaused() const { return m_clipped || isWindowMinimized() || isInactive(); }
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
@@ -113,6 +115,19 @@ protected:
             return false;
 
         switch (event->type()) {
+        case QEvent::Move:
+        case QEvent::Resize:
+            if (m_mode == Mode::ViewportAware && !m_geometryQueued && m_host->isVisible()) {
+                m_geometryQueued = true;
+                QMetaObject::invokeMethod(
+                    this,
+                    [this] {
+                        m_geometryQueued = false;
+                        notifyIfStateChanged();
+                    },
+                    Qt::QueuedConnection);
+            }
+            return false;
         case QEvent::WindowActivate:
         case QEvent::WindowDeactivate:
             if (watched != m_watchedWindow)
@@ -191,14 +206,36 @@ private:
         }
     }
 
+    bool outsideViewport() const
+    {
+        if (m_mode != Mode::ViewportAware || !m_host->isVisible())
+            return false;
+        // Only geometry changes require ancestor traversal. Timer ticks read the cached flag.
+        // zh_CN: 按祖先几何变化合并裁剪检查，动画帧只读缓存。
+        QRect visible = m_host->rect();
+        const QWidget* child = m_host;
+        for (const auto& parent : m_watchedAncestors) {
+            if (!parent)
+                break;
+            visible.translate(child->pos());
+            visible &= parent->rect();
+            if (visible.isEmpty())
+                return true;
+            child = parent.data();
+        }
+        return false;
+    }
+
     bool notifyIfStateChanged(QObject* watched = nullptr)
     {
         if (m_detached || !m_host || !m_onChanged)
             return false;
         const bool minimized = isWindowMinimized();
         const bool inactive = isInactive();
-        if (minimized == m_lastMinimized && inactive == m_lastInactive)
+        const bool clipped = outsideViewport();
+        if (minimized == m_lastMinimized && inactive == m_lastInactive && clipped == m_clipped)
             return false;
+        m_clipped = clipped;
         m_lastMinimized = minimized;
         m_lastInactive = inactive;
         // A synchronous listener can close both the host and the observed window.
@@ -219,6 +256,8 @@ private:
     bool m_appActive = true;
     bool m_lastMinimized = false;
     bool m_lastInactive = false;
+    bool m_clipped = false;
+    bool m_geometryQueued = false;
     bool m_detached = false;
 };
 

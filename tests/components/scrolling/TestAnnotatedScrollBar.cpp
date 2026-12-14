@@ -374,6 +374,27 @@ TEST_F(AnnotatedScrollBarTest, DisabledStateIgnoresInputAndHidesDetail)
     EXPECT_EQ(bar.value(), 400);
 }
 
+TEST_F(AnnotatedScrollBarTest, Contract_LabelOrderSurvivesRangeChangesAndSameSizeReplacement)
+{
+    AnnotatedScrollBar bar;
+    bar.resize(120, 500);
+    bar.setRange(0, 100);
+    const AnnotatedScrollBarLabel first("First", 0), middle("Middle", 50), last("Last", 100);
+    bar.setLabels({last, middle, first});
+    EXPECT_EQ(bar.visibleLabels(), (QVector<AnnotatedScrollBarLabel>{first, middle, last}));
+    bar.setRange(0, 2000);
+    EXPECT_EQ(bar.visibleLabels(), (QVector<AnnotatedScrollBarLabel>{first, last}));
+    bar.setLabels({middle, first, last});
+    bar.setRange(0, 100);
+    EXPECT_EQ(bar.visibleLabels(), (QVector<AnnotatedScrollBarLabel>{first, middle, last}));
+    const AnnotatedScrollBarLabel second("Second", 50);
+    bar.addLabel(second);
+    bar.setMinimumLabelSpacing(0);
+    EXPECT_EQ(bar.visibleLabels(), (QVector<AnnotatedScrollBarLabel>{first, middle, second, last}));
+    bar.clearLabels();
+    EXPECT_TRUE(bar.visibleLabels().isEmpty());
+}
+
 TEST_F(AnnotatedScrollBarTest, ConnectToScrollViewSynchronizesBothDirections)
 {
     ScrollView view;

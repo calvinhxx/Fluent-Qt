@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <utility>
 
 #include <QApplication>
@@ -236,6 +237,7 @@ void AnnotatedScrollBar::setLabels(const QVector<AnnotatedScrollBarLabel>& label
         return;
 
     m_labels = labels;
+    m_labelOrder.clear();
     invalidateLabelLayout();
     update();
     detail::notifyAnnotatedScrollBarStructureChanged(this);
@@ -245,6 +247,7 @@ void AnnotatedScrollBar::setLabels(const QVector<AnnotatedScrollBarLabel>& label
 void AnnotatedScrollBar::addLabel(const AnnotatedScrollBarLabel& label)
 {
     m_labels.append(label);
+    m_labelOrder.clear();
     invalidateLabelLayout();
     update();
     detail::notifyAnnotatedScrollBarStructureChanged(this);
@@ -257,6 +260,7 @@ void AnnotatedScrollBar::clearLabels()
         return;
 
     m_labels.clear();
+    m_labelOrder.clear();
     invalidateLabelLayout();
     update();
     detail::notifyAnnotatedScrollBarStructureChanged(this);
@@ -596,49 +600,48 @@ void AnnotatedScrollBar::ensureLabelLayout() const
     if (!m_labelLayoutDirty && m_labelLayoutSize == size())
         return;
 
-    struct Candidate {
-        AnnotatedScrollBarLabel label;
-        int originalIndex = -1;
-        qreal centerY = 0.0;
-        QRect rect;
-    };
-
-    QVector<Candidate> candidates;
-    candidates.reserve(m_labels.size());
-
-    const QRect labelsRect = labelColumnRect();
-    for (int index = 0; index < m_labels.size(); ++index) {
-        const AnnotatedScrollBarLabel& label = m_labels.at(index);
-        const qreal y = yForOffset(label.offset);
-        QRect textRect(labelsRect.left(), qRound(y - m_labelLineHeight / 2.0), labelsRect.width(), m_labelLineHeight);
-        candidates.append({label, index, y, textRect});
+    // Offsets only change with the labels. Range and viewport updates reuse their stable order.
+    if (m_labelOrder.size() != m_labels.size()) {
+        m_labelOrder.resize(m_labels.size());
+        std::iota(m_labelOrder.begin(), m_labelOrder.end(), 0);
+        const auto earlier = [this](int a, int b) { return m_labels.at(a).offset < m_labels.at(b).offset; };
+        if (!std::is_sorted(m_labelOrder.cbegin(), m_labelOrder.cend(), earlier))
+            std::stable_sort(m_labelOrder.begin(), m_labelOrder.end(), earlier);
     }
 
-    std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate& lhs, const Candidate& rhs) {
-        return lhs.label.offset < rhs.label.offset;
-    });
-
+    const QRect labelsRect = labelColumnRect();
+    auto labelRect = [&](qreal y) {
+        return QRect(labelsRect.left(), qRound(y - m_labelLineHeight / 2.0), labelsRect.width(), m_labelLineHeight);
+    };
+    auto center = [&](int index) { return labelRect(yForOffset(m_labels.at(index).offset)).center().y(); };
     QVector<VisibleLabel> selected;
-    auto canPlace = [this, &selected](const QRect& rect) {
-        for (const VisibleLabel& existing : selected) {
-            if (std::abs(existing.rect.center().y() - rect.center().y()) < m_minimumLabelSpacing)
-                return false;
-        }
-        return true;
-    };
-    auto place = [&selected, &canPlace](const Candidate& candidate, bool force = false) {
-        if (!force && !canPlace(candidate.rect))
-            return false;
-        selected.append({candidate.label, candidate.originalIndex, candidate.centerY, candidate.rect});
-        return true;
+    auto place = [&](int index) {
+        const auto& label = m_labels.at(index);
+        const qreal y = yForOffset(label.offset);
+        selected.append({label, index, y, labelRect(y)});
     };
 
-    if (!candidates.isEmpty()) {
-        place(candidates.first(), true);
-        if (candidates.size() > 1)
-            place(candidates.last());
-        for (int index = 1; index < candidates.size() - 1; ++index)
-            place(candidates.at(index));
+    if (!m_labelOrder.isEmpty()) {
+        place(m_labelOrder.constFirst());
+        if (m_labelOrder.size() > 1) {
+            const auto last = m_labelOrder.cend() - 1;
+            const int lastY = center(*last);
+            const bool keepLast = lastY - selected.constFirst().rect.center().y() >= m_minimumLabelSpacing;
+            auto next = m_labelOrder.cbegin() + 1;
+            while (next != last) {
+                const int previousY = selected.constLast().rect.center().y();
+                if (m_minimumLabelSpacing > 0) {
+                    next = std::lower_bound(next, last, m_minimumLabelSpacing, [&](int index, int spacing) {
+                        return center(index) - previousY < spacing;
+                    });
+                    if (next == last || (keepLast && lastY - center(*next) < m_minimumLabelSpacing))
+                        break;
+                }
+                place(*next++);
+            }
+            if (keepLast)
+                place(*last);
+        }
     }
 
     std::sort(selected.begin(), selected.end(), [](const VisibleLabel& lhs, const VisibleLabel& rhs) {

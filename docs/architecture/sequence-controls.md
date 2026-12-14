@@ -58,6 +58,10 @@ loading another recording. The control clamps the cursor to the selected
 interval. Dragging either track or stepping with the keyboard pauses playback.
 Use `positionChanged` to update the current log entry.
 
+The cursor draws one tick per occupied logical pixel. Dense ranges skip
+timestamps that project to the same pixel. The event IDs and exact times
+remain available for seeking and snapping, including on a reversed track.
+
 The Gallery replay sample uses FlexLayout to place the event log beside the
 player, stacking them when space is limited. The upper slider seeks within
 the selected interval. The lower handles adjust that interval.

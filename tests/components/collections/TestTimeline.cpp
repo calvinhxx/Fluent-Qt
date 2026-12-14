@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 #include <limits>
+#include <utility>
+#include <QSet>
 #include <QAccessible>
+#include <QPainter>
 #include <QPointer>
 #include <QSignalSpy>
 #include <QStandardItemModel>
@@ -116,6 +119,48 @@ TEST(TimeScrubberTest, KeyboardRespectsDirectionAndClampsBeforeIntegerOverflow)
         EXPECT_EQ(view.position(), end - 2000);
         QTest::keyClick(cursor, forward);
         EXPECT_EQ(view.position(), end);
+    }
+}
+
+TEST(TimeScrubberTest, DenseTicksMatchIndividualSliderPositionsAfterRangeAndDirectionChanges)
+{
+    class ReferenceSlider : public fluent::basicinput::Slider {
+    public:
+        using Slider::valueToPixelPos;
+    } reference;
+    TimeScrubber view;
+    auto* cursor = view.findChild<fluent::basicinput::Slider*>("timeScrubberCursor");
+    ASSERT_TRUE(cursor);
+    const int end = std::numeric_limits<int>::max();
+    view.setDuration(end);
+    view.resize(335, 180);
+    view.setAttribute(Qt::WA_DontShowOnScreen, true);
+    view.show();
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        view.setLayoutDirection(direction);
+        reference.setLayoutDirection(direction);
+        for (int span : {8192, 8193, 257}) {
+            SCOPED_TRACE(span);
+            view.clearEvents();
+            view.setSelection(end - span, end);
+            QApplication::processEvents();
+            reference.resize(cursor->size());
+            reference.setRange(end - span, end);
+            auto expected = cursor->grab();
+            QPainter painter(&expected);
+            painter.setPen(QPen(cursor->themeColorsRef().textPrimary, 2));
+            QSet<int> marks;
+            for (int delta = 0; delta <= span; ++delta) {
+                if ((delta / 100) % 3 == 1)
+                    continue;
+                ASSERT_TRUE(view.setEventTime(QString::number(delta), end - delta));
+                marks.insert(reference.valueToPixelPos(end - delta));
+            }
+            for (int x : std::as_const(marks))
+                painter.drawLine(x, 1, x, 5);
+            painter.end();
+            EXPECT_EQ(cursor->grab().toImage(), expected.toImage());
+        }
     }
 }
 

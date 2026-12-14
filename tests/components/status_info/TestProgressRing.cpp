@@ -612,3 +612,30 @@ TEST_F(ProgressRingTest, VisualCheck)
     window->show();
     qApp->exec();
 }
+
+TEST_F(ProgressRingTest, Contract_AncestorClippingSuspendsAndResumesIndeterminateMotion)
+{
+    QWidget viewport;
+    viewport.resize(200, 120);
+    QWidget content(&viewport);
+    content.resize(180, 480);
+    ProgressRing ring(&content);
+    ring.setGeometry(10, 240, 32, 32);
+    ring.setIsIndeterminate(true);
+    ring.setIsActive(true);
+    viewport.show();
+    QApplication::processEvents();
+    ASSERT_TRUE(ring.isVisible());
+    EXPECT_FALSE(ring.isAnimationRunning());
+    content.move(0, -200);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return ring.isAnimationRunning(); }, 1000));
+    content.move(0, -330);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !ring.isAnimationRunning(); }, 1000));
+    EXPECT_TRUE(ring.isActive());
+    ring.setAnimationEnabled(false);
+    content.move(0, -200);
+    QApplication::processEvents();
+    EXPECT_FALSE(ring.isAnimationRunning());
+    ring.setAnimationEnabled(true);
+    EXPECT_TRUE(ring.isAnimationRunning());
+}
