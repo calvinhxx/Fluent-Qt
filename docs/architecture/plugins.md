@@ -326,7 +326,8 @@ context does not introduce a global service store or own application models.
 
 `activate(id)` validates the requested dependency graph before running hooks.
 Missing dependencies and cycles fail without partial activation. Hooks run in
-dependency order; activating an already active plugin is a no-op.
+dependency order. Planning uses an explicit stack and skips active dependency
+subgraphs. Activating an already active plugin is a no-op.
 Callers check the returned `bool` before using extension capabilities. A later
 factory call can still fail after successful activation; preserve the existing
 application content until a replacement widget has been returned successfully.

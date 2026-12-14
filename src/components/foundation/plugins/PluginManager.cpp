@@ -5,6 +5,7 @@
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QThread>
+#include <QVector>
 #include <QWidget>
 #include <exception>
 
@@ -62,31 +63,53 @@ struct PluginManager::Private {
         return true;
     }
 
-    bool visit(const QString& id, QHash<QString, int>& marks, QStringList& path, QStringList& plan, QString* error)
-        const
+    bool activationPlan(const QString& id, QStringList& plan, QString* error) const
     {
-        const auto entry = entries.constFind(id);
-        if (entry == entries.cend() || !entry->plugin) {
-            return fail(error, QStringLiteral("Missing plugin dependency: %1").arg(id));
-        }
-        if (marks.value(id) == 2) {
+        // Planning runs without hooks against the immutable registration snapshot. Active subgraphs
+        // have already passed validation and are stopped automatically if a dependency disappears.
+        // zh_CN: 规划阶段不执行回调。已激活子图的依赖失效时会级联停用，无需重复遍历。
+        struct Frame {
+            const Entry* entry;
+            int next = 0;
+        };
+        QVector<Frame> path;
+        QHash<const Entry*, int> positions; // -1 means the entry is already in the plan.
+        const auto enter = [&](const QString& key) {
+            const auto found = entries.constFind(key);
+            if (found == entries.cend() || !found->plugin)
+                return fail(error, QStringLiteral("Missing plugin dependency: %1").arg(key));
+            if (found->active)
+                return true;
+            const auto* entry = &found.value();
+            const auto position = positions.constFind(entry);
+            if (position != positions.cend()) {
+                if (*position < 0)
+                    return true;
+                QStringList cycle;
+                for (int i = *position; i < path.size(); ++i)
+                    cycle.append(path.at(i).entry->metadata.id);
+                cycle.append(key);
+                return fail(error,
+                    QStringLiteral("Plugin dependency cycle: %1").arg(cycle.join(QStringLiteral(" -> "))));
+            }
+            positions.insert(entry, int(path.size()));
+            path.append(Frame{entry});
             return true;
-        }
-        if (marks.value(id) == 1) {
-            QStringList cycle = path.mid(path.indexOf(id));
-            cycle.append(id);
-            return fail(error, QStringLiteral("Plugin dependency cycle: %1").arg(cycle.join(QStringLiteral(" -> "))));
-        }
-        marks.insert(id, 1);
-        path.append(id);
-        for (const QString& dependency : entry->metadata.dependencies) {
-            if (!visit(dependency, marks, path, plan, error)) {
-                return false;
+        };
+        if (!enter(id))
+            return false;
+        while (!path.isEmpty()) {
+            auto& frame = path.last();
+            const auto& dependencies = frame.entry->metadata.dependencies;
+            if (frame.next < dependencies.size()) {
+                if (!enter(dependencies.at(frame.next++)))
+                    return false;
+            } else {
+                positions[frame.entry] = -1;
+                plan.append(frame.entry->metadata.id);
+                path.removeLast();
             }
         }
-        path.removeLast();
-        marks.insert(id, 2);
-        plan.append(id);
         return true;
     }
 
@@ -99,7 +122,10 @@ struct PluginManager::Private {
         QPointer<Plugin> candidate = entry->plugin;
         // Clear state before foreign code: a hook may destroy its own plugin.
         entry->active = false;
-        activationOrder.removeAll(id);
+        if (!activationOrder.isEmpty() && activationOrder.constLast() == id)
+            activationOrder.removeLast();
+        else
+            activationOrder.removeAll(id);
         if (candidate) {
             candidate->onDeactivate();
         }
@@ -110,24 +136,24 @@ struct PluginManager::Private {
 
     void stopAffected(const QString& id)
     {
+        const auto target = entries.constFind(id);
+        if (target == entries.cend() || !target->active)
+            return;
         QSet<QString> affected{id};
-        bool changed = true;
-        while (changed) {
-            changed = false;
-            for (auto entry = entries.cbegin(); entry != entries.cend(); ++entry) {
-                if (!entry->active || affected.contains(entry.key())) {
-                    continue;
-                }
-                for (const QString& dependency : entry->metadata.dependencies) {
-                    if (affected.contains(dependency)) {
-                        affected.insert(entry.key());
-                        changed = true;
-                        break;
-                    }
+        // Dependencies always activate first. One forward pass finds transitive dependents.
+        // zh_CN: 激活顺序已保证依赖在前，正序传播后按快照逆序释放。
+        const QStringList order = activationOrder;
+        for (const auto& key : order) {
+            const auto entry = entries.constFind(key);
+            if (entry == entries.cend() || !entry->active || key == id)
+                continue;
+            for (const auto& dependency : entry->metadata.dependencies) {
+                if (affected.contains(dependency)) {
+                    affected.insert(key);
+                    break;
                 }
             }
         }
-        const QStringList order = activationOrder;
         for (auto entry = order.crbegin(); entry != order.crend(); ++entry) {
             if (affected.contains(*entry)) {
                 stop(*entry);
@@ -146,7 +172,8 @@ struct PluginManager::Private {
         }
         QObject::disconnect(entry->destroyedConnection);
         entries.remove(id);
-        registrationOrder.removeAll(id);
+        if (!destroying)
+            registrationOrder.removeAll(id);
         if (!destroying) {
             emit q->pluginUnregistered(id);
         }
@@ -271,9 +298,7 @@ bool PluginManager::activate(const QString& id, QString* error)
     }
     QScopedValueRollback<bool> guard(d->busy, true);
     QStringList plan;
-    QStringList path;
-    QHash<QString, int> marks;
-    if (!d->visit(id, marks, path, plan, error)) {
+    if (!d->activationPlan(id, plan, error)) {
         return false;
     }
     QStringList started;
