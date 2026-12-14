@@ -7574,7 +7574,6 @@
       "summary": "Button-style date picker that supports clearing the selection.",
       "declarations": [
         "DatePicker",
-        "FieldSegment",
         "DateField",
         "MonthFormat",
         "DayFormat",
@@ -7599,7 +7598,6 @@
       "summary": "Button-style time picker that supports clearing the selection.",
       "declarations": [
         "TimePicker",
-        "FieldSegment",
         "TimeField",
         "ClockIdentifier"
       ],

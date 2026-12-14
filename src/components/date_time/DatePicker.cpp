@@ -6,9 +6,6 @@
 #include <QFontMetrics>
 #include <QKeyEvent>
 #include <QLocale>
-#include <QPainter>
-#include <QtMath>
-#include <QVarLengthArray>
 
 #include "components/basicinput/Button.h"
 #include "components/date_time/private/PickerAccessibility_p.h"
@@ -21,9 +18,7 @@ namespace fluent::date_time {
 
 namespace {
 constexpr int kDatePickerThemeMinWidth = 296;
-constexpr int kSegmentHPadding = 12;
 constexpr int kPopupShadowMargin = ::Spacing::Standard;
-constexpr int kDividerWidth = 1;
 constexpr int kMonthColumnBaseWidth = 134;
 constexpr int kDayColumnBaseWidth = 80;
 constexpr int kYearColumnBaseWidth = 80;
@@ -309,16 +304,7 @@ QPoint DatePickerFlyout::computePosition() const
 
 QVector<DatePicker::DateField> DatePickerFlyout::visibleFields() const
 {
-    QVector<DatePicker::DateField> fields;
-    if (!m_owner)
-        return fields;
-    if (m_owner->monthVisible())
-        fields.append(DatePicker::DateField::Month);
-    if (m_owner->dayVisible())
-        fields.append(DatePicker::DateField::Day);
-    if (m_owner->yearVisible())
-        fields.append(DatePicker::DateField::Year);
-    return fields;
+    return m_owner ? m_owner->visibleFields() : QVector<DatePicker::DateField>();
 }
 
 int DatePickerFlyout::preferredColumnWidth(DatePicker::DateField field) const
@@ -864,7 +850,7 @@ int DatePicker::preferredFieldWidth(DateField field) const
         break;
     }
 
-    return qMax(dateFieldBaseWidth(field), textWidth + kSegmentHPadding * 2);
+    return qMax(dateFieldBaseWidth(field), textWidth + detail::kPickerFieldPadding * 2);
 }
 
 QSize DatePicker::sizeHint() const
@@ -876,7 +862,7 @@ QSize DatePicker::sizeHint() const
         width += preferredFieldWidth(DateField::Day);
     if (m_yearVisible)
         width += preferredFieldWidth(DateField::Year);
-    width += qMax(0, visibleFieldCount() - 1) * kDividerWidth;
+    width += qMax(0, visibleFieldCount() - 1) * detail::kPickerDividerWidth;
     width = qMax(width, kDatePickerThemeMinWidth);
 
     return QSize(width, detail::pickerEntryHeight(font()));
@@ -889,43 +875,7 @@ QSize DatePicker::minimumSizeHint() const
 
 void DatePicker::paintEvent(QPaintEvent*)
 {
-    QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing);
-
-    const auto& colors = themeColorsRef();
-    const auto radius = themeRadius();
-    const QRect surface = fieldSurfaceRect();
-    if (surface.isEmpty())
-        return;
-
-    const detail::PickerFieldColors fieldColors = detail::resolvePickerFieldColors(fluentStyle(), colors, isEnabled(),
-        underMouse(), isDown());
-
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(fieldColors.background);
-    painter.drawRoundedRect(QRectF(surface), radius.control, radius.control);
-    if (fieldColors.border != Qt::transparent) {
-        painter.setBrush(Qt::NoBrush);
-        painter.setPen(QPen(fieldColors.border, 1.0));
-        painter.drawRoundedRect(QRectF(surface).adjusted(0.5, 0.5, -0.5, -0.5), radius.control, radius.control);
-    }
-
-    const auto segments = fieldSegments();
-    painter.setFont(font());
-    for (int i = 0; i < segments.size(); ++i) {
-        const auto& segment = segments.at(i);
-
-        if (i > 0) {
-            painter.setPen(fieldColors.divider);
-            painter.drawLine(segment.rect.left(), surface.top() + 1, segment.rect.left(), surface.bottom() - 1);
-        }
-
-        painter.setPen(fieldColors.text);
-        const QString text = fieldDisplayText(segment.field);
-        QRect textRect = segment.rect.adjusted(kSegmentHPadding, 0, -kSegmentHPadding, 0);
-        const Qt::Alignment alignment = Qt::AlignVCenter | fieldTextAlignment(segment.field);
-        painter.drawText(textRect, alignment, painter.fontMetrics().elidedText(text, Qt::ElideRight, textRect.width()));
-    }
+    detail::paintPickerFields(*this, visibleFields(), [this](DateField field) { return preferredFieldWidth(field); });
 }
 
 void DatePicker::keyPressEvent(QKeyEvent* event)
@@ -1020,7 +970,7 @@ bool DatePicker::setFieldVisible(DateField field, bool visible)
     return true;
 }
 
-QVector<DatePicker::FieldSegment> DatePicker::fieldSegments() const
+QVector<DatePicker::DateField> DatePicker::visibleFields() const
 {
     QVector<DateField> fields;
     if (m_monthVisible)
@@ -1029,38 +979,7 @@ QVector<DatePicker::FieldSegment> DatePicker::fieldSegments() const
         fields.append(DateField::Day);
     if (m_yearVisible)
         fields.append(DateField::Year);
-
-    QVector<FieldSegment> result;
-    const QRect surface = fieldSurfaceRect();
-    if (surface.isEmpty() || fields.isEmpty())
-        return result;
-
-    QVarLengthArray<int, 3> weights;
-    int totalWeight = 0;
-    for (const auto field : fields) {
-        const int weight = preferredFieldWidth(field);
-        weights.append(weight);
-        totalWeight += weight;
-    }
-
-    int x = surface.left();
-    int remainingW = surface.width();
-    for (int i = 0; i < fields.size(); ++i) {
-        const int weight = weights.at(i);
-        int w = i == fields.size() - 1
-            ? remainingW
-            : qMax(32, qRound(double(surface.width()) * double(weight) / double(totalWeight)));
-        w = qMin(w, remainingW);
-        result.append({fields.at(i), QRect(x, surface.top(), w, surface.height())});
-        x += w;
-        remainingW -= w;
-    }
-    return result;
-}
-
-QRect DatePicker::fieldSurfaceRect() const
-{
-    return QRect(0, 0, width(), qMin(height(), detail::pickerEntryHeight(font())));
+    return fields;
 }
 
 QString DatePicker::formatField(DateField field, const QDate& date) const

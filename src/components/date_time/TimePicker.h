@@ -149,15 +149,8 @@ private:
     friend class TimePickerFlyout;
     friend class DateTimeRangePicker;
 
-    struct FieldSegment {
-        TimeField field;
-        QRect rect;
-    };
-
     QVector<TimeField> visibleFields() const;
     bool isFieldVisible(TimeField field) const;
-    QVector<FieldSegment> fieldSegments() const;
-    QRect fieldSurfaceRect() const;
     int preferredFieldWidth(TimeField field) const;
 
     QString formatField(TimeField field, const QTime& time) const;
