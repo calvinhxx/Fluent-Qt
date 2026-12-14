@@ -48,6 +48,54 @@ namespace {
 constexpr qreal kDiscreteWheelStepPx = ::Spacing::ControlHeight::Large;
 constexpr int kScrollBarEdgeInset = ::Spacing::XSmall / 2;
 
+// Native list-mode rows are monotone along the flow axis. Keep a conservative
+// fallback for custom layouts, hidden rows and partially laid-out batches.
+// zh_CN: 按原始行位置二分定位，包装布局或几何信息缺失时保留完整搜索范围。
+int firstCandidateRow(const QListView& view, int leadingEdge)
+{
+    if (view.isWrapping() || view.viewMode() != QListView::ListMode || view.movement() != QListView::Static)
+        return 0;
+    const bool horizontal = view.flow() == QListView::LeftToRight;
+    int lo = 0, hi = view.model()->rowCount(view.rootIndex());
+    while (lo < hi) {
+        const int mid = lo + (hi - lo) / 2;
+        const auto index = view.model()->index(mid, view.modelColumn(), view.rootIndex());
+        const QRect rect = view.QListView::visualRect(index);
+        if (rect.isEmpty())
+            return lo;
+        const int end = !horizontal ? rect.bottom() : view.isRightToLeft() ? -rect.left() : rect.right();
+        if (end < leadingEdge)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo;
+}
+
+template <typename Visitor> void visitVisibleRows(const QListView& view, Visitor visit)
+{
+    if (!view.model() || !view.viewport())
+        return;
+    const QRect bounds = view.viewport()->rect();
+    const bool horizontal = view.flow() == QListView::LeftToRight;
+    const bool rtl = horizontal && view.isRightToLeft();
+    const int first = firstCandidateRow(view, rtl ? -bounds.right() : 0);
+    const int count = view.model()->rowCount(view.rootIndex());
+    const bool ordered = !view.isWrapping() && view.viewMode() == QListView::ListMode
+        && view.movement() == QListView::Static;
+    for (int row = first; row < count; ++row) {
+        const auto index = view.model()->index(row, view.modelColumn(), view.rootIndex());
+        const QRect rect = view.QListView::visualRect(index);
+        if (rect.isEmpty())
+            continue;
+        if (ordered
+            && (horizontal ? (rtl ? rect.right() < 0 : rect.left() > bounds.right()) : rect.top() > bounds.bottom()))
+            break;
+        if (bounds.intersects(rect))
+            visit(index);
+    }
+}
+
 qreal lerp(qreal from, qreal to, qreal progress)
 {
     return from + (to - from) * progress;
@@ -917,7 +965,9 @@ int ListView::dropIndicatorRow(const QPoint& pos) const
     // During drag, use displaced visual positions for hit testing
     // so the indicator follows the actual visual layout.
     if (m_isDragging) {
-        for (int i = 0; i < count; ++i) {
+        const int displacement = QListView::visualRect(model()->index(m_dragSourceRow, 0)).height();
+        const int first = flow() == TopToBottom ? firstCandidateRow(*this, pos.y() - displacement) : 0;
+        for (int i = first; i < count; ++i) {
             if (i == m_dragSourceRow)
                 continue;
             QRect rect = QListView::visualRect(model()->index(i, 0));
@@ -1637,7 +1687,7 @@ void ListView::startSelectedIndicatorAnimation(bool animated)
         m_selectedIndicatorAnimationEnabled);
 }
 
-void ListView::syncMultiSelectedIndicators(const QItemSelection& selected, const QItemSelection& deselected)
+void ListView::syncMultiSelectedIndicators(const QItemSelection& selected, const QItemSelection&)
 {
     if (!m_selectionIndicatorVisible || !m_selectedIndicatorAnimationEnabled || !usesRevealSelectedIndicators()
         || !selectionModel()) {
@@ -1658,17 +1708,13 @@ void ListView::syncMultiSelectedIndicators(const QItemSelection& selected, const
         }
     }
 
-    for (const QModelIndex& index : deselected.indexes()) {
-        const QPersistentModelIndex persistent(index);
-        if (auto* anim = m_multiIndicatorAnimations.take(persistent)) {
-            anim->stop();
-            anim->deleteLater();
-        }
-    }
-
-    for (const QModelIndex& index : selected.indexes()) {
-        if (index.isValid() && index.column() == 0 && selectionModel()->isSelected(index))
-            startMultiSelectedIndicatorReveal(index);
+    // The pass above already prunes removed selections. Never expand a large
+    // QItemSelection range into one persistent index and animation per row.
+    if (!selected.isEmpty()) {
+        visitVisibleRows(*this, [&](const QModelIndex& index) {
+            if (index.column() == 0 && selected.contains(index) && selectionModel()->isSelected(index))
+                startMultiSelectedIndicatorReveal(index);
+        });
     }
 
     if (!selectionModel()->hasSelection())
@@ -1779,14 +1825,13 @@ void ListView::paintSelectedIndicator(QPainter& painter) const
     if (!usesRevealSelectedIndicators())
         return;
 
-    QSet<int> paintedRows;
-    for (const QModelIndex& index : selectionModel()->selectedIndexes()) {
-        if (!index.isValid() || index.column() != 0 || paintedRows.contains(index.row()))
-            continue;
-        paintedRows.insert(index.row());
+    visitVisibleRows(*this, [&](const QModelIndex& index) {
+        if (index.column() != 0 || !selectionModel()->isSelected(index))
+            return;
         const qreal progress = multiSelectedIndicatorProgress(index);
-        paintIndicatorRect(painter, selectedIndicatorRectForRow(index.row(), progress), progress);
-    }
+        paintIndicatorRect(painter, revealedSelectedIndicatorRect(selectedIndicatorBaseRect(index), progress),
+            progress);
+    });
 }
 
 void ListView::paintIndicatorRect(QPainter& painter, const QRectF& indicatorRect, qreal opacity) const

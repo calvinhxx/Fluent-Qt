@@ -6,8 +6,11 @@
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QMetaEnum>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QStandardItemModel>
+#include <QVariantAnimation>
+#include <QScrollBar>
 #include <QStringListModel>
 #include <QStyleOptionViewItem>
 #include <QStyledItemDelegate>
@@ -61,6 +64,17 @@ void clearItems(ListView* lv)
     ASSERT_NE(slm, nullptr);
     slm->setStringList({});
 }
+
+class CountingListModel final : public QStringListModel {
+public:
+    using QStringListModel::QStringListModel;
+    QModelIndex index(int row, int column = 0, const QModelIndex& parent = {}) const override
+    {
+        ++queries;
+        return QStringListModel::index(row, column, parent);
+    }
+    mutable int queries = 0;
+};
 
 class IndicatorListView : public ListView {
 public:
@@ -965,6 +979,37 @@ TEST_F(ListViewTest, MultiSelectionUsesPerItemRevealIndicators)
     EXPECT_FALSE(lv->selectedIndicatorRectForRow(3).isEmpty());
 }
 
+TEST_F(ListViewTest, Contract_SelectAllOnlyAnimatesVisibleRowsAndKeepsOffscreenSelection)
+{
+    const int count = 10000;
+    CountingListModel model;
+    ASSERT_TRUE(model.insertRows(0, count));
+    IndicatorListView view;
+    view.resize(380, 230);
+    view.setAttribute(Qt::WA_DontShowOnScreen);
+    view.setModel(&model);
+    attachFluentDelegate(&view);
+    view.setSelectionMode(SelectionMode::Multiple);
+    view.setSelectionIndicatorVisible(true);
+    view.setSelectedIndicatorAnimationEnabled(true);
+    view.show();
+    QApplication::processEvents();
+    const int before = view.findChildren<QVariantAnimation*>().size();
+    view.selectAll();
+    EXPECT_LE(view.findChildren<QVariantAnimation*>().size() - before, 12);
+    EXPECT_TRUE(view.selectionModel()->isSelected(model.index(count - 1)));
+    view.verticalScrollBar()->setValue(view.verticalScrollBar()->maximum());
+    QApplication::processEvents();
+    model.queries = 0;
+    const auto image = renderViewport(view.viewport());
+    EXPECT_LT(model.queries, 500);
+    const auto last = view.selectedIndicatorRectForRow(count - 1);
+    ASSERT_FALSE(last.isEmpty());
+    EXPECT_TRUE(isNearColor(image.pixelColor(last.center().toPoint()), view.themeColors().accentDefault));
+    view.clearSelection();
+    EXPECT_TRUE(view.selectedIndicatorRectForRow(count - 1).isEmpty());
+}
+
 TEST_F(ListViewTest, HorizontalMultiSelectionUsesBottomRevealIndicators)
 {
     auto* lv = createIndicatorListView(window, QListView::LeftToRight);
@@ -1105,6 +1150,34 @@ TEST_F(ListViewTest, FooterTextCreatesAndRemovesVisibleLabel)
 }
 
 // ── Drag reorder tests ────────────────────────────────────────────────────────
+
+TEST_F(ListViewTest, Contract_TailDragDoesNotScanEveryRow)
+{
+    CountingListModel model;
+    ASSERT_TRUE(model.insertRows(0, 10000));
+    model.setData(model.index(9998), "Dragged", Qt::EditRole);
+    IndicatorListView view;
+    view.resize(400, 275);
+    view.setAttribute(Qt::WA_DontShowOnScreen);
+    view.setModel(&model);
+    attachFluentDelegate(&view);
+    view.setCanReorderItems(true);
+    view.show();
+    QApplication::processEvents();
+    view.verticalScrollBar()->setValue(view.verticalScrollBar()->maximum());
+    const auto start = view.exposedVisualRect(9998).center();
+    const auto end = view.exposedVisualRect(9996).center() - QPoint(0, 4);
+    ASSERT_EQ(view.indexAt(start), model.index(9998));
+    ASSERT_EQ(view.indexAt(end), model.index(9996));
+    auto* target = view.viewport();
+    QTest::mousePress(target, Qt::LeftButton, Qt::NoModifier, start);
+    model.queries = 0;
+    FLUENT_MAKE_MOUSE_EVENT(move, QEvent::MouseMove, target, end, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(target, &move);
+    EXPECT_LT(model.queries, 200);
+    QTest::mouseRelease(target, Qt::LeftButton, Qt::NoModifier, end);
+    EXPECT_EQ(model.index(9996).data().toString(), "Dragged");
+}
 
 TEST_F(ListViewTest, CanReorderItemsChangesOnlyOnTransitions)
 {

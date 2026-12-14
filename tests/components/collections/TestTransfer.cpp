@@ -31,6 +31,75 @@ void selectTransferRow(fluent::collections::ListView* list, int row)
 }
 } // namespace
 
+TEST(TransferTest, Contract_IndependentFiltersAndNonMembershipChangesStayLocal)
+{
+    class CountingModel final : public QStandardItemModel {
+    public:
+        QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override
+        {
+            if (role == Qt::UserRole)
+                ++keys;
+            return QStandardItemModel::data(index, role);
+        }
+        mutable int keys = 0;
+    } model;
+    for (int i = 0; i < 512; ++i)
+        appendTransferItem(model, QString::number(i), "Alpha");
+    Transfer transfer;
+    transfer.setModel(&model);
+    transfer.setSelectedKeys({"0"});
+    transfer.setDescriptionRole(Qt::UserRole + 1);
+    transfer.setTargetFilter("alpha  design");
+    transfer.setSourceFilter("Changed");
+    ASSERT_EQ(transfer.targetView()->model()->rowCount(), 1);
+    ASSERT_EQ(transfer.sourceView()->model()->rowCount(), 0);
+    model.keys = 0;
+    model.setData(model.index(500, 0), "tip", Qt::ToolTipRole);
+    EXPECT_LT(model.keys, 16);
+    model.setData(model.index(500, 0), "Changed", Qt::DisplayRole);
+    EXPECT_EQ(transfer.sourceView()->model()->rowCount(), 1);
+    model.setData(model.index(0, 0), "Other", Qt::UserRole + 1);
+    EXPECT_EQ(transfer.targetView()->model()->rowCount(), 0);
+    transfer.setTargetFilter("   ");
+    EXPECT_EQ(transfer.targetView()->model()->rowCount(), 1);
+    model.setData(model.index(500, 0), "0", Qt::UserRole);
+    EXPECT_EQ(transfer.selectedCount(), 0);
+    EXPECT_EQ(transfer.availableCount(), 510);
+}
+
+TEST(TransferTest, Contract_SelectedRowFlagChangesUpdateActionsWithoutMovingItems)
+{
+    QStandardItemModel model;
+    appendTransferItem(model, "a", "Alpha");
+    appendTransferItem(model, "b", "Beta");
+    Transfer transfer;
+    transfer.setModel(&model);
+    transfer.setSelectedKeys({"b"});
+    auto* add = transfer.findChild<fluent::basicinput::Button*>("Transfer.Add");
+    auto* remove = transfer.findChild<fluent::basicinput::Button*>("Transfer.Remove");
+    ASSERT_TRUE(add && remove);
+    selectTransferRow(transfer.sourceView(), 0);
+    selectTransferRow(transfer.targetView(), 0);
+    ASSERT_TRUE(add->isEnabled() && remove->isEnabled());
+    const auto addName = add->accessibleName();
+    const auto removeName = remove->accessibleName();
+    QSignalSpy changed(&transfer, &Transfer::selectedKeysChanged);
+    model.item(0)->setEnabled(false);
+    EXPECT_FALSE(add->isEnabled());
+    EXPECT_NE(add->accessibleName(), addName);
+    EXPECT_TRUE(remove->isEnabled());
+    model.item(1)->setSelectable(false);
+    EXPECT_FALSE(remove->isEnabled());
+    EXPECT_NE(remove->accessibleName(), removeName);
+    model.item(0)->setEnabled(true);
+    model.item(1)->setSelectable(true);
+    EXPECT_TRUE(add->isEnabled() && remove->isEnabled());
+    EXPECT_EQ(add->accessibleName(), addName);
+    EXPECT_EQ(remove->accessibleName(), removeName);
+    EXPECT_EQ(changed.count(), 0);
+    EXPECT_EQ(transfer.selectedKeys(), QStringList{"b"});
+}
+
 TEST(TransferTest, Contract_ModelBorrowingAndNormalizedMembership)
 {
     QStandardItemModel model;
