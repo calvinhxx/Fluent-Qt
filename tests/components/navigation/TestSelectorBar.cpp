@@ -181,6 +181,29 @@ TEST_F(SelectorBarTest, PropertiesAndSelectionSignalsSuppressDuplicates)
     EXPECT_FALSE(selector.setItemSelected(1, false));
 }
 
+TEST_F(SelectorBarTest, ClearRepopulatedBySelectionHandlerPublishesOnlyReplacementCount)
+{
+    SelectorBar selector;
+    selector.addItem(QStringLiteral("Original"));
+    QSignalSpy counts(&selector, &SelectorBar::itemCountChanged);
+    QSignalSpy items(&selector, &SelectorBar::itemsChanged);
+    QSignalSpy current(&selector, &SelectorBar::currentChanged);
+    QObject::connect(&selector, &SelectorBar::selectedIndexChanged, &selector, [&selector](int index) {
+        if (index == -1)
+            selector.addItem(QStringLiteral("Replacement"));
+    });
+
+    selector.clearItems();
+
+    EXPECT_EQ(selector.itemCount(), 1);
+    EXPECT_EQ(selector.selectedItem().text, QStringLiteral("Replacement"));
+    ASSERT_EQ(counts.count(), 1);
+    EXPECT_EQ(counts.first().first().toInt(), 1);
+    EXPECT_EQ(items.count(), 1);
+    ASSERT_EQ(current.count(), 1);
+    EXPECT_EQ(current.first().first().toInt(), 0);
+}
+
 TEST_F(SelectorBarTest, ItemManagementPreservesMetadataAndClampsSelection)
 {
     SelectorBar selector;
@@ -841,4 +864,25 @@ TEST_F(SelectorBarTest, VisualCheck)
 
     window->show();
     qApp->exec();
+}
+
+TEST_F(SelectorBarTest, CachedGeometryTracksRenamesVisibilityAndFlagChanges)
+{
+    SelectorBar bar;
+    bar.resize(680, 60);
+    bar.addItem(QStringLiteral("A"));
+    bar.addItem(QStringLiteral("B"));
+    const auto original = bar.itemGeometry(1);
+    bar.setSelectedIndex(1);
+    EXPECT_EQ(bar.itemGeometry(1), original);
+    ASSERT_TRUE(bar.setItemText(1, QStringLiteral("Account and privacy")));
+    EXPECT_GT(bar.itemGeometry(1).width(), original.width());
+    ASSERT_TRUE(bar.setItemVisible(1, false));
+    EXPECT_FALSE(bar.itemAt(1).selected);
+    EXPECT_TRUE(bar.itemAt(0).selected);
+    ASSERT_TRUE(bar.setItemVisible(1, true));
+    EXPECT_GT(bar.itemGeometry(1).width(), original.width());
+    bar.clearSelection();
+    EXPECT_FALSE(bar.itemAt(0).selected);
+    EXPECT_FALSE(bar.itemAt(1).selected);
 }

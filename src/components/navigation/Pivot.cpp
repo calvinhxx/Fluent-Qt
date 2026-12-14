@@ -1,5 +1,6 @@
 #include "compatibility/InputEventCompat.h"
 #include "Pivot.h"
+#include "private/SelectionNotification_p.h"
 
 #include <algorithm>
 #include <utility>
@@ -95,11 +96,13 @@ bool Pivot::insertItem(int index, const PivotItem& item)
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
     if (m_selectedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-        emit this->selectedIndexChanged(m_selectedIndex);
-        emit this->currentChanged(m_selectedIndex);
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return true;
     }
+    const QPointer<Pivot> guard(this);
     emit this->itemCountChanged(m_items.size());
-    emit this->itemsChanged();
+    if (guard)
+        emit this->itemsChanged();
     return true;
 }
 
@@ -110,22 +113,31 @@ bool Pivot::removeItem(int index)
 
     const int previousIndex = m_selectedIndex;
     m_items.removeAt(index);
-    clampSelectedIndexAfterMutation(qMin(index, m_items.size() - 1), previousIndex, false);
+    if (m_selectedIndex > index)
+        --m_selectedIndex;
+    else if (m_selectedIndex == index)
+        m_selectedIndex = nearestEnabledIndex(qMin(index, int(m_items.size()) - 1));
+    if (m_firstVisibleIndex > index)
+        --m_firstVisibleIndex;
     if (m_focusedIndex == index)
         m_focusedIndex = m_selectedIndex >= 0 ? m_selectedIndex : firstEnabledIndex();
     else if (m_focusedIndex > index)
         --m_focusedIndex;
 
+    if (previousIndex == index)
+        ensureSelectedHeaderVisible();
     invalidateLayout();
     updateAccessibleText();
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
-    if (m_selectedIndex != previousIndex) {
+    if (previousIndex == index || m_selectedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-        emit this->selectedIndexChanged(m_selectedIndex);
-        emit this->currentChanged(m_selectedIndex);
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return true;
     }
+    const QPointer<Pivot> guard(this);
     emit this->itemCountChanged(m_items.size());
-    emit this->itemsChanged();
+    if (guard)
+        emit this->itemsChanged();
     return true;
 }
 
@@ -146,11 +158,13 @@ void Pivot::clearItems()
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
     if (selectionChanged) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, -1);
-        emit this->selectedIndexChanged(-1);
-        emit this->currentChanged(-1);
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return;
     }
+    const QPointer<Pivot> guard(this);
     emit this->itemCountChanged(m_items.size());
-    emit this->itemsChanged();
+    if (guard)
+        emit this->itemsChanged();
 }
 
 bool Pivot::setItemHeader(int index, const QString& header)
@@ -183,7 +197,7 @@ bool Pivot::setItemEnabled(int index, bool enabled)
     const int previousIndex = m_selectedIndex;
     m_items[index].enabled = enabled;
     if (!enabled && m_selectedIndex == index)
-        clampSelectedIndexAfterMutation(index + 1 < m_items.size() ? index + 1 : index - 1, previousIndex, false);
+        m_selectedIndex = nearestEnabledIndex(index + 1 < m_items.size() ? index + 1 : index - 1);
     else if (m_selectedIndex < 0 && enabled)
         m_selectedIndex = index;
     if (!isSelectableIndex(m_focusedIndex))
@@ -194,8 +208,8 @@ bool Pivot::setItemEnabled(int index, bool enabled)
     fluent::accessibility::detail::notifyLogicalItemAccessibilityState(this, index);
     if (m_selectedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-        emit this->selectedIndexChanged(m_selectedIndex);
-        emit this->currentChanged(m_selectedIndex);
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return true;
     }
     emit this->itemsChanged();
     return true;
@@ -225,12 +239,12 @@ void Pivot::setSelectedIndex(int index)
 {
     if (!isSelectableIndex(index))
         return;
-    setSelectedIndexInternal(index, true, true);
+    setSelectedIndexInternal(index);
 }
 
 void Pivot::clearSelection()
 {
-    setSelectedIndexInternal(-1, true, false);
+    setSelectedIndexInternal(-1);
 }
 
 void Pivot::setOverflowBehavior(OverflowBehavior behavior)
@@ -712,20 +726,15 @@ void Pivot::ensureSelectedHeaderVisible()
     m_firstVisibleIndex = qBound(0, m_firstVisibleIndex, qMax(0, m_items.size() - 1));
 }
 
-void Pivot::clampSelectedIndexAfterMutation(int preferredIndex, int previousIndex, bool emitSelection)
+int Pivot::nearestEnabledIndex(int preferredIndex) const
 {
-    Q_UNUSED(previousIndex)
-    if (isSelectableIndex(m_selectedIndex))
-        return;
-    if (isSelectableIndex(preferredIndex)) {
-        m_selectedIndex = preferredIndex;
-        return;
+    for (int distance = 0; distance < m_items.size(); ++distance) {
+        if (isSelectableIndex(preferredIndex + distance))
+            return preferredIndex + distance;
+        if (distance && isSelectableIndex(preferredIndex - distance))
+            return preferredIndex - distance;
     }
-    m_selectedIndex = firstEnabledIndex();
-    if (emitSelection) {
-        emit this->selectedIndexChanged(m_selectedIndex);
-        emit this->currentChanged(m_selectedIndex);
-    }
+    return -1;
 }
 
 int Pivot::firstEnabledIndex() const
@@ -762,7 +771,7 @@ int Pivot::nextEnabledIndex(int from, int direction) const
     }
 }
 
-void Pivot::setSelectedIndexInternal(int index, bool emitSignals, bool animated)
+void Pivot::setSelectedIndexInternal(int index)
 {
     if (index != -1 && !isSelectableIndex(index))
         return;
@@ -775,16 +784,12 @@ void Pivot::setSelectedIndexInternal(int index, bool emitSignals, bool animated)
         m_focusedIndex = index;
     ensureSelectedHeaderVisible();
     invalidateLayout(false);
-    Q_UNUSED(animated)
     updateAccessibleText();
     fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
     if (hasFocus() && m_focusedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilityFocus(this, m_focusedIndex);
     }
-    if (emitSignals) {
-        emit this->selectedIndexChanged(m_selectedIndex);
-        emit this->currentChanged(m_selectedIndex);
-    }
+    detail::publishSelection(this, m_selectionRevision);
 }
 
 void Pivot::updateAccessibleText()
@@ -914,7 +919,7 @@ void Pivot::activateHeader(int index)
     QPointer<Pivot> guard(this);
     emit this->itemActivated(index, m_items.at(index));
     if (guard)
-        guard->setSelectedIndexInternal(index, true, true);
+        guard->setSelectedIndexInternal(index);
 }
 
 void Pivot::scrollOverflow(int direction)

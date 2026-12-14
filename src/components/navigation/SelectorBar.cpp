@@ -1,5 +1,6 @@
 #include "compatibility/InputEventCompat.h"
 #include "SelectorBar.h"
+#include "private/SelectionNotification_p.h"
 
 #include <algorithm>
 
@@ -115,19 +116,21 @@ bool SelectorBar::insertItem(int index, const SelectorBarItem& item)
         m_selectedIndex = nearestSelectableIndex(index);
     if (!isSelectableIndex(m_focusedIndex))
         m_focusedIndex = m_selectedIndex >= 0 ? m_selectedIndex : firstSelectableIndex();
-    syncSelectedFlags();
+    if (isValidIndex(m_selectedIndex))
+        m_items[m_selectedIndex].selected = true;
 
     invalidateLayout();
     updateAccessibleText();
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
     if (m_selectedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-        emit selectedIndexChanged(m_selectedIndex);
-        emit currentChanged(m_selectedIndex);
-        emit selectionChanged(m_selectedIndex, selectedItem());
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return true;
     }
+    const QPointer<SelectorBar> guard(this);
     emit itemCountChanged(m_items.size());
-    emit itemsChanged();
+    if (guard)
+        emit itemsChanged();
     return true;
 }
 
@@ -152,19 +155,21 @@ bool SelectorBar::removeItem(int index)
         --m_focusedIndex;
     if (!isSelectableIndex(m_focusedIndex))
         m_focusedIndex = m_selectedIndex >= 0 ? m_selectedIndex : firstSelectableIndex();
-    syncSelectedFlags();
+    if (isValidIndex(m_selectedIndex))
+        m_items[m_selectedIndex].selected = true;
 
     invalidateLayout();
     updateAccessibleText();
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
-    if (m_selectedIndex != previousIndex) {
+    if (previousIndex == index || m_selectedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-        emit selectedIndexChanged(m_selectedIndex);
-        emit currentChanged(m_selectedIndex);
-        emit selectionChanged(m_selectedIndex, selectedItem());
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return true;
     }
+    const QPointer<SelectorBar> guard(this);
     emit itemCountChanged(m_items.size());
-    emit itemsChanged();
+    if (guard)
+        emit itemsChanged();
     return true;
 }
 
@@ -185,12 +190,16 @@ void SelectorBar::clearItems()
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
     if (hadSelection) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, -1);
-        emit selectedIndexChanged(-1);
-        emit currentChanged(-1);
-        emit selectionChanged(-1, SelectorBarItem());
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return;
     }
+    // A selection handler may already have repopulated the bar and published the new count.
+    if (!m_items.isEmpty())
+        return;
+    const QPointer<SelectorBar> guard(this);
     emit itemCountChanged(0);
-    emit itemsChanged();
+    if (guard && m_items.isEmpty())
+        emit itemsChanged();
 }
 
 bool SelectorBar::setItemText(int index, const QString& text)
@@ -229,15 +238,13 @@ bool SelectorBar::setItemEnabled(int index, bool enabled)
 
     if (!isSelectableIndex(m_focusedIndex))
         m_focusedIndex = m_selectedIndex >= 0 ? m_selectedIndex : firstSelectableIndex();
-    syncSelectedFlags();
 
     invalidateLayout();
     updateAccessibleText();
     fluent::accessibility::detail::notifyLogicalItemAccessibilityState(this, index);
     if (m_selectedIndex != previousIndex) {
-        emit selectedIndexChanged(m_selectedIndex);
-        emit currentChanged(m_selectedIndex);
-        emit selectionChanged(m_selectedIndex, selectedItem());
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return true;
     }
     emit itemsChanged();
     return true;
@@ -257,15 +264,13 @@ bool SelectorBar::setItemVisible(int index, bool visible)
 
     if (!isSelectableIndex(m_focusedIndex))
         m_focusedIndex = m_selectedIndex >= 0 ? m_selectedIndex : firstSelectableIndex();
-    syncSelectedFlags();
 
     invalidateLayout();
     updateAccessibleText();
     fluent::accessibility::detail::notifyLogicalItemAccessibilityState(this, index);
     if (m_selectedIndex != previousIndex) {
-        emit selectedIndexChanged(m_selectedIndex);
-        emit currentChanged(m_selectedIndex);
-        emit selectionChanged(m_selectedIndex, selectedItem());
+        if (!detail::publishSelection(this, m_selectionRevision))
+            return true;
     }
     emit itemsChanged();
     return true;
@@ -421,6 +426,7 @@ QSize SelectorBar::minimumSizeHint() const
 
 void SelectorBar::onThemeUpdated()
 {
+    m_naturalWidths.clear();
     m_indicatorAnimation->setDuration(themeAnimation().fast);
     m_indicatorAnimation->setEasingCurve(themeAnimation().decelerate);
     invalidateLayout(false);
@@ -655,8 +661,10 @@ SelectorBar::Metrics SelectorBar::metrics() const
 void SelectorBar::invalidateLayout(bool updateGeometryHint)
 {
     m_layoutDirty = true;
-    if (updateGeometryHint)
+    if (updateGeometryHint) {
+        m_naturalWidths.clear();
         updateGeometry();
+    }
     update();
 }
 
@@ -680,14 +688,16 @@ void SelectorBar::updateLayout()
     m_rowRect = QRect(bounds.left(), bounds.top(), bounds.width(), currentMetrics.rowHeight);
 
     QFontMetrics fontMetrics(itemFont());
-    QVector<int> widths(m_items.size(), 0);
     QVector<int> candidates = allVisibleItemIndexes();
-    int totalWidth = 0;
-    for (int index : std::as_const(candidates)) {
-        const int width = naturalItemWidth(index, fontMetrics);
-        widths[index] = width;
-        totalWidth += width;
+    if (m_naturalWidths.size() != m_items.size()) {
+        m_naturalWidths.fill(0, m_items.size());
+        for (int index : std::as_const(candidates))
+            m_naturalWidths[index] = naturalItemWidth(index, fontMetrics, currentMetrics);
     }
+    const auto& widths = m_naturalWidths;
+    int totalWidth = 0;
+    for (int index : std::as_const(candidates))
+        totalWidth += widths.at(index);
 
     bool overflow = totalWidth > m_rowRect.width() && !candidates.isEmpty();
     int availableForItems = qMax(0, m_rowRect.width());
@@ -718,11 +728,7 @@ void SelectorBar::updateLayout()
         x += currentMetrics.overflowButtonWidth;
     }
 
-    const int rightReserve = overflow
-        ? (m_overflowBehavior == OverflowBehavior::ScrollButtons
-                  ? currentMetrics.overflowButtonWidth
-                  : currentMetrics.overflowButtonWidth)
-        : 0;
+    const int rightReserve = overflow ? currentMetrics.overflowButtonWidth : 0;
     const int rightLimit = m_rowRect.right() + 1 - rightReserve;
     for (int index : std::as_const(m_visibleIndexes)) {
         const int preferredWidth = widths.value(index, currentMetrics.minItemWidth);
@@ -794,11 +800,10 @@ void SelectorBar::updateLayout()
         setAnimatedIndicatorRect(indicatorRectForItem(m_selectedIndex));
 }
 
-int SelectorBar::naturalItemWidth(int index, const QFontMetrics& fontMetrics) const
+int SelectorBar::naturalItemWidth(int index, const QFontMetrics& fontMetrics, const Metrics& currentMetrics) const
 {
     if (!isValidIndex(index) || !m_items.at(index).visible)
         return 0;
-    const Metrics currentMetrics = metrics();
     const QString& text = m_items.at(index).text;
     int width = currentMetrics.horizontalPadding * 2;
     if (!text.isEmpty()) {
@@ -982,9 +987,15 @@ void SelectorBar::setSelectedIndexInternal(int index, bool emitSignals)
     m_selectedIndex = index;
     if (isSelectableIndex(index))
         m_focusedIndex = index;
-    syncSelectedFlags();
+    if (isValidIndex(previousIndex))
+        m_items[previousIndex].selected = false;
+    if (isValidIndex(index))
+        m_items[index].selected = true;
     ensureIndexVisible(index);
-    invalidateLayout(false);
+    if (m_overflowBehavior == OverflowBehavior::MoreButton && !m_hiddenIndexes.isEmpty())
+        invalidateLayout(false);
+    else
+        update();
     ensureLayout();
     animateIndicator(oldIndicator, indicatorRectForItem(m_selectedIndex));
     updateAccessibleText();
@@ -992,17 +1003,8 @@ void SelectorBar::setSelectedIndexInternal(int index, bool emitSignals)
     if (hasFocus() && m_focusedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilityFocus(this, m_focusedIndex);
     }
-    if (emitSignals) {
-        emit selectedIndexChanged(m_selectedIndex);
-        emit currentChanged(m_selectedIndex);
-        emit selectionChanged(m_selectedIndex, selectedItem());
-    }
-}
-
-void SelectorBar::syncSelectedFlags()
-{
-    for (int index = 0; index < m_items.size(); ++index)
-        m_items[index].selected = index == m_selectedIndex;
+    if (emitSignals)
+        detail::publishSelection(this, m_selectionRevision);
 }
 
 void SelectorBar::updateAccessibleText()

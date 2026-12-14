@@ -553,6 +553,14 @@ keyboard checks remain distinct from native platform and screen-reader approval.
 
 ## Cross-cutting motion and contrast contract
 
+ListView keeps the full model selection when only visible rows animate.
+Transfer updates the action names and enabled state if a selected row becomes
+unavailable. Pivot preserves the selected item when an earlier item is removed.
+For Pivot, TabView and SelectorBar, a handler that changes selection supersedes
+the pending notifications for the previous selection. An indeterminate
+ProgressRing outside the scroll viewport pauses its visual timer while its
+logical status and accessible busy state remain available.
+
 QMLPlus reactive composition preserves the accessible roles and actions of its
 native controls. Managed motion follows MotionPolicy, while conditional states
 apply enabled/value changes to the actual controls. The focused C++ QML+

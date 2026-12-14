@@ -227,7 +227,7 @@ private:
     void invalidateLayout(bool updateGeometryHint = true);
     void ensureLayout() const;
     void updateLayout();
-    int naturalItemWidth(int index, const QFontMetrics& fontMetrics) const;
+    int naturalItemWidth(int index, const QFontMetrics& fontMetrics, const Metrics& currentMetrics) const;
     QVector<int> computeVisibleIndexes(const QVector<int>& candidates,
         int availableWidth,
         const QVector<int>& widths,
@@ -241,7 +241,6 @@ private:
     int nextSelectableIndex(int from, int direction) const;
     void clampSelectionAfterMutation(int preferredIndex, bool emitSignals);
     void setSelectedIndexInternal(int index, bool emitSignals);
-    void syncSelectedFlags();
     void updateAccessibleText();
     QRect indicatorRectForItem(int index) const;
     void setAnimatedIndicatorRect(const QRect& rect);
@@ -267,6 +266,7 @@ private:
     QColor itemTextColor(int index) const;
 
     QVector<SelectorBarItem> m_items;
+    QVector<int> m_naturalWidths;
     mutable QVector<ItemRecord> m_itemRecords;
     mutable QVector<int> m_visibleIndexes;
     mutable QVector<int> m_hiddenIndexes;
@@ -276,6 +276,7 @@ private:
     mutable QRect m_overflowMoreRect;
     mutable bool m_layoutDirty = true;
     mutable int m_firstVisibleIndex = 0;
+    quint64 m_selectionRevision = 0;
     int m_selectedIndex = -1;
     int m_focusedIndex = -1;
     OverflowBehavior m_overflowBehavior = OverflowBehavior::ScrollButtons;

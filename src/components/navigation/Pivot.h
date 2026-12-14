@@ -197,11 +197,11 @@ private:
     int naturalHeaderWidth(int index, const QFontMetrics& fontMetrics) const;
     QVector<int> computeVisibleIndexes(int availableWidth, const QVector<int>& widths, bool overflow) const;
     void ensureSelectedHeaderVisible();
-    void clampSelectedIndexAfterMutation(int preferredIndex, int previousIndex, bool emitSelection);
+    int nearestEnabledIndex(int preferredIndex) const;
     int firstEnabledIndex() const;
     int lastEnabledIndex() const;
     int nextEnabledIndex(int from, int direction) const;
-    void setSelectedIndexInternal(int index, bool emitSignals, bool animated);
+    void setSelectedIndexInternal(int index);
     void updateAccessibleText();
 
     const HeaderRecord* recordForItem(int index) const;
@@ -232,6 +232,7 @@ private:
     mutable QRect m_overflowMoreRect;
     mutable bool m_layoutDirty = true;
     mutable int m_firstVisibleIndex = 0;
+    quint64 m_selectionRevision = 0;
     int m_selectedIndex = -1;
     int m_focusedIndex = -1;
     OverflowBehavior m_overflowBehavior = OverflowBehavior::ScrollButtons;

@@ -1,3 +1,4 @@
+#include <QPointer>
 #include <gtest/gtest.h>
 
 #include <memory>
@@ -483,4 +484,42 @@ TEST_F(PivotTest, VisualCheck)
 
     window->show();
     qApp->exec();
+}
+
+TEST_F(PivotTest, RemovingEarlierHeaderPreservesIdentityAndNotifiesNewIndex)
+{
+    for (int count : {3, 4}) {
+        Pivot pivot;
+        for (int i = 0; i < count; ++i)
+            pivot.addItem(PivotItem(QStringLiteral("Repeated"), {}, true, i, QString::number(i)));
+        pivot.setSelectedIndex(2);
+        QSignalSpy current(&pivot, &Pivot::currentChanged);
+        ASSERT_TRUE(pivot.removeItem(0));
+        EXPECT_EQ(pivot.selectedIndex(), 1);
+        EXPECT_EQ(pivot.itemAt(1).data.toInt(), 2);
+        EXPECT_EQ(pivot.accessibleDescription(), QStringLiteral("2"));
+        ASSERT_EQ(current.count(), 1);
+        EXPECT_EQ(current.takeFirst().first().toInt(), 1);
+        pivot.clearSelection();
+        ASSERT_TRUE(pivot.removeItem(0));
+        EXPECT_EQ(pivot.selectedIndex(), -1);
+    }
+}
+
+TEST_F(PivotTest, SelectionSlotCanRemoveSelectedHeaderOrDeletePivot)
+{
+    QPointer<Pivot> pivot = new Pivot;
+    for (const auto& name : {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")})
+        pivot->addItem(name);
+    QSignalSpy current(pivot.data(), &Pivot::currentChanged);
+    QObject::connect(pivot.data(), &Pivot::selectedIndexChanged, pivot.data(), [&](int i) {
+        if (i == 1 && pivot->itemCount() == 3)
+            pivot->removeItem(i);
+    });
+    pivot->setSelectedIndex(1);
+    EXPECT_EQ(pivot->itemAt(pivot->selectedIndex()).header, QStringLiteral("C"));
+    EXPECT_EQ(current.count(), 1);
+    QObject::connect(pivot.data(), &Pivot::selectedIndexChanged, qApp, [&](int) { delete pivot.data(); });
+    pivot->setSelectedIndex(0);
+    EXPECT_TRUE(pivot.isNull());
 }
