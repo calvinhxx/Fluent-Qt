@@ -285,6 +285,15 @@ TextEdit::TextEdit(QWidget* parent) : QWidget(parent)
     // Clear default document margin so viewport margins and block spacing control layout.
     m_editor->document()->setDocumentMargin(0);
 
+    // A single edit can insert many paragraphs. Inspect its whole span, including the joined
+    // paragraph after a deletion. Theme and line-height changes still check the entire document.
+    // zh_CN: 仅检查本次编辑触及的段落（含删除后合并的段落），全局样式变化仍检查整个文档。
+    connect(m_editor->document(), &QTextDocument::contentsChange, this, [this](int pos, int, int added) {
+        if (m_updatingFormat)
+            return;
+        m_changeStart = m_changeStart < 0 ? pos : qMin(m_changeStart, pos);
+        m_changeEnd = qMax(m_changeEnd, pos + added);
+    });
     // Re-check block formatting after edits in case direct/accessibility replacements reset it;
     // applyBlockCenterFormat() skips unchanged blocks to keep the Undo stack clean.
     connect(m_editor, &QTextEdit::textChanged, this, [this]() {
@@ -296,11 +305,14 @@ TextEdit::TextEdit(QWidget* parent) : QWidget(parent)
             heightAnimation->animateNextUpdate = isVisible() && m_editor->hasFocus()
                 && !heightAnimation->programmaticTextChange && !hasActivePreedit;
         }
-        applyBlockCenterFormat();
+        const int start = m_changeStart;
+        const int end = m_changeEnd;
+        m_changeStart = m_changeEnd = -1;
+        applyBlockCenterFormat(qMax(0, start), end);
         if (!hasActivePreedit)
             scheduleHeightForContentUpdate();
-        emit textChanged();
         scheduleCursorRectUpdate();
+        emit textChanged();
     });
     connect(m_editor, &QTextEdit::cursorPositionChanged, this, &TextEdit::cursorPositionChanged);
     connect(m_editor, &QTextEdit::cursorPositionChanged, this, &TextEdit::scheduleCursorRectUpdate);
@@ -428,7 +440,8 @@ void TextEdit::setPlainText(const QString& text)
         heightAnimation->programmaticTextChange = true;
         m_editor->setPlainText(text);
         heightAnimation->programmaticTextChange = previousProgrammaticState;
-        applyBlockCenterFormat();
+        if (m_editor->signalsBlocked())
+            applyBlockCenterFormat();
         requestSynchronousHeightSettlement(this);
         updateHeightForContent();
     }
@@ -468,7 +481,8 @@ void TextEdit::appendPlainText(const QString& text)
     previousCursor.setPosition(previousAnchor);
     previousCursor.setPosition(previousPosition, QTextCursor::KeepAnchor);
     m_editor->setTextCursor(previousCursor);
-    applyBlockCenterFormat();
+    if (m_editor->signalsBlocked())
+        applyBlockCenterFormat();
     requestSynchronousHeightSettlement(this);
     updateHeightForContent();
     scrollBar->setValue(followTail ? scrollBar->maximum() : previousScroll);
@@ -489,7 +503,8 @@ void TextEdit::clear()
         heightAnimation->programmaticTextChange = true;
         m_editor->clear();
         heightAnimation->programmaticTextChange = previousProgrammaticState;
-        applyBlockCenterFormat();
+        if (m_editor->signalsBlocked())
+            applyBlockCenterFormat();
         requestSynchronousHeightSettlement(this);
         updateHeightForContent();
     }
@@ -841,7 +856,7 @@ void TextEdit::applyThemeStyle()
     applyBlockCenterFormat();
 }
 
-void TextEdit::applyBlockCenterFormat()
+void TextEdit::applyBlockCenterFormat(int firstPosition, int lastPosition)
 {
     if (!m_editor)
         return;
@@ -874,7 +889,11 @@ void TextEdit::applyBlockCenterFormat()
 
     // Skip unchanged blocks so QTextCursor::mergeBlockFormat() does not push Undo entries on theme updates.
     bool blockFormatChanged = false;
-    for (QTextBlock block = m_editor->document()->begin(); block.isValid(); block = block.next()) {
+    auto* document = m_editor->document();
+    const int last = document->characterCount() - 1;
+    const auto firstBlock = document->findBlock(qMin(firstPosition, last));
+    const auto lastBlock = document->findBlock(lastPosition < 0 ? last : qMin(lastPosition, last));
+    for (QTextBlock block = firstBlock; block.isValid(); block = block.next()) {
         const QTextBlockFormat current = block.blockFormat();
         if (current.lineHeightType() != fmt.lineHeightType()
             || !formatMetricEquals(current.lineHeight(), fmt.lineHeight())
@@ -882,12 +901,13 @@ void TextEdit::applyBlockCenterFormat()
             blockFormatChanged = true;
             break;
         }
+        if (block == lastBlock)
+            break;
     }
 
     if (blockFormatChanged) {
-        QTextCursor cursor(m_editor->document());
-        cursor.movePosition(QTextCursor::Start);
-        cursor.movePosition(QTextCursor::End, QTextCursor::KeepAnchor);
+        QTextCursor cursor(firstBlock);
+        cursor.setPosition(lastBlock.position() + lastBlock.length() - 1, QTextCursor::KeepAnchor);
         cursor.mergeBlockFormat(fmt);
     }
 
@@ -904,6 +924,9 @@ void TextEdit::scheduleHeightForContentUpdate()
     if (!m_editor || static_cast<const InnerTextEdit*>(m_editor)->hasActivePreedit())
         return;
     if (m_heightUpdateScheduled)
+        return;
+    // Public setters settle geometry synchronously at the end of the edit.
+    if (auto* animation = heightAnimationFor(this); animation && animation->programmaticTextChange)
         return;
     m_heightUpdateScheduled = true;
     QTimer::singleShot(0, this, [this]() {
@@ -927,9 +950,11 @@ void TextEdit::updateHeightForContent()
     // Querying documentSize() flushes pending wrap layout before reading block line counts.
     m_editor->document()->documentLayout()->documentSize();
 
+    const int minimumLines = qMax(1, m_minVisibleLines);
+    const int maximumLines = qMax(minimumLines, m_maxVisibleLines);
     int visualLines = 0;
     QTextBlock block = m_editor->document()->begin();
-    while (block.isValid()) {
+    while (block.isValid() && visualLines <= maximumLines) {
         int lc = block.layout()->lineCount();
         visualLines += (lc > 0) ? lc : 1;
         block = block.next();
@@ -937,8 +962,6 @@ void TextEdit::updateHeightForContent()
     if (visualLines < 1)
         visualLines = 1;
 
-    const int minimumLines = qMax(1, m_minVisibleLines);
-    const int maximumLines = qMax(minimumLines, m_maxVisibleLines);
     const int clamped = qBound(minimumLines, visualLines, maximumLines);
 
     // Default insets fit inside the line slot (keeping 1-line height at 32 px); add only the overflow.

@@ -174,6 +174,31 @@ TEST_F(TextEditTest, TextAndPlaceholder)
     EXPECT_EQ(edit->toPlainText(), "line1\nline2");
 }
 
+TEST_F(TextEditTest, DirectEditsRepairBlockSpacingAndRespectHeightLimit)
+{
+    TextEdit edit;
+    edit.resize(420, edit.height());
+    edit.setLineHeight(38);
+    edit.setMaxVisibleLines(3);
+    edit.setPlainText("A\nB\nC\nD");
+    const int capped = edit.height();
+    auto* inner = edit.findChild<QTextEdit*>();
+    ASSERT_NE(inner, nullptr);
+    const auto original = inner->document()->firstBlock().blockFormat();
+    auto block = inner->document()->findBlockByNumber(2);
+    QTextCursor cursor(block);
+    QTextBlockFormat changed;
+    changed.setBottomMargin(22);
+    cursor.setBlockFormat(changed);
+    EXPECT_EQ(block.blockFormat().bottomMargin(), 0);
+    EXPECT_EQ(block.blockFormat().lineHeight(), original.lineHeight());
+    edit.appendPlainText(QStringLiteral("E\nF\nG"));
+    QApplication::processEvents();
+    EXPECT_EQ(edit.height(), capped);
+    edit.setPlainText("X");
+    EXPECT_LT(edit.height(), capped);
+}
+
 TEST_F(TextEditTest, Contract_AppendPlainTextMatchesQtParagraphSemantics)
 {
     struct AppendCase {

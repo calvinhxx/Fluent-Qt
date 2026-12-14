@@ -357,7 +357,9 @@ at narrow widths without requiring a window resize.
 Registered Markdown citations are keyboard and pointer links in rich labels.
 The label identifies the reference, the title supplies its source, and the
 application resolves the activated id. Unregistered references remain text.
-See the streaming citation contract in TestMarkdownView.cpp.
+Streaming retains stable list rows and table cells. A source title update
+refreshes its own links, preserving selections in unrelated cells. See the
+streaming citation and row reuse tests in TestMarkdownView.cpp.
 
 `MarkdownView` updates `accessibleName` and `accessibleDescription` from the rendered document heading, block count, embedded code-block count, and streaming state, reuses accessible `CodeBlock` copy buttons and selectable `Label` prose/table cells, and is covered by `TestMarkdownView.cpp` across Light, Dark, and HighContrast themes.
 
