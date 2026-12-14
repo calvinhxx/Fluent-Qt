@@ -36,6 +36,8 @@ inline void populateSpatialTelemetry(QWidget* panel, spatial::SpatialView* view)
     column->addWidget(view);
 
     auto* board = new layout::Card;
+    // The physical sensor coordinates stay fixed when the surrounding controls mirror.
+    board->setLayoutDirection(Qt::LeftToRight);
     board->setFixedSize(420, 230);
     auto* grid = new QGridLayout(board);
     grid->setContentsMargins(4, 4, 4, 4);

@@ -120,6 +120,20 @@ TEST(ParticleLayerTest, Contract_NativeGpuPreservesStateReusesFramesAndReleasesO
             const quint64 count = layer.renderedFrameCount();
             ASSERT_TRUE(layer.render(dpr));
             EXPECT_EQ(layer.renderedFrameCount(), count);
+            if (dpr == .5) {
+                // Both logical sizes round up to 160x90. Reuse the allocation but repaint the new geometry.
+                const auto id = layer.textureId();
+                backdrop.resize(319, 179);
+                ASSERT_TRUE(layer.render(dpr));
+                EXPECT_EQ(layer.textureId(), id);
+                EXPECT_EQ(layer.renderedFrameCount(), count + 1);
+                ASSERT_TRUE(layer.render(dpr));
+                EXPECT_EQ(layer.renderedFrameCount(), count + 1);
+                backdrop.resize(parent.size());
+                ASSERT_TRUE(layer.render(dpr));
+                EXPECT_EQ(layer.renderedFrameCount(), count + 2);
+                EXPECT_EQ(textureFrame(layer), gpu);
+            }
             EXPECT_EQ(QOpenGLContext::currentContext()->functions()->glGetError(), GLenum(GL_NO_ERROR));
             EXPECT_FALSE(layer.render(dpr, 1)); // Fail closed before over-budget allocation.
             EXPECT_FALSE(layer.isActive());

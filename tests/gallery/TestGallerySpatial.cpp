@@ -6815,6 +6815,10 @@ TEST_F(GallerySpatialTest, SpatialAnnotationsHotspotsUpdateCalloutAndSurviveFall
 
 TEST_F(GallerySpatialTest, SpatialTelemetryRaySelectionAndFallback)
 {
+    const auto restore = qScopeGuard([previous = QApplication::layoutDirection()] {
+        QApplication::setLayoutDirection(previous);
+    });
+    QApplication::setLayoutDirection(Qt::RightToLeft);
     const auto samples = gallerySamplesForRoute(QStringLiteral("spatial-view"));
     const auto sample = std::find_if(samples.cbegin(), samples.cend(), [](const auto& entry) {
         return entry.id == QStringLiteral("spatial-view-telemetry");
@@ -6833,10 +6837,13 @@ TEST_F(GallerySpatialTest, SpatialTelemetryRaySelectionAndFallback)
     auto* selector = panel->findChild<basicinput::ComboBox*>("spatialTelemetrySensor");
     ASSERT_TRUE(view && ray && yaw && selector);
     view->setSpatialEnabled(true);
+    QApplication::processEvents();
+    EXPECT_EQ(selector->layoutDirection(), Qt::RightToLeft);
     ASSERT_EQ(view->itemCount(), 1);
     auto* item = view->items().first();
     ASSERT_EQ(item->annotationCount(), 12);
     EXPECT_EQ(item->currentAnnotation(), 6);
+    QSignalSpy hits(item, &spatial::SpatialItem::rayActivated);
     for (int angle : {55, 0, -55}) {
         yaw->setValue(angle);
         selector->setCurrentIndex(0);
@@ -6844,6 +6851,16 @@ TEST_F(GallerySpatialTest, SpatialTelemetryRaySelectionAndFallback)
             ray->click();
             EXPECT_EQ(item->currentAnnotation(), i % 12);
             EXPECT_EQ(selector->currentIndex(), i % 12);
+            ASSERT_EQ(hits.count(), 1);
+            const auto local = hits.takeFirst().at(0).toPointF();
+            const auto* tile = item->widget()->childAt(local.toPoint());
+            ASSERT_TRUE(tile);
+            EXPECT_EQ(tile->accessibleName(), selector->itemText(i % 12));
+            const auto pin = item->annotationPosition(i % 12);
+            const QVector3D origin(0, 0, view->cameraDistance());
+            const QVector3D direction((pin.x() - view->width() / 2.) / view->zoom(),
+                (pin.y() - view->height() / 2.) / view->zoom(), -view->cameraDistance());
+            EXPECT_LT(QLineF(item->rayIntersection(origin, direction), local).length(), .01);
         }
     }
     view->setSpatialEnabled(false);

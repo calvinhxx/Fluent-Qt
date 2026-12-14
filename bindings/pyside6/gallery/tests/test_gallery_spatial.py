@@ -259,6 +259,18 @@ class GallerySpatialTest(unittest.TestCase):
             self.assertEqual(item.currentAnnotation(), 8)
             view.setSpatialEnabled(True)
             self.assertEqual(item.currentAnnotation(), 8)
+            self.addCleanup(QApplication.setLayoutDirection, QApplication.layoutDirection())
+            QApplication.setLayoutDirection(Qt.RightToLeft)
+            QApplication.processEvents()
+            self.assertEqual(selector.layoutDirection(), Qt.RightToLeft)
+            hits = QSignalSpy(item.rayActivated)
+            for index in range(12):
+                ray.click()
+                self.assertEqual(hits.count(), index + 1)
+                point = hits.at(index)[0]
+                tile = item.widget().childAt(point.toPoint())
+                self.assertIsNotNone(tile)
+                self.assertEqual(tile.accessibleName(), selector.currentText())
         finally:
             delete(panel)
 

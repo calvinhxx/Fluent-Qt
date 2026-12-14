@@ -58,6 +58,7 @@ struct QmlTextureRenderer::Private {
     qreal dpr = 0;
     quint64 bytes = 0;
     quint64 frames = 0;
+    quint64 reused = 0;
     QString error;
     bool initialized = false;
     bool dirty = true;
@@ -218,6 +219,14 @@ bool QmlTextureRenderer::render(QOpenGLContext* context, const QSize& logicalSiz
         if (count + 1 == maximumInheritedErrors)
             return fail(QStringLiteral("The borrowed OpenGL context keeps reporting errors before QML rendering."));
     }
+    // Keep draining inherited errors, but avoid framebuffer queries and Quick setters on a clean target.
+    // zh_CN: 继续清理调用方遗留错误。静态帧可复用时不再查询帧缓冲区或重复设置场景属性。
+    if (d->context == context && d->initialized && !d->releasePending && d->target && !d->dirty && d->bytes <= budget
+        && d->dpr == dpr && d->window->size() == logicalSize && d->window->contentItem()->size() == logicalSize
+        && d->root->size() == logicalSize && d->window->color() == d->quick->quickWindow()->color()) {
+        ++d->reused;
+        return true;
+    }
     TargetScope targetScope(context);
     GLint limit = 0;
     gl->glGetIntegerv(GL_MAX_TEXTURE_SIZE, &limit);
@@ -329,6 +338,7 @@ QVariantMap QmlTextureRenderer::statistics() const
     return {{QStringLiteral("active"), textureId() != 0}, {QStringLiteral("dirty"), d->dirty},
         {QStringLiteral("allocatedBytes"), QVariant::fromValue(d->bytes)},
         {QStringLiteral("renderedFrames"), QVariant::fromValue(d->frames)},
+        {QStringLiteral("reusedFrames"), QVariant::fromValue(d->reused)},
         {QStringLiteral("pixelWidth"), textureSize().width()}, {QStringLiteral("pixelHeight"), textureSize().height()},
         {QStringLiteral("devicePixelRatio"), d->dpr}, {QStringLiteral("lastError"), d->error},
         {QStringLiteral("backend"), QStringLiteral("opengl")}};

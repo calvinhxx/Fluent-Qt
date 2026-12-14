@@ -752,6 +752,8 @@ _SCRIPTS["spatial-view-telemetry"] = _panel(340, camera=1000) + _source("""
     fit = TelemetryFit(view)
     view.installEventFilter(fit)
     board = fluentqt.Card()
+    # The physical sensor coordinates stay fixed when the surrounding controls mirror.
+    board.setLayoutDirection(Qt.LeftToRight)
     board.setFixedSize(420, 230)
     grid = QGridLayout(board)
     grid.setContentsMargins(4, 4, 4, 4)

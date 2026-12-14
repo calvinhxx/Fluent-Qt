@@ -252,6 +252,11 @@ QML state. `release()` also restores native Quick presentation.
 Handle `renderingFailed` by stopping ancestor captures before releasing the
 layer and restoring native Quick presentation.
 
+For an unchanged scene, the texture renderer reuses its target only while
+the context, size, scale, background and byte budget still match.
+`textureStatistics()` reports `reusedFrames` separately from `renderedFrames`.
+A reused texture does not advance the rendered frame count.
+
 The lower-level `QmlView` texture methods expose the same rendering mode for
 custom OpenGL hosts. They retain the original scene owner and forward input to
 the delegated Quick window. Software Quick, incompatible graphics APIs, and

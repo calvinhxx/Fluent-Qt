@@ -153,11 +153,13 @@ TEST_F(QmlTextureTest, Contract_NativeTextureKeepsSceneAndReusesStaticFrames)
         const auto revision = view->textureRevision();
         const auto frames = view->textureStatistics()[QStringLiteral("renderedFrames")];
         EXPECT_GT(frames.toULongLong(), 0u);
+        const auto reused = view->textureStatistics().value(QStringLiteral("reusedFrames")).toULongLong();
         for (int idle = 0; idle < 4; ++idle) {
             ASSERT_TRUE(render(viewport, *view, dpr));
             EXPECT_EQ(view->textureRevision(), revision);
             EXPECT_EQ(view->textureStatistics()[QStringLiteral("renderedFrames")], frames);
         }
+        EXPECT_EQ(view->textureStatistics().value(QStringLiteral("reusedFrames")).toULongLong(), reused + 4);
         QTest::mouseClick(view, Qt::LeftButton, Qt::NoModifier, QPoint(100, 50));
         EXPECT_TRUE(rootItem->hasActiveFocus());
         QTest::keyClick(view, Qt::Key_Return);

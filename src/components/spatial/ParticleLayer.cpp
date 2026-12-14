@@ -71,6 +71,7 @@ struct ParticleLayer::Private {
     quint64 bytes = 0;
     quint64 frames = 0;
     qreal dpr = 0;
+    QSize logicalSize;
     bool active = false;
 };
 
@@ -138,19 +139,27 @@ bool ParticleLayer::render(qreal devicePixelRatio, quint64 maximumBytes)
         release();
         return false;
     }
-    auto* gl = context->functions();
-    TargetScope targetScope(context);
-    const quint64 upperBytes = estimatedBytes(source->size(), devicePixelRatio);
+    // Validate the allocation, including a possibly reduced budget, before touching GL state.
+    // At a sub-unit DPR two distinct widget sizes can round up to the same texture dimensions.
+    const QSize logicalSize = source->size();
+    const bool compatibleTarget = d->context == context && d->texture && d->dpr == devicePixelRatio;
+    const bool sameSurface = compatibleTarget && d->logicalSize == logicalSize;
+    const quint64 upperBytes = sameSurface ? d->bytes : estimatedBytes(logicalSize, devicePixelRatio);
     if (!upperBytes || upperBytes > maximumBytes) {
         release();
         return false;
     }
-    const QSize pixels(qCeil(source->width() * devicePixelRatio), qCeil(source->height() * devicePixelRatio));
+    if (sameSurface && d->revision == Access::revision(source) && isActive())
+        return true;
+    auto* gl = context->functions();
+    TargetScope targetScope(context);
+    const QSize pixels(qCeil(logicalSize.width() * devicePixelRatio), qCeil(logicalSize.height() * devicePixelRatio));
 
-    if (d->context != context || !d->texture || d->texture->size() != pixels || d->dpr != devicePixelRatio) {
+    if (!compatibleTarget || d->texture->size() != pixels || d->bytes > maximumBytes) {
         QPointer<ParticleLayer> guard(this);
         release();
-        if (!guard || !source || QOpenGLContext::currentContext() != context || !Access::isInViewport(source))
+        if (!guard || !source || QOpenGLContext::currentContext() != context || !Access::isInViewport(source)
+            || source->size() != logicalSize || !source->isGpuAccelerationEnabled() || d->context)
             return false;
         QOpenGLFramebufferObjectFormat format;
         format.setAttachment(QOpenGLFramebufferObject::CombinedDepthStencil);
@@ -181,8 +190,6 @@ bool ParticleLayer::render(qreal devicePixelRatio, quint64 maximumBytes)
     }
 
     const quint64 revision = Access::revision(source);
-    if (isActive() && d->revision == revision)
-        return true;
     d->paintTarget->bind();
     gl->glViewport(0, 0, pixels.width(), pixels.height());
     gl->glDisable(GL_SCISSOR_TEST);
@@ -214,6 +221,7 @@ bool ParticleLayer::render(qreal devicePixelRatio, quint64 maximumBytes)
         return false;
     }
     d->revision = revision;
+    d->logicalSize = logicalSize;
     d->active = true;
     ++d->frames;
     if (!active)
@@ -253,6 +261,7 @@ void ParticleLayer::release()
     d->revision = 0;
     d->bytes = 0;
     d->dpr = 0;
+    d->logicalSize = {};
     if (active)
         emit activeChanged(false);
 }

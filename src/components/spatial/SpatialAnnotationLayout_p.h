@@ -35,24 +35,39 @@ public:
     void add(SpatialItem* item, int index, Annotation& label)
     {
         m_pending.append({item, index, &label, item->currentAnnotation() == index, int(m_pending.size())});
-        m_cells[{bin(label.point.x()), bin(label.point.y())}].pins.append(label.point);
+        auto& pins = m_cells[{bin(label.point.x()), bin(label.point.y())}].pins;
+        if (pins.isEmpty() || !samePoint(pins.constLast(), label.point))
+            pins.append(label.point);
     }
 
     QVector<ProjectedAnnotation> place(const QRectF& bounds, const QFont& font)
     {
+        if (m_pending.isEmpty())
+            return {};
+        // Coalesce non-adjacent duplicates once and keep the hot collision scans contiguous.
+        for (auto& cell : m_cells) {
+            auto& pins = cell.pins;
+            if (pins.size() < 3)
+                continue;
+            std::sort(pins.begin(), pins.end(), [](const QPointF& a, const QPointF& b) {
+                return a.x() == b.x() ? a.y() < b.y() : a.x() < b.x();
+            });
+            pins.erase(std::unique(pins.begin(), pins.end(), samePoint), pins.end());
+        }
         std::stable_sort(m_pending.begin(), m_pending.end(), [](const Entry& a, const Entry& b) {
             if (a.selected != b.selected)
                 return a.selected;
             return a.label->priority > b.label->priority;
         });
         const QFontMetricsF metrics(font);
+        const qreal height = std::max(30., metrics.height() + 10.);
+        const qreal dy = height / 2 + 9;
         QVector<ProjectedAnnotation> result;
         result.reserve(m_pending.size());
         for (const auto& entry : m_pending) {
             auto& label = *entry.label;
-            const QSizeF size(metrics.horizontalAdvance(label.text) + 20, std::max(30., metrics.height() + 10.));
+            const QSizeF size(metrics.horizontalAdvance(label.text) + 20, height);
             const qreal dx = size.width() / 2 + 9;
-            const qreal dy = size.height() / 2 + 9;
             const std::array<QPointF, 8> offsets{
                 {{0, -dy}, {0, dy}, {-dx, 0}, {dx, 0}, {-dx, -dy}, {dx, -dy}, {-dx, dy}, {dx, dy}}};
             // Retry the previous side before probing alternatives, even on the return path.
@@ -77,6 +92,10 @@ public:
     }
 
 private:
+    // QPointF equality is fuzzy. Only truly coincident pins can share a collision check.
+    // zh_CN: 仅碰撞检测复用完全重合的坐标，避免模糊比较吞掉亚像素间距。
+    static bool samePoint(const QPointF& a, const QPointF& b) { return a.x() == b.x() && a.y() == b.y(); }
+
     struct Entry {
         SpatialItem* item;
         int index;

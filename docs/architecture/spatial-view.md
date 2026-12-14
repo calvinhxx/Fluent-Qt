@@ -211,6 +211,8 @@ Start with the main examples:
 - **SpatialView / Sensor labels and ray picking** shows twelve sensors.
   Rotate the board, select a label or point, or choose a sensor in the list.
   **Ray to next sensor** simulates a controller ray from the camera.
+  The physical board keeps its column order in right-to-left layouts so
+  labels and rays stay aligned with the same sensors.
   Switching to 2D keeps the same selection and exposes the readings on native buttons.
 - **SpatialItem / Card finish and pose**: the settings card contains just three
   sliders for surface intensity, Y rotation and Z position. The
