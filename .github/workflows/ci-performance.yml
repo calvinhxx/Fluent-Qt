@@ -8,6 +8,10 @@ on:
         type: choice
         default: all
         options: [all, linux-sanitizers, windows-targeted, intel-cache, python-pch, wasm]
+      compare_dispatch:
+        description: Use the selected workflow commit as candidate instead of the candidate input.
+        type: boolean
+        default: false
       baseline:
         description: Immutable pre-optimization source commit.
         type: string
@@ -51,7 +55,7 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       BASELINE: ${{ inputs.baseline || '6bf2ba3b18290d058a458220210f877a5456c284' }}
-      CANDIDATE: ${{ inputs.candidate || '36aa791d214a49a2fb2ec40c65eb71e9591c6fdc' }}
+      CANDIDATE: ${{ inputs.compare_dispatch && github.sha || inputs.candidate || '36aa791d214a49a2fb2ec40c65eb71e9591c6fdc' }}
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-binary-cache
       VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg-binary-cache,readwrite
     steps:
@@ -61,6 +65,10 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.11'
+      - name: Record comparison commits
+        shell: bash
+        run: |
+          printf 'Baseline `%s` · Candidate `%s`\n' "$BASELINE" "$CANDIDATE" >> "$GITHUB_STEP_SUMMARY"
       - name: Configure runner paths
         shell: pwsh
         run: |

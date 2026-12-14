@@ -38,7 +38,11 @@ def encoded(value: object) -> bytes:
 
 
 def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    hasher = hashlib.sha256()
+    with path.open('rb') as source:
+        for block in iter(lambda: source.read(1024 * 1024), b''):
+            hasher.update(block)
+    return hasher.hexdigest()
 
 
 def build_input(path: str) -> bool:
@@ -124,9 +128,10 @@ def verify(cache: Path, inputs: dict) -> dict:
             or not COMMIT.fullmatch(manifest.get("build_commit", ""))):
         raise ValueError("Cache source or input identity does not match this build")
     files = inventory(cache)
-    if files != manifest.get("files") or not required_files().issubset(files):
+    required = required_files()
+    if files != manifest.get("files") or not required.issubset(files):
         raise ValueError("Cache file inventory or checksums do not match")
-    if any(files[path]["size"] == 0 for path in required_files()):
+    if any(files[path]["size"] == 0 for path in required):
         raise ValueError("Required cache files must not be empty")
     metadata = json.loads((cache / "payload/build-info.json").read_text())
     if (metadata["commit"] != manifest["build_commit"]
@@ -138,7 +143,7 @@ def verify(cache: Path, inputs: dict) -> dict:
     return manifest
 
 
-def pack(cache: Path, source: Path, sdk: Path, inputs: dict, commit: str, qt: str, emscripten: str, mode: str) -> None:
+def pack(cache: Path, source: Path, sdk: Path, inputs: dict, commit: str, qt: str, emscripten: str, mode: str) -> dict:
     if not COMMIT.fullmatch(commit):
         raise ValueError("A real source commit is required")
     # Cache paths are workflow-owned build output, never an arbitrary source tree.
@@ -157,10 +162,11 @@ def pack(cache: Path, source: Path, sdk: Path, inputs: dict, commit: str, qt: st
         manifest = {"schema_version": SCHEMA, "input_digest": inputs["digest"],
                     "build_commit": commit, "files": inventory(prepared)}
         (prepared / MANIFEST).write_bytes(encoded(manifest))
-        verify(prepared, inputs)
+        verified = verify(prepared, inputs)
         if cache.exists():
             shutil.rmtree(cache)
         prepared.rename(cache)
+        return verified
 
 
 def toolchain_identity() -> dict[str, str]:
@@ -194,9 +200,10 @@ def main() -> None:
     if args.command == "pack":
         if args.sdk is None:
             parser.error("pack requires --sdk")
-        pack(args.cache, args.source, args.sdk, inputs, args.commit or "",
-             os.environ["QT_VERSION"], os.environ["EMSCRIPTEN_VERSION"], args.mode)
-    manifest = verify(args.cache, inputs)
+        manifest = pack(args.cache, args.source, args.sdk, inputs, args.commit or "",
+                        os.environ["QT_VERSION"], os.environ["EMSCRIPTEN_VERSION"], args.mode)
+    else:
+        manifest = verify(args.cache, inputs)
     if args.command == "stage":
         if not COMMIT.fullmatch(args.commit or ""):
             parser.error("stage requires the current validation commit")

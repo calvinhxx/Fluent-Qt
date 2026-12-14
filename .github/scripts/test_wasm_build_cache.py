@@ -14,6 +14,7 @@ import sys
 import tempfile
 from textwrap import dedent
 import unittest
+from unittest import mock
 
 import wasm_build_cache as cache
 
@@ -58,6 +59,17 @@ class WasmBuildCacheTest(unittest.TestCase):
             cache.pack(self.entry, self.root / 'output', self.root / 'install', self.inputs,
                        'a' * 40, '6.9.3', '3.1.70', mode)
         return cache.verify(self.entry, self.inputs)
+
+    def test_pack_verifies_before_publish_and_hashes_large_files_in_chunks(self):
+        import hashlib
+        large = self.root / "large.wasm"
+        large.write_bytes(b"abc" * 750000)
+        self.assertEqual(cache.digest(large), hashlib.sha256(large.read_bytes()).hexdigest())
+        with mock.patch.object(cache, "verify", wraps=cache.verify) as verify:
+            self.make_cache()
+        self.assertEqual(verify.call_count, 2)  # staging verification and independent caller
+        self.assertNotEqual(verify.call_args_list[0].args[0], self.entry)
+        self.assertEqual(verify.call_args_list[1].args[0], self.entry)
 
     def test_website_and_release_prose_do_not_change_build_identity(self):
         for path in ('README.md', 'docs/releases/v1.11.4.md', 'site/api/component.js',
@@ -168,6 +180,8 @@ class WasmBuildCacheTest(unittest.TestCase):
                     cwd=self.root, env=dict(os.environ, GITHUB_OUTPUT=str(output)), capture_output=True, text=True)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(output.read_text().strip(), 'usable=' + expected)
+                self.assertEqual('Rotate FLUENTQT_WASM_CACHE_EPOCH' in result.stdout, state == 'corrupt')
+        self.assertEqual(workflow.count("vars.FLUENTQT_WASM_CACHE_EPOCH || '0'"), 2)
 
     def test_missing_required_file_cannot_be_hidden_by_rewriting_manifest(self):
         manifest = self.make_cache()

@@ -13,6 +13,11 @@ artifact routing. Local build and test commands belong to the
 [testing workflow](testing-workflow.md); publication order and authorization
 belong to [release governance](release-governance.md).
 
+For a corrupt exact-input WebAssembly cache hit, CI rebuilds from source and
+warns instead of trusting the entry. If the same key keeps failing, increment
+the repository variable `FLUENTQT_WASM_CACHE_EPOCH` to move both restore and
+trusted save to a fresh key. This does not grant cache writes to pull requests.
+
 ## Select a tier
 
 | Trigger | Validation | Python publication bundle |
@@ -228,6 +233,10 @@ on the branch containing the measurement harness. Select a suite and provide
 full commit SHAs for `baseline` and `candidate`. This optional workflow measures
 builds and tests; it does not replace `CI Gate`, produce release packages, or
 publish compiler caches.
+
+The default SHAs replay the historical experiment. To compare the dispatched
+revision, select `compare_dispatch` and set the baseline SHA. The job summary
+shows both revisions. Uncommitted changes are never included.
 
 The Linux sanitizer and Windows targeted suites alternate clean baseline and
 candidate builds in baseline/candidate/candidate/baseline order. The Intel
