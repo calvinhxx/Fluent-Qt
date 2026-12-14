@@ -63,6 +63,21 @@ TEST(DataGridToolBarTest, Contract_ClearCallbacksCanReplaceFacetsAndReapplyValue
     EXPECT_EQ(changes.count(), 1);
 }
 
+TEST(DataGridToolBarTest, Contract_RepeatedDisjointFiltersRestoreCurrentItemWithoutChangingMembership)
+{
+    DataGridToolBar bar;
+    auto* control = bar.addFilter("status", "Status", {"A", "B", "C", "D", "E"});
+    ASSERT_TRUE(control);
+    bar.setFilterValues("status", {"E", "C", "A"});
+    EXPECT_EQ(control->selectedRows(), (QList<int>{0, 2, 4}));
+    control->selectionModel()->setCurrentIndex(control->model()->index(2, 0), QItemSelectionModel::NoUpdate);
+    QSignalSpy changes(&bar, &DataGridToolBar::filtersChanged);
+    bar.setFilterValues("status", {"C", "A", "E", "E"});
+    EXPECT_EQ(changes.count(), 0);
+    EXPECT_EQ(control->selectionModel()->currentIndex().row(), 0);
+    EXPECT_EQ(control->selectedRows(), (QList<int>{0, 2, 4}));
+}
+
 TEST(DataGridToolBarTest, Contract_SearchFacetsClearAndNoop)
 {
     DataGridToolBar bar;

@@ -251,6 +251,7 @@ private:
         int pastLastRow = 0;
         int top = 0;
         int bottom = 0;
+        int maxRightThroughBand = 0;
     };
 
     void applyThemeStyle(bool refreshFonts = true);

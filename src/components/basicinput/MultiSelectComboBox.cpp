@@ -1173,10 +1173,18 @@ void MultiSelectComboBox::setSelectedRows(const QList<int>& rows)
         return;
 
     QModelIndexList replacement;
-    const QModelIndexList current = m_selectionModel->selectedRows(m_modelColumn);
-    for (const QModelIndex& index : current) {
-        if (index.parent() != QModelIndex(m_rootModelIndex))
-            replacement.append(index);
+    // selectedRows() tests every row against every disjoint range. Only expand
+    // the old selection when another root has rows that must survive replacement.
+    const auto current = m_selectionModel->selection();
+    const QModelIndex root = m_rootModelIndex;
+    if (std::any_of(current.cbegin(), current.cend(), [&root](const QItemSelectionRange& range) {
+            return range.parent() != root;
+        })) {
+        const auto selected = m_selectionModel->selectedRows(m_modelColumn);
+        for (const auto& index : selected) {
+            if (index.parent() != root)
+                replacement.append(index);
+        }
     }
 
     QSet<int> seen;
@@ -1189,8 +1197,11 @@ void MultiSelectComboBox::setSelectedRows(const QList<int>& rows)
             replacement.append(index);
     }
 
-    m_selectionModel->select(selectionForIndexes(replacement),
-        QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    // Re-submitting thousands of disjoint ranges makes Qt diff the selection against itself.
+    // Keep the current-index update below, even when the membership is unchanged.
+    const auto requested = selectionForIndexes(replacement);
+    if (m_model->columnCount(root) != 1 || requested != current)
+        m_selectionModel->select(requested, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     if (!replacement.isEmpty()) {
         const QModelIndex first = sourceIndexForRow(rows.isEmpty() ? -1 : rows.first());
         if (first.isValid()) {

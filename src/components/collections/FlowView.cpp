@@ -805,16 +805,17 @@ void FlowView::applyPointerSelection(const QModelIndex& index, Qt::KeyboardModif
 void FlowView::rowsInserted(const QModelIndex& parent, int start, int end)
 {
     if (parent == rootIndex())
-        invalidateFlowLayout(end == modelRowCount() - 1 ? start : 0);
+        invalidateFlowLayout(start);
     QAbstractItemView::rowsInserted(parent, start, end);
 }
 
 void FlowView::dataChanged(const QModelIndex& topLeft, const QModelIndex& bottomRight, const FluentItemDataRoles& roles)
 {
     QAbstractItemView::dataChanged(topLeft, bottomRight, roles);
-    if (roles.isEmpty() || roles.contains(m_itemSizeRole) || roles.contains(Qt::SizeHintRole)
-        || roles.contains(Qt::DisplayRole))
-        invalidateFlowLayout();
+    if (topLeft.parent() == rootIndex()
+        && (roles.isEmpty() || roles.contains(m_itemSizeRole) || roles.contains(Qt::SizeHintRole)
+            || roles.contains(Qt::DisplayRole)))
+        invalidateFlowLayout(topLeft.row());
     else
         viewport()->update();
 }
@@ -992,17 +993,29 @@ void FlowView::ensureLayout() const
     int firstRow = 0;
     int preservedBands = 0;
 
-    // Tail appends reuse earlier row rectangles and resume from the last band.
-    if (m_layoutValidRowCount > 0 && m_layoutValidRowCount == m_itemRects.size() && m_layoutValidRowCount <= count
+    // Resume after the valid prefix, even when a shrinking item can now fit the preceding band.
+    // zh_CN: 从仍然有效的前缀恢复排版，允许缩小的项目回到上一行。
+    if (m_layoutValidRowCount > 0 && m_layoutValidRowCount <= m_itemRects.size() && m_layoutValidRowCount <= count
         && !m_layoutBands.isEmpty()) {
-        const LayoutBand lastBand = m_layoutBands.last();
-        preservedBands = m_layoutBands.size() - 1;
         firstRow = m_layoutValidRowCount;
-        x = m_itemRects.last().right() + 1 + m_hSpacing;
-        y = lastBand.top;
-        rowHeight = lastBand.bottom - lastBand.top + 1;
-        bandFirstRow = lastBand.firstRow;
-        maxRight = m_contentSize.width() - m_contentMargins.right();
+        const auto last = std::lower_bound(m_layoutBands.cbegin(), m_layoutBands.cend(), firstRow,
+            [](const LayoutBand& band, int row) { return band.pastLastRow < row; });
+        preservedBands = int(last - m_layoutBands.cbegin());
+        x = m_itemRects.at(firstRow - 1).right() + 1 + m_hSpacing;
+        y = last->top;
+        bandFirstRow = last->firstRow;
+        if (firstRow == last->pastLastRow) {
+            rowHeight = last->bottom - y + 1;
+            maxRight = last->maxRightThroughBand;
+        } else {
+            if (preservedBands > 0)
+                maxRight = m_layoutBands.at(preservedBands - 1).maxRightThroughBand;
+            for (int row = bandFirstRow; row < firstRow; ++row) {
+                const QRect& rect = m_itemRects.at(row);
+                rowHeight = qMax(rowHeight, rect.height());
+                maxRight = qMax(maxRight, rect.right() + 1);
+            }
+        }
     }
 
     // Stage suffix rects before publishing in case model/delegate callbacks re-enter geometry queries.
@@ -1017,7 +1030,7 @@ void FlowView::ensureLayout() const
             return;
         }
         if (x != left && x + size.width() > left + availableWidth) {
-            addedBands.append(LayoutBand{bandFirstRow, row, y, y + rowHeight - 1});
+            addedBands.append(LayoutBand{bandFirstRow, row, y, y + rowHeight - 1, maxRight});
             x = left;
             y += rowHeight + m_vSpacing;
             rowHeight = 0;
@@ -1032,7 +1045,7 @@ void FlowView::ensureLayout() const
     }
 
     if (count > 0)
-        addedBands.append(LayoutBand{bandFirstRow, count, y, y + rowHeight - 1});
+        addedBands.append(LayoutBand{bandFirstRow, count, y, y + rowHeight - 1, maxRight});
 
     if (m_layoutRevision != revision) {
         const_cast<FlowView*>(this)->scheduleLayoutUpdate();
@@ -1040,8 +1053,10 @@ void FlowView::ensureLayout() const
     }
     if (firstRow == 0)
         m_itemRects = std::move(addedRects);
-    else
+    else {
+        m_itemRects.resize(firstRow);
         m_itemRects += addedRects;
+    }
     if (preservedBands == 0) {
         m_layoutBands = std::move(addedBands);
     } else {
@@ -1234,9 +1249,9 @@ void FlowView::connectModelSignals(QAbstractItemModel* newModel)
         invalidateFlowLayout();
     }));
     m_modelConnections.append(
-        connect(newModel, &QAbstractItemModel::rowsRemoved, this, [this](const QModelIndex& parent) {
+        connect(newModel, &QAbstractItemModel::rowsRemoved, this, [this](const QModelIndex& parent, int first) {
             if (parent == rootIndex())
-                invalidateFlowLayout();
+                invalidateFlowLayout(first);
         }));
 }
 

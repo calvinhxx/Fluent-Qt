@@ -4,6 +4,7 @@
 #include <QFontMetrics>
 #include <QHeaderView>
 #include <QLayout>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QStringListModel>
 #include "components/basicinput/Button.h"
@@ -268,9 +269,10 @@ void DataGridToolBar::setFilterValues(const QString& key, const QStringList& val
     auto* control = m_filters.value(key).data();
     if (!control || !control->model())
         return;
+    const QSet<QString> requested(values.cbegin(), values.cend());
     QList<int> rows;
     for (int row = 0; row < control->model()->rowCount(); ++row)
-        if (values.contains(control->model()->index(row, 0).data().toString()))
+        if (requested.contains(control->model()->index(row, 0).data().toString()))
             rows.append(row);
     control->setSelectedRows(rows);
 }

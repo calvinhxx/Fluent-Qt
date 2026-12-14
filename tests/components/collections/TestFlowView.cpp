@@ -316,6 +316,41 @@ TEST_F(FlowViewTest, Contract_AppendBurstDoesNotVisitExistingRows)
     EXPECT_EQ(flow.visualRect(model.index(0, 0)), first);
 }
 
+TEST_F(FlowViewTest, Contract_ChangedSuffixReusesPrefixAndMatchesFreshLayout)
+{
+    LargeFlowModel large(10000);
+    FlowView flow;
+    flow.setModel(&large);
+    const auto last = large.index(9999, 0);
+    ASSERT_FALSE(flow.visualRect(last).isEmpty());
+    large.sizeQueries = 0;
+    emit large.dataChanged(last, last, {Qt::DisplayRole});
+    ASSERT_FALSE(flow.visualRect(last).isEmpty());
+    EXPECT_EQ(large.sizeQueries, 1);
+
+    QStandardItemModel model(42, 1);
+    for (int row = 0; row < model.rowCount(); ++row)
+        model.setData(model.index(row, 0), QSize(68 + row % 3, 24 + row % 5), Qt::SizeHintRole);
+    flow.setModel(&model);
+    ASSERT_FALSE(flow.visualRect(model.index(41, 0)).isEmpty());
+    const auto verify = [&] {
+        FlowView fresh;
+        fresh.resize(flow.size());
+        fresh.setModel(&model);
+        for (int row = 0; row < model.rowCount(); ++row) {
+            const auto index = model.index(row, 0);
+            EXPECT_EQ(flow.visualRect(index), fresh.visualRect(index)) << row;
+        }
+    };
+    model.setData(model.index(21, 0), QSize(300, 124), Qt::SizeHintRole);
+    verify();
+    model.setData(model.index(21, 0), QSize(28, 20), Qt::SizeHintRole);
+    model.setData(model.index(38, 0), QSize(155, 44), Qt::SizeHintRole);
+    verify();
+    ASSERT_TRUE(model.removeRows(20, 4));
+    verify();
+}
+
 TEST_F(FlowViewTest, Contract_AppendSizeHintReentrySeesCommittedLayout)
 {
     FlowView flow;

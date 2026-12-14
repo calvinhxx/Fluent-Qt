@@ -40,6 +40,18 @@ namespace {
 // Pixels per 120-delta wheel notch, matching ListView.
 constexpr qreal kDiscreteWheelStepPx = ::Spacing::ControlHeight::Large;
 
+// Pressed rows are sorted and unique. Map a compacted slot without rebuilding
+// the entire non-source list for every paint and hysteresis check.
+int modelRowForSlot(int slot, const QList<int>& sources)
+{
+    for (const int source : sources) {
+        if (source > slot)
+            break;
+        ++slot;
+    }
+    return slot;
+}
+
 bool dragPointsEqual(const QPointF& lhs, const QPointF& rhs)
 {
     return std::abs(lhs.x() - rhs.x()) < 0.01 && std::abs(lhs.y() - rhs.y()) < 0.01;
@@ -356,22 +368,13 @@ void GridView::paintEvent(QPaintEvent* event)
         QPainter dp(viewport());
         dp.setRenderHint(QPainter::Antialiasing);
 
-        // m_dropTargetIndex is a slot among non-source items.
-        const QSet<int> srcSet(m_dragSourceIndices.begin(), m_dragSourceIndices.end());
-        QList<int> remaining;
-        for (int i = 0; i < model()->rowCount(); ++i)
-            if (!srcSet.contains(i))
-                remaining.append(i);
-
+        const int remaining = model()->rowCount() - int(m_dragSourceIndices.size());
         QRect targetRect;
-        if (m_dropTargetIndex < remaining.size()) {
-            int modelIdx = remaining[m_dropTargetIndex];
-            targetRect = visualRect(model()->index(modelIdx, 0));
-        } else if (!remaining.isEmpty()) {
-            // Drop at end: draw after the last remaining item
-            int lastIdx = remaining.last();
-            targetRect = visualRect(model()->index(lastIdx, 0));
-            targetRect.moveLeft(targetRect.right() + m_hSpacing);
+        if (remaining > 0) {
+            const int slot = qMin(m_dropTargetIndex, remaining - 1);
+            targetRect = visualRect(model()->index(modelRowForSlot(slot, m_dragSourceIndices), 0));
+            if (m_dropTargetIndex >= remaining)
+                targetRect.moveLeft(targetRect.right() + m_hSpacing);
         }
 
         if (!targetRect.isEmpty()) {
@@ -615,13 +618,8 @@ void GridView::setCanReorderItems(bool enabled)
     if (m_canReorderItems == enabled)
         return;
     m_canReorderItems = enabled;
-    if (!m_canReorderItems && m_isDragging) {
-        m_isDragging = false;
-        m_dragSourceIndex = -1;
-        m_dragSourceIndices.clear();
-        m_dragPressIntercepted = false;
+    if (!m_canReorderItems && m_isDragging)
         resetDragReorderFeedback();
-    }
     emit canReorderItemsChanged();
 }
 
@@ -684,6 +682,13 @@ void GridView::mouseMoveEvent(QMouseEvent* event)
         }
 
         if (m_isDragging) {
+            // A live model may shrink between pointer events. Never rank or move
+            // a partial set when one of the sorted source rows has disappeared.
+            if (!model() || m_dragSourceIndices.isEmpty() || m_dragSourceIndices.constLast() >= model()->rowCount()) {
+                resetDragReorderFeedback();
+                event->accept();
+                return;
+            }
             m_dragCurrentPos = event->pos();
             int target = stabilizedDropIndicatorIndex(event->pos());
             if (target != m_dropTargetIndex) {
@@ -705,7 +710,7 @@ void GridView::mouseReleaseEvent(QMouseEvent* event)
         const int dst = m_dropTargetIndex;
         const QList<int> srcs = m_dragSourceIndices;
 
-        if (dst >= 0 && !srcs.isEmpty() && model()) {
+        if (dst >= 0 && !srcs.isEmpty() && model() && srcs.constLast() < model()->rowCount()) {
             auto* sim = qobject_cast<QStandardItemModel*>(model());
             if (sim) {
                 // Remember selected item pointers before rearranging —
@@ -747,12 +752,7 @@ void GridView::mouseReleaseEvent(QMouseEvent* event)
             }
         }
 
-        m_isDragging = false;
-        m_dragSourceIndex = -1;
-        m_dragSourceIndices.clear();
-        m_dragPressIntercepted = false;
         resetDragReorderFeedback();
-        viewport()->update();
         event->accept();
         return;
     }
@@ -952,8 +952,7 @@ int GridView::stabilizedDropIndicatorIndex(const QPoint& pos) const
     if (!model() || m_dropTargetIndex < 0 || candidate == m_dropTargetIndex)
         return candidate;
 
-    const QSet<int> srcSet(m_dragSourceIndices.begin(), m_dragSourceIndices.end());
-    const int remainingCount = qMax(0, model()->rowCount() - srcSet.size());
+    const int remainingCount = qMax(0, model()->rowCount() - int(m_dragSourceIndices.size()));
     if (m_dropTargetIndex > remainingCount || candidate < 0 || candidate > remainingCount)
         return candidate;
 
@@ -973,26 +972,16 @@ qreal GridView::dropIndicatorDistance(const QPoint& pos, int slot) const
     if (!model())
         return std::numeric_limits<qreal>::max();
 
-    const QSet<int> srcSet(m_dragSourceIndices.begin(), m_dragSourceIndices.end());
     qreal bestDistance = std::numeric_limits<qreal>::max();
-    int currentSlot = 0;
-
-    for (int row = 0; row < model()->rowCount(); ++row) {
-        if (srcSet.contains(row))
+    const int remaining = model()->rowCount() - int(m_dragSourceIndices.size());
+    for (const int neighbor : {slot - 1, slot}) {
+        if (neighbor < 0 || neighbor >= remaining)
             continue;
+        const int row = modelRowForSlot(neighbor, m_dragSourceIndices);
         const QRect rect = QListView::visualRect(model()->index(row, 0));
-
-        if (slot == currentSlot) {
-            bestDistance = qMin(bestDistance, std::hypot(pos.x() - rect.left(), pos.y() - rect.center().y()));
-        }
-
-        if (slot == currentSlot + 1) {
-            bestDistance = qMin(bestDistance, std::hypot(pos.x() - rect.right(), pos.y() - rect.center().y()));
-        }
-
-        ++currentSlot;
+        const int x = neighbor == slot ? rect.left() : rect.right();
+        bestDistance = qMin(bestDistance, std::hypot(pos.x() - x, pos.y() - rect.center().y()));
     }
-
     return bestDistance;
 }
 
@@ -1004,6 +993,10 @@ qreal GridView::dropTargetHysteresis() const
 
 void GridView::resetDragReorderFeedback()
 {
+    m_isDragging = false;
+    m_dragSourceIndex = -1;
+    m_dragSourceIndices.clear();
+    m_dragPressIntercepted = false;
     m_dropTargetIndex = -1;
     m_dragPixmap = QPixmap();
     clearDragAnimations();
@@ -1038,30 +1031,24 @@ void GridView::updateDragDisplacement()
         return QPointF(col * cell.width(), row * cell.height());
     };
 
-    // Build ordered list of non-source indices
-    QList<int> remaining;
-    remaining.reserve(itemCount - dragCount);
-    for (int i = 0; i < itemCount; ++i) {
-        if (!srcSet.contains(i))
-            remaining.append(i);
-    }
-
-    const int dst = qBound(0, m_dropTargetIndex, remaining.size());
-
+    // Rank advances once per non-dragged cell, including for discontiguous selections.
+    const int dst = qBound(0, m_dropTargetIndex, itemCount - dragCount);
+    int rank = 0;
     for (int i = 0; i < itemCount; ++i) {
         QPointF target(0.0, 0.0);
         if (srcSet.contains(i)) {
             // Source items: no displacement (follow cursor via drag pixmap)
             target = QPointF(0.0, 0.0);
         } else {
-            // Find rank among remaining items
-            int rank = remaining.indexOf(i);
             // Items before dst keep compact position;
             // items at/after dst shift right by dragCount slots
             int finalSlot = (rank < dst) ? rank : rank + dragCount;
             target = gridPos(finalSlot) - gridPos(i);
+            ++rank;
         }
 
+        if (target.isNull() && !m_dragOffsets.contains(i) && !m_dragAnims.contains(i))
+            continue;
         auto* oldAnim = m_dragAnims.value(i, nullptr);
         QPointF current = m_dragOffsets.value(i, QPointF(0.0, 0.0));
         if (oldAnim && oldAnim->currentValue().canConvert<QPointF>())

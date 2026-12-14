@@ -965,6 +965,55 @@ TEST_F(GridViewTest, DragReorderSelectedItemsMoveAsGroupInMultipleMode)
     }
 }
 
+TEST_F(GridViewTest, Contract_SparseDragToLastSlotKeepsRemainingOrder)
+{
+    GridView grid;
+    grid.setAttribute(Qt::WA_DontShowOnScreen);
+    grid.resize(840, 360);
+    grid.setSelectionMode(SelectionMode::Multiple);
+    grid.setCanReorderItems(true);
+    auto* model = attachStandardModel(&grid, {"A", "B", "C", "D", "E", "F"});
+    showOffscreen(&grid);
+    grid.selectionModel()->select(model->index(1, 0), QItemSelectionModel::Select);
+    grid.selectionModel()->select(model->index(3, 0), QItemSelectionModel::Select);
+    const auto start = grid.visualRect(model->index(1, 0)).center();
+    const auto last = grid.visualRect(model->index(5, 0));
+    const QPoint drop(last.right() - 1, last.center().y());
+    QTest::mousePress(grid.viewport(), Qt::LeftButton, Qt::NoModifier, start);
+    sendDragMove(grid.viewport(), grid.visualRect(model->index(4, 0)).center());
+    sendDragMove(grid.viewport(), drop);
+    EXPECT_FALSE(grid.viewport()->grab().isNull());
+    QTest::mouseRelease(grid.viewport(), Qt::LeftButton, Qt::NoModifier, drop);
+    EXPECT_EQ(modelTexts(model), (QStringList{"A", "C", "E", "F", "B", "D"}));
+    EXPECT_EQ(grid.selectedRows(), (QList<int>{4, 5}));
+}
+
+TEST_F(GridViewTest, Contract_DragAbortsWhenSelectionShrinksPastTheLastSource)
+{
+    for (bool moveAgain : {false, true}) {
+        GridView grid;
+        grid.setAttribute(Qt::WA_DontShowOnScreen);
+        grid.resize(840, 360);
+        grid.setSelectionMode(SelectionMode::Multiple);
+        grid.setCanReorderItems(true);
+        auto* model = attachStandardModel(&grid, {"A", "B", "C", "D"});
+        showOffscreen(&grid);
+        grid.selectionModel()->select(model->index(0, 0), QItemSelectionModel::Select);
+        grid.selectionModel()->select(model->index(3, 0), QItemSelectionModel::Select);
+        const auto start = grid.visualRect(model->index(0, 0)).center();
+        const auto end = grid.visualRect(model->index(2, 0)).center();
+        QSignalSpy reordered(&grid, &GridView::itemReordered);
+        QTest::mousePress(grid.viewport(), Qt::LeftButton, Qt::NoModifier, start);
+        sendDragMove(grid.viewport(), end);
+        ASSERT_TRUE(model->removeRows(1, 3));
+        if (moveAgain)
+            sendDragMove(grid.viewport(), start);
+        QTest::mouseRelease(grid.viewport(), Qt::LeftButton, Qt::NoModifier, start);
+        EXPECT_EQ(reordered.count(), 0);
+        EXPECT_EQ(modelTexts(model), QStringList{"A"});
+    }
+}
+
 TEST_F(GridViewTest, DragReorderExtendedMode)
 {
     if (tests::support::isHeadlessPlatform()) {

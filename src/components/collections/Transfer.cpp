@@ -124,6 +124,7 @@ public:
         textfields::AutoSuggestBox* search = nullptr;
         ListView* view = nullptr;
         TransferFilter* proxy = nullptr;
+        QStringList words;
     };
 
     explicit Private(Transfer* owner) : q(owner) {}
@@ -167,10 +168,12 @@ public:
             const QString key = index.data(keyRole).toString();
             if (!knownKeys.contains(key) || selectedSet.contains(key) != target)
                 return false;
-            const QString query = target ? targetFilter : sourceFilter;
+            const auto& words = target ? this->target.words : source.words;
+            if (words.isEmpty())
+                return true;
             const QString haystack = index.data(Qt::DisplayRole).toString() + QLatin1Char(' ')
                 + (descriptionRole >= 0 ? index.data(descriptionRole).toString() : QString());
-            for (const QString& word : query.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+            for (const QString& word : words) {
                 if (!haystack.contains(word, Qt::CaseInsensitive))
                     return false;
             }
@@ -279,8 +282,12 @@ public:
 
     void updateActions()
     {
-        const int sourceCount = checkedKeys(source).size();
-        const int targetCount = checkedKeys(target).size();
+        const auto countMovable = [](const Pane& pane) {
+            const auto rows = pane.view->selectionModel()->selectedRows();
+            return int(std::count_if(rows.cbegin(), rows.cend(), canTransfer));
+        };
+        const int sourceCount = countMovable(source);
+        const int targetCount = countMovable(target);
         add->setEnabled(sourceCount > 0);
         remove->setEnabled(targetCount > 0);
         const auto describe = [this](basicinput::Button* button, int count, const QString& destination) {
@@ -409,8 +416,17 @@ void Transfer::setModel(QAbstractItemModel* model)
                    [this](const QModelIndex&, const QModelIndex&, const QVector<int>& roles) {
                        if (roles.isEmpty() || roles.contains(d->keyRole))
                            d->refreshModel();
-                       else
-                           d->refreshFilters();
+                       else if (roles.contains(Qt::DisplayRole) || roles.contains(d->descriptionRole)) {
+                           if (!d->source.words.isEmpty())
+                               d->source.proxy->refresh();
+                           if (!d->target.words.isEmpty())
+                               d->target.proxy->refresh();
+                           d->updateText();
+                       } else {
+                           // An item can lose its enabled/selectable flags without a selectionChanged signal.
+                           // zh_CN: 项目可用性变化可能不触发选择信号，此时只刷新操作按钮。
+                           d->updateActions();
+                       }
                    })
             << connect(model, &QObject::destroyed, this, [this]() {
                    QPointer<Transfer> guard(this);
@@ -526,7 +542,9 @@ void Transfer::setSourceFilter(const QString& text)
     d->sourceFilter = text;
     const QSignalBlocker block(d->source.search);
     d->source.search->setText(text);
-    d->refreshFilters();
+    d->source.words = text.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    d->source.proxy->refresh();
+    d->updateText();
     emit sourceFilterChanged();
 }
 QString Transfer::targetFilter() const
@@ -540,7 +558,9 @@ void Transfer::setTargetFilter(const QString& text)
     d->targetFilter = text;
     const QSignalBlocker block(d->target.search);
     d->target.search->setText(text);
-    d->refreshFilters();
+    d->target.words = text.simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    d->target.proxy->refresh();
+    d->updateText();
     emit targetFilterChanged();
 }
 QString Transfer::searchPlaceholderText() const
