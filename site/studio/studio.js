@@ -639,6 +639,7 @@ const state = {
   hasUserSelection: false,
   collapsedIds: new Set(),
   lockedPicking: new Set(),
+  pickPreviewId: null,
   marquee: null,
   layer3d: {
     active: false,
@@ -1511,6 +1512,7 @@ function renderOutline(previousIds = null) {
     const isCollapsed = state.collapsedIds.has(node.id);
     const row = document.createElement('div');
     row.className = 'tree-row';
+    if (state.pickPreviewId === node.id) row.classList.add('is-pick-preview');
     updateSelection(row, node.id);
     row.dataset.nodeId = node.id;
     row.title = `${node.type}#${node.id}`;
@@ -4866,6 +4868,7 @@ function syncOverlay({ layoutRects } = {}) {
       box.style.height = `${r.h}px`;
       box.style.zIndex = String(10 + depth);
       box.classList.toggle('is-pick-locked', state.lockedPicking.has(node.id));
+      box.classList.toggle('is-pick-preview', state.pickPreviewId === node.id && !isLayer3dEditing());
       box.dataset.draggable = node.id !== 'root' ? '1' : '0';
       orderedBoxes.push(box);
     }
@@ -6546,6 +6549,7 @@ function pickCanvasNode(event, id) {
 
 function resetLayerPicking() {
   state.lockedPicking.clear();
+  state.pickPreviewId = null;
   state.layer3d.hiddenIds.clear();
   state.layer3d.spread = false;
   state.layer3d.localView = null;
@@ -6577,6 +6581,8 @@ function togglePickingFlag(id, flags) {
 }
 
 function previewLayer(id) {
+  // A new layout or WASM snapshot may redraw the scene while the picker stays open.
+  state.pickPreviewId = id;
   for (const el of document.querySelectorAll('.is-pick-preview')) el.classList.remove('is-pick-preview');
   if (!id) return;
   const escaped = CSS.escape(id);
@@ -7013,6 +7019,7 @@ function renderLayer3d() {
     else if (isContainer) classNames.push('is-container');
     else classNames.push('is-leaf');
     if (isSelected) classNames.push('is-selected');
+    if (state.pickPreviewId === node.id) classNames.push('is-pick-preview');
     const locked = state.lockedPicking.has(node.id);
     if (locked) classNames.push('is-pick-locked');
     card.disabled = locked;
