@@ -12,12 +12,15 @@
 #include "components/basicinput/Button.h"
 #include "components/foundation/FluentElement.h"
 #include "components/scrolling/ScrollView.h"
+#include "QtTestEnvironment.h"
 
 using fluent::textfields::DiffView;
 
 TEST(DiffViewTest, NarrowHeaderPreservesActionsAndRestoresSingleRow)
 {
-    DiffView view;
+    QWidget host;
+    host.resize(780, 240);
+    DiffView view(&host);
     view.setOriginalText("rpm=900");
     view.setModifiedText("rpm=1200");
     view.setOriginalTitle(QString(250, QLatin1Char('a')));
@@ -25,10 +28,12 @@ TEST(DiffViewTest, NarrowHeaderPreservesActionsAndRestoresSingleRow)
     auto* title = view.findChild<QWidget*>("fluentDiffViewTitleLabel");
     auto* copy = view.findChild<fluent::basicinput::Button*>("fluentDiffViewCopyButton");
     ASSERT_TRUE(header && title && copy);
-    view.show();
+    host.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&host));
     for (int width : {780, 260, 300, 780}) {
+        SCOPED_TRACE(width);
         view.resize(width, 240);
-        QApplication::processEvents();
+        ASSERT_TRUE(tests::support::waitForStableLayouts({&view, header}));
         EXPECT_EQ(view.width(), width);
         EXPECT_EQ(title->geometry().bottom() < copy->geometry().top(), width <= 300);
         for (auto* button : header->findChildren<fluent::basicinput::Button*>()) {

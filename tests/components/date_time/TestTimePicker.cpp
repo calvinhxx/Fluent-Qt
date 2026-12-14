@@ -497,9 +497,9 @@ TEST_F(TimePickerTest, ThemeFontRefreshPreservesPendingFlyoutTime)
     const QSize defaultPopupSize = popup->size();
     const int defaultColumnHeight = minuteColumn->height();
 
+    ASSERT_TRUE(tests::support::showAndFocusWidget(minuteColumn));
     QTest::keyClick(minuteColumn, Qt::Key_Down);
-    QWidget* focusedBeforeTheme = QApplication::focusWidget();
-    ASSERT_NE(focusedBeforeTheme, nullptr);
+    ASSERT_EQ(QApplication::focusWidget(), minuteColumn);
 
     auto& registry = fluent::ThemeRegistry::instance();
     auto themed = registry.snapshot();
@@ -510,7 +510,7 @@ TEST_F(TimePickerTest, ThemeFontRefreshPreservesPendingFlyoutTime)
     EXPECT_TRUE(picker->isDropDownOpen());
     EXPECT_TRUE(popup->isOpen());
     EXPECT_EQ(picker->selectedTime(), QTime(9, 30));
-    EXPECT_EQ(QApplication::focusWidget(), focusedBeforeTheme);
+    EXPECT_EQ(QApplication::focusWidget(), minuteColumn);
     EXPECT_EQ(tests::support::normalizedFontFamilies(picker->font()),
         tests::support::normalizedFontFamilies(picker->themeFont(Typography::FontRole::Body).toQFont()));
     EXPECT_EQ(tests::support::normalizedFontFamilies(minuteColumn->font()),
