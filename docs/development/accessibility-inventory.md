@@ -518,6 +518,9 @@ remains visible in both light and dark themes when focus moves to the property
 editor. TreeView supplies a default text delegate with clickable expansion
 chevrons, visible selection, inherited text editing and disabled-state handling.
 Application-supplied delegates retain their own painting contract.
+In both the C++ and PySide6 Gallery, the empty downloads ListView uses its
+header as its accessible name. The selection indicator example names its
+TreeView “Folders and documents” so it remains identifiable with its header hidden.
 The DrawerView playground has a labeled open button and an icon close button
 with an explicit accessible name. Its detail content uses Fluent ScrollView at
 small drawer sizes, while the close action stays in a separate header. The

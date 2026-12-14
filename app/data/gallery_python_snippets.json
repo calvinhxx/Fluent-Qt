@@ -616,7 +616,7 @@
     {
       "route_id": "list-view",
       "sample_id": "list-view-placeholder",
-      "source": "from PySide6.QtGui import QStandardItemModel\n\nlist_view = fluentqt.ListView()\nlist_view.setHeaderText(\"Downloads\")\nlist_view.setFooterText(\"0 items\")\nlist_view.setPlaceholderText(\"No downloads yet\")\nlist_view.setModel(QStandardItemModel(list_view))\n"
+      "source": "from PySide6.QtGui import QStandardItemModel\n\nlist_view = fluentqt.ListView()\nlist_view.setHeaderText(\"Downloads\")\nlist_view.setAccessibleName(list_view.headerText())\nlist_view.setFooterText(\"0 items\")\nlist_view.setPlaceholderText(\"No downloads yet\")\nlist_view.setModel(QStandardItemModel(list_view))\n"
     },
     {
       "route_id": "timeline",
@@ -699,7 +699,7 @@
     {
       "route_id": "tree-view",
       "sample_id": "tree-view-indicator-motion",
-      "source": "tree.setSelectionIndicatorVisible(True)\ntree.setIndicatorMotionAnimationEnabled(True)\n\nparent_index = model.index(0, 0)\nchild_index = model.index(0, 0, parent_index)\nsibling_index = model.index(1, 0, parent_index)\ntree.setSelectedItem(parent_index)\n\ndef bind_target(button, index):\n    button.clicked.connect(lambda: tree.setSelectedItem(index))\n\nbind_target(parent_button, parent_index)\nbind_target(child_button, child_index)\nbind_target(sibling_button, sibling_index)\ntree.indicatorHierarchyTransitionChanged.connect(update_status)\n"
+      "source": "tree.setAccessibleName(\"Folders and documents\")\ntree.setSelectionIndicatorVisible(True)\ntree.setIndicatorMotionAnimationEnabled(True)\n\nparent_index = model.index(0, 0)\nchild_index = model.index(0, 0, parent_index)\nsibling_index = model.index(1, 0, parent_index)\ntree.setSelectedItem(parent_index)\n\ndef bind_target(button, index):\n    button.clicked.connect(lambda: tree.setSelectedItem(index))\n\nbind_target(parent_button, parent_index)\nbind_target(child_button, child_index)\nbind_target(sibling_button, sibling_index)\ntree.indicatorHierarchyTransitionChanged.connect(update_status)\n"
     },
     {
       "route_id": "tree-view",

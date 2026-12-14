@@ -365,6 +365,7 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             """
             list_view = fluentqt.ListView()
             list_view.setHeaderText("Downloads")
+            list_view.setAccessibleName(list_view.headerText())
             list_view.setFooterText("0 items")
             list_view.setPlaceholderText("No downloads yet")
             list_view.setModel(QStandardItemModel(list_view))
@@ -446,6 +447,7 @@ def display_source(route_id: str, sample_id: str) -> str | None:
     if key == ("tree-view", "tree-view-indicator-motion"):
         return focused(
             """
+            tree.setAccessibleName("Folders and documents")
             tree.setSelectionIndicatorVisible(True)
             tree.setIndicatorMotionAnimationEnabled(True)
 

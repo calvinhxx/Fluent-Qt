@@ -2005,6 +2005,7 @@ QVector<GallerySample> listViewSamples()
             QStringLiteral(
                 "auto* listView = new ListView(this);\n"
                 "listView->setHeaderText(\"Downloads\");\n"
+                "listView->setAccessibleName(listView->headerText());\n"
                 "listView->setFooterText(\"0 items\");\n"
                 "listView->setPlaceholderText(\"No downloads yet\");\n"
                 "listView->setModel(new QStandardItemModel(listView));"),
@@ -2012,6 +2013,7 @@ QVector<GallerySample> listViewSamples()
                 auto* listView = flatPreviewSurface(new ListView(parent));
                 listView->setFixedSize(340, 178);
                 listView->setHeaderText(QStringLiteral("Downloads"));
+                listView->setAccessibleName(listView->headerText());
                 listView->setFooterText(QStringLiteral("0 items"));
                 listView->setPlaceholderText(QStringLiteral("No downloads yet"));
                 listView->setModel(new QStandardItemModel(listView));

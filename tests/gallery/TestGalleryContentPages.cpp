@@ -2734,6 +2734,19 @@ TEST_F(GalleryContentPagesTest, InteractiveSampleRootsHaveAccessibleNames)
     ASSERT_NE(tree, nullptr);
     EXPECT_EQ(tree->accessibleName(), QStringLiteral("Sync settings"));
 
+    fluent::gallery::GallerySample motionSample;
+    ASSERT_TRUE(
+        findSampleById(QStringLiteral("tree-view"), QStringLiteral("tree-view-indicator-motion"), &motionSample));
+    std::unique_ptr<QWidget> motionPreview(motionSample.createPreview(nullptr));
+    auto* motionTree = motionPreview->findChild<TreeView*>();
+    ASSERT_NE(motionTree, nullptr);
+    EXPECT_EQ(motionTree->accessibleName(), QStringLiteral("Folders and documents"));
+
+    fluent::gallery::GallerySample downloadsSample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("list-view"), QStringLiteral("list-view-placeholder"), &downloadsSample));
+    std::unique_ptr<QWidget> downloads(downloadsSample.createPreview(nullptr));
+    EXPECT_EQ(downloads->accessibleName(), QStringLiteral("Downloads"));
+
     fluent::gallery::GallerySample teachingTipSample;
     ASSERT_TRUE(findSampleById(QStringLiteral("teaching-tip"), QStringLiteral("teaching-tip-placement-tail"),
         &teachingTipSample));

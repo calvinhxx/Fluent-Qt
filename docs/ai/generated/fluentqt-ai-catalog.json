@@ -5268,7 +5268,7 @@
           "id": "list-view-placeholder",
           "title": "Header, footer, and placeholder",
           "description": "The convenience text API covers the empty state without requiring a custom model delegate.",
-          "cpp_snippet": "auto* listView = new ListView(this);\nlistView->setHeaderText(\"Downloads\");\nlistView->setFooterText(\"0 items\");\nlistView->setPlaceholderText(\"No downloads yet\");\nlistView->setModel(new QStandardItemModel(listView));"
+          "cpp_snippet": "auto* listView = new ListView(this);\nlistView->setHeaderText(\"Downloads\");\nlistView->setAccessibleName(listView->headerText());\nlistView->setFooterText(\"0 items\");\nlistView->setPlaceholderText(\"No downloads yet\");\nlistView->setModel(new QStandardItemModel(listView));"
         }
       ]
     },
@@ -5827,7 +5827,7 @@
           "id": "tree-view-indicator-motion",
           "title": "Selection indicator motion",
           "description": "Selecting rows at different depths updates the indicator direction and hierarchy transition.",
-          "cpp_snippet": "tree->setSelectionIndicatorVisible(true);\ntree->setIndicatorMotionAnimationEnabled(true);\n\nconst QModelIndex parentIndex = model->index(0, 0);\nconst QModelIndex childIndex = model->index(0, 0, parentIndex);\nconst QModelIndex siblingIndex = model->index(1, 0, parentIndex);\ntree->setSelectedItem(parentIndex);\n\nauto bindTarget = [tree](Button* button, const QModelIndex& index) {\n    QObject::connect(button, &Button::clicked, tree,\n                     [tree, index] { tree->setSelectedItem(index); });\n};\nbindTarget(parentButton, parentIndex);\nbindTarget(childButton, childIndex);\nbindTarget(siblingButton, siblingIndex);\n\nauto updateStatus = [tree, status] { /* refresh transition label */ };\nQObject::connect(tree, &TreeView::indicatorHierarchyTransitionChanged,\n                 status, updateStatus);",
+          "cpp_snippet": "tree->setAccessibleName(\"Folders and documents\");\ntree->setSelectionIndicatorVisible(true);\ntree->setIndicatorMotionAnimationEnabled(true);\n\nconst QModelIndex parentIndex = model->index(0, 0);\nconst QModelIndex childIndex = model->index(0, 0, parentIndex);\nconst QModelIndex siblingIndex = model->index(1, 0, parentIndex);\ntree->setSelectedItem(parentIndex);\n\nauto bindTarget = [tree](Button* button, const QModelIndex& index) {\n    QObject::connect(button, &Button::clicked, tree,\n                     [tree, index] { tree->setSelectedItem(index); });\n};\nbindTarget(parentButton, parentIndex);\nbindTarget(childButton, childIndex);\nbindTarget(siblingButton, siblingIndex);\n\nauto updateStatus = [tree, status] { /* refresh transition label */ };\nQObject::connect(tree, &TreeView::indicatorHierarchyTransitionChanged,\n                 status, updateStatus);",
           "preview_layout": {
             "orientation": "vertical",
             "spacing": 10
