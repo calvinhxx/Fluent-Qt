@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include <QEvent>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QImage>
@@ -250,6 +251,23 @@ private:
     QSize m_logicalSize;
     QString m_title;
     qreal m_zoomFactor = 1.0;
+};
+
+// A resident page keeps its controls and chosen speed, but does no scrolling while hidden.
+// zh_CN: 保留驻留页上的控件和选择的速度，隐藏期间暂停滚动。
+class VelocityTimer final : public QTimer {
+public:
+    using QTimer::QTimer;
+
+protected:
+    bool eventFilter(QObject*, QEvent* event) override
+    {
+        if (event->type() == QEvent::Hide)
+            stop();
+        else if (event->type() == QEvent::Show && property("velocity").toInt() != 0)
+            start();
+        return false;
+    }
 };
 
 QWidget* makeScrollViewStackContent(QWidget* parent, const QSize& imageSize = QSize(360, 130))
@@ -1504,12 +1522,29 @@ QVector<GallerySample> scrollViewSamples()
                 return surface;
             }),
         makeSample(QStringLiteral("scroll-view-constant-velocity"), QStringLiteral("Constant velocity scrolling"),
-            QStringLiteral("A timer-driven velocity can keep the hosted content moving until stopped."),
             QStringLiteral(
+                "Scrolling pauses while the page is hidden and resumes at the chosen speed when you return."),
+            QStringLiteral(
+                "class VelocityTimer final : public QTimer {\n"
+                "public:\n"
+                "    using QTimer::QTimer;\n"
+                "\n"
+                "protected:\n"
+                "    bool eventFilter(QObject*, QEvent* event) override\n"
+                "    {\n"
+                "        if (event->type() == QEvent::Hide)\n"
+                "            stop();\n"
+                "        else if (event->type() == QEvent::Show && property(\"velocity\").toInt() != 0)\n"
+                "            start();\n"
+                "        return false;\n"
+                "    }\n"
+                "};\n"
+                "\n"
                 "auto* scrollView = new ScrollView(this);\n"
                 "scrollView->setWidget(makeScrollViewStackContent(scrollView));\n"
                 "\n"
-                "auto* velocityTimer = new QTimer(scrollView);\n"
+                "auto* velocityTimer = new VelocityTimer(scrollView);\n"
+                "scrollView->installEventFilter(velocityTimer);\n"
                 "velocityTimer->setInterval(50);\n"
                 "velocityTimer->setProperty(\"velocity\", 0);\n"
                 "connect(velocityTimer, &QTimer::timeout,\n"
@@ -1519,9 +1554,9 @@ QVector<GallerySample> scrollViewSamples()
                 "                false);\n"
                 "        });\n"
                 "\n"
-                "auto setVelocity = [velocityTimer](int velocity) {\n"
+                "auto setVelocity = [scrollView, velocityTimer](int velocity) {\n"
                 "    velocityTimer->setProperty(\"velocity\", velocity);\n"
-                "    velocity == 0 ? velocityTimer->stop() : velocityTimer->start();\n"
+                "    velocity != 0 && scrollView->isVisible() ? velocityTimer->start() : velocityTimer->stop();\n"
                 "};"),
             [](QWidget* parent) {
                 auto* surface = pipsSurface(parent);
@@ -1539,7 +1574,8 @@ QVector<GallerySample> scrollViewSamples()
                 scrollView->setFixedSize(420, 250);
                 scrollView->setWidget(makeScrollViewStackContent(scrollView));
 
-                auto* timer = new QTimer(scrollView);
+                auto* timer = new VelocityTimer(scrollView);
+                scrollView->installEventFilter(timer);
                 timer->setInterval(50);
                 timer->setProperty("velocity", 0);
                 QObject::connect(timer, &QTimer::timeout, scrollView, [scrollView, timer] {
@@ -1556,12 +1592,12 @@ QVector<GallerySample> scrollViewSamples()
                     updateStatus();
                 });
 
-                auto setVelocity = [timer, updateStatus, up, stop, down](int velocity) {
+                auto setVelocity = [scrollView, timer, updateStatus, up, stop, down](int velocity) {
                     timer->setProperty("velocity", velocity);
-                    if (velocity == 0)
-                        timer->stop();
-                    else
+                    if (velocity != 0 && scrollView->isVisible())
                         timer->start();
+                    else
+                        timer->stop();
                     setButtonActive(up, velocity < 0);
                     setButtonActive(stop, velocity == 0);
                     setButtonActive(down, velocity > 0);

@@ -2187,6 +2187,50 @@ TEST_F(GalleryShellFrameworkTest, NavigationTimingCoversColdAndWarmTargetFirstPa
     EXPECT_GE(warmTiming.at(4).toLongLong(), warmTiming.at(3).toLongLong());
 }
 
+TEST_F(GalleryShellFrameworkTest, DesktopRecyclesPassiveDemosAndPreservesInputAndEditors)
+{
+    GalleryNavigationViewModel model;
+    StackContentHost host;
+    host.resize(900, 700);
+    host.show();
+    GalleryContentPresenter presenter(&host, model);
+    auto navigate = [&](const char* id) {
+        const auto route = QString::fromLatin1(id);
+        return presenter.presentRoute(route)
+            && QTest::qWaitFor(
+                [&] {
+                    auto* page = qobject_cast<GalleryContentPage*>(presenter.currentPage());
+                    return page && page->routeId() == route;
+                },
+                5000);
+    };
+    ASSERT_TRUE(navigate("button"));
+    QPointer<QWidget> oldest = presenter.currentPage();
+    ASSERT_TRUE(navigate("checkbox"));
+    QPointer<QWidget> interacted = presenter.currentPage();
+    auto* toggle = interacted->findChild<QWidget*>(QStringLiteral("galleryComponentPageThemeButton"));
+    ASSERT_TRUE(toggle);
+    QTest::mouseClick(toggle, Qt::LeftButton);
+    const auto theme = toggle->property("gallerySampleTheme");
+    ASSERT_TRUE(theme.isValid());
+    ASSERT_TRUE(navigate("line-edit"));
+    QPointer<QWidget> editor = presenter.currentPage();
+    for (const auto* id : {"slider", "rating-control", "toggle-button", "toggle-switch", "compound-button",
+             "radio-button", "card", "divider", "expander", "progress-ring", "progress-bar", "info-badge"})
+        ASSERT_TRUE(navigate(id)) << id;
+    EXPECT_TRUE(oldest.isNull());
+    ASSERT_TRUE(interacted);
+    ASSERT_TRUE(editor);
+    EXPECT_EQ(host.count(), 15); // 12 untouched demos, two protected pages, one skeleton.
+    ASSERT_TRUE(navigate("checkbox"));
+    EXPECT_EQ(presenter.currentPage(), interacted.data());
+    EXPECT_EQ(toggle->property("gallerySampleTheme"), theme);
+    ASSERT_TRUE(navigate("line-edit"));
+    EXPECT_EQ(presenter.currentPage(), editor.data());
+    ASSERT_TRUE(navigate("button"));
+    EXPECT_EQ(host.count(), 15);
+}
+
 TEST_F(GalleryShellFrameworkTest, BoundedRouteCacheEvictsLeastRecentlyUsedPage)
 {
     GalleryNavigationViewModel model;

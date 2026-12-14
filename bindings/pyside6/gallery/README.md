@@ -21,6 +21,11 @@ The Gallery imports only public `fluentqt` APIs. The core `FluentQt` wheel stays
 
 This Gallery stays in the main repository so its catalog, examples, and parity tests evolve together with the C++ Gallery.
 
+The desktop [Gallery cache](../../../docs/architecture/spatial-view.md) retains
+up to 12 recently visited passive demos. A released page opens at the top
+when revisited. Editors, plugin sessions and demos you have interacted with
+are outside that limit.
+
 ## Build and run
 
 Configure the PySide6 bindings with `FLUENT_QT_BUILD_PYSIDE6_GALLERY=ON`, then build both wheels:

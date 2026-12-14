@@ -41,7 +41,10 @@ from PySide6.QtGui import (
     QSurface,
 )
 from PySide6.QtWidgets import (
+    QAbstractButton,
     QAbstractItemView,
+    QComboBox,
+    QSlider,
     QApplication,
     QFrame,
     QGridLayout,
@@ -2356,6 +2359,73 @@ class _GalleryTitleContent(QWidget):
             refresh_exclusions()
 
 
+class _PassivePageObserver(QObject):
+    """Pin a used page without intercepting application-wide paint or input events."""
+
+    LIMIT = 12
+    _categories = frozenset((
+        "basic-input", "charts", "date-time", "status-info",
+        "scrolling", "menus-toolbars", "collections",
+    ))
+    _input = frozenset((
+        QEvent.MouseButtonPress, QEvent.MouseButtonDblClick, QEvent.TouchBegin,
+        QEvent.TabletPress, QEvent.KeyPress, QEvent.InputMethod,
+        QEvent.ContextMenu, QEvent.DragEnter, QEvent.Drop, QEvent.Shortcut,
+    ))
+
+    @classmethod
+    def eligible(cls, route_id: str) -> bool:
+        entry = ENTRY_BY_ROUTE_ID.get(route_id)
+        return entry is not None and (
+            (entry.category_id in cls._categories and route_id != "data-grid")
+            or route_id in ("card", "divider", "expander", "accordion")
+        )
+
+    def __init__(self, page: QWidget, recency: dict[str, None], route_id: str) -> None:
+        super().__init__(page)
+        self._recency = recency
+        self._route_id = route_id
+        recency[route_id] = None
+        for child in page.findChildren(QWidget):
+            if isinstance(child, QAbstractButton):
+                child.clicked.connect(self._mark_used)
+                child.toggled.connect(self._mark_used)
+            elif isinstance(child, QSlider):
+                child.valueChanged.connect(self._mark_used)
+            elif isinstance(child, QComboBox):
+                child.currentIndexChanged.connect(self._mark_used)
+            elif isinstance(child, QLineEdit):
+                child.textEdited.connect(self._mark_used)
+            elif isinstance(child, fluentqt.ToggleSwitch):
+                child.toggled.connect(self._mark_used)
+            elif isinstance(child, fluentqt.RatingControl):
+                child.valueChanged.connect(self._mark_used)
+            elif isinstance(child, fluentqt.RangeSlider):
+                child.valuesChanged.connect(self._mark_used)
+            elif isinstance(child, QAbstractItemView) and child.selectionModel() is not None:
+                child.selectionModel().selectionChanged.connect(self._mark_used)
+            if (
+                child.focusPolicy() != Qt.NoFocus
+                or child.testAttribute(Qt.WA_AcceptTouchEvents)
+                or child.objectName() in ("gallerySamplePreviewWidget", "qt_scrollarea_viewport")
+            ):
+                child.installEventFilter(self)
+
+    def _mark_used(self) -> None:
+        if self._route_id in self._recency:
+            del self._recency[self._route_id]
+            self.deleteLater()
+
+    def eventFilter(self, watched, event) -> bool:
+        kind = event.type()
+        if kind in self._input or (
+            kind == QEvent.Wheel
+            and (watched.hasFocus() or event.modifiers() & Qt.ControlModifier)
+        ):
+            self._mark_used()
+        return False
+
+
 class GalleryWindow(fluentqt.Window):
     """Fluent window presenting the C++ Gallery route and sample ledger."""
 
@@ -2410,6 +2480,7 @@ class GalleryWindow(fluentqt.Window):
         )
 
         self._pages: dict[str, tuple[int, QWidget]] = {}
+        self._passive_pages: dict[str, None] = {}
         self._current_route = ""
         self._history: list[str] = []
         self._splash: GallerySplashScreen | None = None
@@ -2998,6 +3069,9 @@ class GalleryWindow(fluentqt.Window):
 
     def _show_content_page(self, index: int) -> None:
         self._content_host.setCurrentIndex(index, 0, False)
+        if self._current_route in self._passive_pages:
+            del self._passive_pages[self._current_route]
+            self._passive_pages[self._current_route] = None
         controller = getattr(self, "_spatial_controller", None)
         if controller is not None and isValid(controller):
             controller.sync_content_capabilities()
@@ -3061,7 +3135,33 @@ class GalleryWindow(fluentqt.Window):
         self._page_visual_generations[route_id] = self._visual_generation
         if self._splash is not None and not self._startup_finished:
             page.hide()
-        return record
+        if _PassivePageObserver.eligible(route_id):
+            _PassivePageObserver(page, self._passive_pages, route_id)
+        self._trim_passive_pages(route_id)
+        return self._pages[route_id]
+
+    def _trim_passive_pages(self, new_route: str) -> None:
+        recency = self._passive_pages
+        while len(recency) > _PassivePageObserver.LIMIT:
+            current = self._content_host.currentIndex()
+            victim = next((
+                route for route in recency
+                if route not in (new_route, self._current_route)
+                and self._pages[route][0] != current
+            ), None)
+            if victim is None:
+                return
+            removed = self._pages[victim][0]
+            if not self._content_host.releasePage(removed):
+                return
+            recency.pop(victim, None)
+            del self._pages[victim]
+            self._page_visual_generations.pop(victim, None)
+            for route, (index, widget) in self._pages.items():
+                if index > removed:
+                    self._pages[route] = (index - 1, widget)
+            if self._skeleton is not None and self._skeleton[0] > removed:
+                self._skeleton = self._skeleton[0] - 1, self._skeleton[1]
 
     def _ensure_skeleton(self) -> tuple[int, GalleryPageSkeleton]:
         if self._skeleton is not None:
@@ -3330,8 +3430,11 @@ class GalleryWindow(fluentqt.Window):
             == self._visual_generation
         ):
             return
-        refresh_gallery_visuals(record[1])
-        _refresh_fluent_subtree(record[1])
+        page = record[1]
+        refresh_gallery_visuals(page)
+        _refresh_fluent_subtree(page)
+        if hasattr(page, "_gallery_sample_theme_explicit"):
+            _sync_component_sample_theme(page)
         self._page_visual_generations[route_id] = self._visual_generation
 
     def _gallery_visuals_changed(self) -> None:
@@ -3364,15 +3467,9 @@ class GalleryWindow(fluentqt.Window):
     def _set_theme_mode(self, index: int) -> None:
         self._settings.set_theme_mode(index)
         self._gallery_visuals_changed()
-        self._sync_component_sample_themes()
 
     def _set_motion_mode(self, index: int) -> None:
         self._settings.set_motion_mode(index)
-
-    def _sync_component_sample_themes(self) -> None:
-        for _index, page in self._pages.values():
-            if hasattr(page, "_gallery_sample_theme_explicit"):
-                _sync_component_sample_theme(page)
 
     def _set_navigation_style(self, index: int) -> None:
         style = (

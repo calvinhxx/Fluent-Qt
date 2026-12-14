@@ -45,10 +45,8 @@ struct Capabilities {
     // zh_CN: 浏览器访客已由官网引导，应直接进入目录；桌面安装包保留首启引导。
     bool showsIntroTour = true;
 
-    // Zero keeps every visited page resident. Browser adapters can cap the
-    // cache so a long single-threaded session does not retain every live demo.
-    // zh_CN: 0 表示保留所有访问过的页面；浏览器适配层可限制缓存，避免单线程长会话
-    // 常驻全部 live demo。
+    // Zero uses desktop passive-page recycling. A positive limit applies to all routes.
+    // zh_CN: 0 使用桌面端未操作示例回收策略。正数限制全部常驻路由。
     int maxResidentRoutes = 0;
 
     QString applicationName;

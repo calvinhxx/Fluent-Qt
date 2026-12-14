@@ -108,11 +108,8 @@ private:
     const GalleryNavigationViewModel& m_navigationViewModel;
     QString m_currentRouteId;
 
-    // Keep built pages parented inside the content host stack to avoid reparenting,
-    // which would force a full-subtree style re-polish and relayout on revisits.
-    // When m_maxResidentRoutes > 0, evict LRU pages and adjust stored stack indices.
-    // zh_CN: 已建页面常驻在内容宿主栈中（仅切换显隐），避免重设父控件导致整棵子树重新 polish 与布局；
-    // 若平台设置 m_maxResidentRoutes > 0，则按 LRU 淘汰页面并同步修正栈索引。
+    // Desktop recency tracks only untouched demos. An explicit platform limit covers all routes.
+    // zh_CN: 桌面端仅对未操作的普通示例维护回收队列。平台指定的上限仍覆盖全部路由。
     QHash<QString, int> m_routeStackIndex;
     QStringList m_routeRecency;
     int m_maxResidentRoutes = 0;

@@ -1389,7 +1389,16 @@ register_source_samples(
                 scroll_view.setOwnedContentWidget(
                     make_scroll_view_stack_content()
                 )
-                timer = QTimer(scroll_view)
+                class VelocityTimer(QTimer):
+                    def eventFilter(self, watched, event):
+                        if event.type() == QEvent.Type.Hide:
+                            self.stop()
+                        elif event.type() == QEvent.Type.Show and self.property("velocity"):
+                            self.start()
+                        return False
+
+                timer = VelocityTimer(scroll_view)
+                scroll_view.installEventFilter(timer)
                 timer.setInterval(50)
                 timer.setProperty("velocity", 0)
                 timer.timeout.connect(
@@ -1409,7 +1418,7 @@ register_source_samples(
 
                 def set_velocity(velocity):
                     timer.setProperty("velocity", velocity)
-                    timer.stop() if velocity == 0 else timer.start()
+                    timer.start() if velocity and scroll_view.isVisible() else timer.stop()
                     set_button_active(up, velocity < 0)
                     set_button_active(stop, velocity == 0)
                     set_button_active(down, velocity > 0)
@@ -1424,7 +1433,7 @@ register_source_samples(
                 layout.addWidget(scroll_view)
                 layout.addWidget(status)
                 """),
-                "from PySide6.QtCore import QTimer\n" + _PAINTED_SCROLLING_IMPORTS,
+                "from PySide6.QtCore import QEvent, QTimer\n" + _PAINTED_SCROLLING_IMPORTS,
             ),
         ),
         "scroll-view-scroll-chaining": (

@@ -2863,6 +2863,42 @@ TEST_F(GalleryContentPagesTest, SampleCardsHostLivePreviewAndCode)
     }
 }
 
+TEST_F(GalleryContentPagesTest, ConstantVelocityStopsWhileHiddenAndResumesOnlyOnRequest)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(
+        findSampleById(QStringLiteral("scroll-view"), QStringLiteral("scroll-view-constant-velocity"), &sample));
+    GallerySampleCard card(sample);
+    card.resize(760, card.sizeHint().height());
+    card.show();
+    QApplication::processEvents();
+
+    auto* view = card.previewWidget()->findChild<fluent::scrolling::ScrollView*>();
+    ASSERT_NE(view, nullptr);
+    QTimer* timer = nullptr;
+    for (auto* candidate : view->findChildren<QTimer*>()) {
+        if (candidate->property("velocity").isValid())
+            timer = candidate;
+    }
+    auto* down = buttonWithText(card.previewWidget(), QStringLiteral("Down"));
+    auto* stop = buttonWithText(card.previewWidget(), QStringLiteral("Stop"));
+    ASSERT_TRUE(timer && down && stop);
+    down->click();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return view->verticalOffset() > 0; }, 1000));
+    card.hide();
+    ASSERT_FALSE(timer->isActive());
+    const auto offset = view->verticalOffset();
+    QTest::qWait(110);
+    EXPECT_EQ(view->verticalOffset(), offset);
+    card.show();
+    ASSERT_TRUE(timer->isActive());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return view->verticalOffset() > offset; }, 1000));
+    stop->click();
+    card.hide();
+    card.show();
+    EXPECT_FALSE(timer->isActive());
+}
+
 TEST_F(GalleryContentPagesTest, LinkedAnnotatedScrollContentCoversItsViewport)
 {
     fluent::gallery::GallerySample sample;
