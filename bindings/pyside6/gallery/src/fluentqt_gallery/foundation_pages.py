@@ -36,8 +36,6 @@ from .visual import (
     GalleryCodeBlock,
     _font_style_strategy,
     asset_path,
-    css_color,
-    gallery_colors,
 )
 
 

@@ -19,9 +19,9 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor, QContextMenuEvent, QEnterEvent, QGuiApplication, QHelpEvent,
-    QHoverEvent, QImage, QMatrix4x4, QMouseEvent, QOffscreenSurface, QOpenGLContext,
-    QPaintEngine, QPainter, QPainterPath, QPixmap, QPolygonF, QRegion, QTransform,
-    QVector3D, QSurfaceFormat, QWheelEvent,
+    QHoverEvent, QImage, QMatrix4x4, QMouseEvent,
+    QPainter, QPainterPath, QPixmap, QPolygonF, QRegion, QTransform,
+    QVector3D, QWheelEvent,
 )
 from PySide6.QtOpenGL import (
     QOpenGLFramebufferObject, QOpenGLFramebufferObjectFormat, QOpenGLPaintDevice,
@@ -29,8 +29,7 @@ from PySide6.QtOpenGL import (
 )
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QGraphicsEffect, QMenu, QProxyStyle, QStyle, QStyleOption,
-    QStyleOptionButton, QStyleOptionFrame, QWidget,
+    QApplication, QGraphicsEffect, QMenu, QWidget,
 )
 from shiboken6 import VoidPtr, invalidate, isValid
 
