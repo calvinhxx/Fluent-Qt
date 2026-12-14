@@ -788,6 +788,24 @@ TEST_F(MenuTest, TriggerHideCallbackCanScheduleOwnerDeletion)
     EXPECT_TRUE(host.isNull());
 }
 
+TEST_F(MenuTest, ShortcutColumnReflowsWhenLongestShortcutIsHidden)
+{
+    FluentMenu menu(QStringLiteral("Actions"));
+    auto* shortKey = menu.addAction("First");
+    auto* longKey = menu.addAction("Second");
+    shortKey->setProperty("shortcutText", QStringLiteral("A"));
+    longKey->setProperty("shortcutText", QStringLiteral("Shift+Ctrl+F12"));
+    menu.ensurePolished();
+    menu.resize(menu.sizeHint());
+    const auto wide = menu.itemShortcutGeometry(shortKey);
+    ASSERT_GT(wide.width(), 0);
+    EXPECT_EQ(wide.width(), menu.itemShortcutGeometry(longKey).width());
+    longKey->setVisible(false);
+    menu.resize(menu.sizeHint());
+    EXPECT_LT(menu.itemShortcutGeometry(shortKey).width(), wide.width());
+    EXPECT_FALSE(renderMenu(menu, 1.0).isNull());
+}
+
 TEST_F(MenuTest, LabelsAndShortcutsKeepOneBaselineNextToCenteredIcons)
 {
     fluent::FluentElement::setTheme(fluent::FluentElement::Light);

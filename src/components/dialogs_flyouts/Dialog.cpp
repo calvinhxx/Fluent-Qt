@@ -377,9 +377,12 @@ void Dialog::showEvent(QShowEvent* event)
     }
 
     m_isClosing = false;
-    ensurePolished();
+    // open() has already polished the surface and children in prepareSurfaceSize().
+    if (!m_openInProgress)
+        ensurePolished();
     for (auto* child : findChildren<QWidget*>()) {
-        child->ensurePolished();
+        if (!m_openInProgress)
+            child->ensurePolished();
         if (auto* fluentChild = dynamic_cast<FluentElement*>(child))
             fluentChild->onThemeUpdated();
         if (child->layout())
@@ -440,8 +443,9 @@ void Dialog::prepareSurfaceSize()
         return;
 
     QSize preferred = sizeHint();
-    if (!minimumSizeHint().isEmpty())
-        preferred = preferred.expandedTo(minimumSizeHint());
+    const QSize minimumHint = minimumSizeHint();
+    if (!minimumHint.isEmpty())
+        preferred = preferred.expandedTo(minimumHint);
     preferred = preferred.expandedTo(minimumSize());
     if (!preferred.isValid() || preferred.isEmpty())
         return;

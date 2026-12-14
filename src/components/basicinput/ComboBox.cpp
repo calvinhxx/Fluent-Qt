@@ -71,6 +71,64 @@ public:
 
 namespace fluent::basicinput {
 
+// A single widest advance serves the closed field and popup. Keep their distinct
+// rounding and clearances at the call sites. Replacing the cache drops all old model connections.
+// zh_CN: 关闭态与弹层只共享文本宽度，各自保留取整和留白。切换模型时自动断开旧连接。
+struct ComboBox::ItemWidths final : QObject {
+    explicit ItemWidths(QAbstractItemModel* source) : model(source)
+    {
+        const auto invalidate = [this] { rows = -1; };
+        connect(source, &QAbstractItemModel::dataChanged, this, invalidate);
+        connect(source, &QAbstractItemModel::modelReset, this, invalidate);
+        connect(source, &QAbstractItemModel::layoutChanged, this, invalidate);
+        connect(source, &QAbstractItemModel::rowsInserted, this, invalidate);
+        connect(source, &QAbstractItemModel::rowsRemoved, this, invalidate);
+        connect(source, &QAbstractItemModel::rowsMoved, this, invalidate);
+        connect(source, &QAbstractItemModel::columnsInserted, this, invalidate);
+        connect(source, &QAbstractItemModel::columnsRemoved, this, invalidate);
+        connect(source, &QAbstractItemModel::columnsMoved, this, invalidate);
+    }
+
+    QPointer<QAbstractItemModel> model;
+    QPersistentModelIndex root;
+    QFont font;
+    int rows = -1;
+    int column = -1;
+    int currentRow = -1;
+    QString currentLabel;
+    bool editable = false;
+    qreal advance = 0;
+};
+
+qreal ComboBox::widestItemText(const QFont& font) const
+{
+    const int rows = count();
+    if (rows == 0)
+        return 0;
+    if (!m_itemWidths || m_itemWidths->model != model())
+        m_itemWidths = std::make_unique<ItemWidths>(model());
+    auto& cache = *m_itemWidths;
+    if (cache.rows != rows || cache.root != rootModelIndex() || cache.column != modelColumn() || cache.font != font
+        || cache.editable != isEditable()) {
+        cache.root = rootModelIndex();
+        cache.column = modelColumn();
+        cache.font = font;
+        cache.editable = isEditable();
+        cache.rows = rows;
+        cache.currentRow = currentIndex();
+        const QFontMetricsF metrics(font);
+        qreal widest = 0;
+        for (int row = 0; row < rows; ++row) {
+            const QString label = itemText(row);
+            if (row == cache.currentRow)
+                cache.currentLabel = label;
+            widest = qMax(widest, metrics.horizontalAdvance(label));
+        }
+        cache.advance = widest;
+    }
+    return cache.advance;
+}
+
 class ComboBox::ComboBoxPopup : public fluent::dialogs_flyouts::Flyout {
 public:
     explicit ComboBoxPopup(ComboBox* comboBox);
@@ -317,10 +375,7 @@ void ComboBox::ComboBoxPopup::updateLayout()
     const auto space = ::fluent::overlay::fieldPopupSpace(anchor, surface, m_comboBox->popupOffset(),
         kPopupWindowMargin);
     rowsH = qMin(rowsH, qMax(1, space.capacity(rowsH + 2 * cardInset) - 2 * cardInset));
-    int widestText = 0;
-    const QFontMetricsF popupMetrics(m_listView->font());
-    for (int index = 0; index < itemCount; ++index)
-        widestText = qMax(widestText, qCeil(popupMetrics.horizontalAdvance(m_comboBox->itemText(index))) + 2);
+    const int widestText = itemCount ? qCeil(m_comboBox->widestItemText(m_listView->font())) + 2 : 0;
 
     int scrollClearance = 0;
     if (itemCount > rowsH / itemH) {
@@ -429,6 +484,21 @@ bool ComboBox::ComboBoxPopup::eventFilter(QObject* watched, QEvent* event)
 ComboBox::ComboBox(QWidget* parent) : QComboBox(parent)
 {
     detail::ensureComboBoxAccessibilityFactory();
+    // The built-in model can notify QComboBox before our dataChanged connection.
+    // zh_CN: 默认模型可能先触发当前文本信号。区分改名和选择切换，避免切换时重测全表。
+    const auto checkCurrentLabel = [this] {
+        if (!m_itemWidths || m_itemWidths->rows < 0)
+            return;
+        auto& cache = *m_itemWidths;
+        const int row = currentIndex();
+        const QString label = row >= 0 ? itemText(row) : QString();
+        if (cache.currentRow == row && cache.currentLabel != label)
+            cache.rows = -1;
+        cache.currentRow = row;
+        cache.currentLabel = label;
+    };
+    connect(this, QOverload<int>::of(&QComboBox::currentIndexChanged), this, checkCurrentLabel);
+    connect(this, &QComboBox::currentTextChanged, this, checkCurrentLabel);
     setAttribute(Qt::WA_LayoutUsesWidgetRect);
     setAttribute(Qt::WA_Hover);
     // Use StrongFocus instead of WheelFocus so hovering and scrolling doesn't steal focus and switch items.
@@ -529,6 +599,10 @@ void ComboBox::applyFontRole()
 void ComboBox::changeEvent(QEvent* event)
 {
     QComboBox::changeEvent(event);
+    if (m_itemWidths
+        && (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange
+            || event->type() == QEvent::LocaleChange || event->type() == QEvent::LanguageChange))
+        m_itemWidths->rows = -1;
     if (event->type() == QEvent::FontChange) {
         if (!m_applyingFontRole)
             m_hasExplicitFont = true;
@@ -638,11 +712,7 @@ QSize ComboBox::sizeHint() const
 {
     const auto& sp = themeSpacing();
     QFontMetrics fm(font());
-    int maxTextW = 80;
-    for (int i = 0; i < count(); ++i) {
-        int w = fm.horizontalAdvance(itemText(i));
-        maxTextW = qMax(maxTextW, w);
-    }
+    const int maxTextW = qMax(80, qRound(widestItemText(font())));
     const int chevronArea = chevronAreaWidth();
     // Leave small clearance past horizontalAdvance() so integer layout/raster rounding won't clip/elide.
     const QSize trailing = m_trailingContent ? m_trailingContent->sizeHint() : QSize(0, 0);
@@ -741,6 +811,9 @@ fluent::textfields::LineEdit* ComboBox::fluentLineEdit() const
 
 void ComboBox::setModel(QAbstractItemModel* model)
 {
+    // Invalidate before QComboBox forwards model updates to application slots.
+    if (model && (!m_itemWidths || m_itemWidths->model != model))
+        m_itemWidths = std::make_unique<ItemWidths>(model);
     QComboBox::setModel(model);
     if (m_popupVisible && m_popup)
         m_popup->showForComboBox();
