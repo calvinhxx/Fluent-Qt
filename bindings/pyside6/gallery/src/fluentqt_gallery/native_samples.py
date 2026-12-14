@@ -1367,6 +1367,7 @@ _CPP_DISPLAY_MEMBER_ALIASES = {
     "setEditor": ("setOwnedEditor",),
     "setInitialItem": ("setInitialOwnedItem",),
     "setThemeOverrides": ("set_widget_theme_overrides",),
+    "effectiveTheme": ("widget_theme_tokens",),
     "themeColorsRef": ("widget_theme_tokens",),
     "themeFont": ("font_for_role",),
     "toQFont": ("font_for_role",),
@@ -2395,16 +2396,25 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
     if key == ("heat-map-chart", "heat-map-chart-inspector"):
         return focused(
             """
-            # Follow the selected cell with a full row profile.
+            # Keep the row profile until a new row or matrix is selected.
+            chart.last_profile_row = None
             def update_profile(row, column):
                 if row < 0:
+                    chart.last_profile_row = None
                     return
-                points = [QPointF(i, model.valueAt(row, i))
-                          for i in range(model.columnCount())]
-                series.setPoints(points)
+                if row != chart.last_profile_row:
+                    points = [QPointF(i, model.valueAt(row, i))
+                              for i in range(model.columnCount())]
+                    series.setPoints(points)
+                    chart.last_profile_row = row
                 line.setCurrentPoint(0, column)
 
+            def align_profile(row, column):
+                if line.currentRow() != column:
+                    line.setCurrentPoint(0, column)
+
             chart.currentCellChanged.connect(update_profile)
+            chart.cellActivated.connect(align_profile)
             """,
             imports="from PySide6.QtCore import QPointF",
         )
