@@ -2569,6 +2569,8 @@ TEST_F(TreeViewTest, OffscreenHeaderAndDisabledStateWorkWithoutShow)
     ASSERT_NE(tv.viewport(), nullptr);
     EXPECT_GT(tv.viewport()->geometry().top(), 0);
     EXPECT_EQ(tv.palette().color(QPalette::Disabled, QPalette::Text), tv.themeColors().textDisabled);
+    for (auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled})
+        EXPECT_EQ(tv.palette().color(group, QPalette::Highlight).alpha(), 0);
 
     auto* hdr = tv.findChild<QLabel*>();
     ASSERT_NE(hdr, nullptr);

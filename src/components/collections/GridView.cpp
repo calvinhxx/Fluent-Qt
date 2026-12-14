@@ -320,28 +320,7 @@ void GridView::paintEvent(QPaintEvent* event)
 {
     const auto& c = themeColorsRef();
     const int r = CornerRadius::Control;
-    if (m_backgroundVisible) {
-        QPainter p(viewport());
-        p.setRenderHint(QPainter::Antialiasing);
-        p.fillRect(viewport()->rect(), c.bgLayer);
-        p.end();
-    } else if (detail::shouldClearCompositedViewport(this)) {
-        // Clear stale cells on composited OS backdrops unless preserving an opaque parent surface.
-        QPainter p(viewport());
-        p.setCompositionMode(QPainter::CompositionMode_Source);
-        p.fillRect(viewport()->rect(), Qt::transparent);
-        p.end();
-    }
-
-    const bool isEmpty = !model() || model()->rowCount() == 0;
-    if (isEmpty && !m_placeholderText.isEmpty()) {
-        QPainter ph(viewport());
-        ph.setRenderHint(QPainter::Antialiasing);
-        ph.setPen(c.textTertiary);
-        ph.setFont(themeFont(m_fontRole).toQFont());
-        ph.drawText(viewport()->rect(), Qt::AlignCenter, m_placeholderText);
-        ph.end();
-    }
+    detail::paintCollectionBackdrop(*this, c, m_placeholderText);
 
     // During drag, visualRect() temporarily applies displacement offsets.
     m_paintingWithOffsets = !m_dragOffsets.isEmpty();
@@ -521,44 +500,10 @@ void GridView::onThemeUpdated()
 void GridView::applyThemeStyle(bool refreshFonts)
 {
     const auto& c = themeColorsRef();
-
-    QPalette pal = palette();
-    pal.setColor(QPalette::Base, Qt::transparent);
-    pal.setColor(QPalette::Window, Qt::transparent);
-    pal.setColor(QPalette::Active, QPalette::Text, c.textPrimary);
-    pal.setColor(QPalette::Inactive, QPalette::Text, c.textPrimary);
-    pal.setColor(QPalette::Disabled, QPalette::Text, c.textDisabled);
     // Keep selection visible when using Qt's default delegate.
-    pal.setColor(QPalette::Active, QPalette::Highlight, c.subtleSecondary);
-    pal.setColor(QPalette::Inactive, QPalette::Highlight, c.subtleSecondary);
-    pal.setColor(QPalette::Disabled, QPalette::Highlight, Qt::transparent);
-    pal.setColor(QPalette::Active, QPalette::HighlightedText, c.textPrimary);
-    pal.setColor(QPalette::Inactive, QPalette::HighlightedText, c.textPrimary);
-    pal.setColor(QPalette::Disabled, QPalette::HighlightedText, c.textDisabled);
-    setPalette(pal);
-
-    if (refreshFonts)
-        setFont(themeFont(m_fontRole).toQFont());
-
-    if (viewport()) {
-        viewport()->setAutoFillBackground(false);
-        QPalette vpal = viewport()->palette();
-        vpal.setColor(QPalette::Base, Qt::transparent);
-        vpal.setColor(QPalette::Window, Qt::transparent);
-        viewport()->setPalette(vpal);
-    }
-
-    if (m_headerLabel) {
-        const QColor headerColor = isEnabled() ? c.textPrimary : c.textDisabled;
-        if (refreshFonts)
-            m_headerLabel->setFont(themeFont(Typography::FontRole::Subtitle).toQFont());
-        // Style via the label's own stylesheet so ancestor QStyleSheetStyle rules won't override QPalette::WindowText.
-        m_headerLabel->setStyleSheet(QStringLiteral("color: rgba(%1, %2, %3, %4); background: transparent;")
-                .arg(headerColor.red())
-                .arg(headerColor.green())
-                .arg(headerColor.blue())
-                .arg(headerColor.alpha()));
-    }
+    detail::applyCollectionPalette(*this, c, refreshFonts, c.subtleSecondary);
+    detail::styleCollectionLabel(m_headerLabel, *this, isEnabled() ? c.textPrimary : c.textDisabled,
+        Typography::FontRole::Subtitle, refreshFonts);
 
     update();
 }

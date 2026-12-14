@@ -1759,6 +1759,8 @@ TEST_F(ListViewTest, OffscreenHeaderAndDisabledPaletteWorkWithoutShow)
     view.setFont(customFont);
     const QString enabledHeaderStyle = hdr->styleSheet();
     EXPECT_EQ(view.palette().color(QPalette::Disabled, QPalette::Text), view.themeColors().textDisabled);
+    for (auto group : {QPalette::Active, QPalette::Inactive, QPalette::Disabled})
+        EXPECT_EQ(view.palette().color(group, QPalette::Highlight).alpha(), 0);
     view.setEnabled(false);
     EXPECT_NE(hdr->styleSheet(), enabledHeaderStyle);
     EXPECT_EQ(view.font(), customFont);

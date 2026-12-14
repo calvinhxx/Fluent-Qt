@@ -1191,6 +1191,8 @@ TEST_F(GridViewTest, DisabledStateUpdatesTextPaletteAndHeaderStyle)
     view.resize(260, 180);
 
     EXPECT_EQ(view.palette().color(QPalette::Disabled, QPalette::Text), view.themeColors().textDisabled);
+    EXPECT_EQ(view.palette().color(QPalette::Active, QPalette::Highlight), view.themeColors().subtleSecondary);
+    EXPECT_EQ(view.palette().color(QPalette::Disabled, QPalette::Highlight).alpha(), 0);
     auto* hdr = view.findChild<QLabel*>();
     ASSERT_NE(hdr, nullptr);
     QFont customFont = view.font();

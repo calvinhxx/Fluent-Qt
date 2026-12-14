@@ -101,12 +101,6 @@ qreal lerp(qreal from, qreal to, qreal progress)
     return from + (to - from) * progress;
 }
 
-// Style child QLabels via their own stylesheet so ancestor QStyleSheetStyle rules won't override QPalette::WindowText.
-QString cssRgba(const QColor& c)
-{
-    return QStringLiteral("rgba(%1, %2, %3, %4)").arg(c.red()).arg(c.green()).arg(c.blue()).arg(c.alpha());
-}
-
 qreal indicatorLeadingProgress(qreal progress)
 {
     return qBound(0.0, progress * 1.35, 1.0);
@@ -994,28 +988,7 @@ void ListView::paintEvent(QPaintEvent* event)
 {
     const auto& c = themeColorsRef();
     const int r = CornerRadius::Control;
-    // Clear stale pixels on real OS backdrops unless the caller preserves an opaque parent surface.
-    if (m_backgroundVisible) {
-        QPainter p(viewport());
-        p.setRenderHint(QPainter::Antialiasing);
-        p.fillRect(viewport()->rect(), c.bgLayer);
-        p.end();
-    } else if (detail::shouldClearCompositedViewport(this)) {
-        QPainter p(viewport());
-        p.setCompositionMode(QPainter::CompositionMode_Source);
-        p.fillRect(viewport()->rect(), Qt::transparent);
-        p.end();
-    }
-
-    const bool isEmpty = !model() || model()->rowCount() == 0;
-    if (isEmpty && !m_placeholderText.isEmpty()) {
-        QPainter ph(viewport());
-        ph.setRenderHint(QPainter::Antialiasing);
-        ph.setPen(c.textTertiary);
-        ph.setFont(themeFont(m_fontRole).toQFont());
-        ph.drawText(viewport()->rect(), Qt::AlignCenter, m_placeholderText);
-        ph.end();
-    }
+    detail::paintCollectionBackdrop(*this, c, m_placeholderText);
 
     // During drag, visualRect() temporarily shifts displaced rows.
     m_paintingWithOffsets = !m_dragOffsets.isEmpty();
@@ -1901,49 +1874,14 @@ void ListView::onThemeUpdated()
 void ListView::applyThemeStyle(bool refreshFonts)
 {
     const auto& c = themeColorsRef();
+    detail::applyCollectionPalette(*this, c, refreshFonts);
 
-    const QColor textColor = isEnabled() ? c.textPrimary : c.textDisabled;
-    QPalette pal = palette();
-    pal.setColor(QPalette::Base, Qt::transparent);
-    pal.setColor(QPalette::Window, Qt::transparent);
-    pal.setColor(QPalette::Active, QPalette::Text, c.textPrimary);
-    pal.setColor(QPalette::Inactive, QPalette::Text, c.textPrimary);
-    pal.setColor(QPalette::Disabled, QPalette::Text, c.textDisabled);
-    pal.setColor(QPalette::Highlight, Qt::transparent);
-    pal.setColor(QPalette::Active, QPalette::HighlightedText, c.textPrimary);
-    pal.setColor(QPalette::Inactive, QPalette::HighlightedText, c.textPrimary);
-    pal.setColor(QPalette::Disabled, QPalette::HighlightedText, c.textDisabled);
-    setPalette(pal);
-
-    if (refreshFonts)
-        setFont(themeFont(m_fontRole).toQFont());
-
-    if (viewport()) {
-        viewport()->setAutoFillBackground(false);
-        QPalette vpal = viewport()->palette();
-        vpal.setColor(QPalette::Base, Qt::transparent);
-        vpal.setColor(QPalette::Window, Qt::transparent);
-        viewport()->setPalette(vpal);
-    }
-
-    // Style via the label's own stylesheet so ancestor QStyleSheetStyle rules won't override QPalette::WindowText.
-    if (m_ownsHeader) {
-        if (auto* lbl = qobject_cast<QLabel*>(m_header)) {
-            if (refreshFonts)
-                lbl->setFont(themeFont(Typography::FontRole::Subtitle).toQFont());
-            lbl->setStyleSheet(QStringLiteral("color: %1; background: transparent;").arg(cssRgba(textColor)));
-        }
-    }
-
-    // Footer label theme (only for internally-created labels)
-    if (m_ownsFooter) {
-        if (auto* lbl = qobject_cast<QLabel*>(m_footer)) {
-            const QColor footerColor = isEnabled() ? c.textSecondary : c.textDisabled;
-            if (refreshFonts)
-                lbl->setFont(themeFont(Typography::FontRole::Caption).toQFont());
-            lbl->setStyleSheet(QStringLiteral("color: %1; background: transparent;").arg(cssRgba(footerColor)));
-        }
-    }
+    if (m_ownsHeader)
+        detail::styleCollectionLabel(qobject_cast<QLabel*>(m_header), *this,
+            isEnabled() ? c.textPrimary : c.textDisabled, Typography::FontRole::Subtitle, refreshFonts);
+    if (m_ownsFooter)
+        detail::styleCollectionLabel(qobject_cast<QLabel*>(m_footer), *this,
+            isEnabled() ? c.textSecondary : c.textDisabled, Typography::FontRole::Caption, refreshFonts);
 
     updateViewportMargins();
     layoutHeader();

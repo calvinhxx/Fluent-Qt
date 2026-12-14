@@ -28,6 +28,7 @@
 #include <QVariantAnimation>
 #include <QWheelEvent>
 
+#include "components/collections/CollectionViewBackdrop_p.h"
 #include "components/collections/private/CollectionItemState_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "design/CornerRadius.h"
@@ -839,43 +840,9 @@ void FlowView::onThemeUpdated()
 void FlowView::applyThemeStyle(bool refreshFonts)
 {
     const auto& colors = themeColorsRef();
-
-    QPalette pal = palette();
-    pal.setColor(QPalette::Base, Qt::transparent);
-    pal.setColor(QPalette::Window, Qt::transparent);
-    pal.setColor(QPalette::Active, QPalette::Text, colors.textPrimary);
-    pal.setColor(QPalette::Inactive, QPalette::Text, colors.textPrimary);
-    pal.setColor(QPalette::Disabled, QPalette::Text, colors.textDisabled);
-    // Keep selection visible when using Qt's default delegate.
-    pal.setColor(QPalette::Active, QPalette::Highlight, colors.subtleSecondary);
-    pal.setColor(QPalette::Inactive, QPalette::Highlight, colors.subtleSecondary);
-    pal.setColor(QPalette::Disabled, QPalette::Highlight, Qt::transparent);
-    pal.setColor(QPalette::Active, QPalette::HighlightedText, colors.textPrimary);
-    pal.setColor(QPalette::Inactive, QPalette::HighlightedText, colors.textPrimary);
-    pal.setColor(QPalette::Disabled, QPalette::HighlightedText, colors.textDisabled);
-    setPalette(pal);
-    if (refreshFonts)
-        setFont(themeFont(m_fontRole).toQFont());
-
-    if (viewport()) {
-        viewport()->setAutoFillBackground(false);
-        QPalette viewportPalette = viewport()->palette();
-        viewportPalette.setColor(QPalette::Base, Qt::transparent);
-        viewportPalette.setColor(QPalette::Window, Qt::transparent);
-        viewport()->setPalette(viewportPalette);
-    }
-
-    if (m_headerLabel) {
-        const QColor headerColor = isEnabled() ? colors.textPrimary : colors.textDisabled;
-        if (refreshFonts)
-            m_headerLabel->setFont(themeFont(Typography::FontRole::Subtitle).toQFont());
-        // Style via the label's own stylesheet so ancestor QStyleSheetStyle rules won't override QPalette::WindowText.
-        m_headerLabel->setStyleSheet(QStringLiteral("color: rgba(%1, %2, %3, %4); background: transparent;")
-                .arg(headerColor.red())
-                .arg(headerColor.green())
-                .arg(headerColor.blue())
-                .arg(headerColor.alpha()));
-    }
+    detail::applyCollectionPalette(*this, colors, refreshFonts, colors.subtleSecondary);
+    detail::styleCollectionLabel(m_headerLabel, *this, isEnabled() ? colors.textPrimary : colors.textDisabled,
+        Typography::FontRole::Subtitle, refreshFonts);
     update();
 }
 
