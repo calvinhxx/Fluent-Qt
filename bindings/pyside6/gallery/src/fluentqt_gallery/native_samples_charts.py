@@ -800,7 +800,8 @@ register_source_samples(
 
                 def paintEvent(self, event):
                     super().paintEvent(event)
-                    with QPainter(self) as painter:
+                    painter = QPainter(self)
+                    try:
                         painter.setClipRect(self.plotRect())
                         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
                         for bounds, compact in self.markers():
@@ -810,6 +811,8 @@ register_source_samples(
                                 for color, width in ((Qt.GlobalColor.black, 3), (Qt.GlobalColor.white, 1)):
                                     painter.setPen(QPen(color, width))
                                     painter.drawRect(bounds.adjusted(2, 2, -2, -2))
+                    finally:
+                        painter.end()
 
                 def redirect_to_ring(self, event, handler):
                     # Use the chart's own hover, selection and activation for subpixel cells.
@@ -869,8 +872,11 @@ register_source_samples(
                         self.surface = QPixmap(self.size() * dpr)
                         self.surface.setDevicePixelRatio(dpr)
                         self.surface.fill(Qt.GlobalColor.transparent)
-                        with QPainter(self.surface) as base:
+                        base = QPainter(self.surface)
+                        try:
                             self.paint_surface(base, project)
+                        finally:
+                            base.end()
                         self.surface_key = key
 
                     size = chart.model().rowCount()
@@ -880,13 +886,16 @@ register_source_samples(
                         if math.isfinite(mean):
                             ring(painter, project(x, y, mean), radius)
 
-                    with QPainter(self) as painter:
+                    painter = QPainter(self)
+                    try:
                         painter.drawPixmap(0, 0, self.surface)
                         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
                         for row, col in chart.matches:
                             mark(row, col, 3)
                         if chart.currentRow() >= 0:
                             mark(chart.currentRow(), chart.currentColumn(), 8)
+                    finally:
+                        painter.end()
 
                 def paint_surface(self, painter, project):
                     contours = []
