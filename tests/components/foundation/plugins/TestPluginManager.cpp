@@ -22,10 +22,11 @@ using fluent::plugins::WidgetPluginInterface;
 
 class ProbePlugin : public Plugin {
 public:
-    explicit ProbePlugin(const QString& id, const QStringList& dependencies = {},
-                         QStringList* journal = nullptr, QObject* parent = nullptr)
-        : Plugin(parent), descriptor{id, id, QVersionNumber(1, 0), dependencies}, m_id(id),
-          m_journal(journal)
+    explicit ProbePlugin(const QString& id,
+        const QStringList& dependencies = {},
+        QStringList* journal = nullptr,
+        QObject* parent = nullptr)
+        : Plugin(parent), descriptor{id, id, QVersionNumber(1, 0), dependencies}, m_id(id), m_journal(journal)
     {}
 
     PluginMetadata metadata() const override
@@ -99,8 +100,8 @@ public:
     {
         ++factoryCalls;
         QWidget* widget = factoryCallback
-                              ? factoryCallback(key, parent, error)
-                              : new fluent::basicinput::Button(QStringLiteral("Extension"), parent);
+            ? factoryCallback(key, parent, error)
+            : new fluent::basicinput::Button(QStringLiteral("Extension"), parent);
         lastWidget = widget;
         return widget;
     }
@@ -113,9 +114,7 @@ public:
 
 class SelfDeletingPlugin : public Plugin {
 public:
-    SelfDeletingPlugin(QString id, int* cleanupCount)
-        : m_id(std::move(id)), m_cleanupCount(cleanupCount)
-    {}
+    SelfDeletingPlugin(QString id, int* cleanupCount) : m_id(std::move(id)), m_cleanupCount(cleanupCount) {}
 
     PluginMetadata metadata() const override { return {m_id, m_id, QVersionNumber(1, 0), {}}; }
     const QString& id() const { return m_id; }
@@ -160,11 +159,9 @@ TEST(PluginManagerContract, Contract_WidgetBaseDispatchesFactoriesAndPreservesDe
     PluginManager manager(&host);
     ASSERT_TRUE(manager.registerPlugin(&plugin));
     EXPECT_NE(qobject_cast<WidgetPluginInterface*>(&plugin), nullptr);
-    EXPECT_EQ(manager.createWidget(QStringLiteral("portable"), QStringLiteral("button"), &host),
-              nullptr);
+    EXPECT_EQ(manager.createWidget(QStringLiteral("portable"), QStringLiteral("button"), &host), nullptr);
     ASSERT_TRUE(manager.activate(QStringLiteral("portable")));
-    QPointer<QWidget> product =
-        manager.createWidget(QStringLiteral("portable"), QStringLiteral("button"), &host);
+    QPointer<QWidget> product = manager.createWidget(QStringLiteral("portable"), QStringLiteral("button"), &host);
     ASSERT_FALSE(product.isNull());
     EXPECT_EQ(product->parentWidget(), &host);
     EXPECT_NE(qobject_cast<fluent::basicinput::Button*>(product), nullptr);
@@ -208,14 +205,36 @@ TEST(PluginManagerContract, Contract_RegistrationBorrowsObjectsAndSnapshotsMetad
     EXPECT_TRUE(manager.pluginIds().isEmpty());
 }
 
+TEST(PluginManagerContract, Contract_CascadeKeepsUnrelatedActiveAndPublishesSettledOrder)
+{
+    ProbePlugin root("root");
+    ProbePlugin first("first", {"root"});
+    ProbePlugin other("other");
+    ProbePlugin second("second", {"first"});
+    PluginManager manager;
+    for (auto* plugin : {&second, &other, &first, &root})
+        ASSERT_TRUE(manager.registerPlugin(plugin));
+    ASSERT_TRUE(manager.activate("first"));
+    ASSERT_TRUE(manager.activate("other"));
+    ASSERT_TRUE(manager.activate("second"));
+    QStringList calls;
+    QObject::connect(&manager, &PluginManager::pluginDeactivated, &manager, [&](const QString& id) {
+        calls.append(id);
+        EXPECT_FALSE(manager.activePluginIds().contains(id));
+        EXPECT_TRUE(manager.isActive("other"));
+    });
+    ASSERT_TRUE(manager.deactivate("root"));
+    EXPECT_EQ(calls, (QStringList{"second", "first", "root"}));
+    EXPECT_EQ(manager.activePluginIds(), QStringList{"other"});
+}
+
 TEST(PluginManagerContract, Contract_DiamondDependenciesActivateOnceAndDeactivateInReverseOrder)
 {
     QStringList journal;
     ProbePlugin base(QStringLiteral("base"), {}, &journal);
     ProbePlugin left(QStringLiteral("left"), {QStringLiteral("base")}, &journal);
     ProbePlugin right(QStringLiteral("right"), {QStringLiteral("base")}, &journal);
-    ProbePlugin top(QStringLiteral("top"), {QStringLiteral("left"), QStringLiteral("right")},
-                    &journal);
+    ProbePlugin top(QStringLiteral("top"), {QStringLiteral("left"), QStringLiteral("right")}, &journal);
     PluginManager manager;
     ASSERT_TRUE(manager.registerPlugin(&top));
     ASSERT_TRUE(manager.registerPlugin(&right));
@@ -224,16 +243,16 @@ TEST(PluginManagerContract, Contract_DiamondDependenciesActivateOnceAndDeactivat
     QString error;
 
     ASSERT_TRUE(manager.activate(QStringLiteral("top"), &error)) << error.toStdString();
-    EXPECT_EQ(journal, (QStringList{QStringLiteral("+base"), QStringLiteral("+left"),
-                                    QStringLiteral("+right"), QStringLiteral("+top")}));
+    EXPECT_EQ(journal,
+        (QStringList{QStringLiteral("+base"), QStringLiteral("+left"), QStringLiteral("+right"),
+            QStringLiteral("+top")}));
     ASSERT_TRUE(manager.activate(QStringLiteral("top")));
     EXPECT_EQ(base.activationCount, 1);
     EXPECT_EQ(top.activationCount, 1);
     ASSERT_TRUE(manager.deactivateAll(&error)) << error.toStdString();
-    EXPECT_EQ(journal, (QStringList{QStringLiteral("+base"), QStringLiteral("+left"),
-                                    QStringLiteral("+right"), QStringLiteral("+top"),
-                                    QStringLiteral("-top"), QStringLiteral("-right"),
-                                    QStringLiteral("-left"), QStringLiteral("-base")}));
+    EXPECT_EQ(journal,
+        (QStringList{QStringLiteral("+base"), QStringLiteral("+left"), QStringLiteral("+right"), QStringLiteral("+top"),
+            QStringLiteral("-top"), QStringLiteral("-right"), QStringLiteral("-left"), QStringLiteral("-base")}));
     ASSERT_TRUE(manager.deactivateAll());
     EXPECT_EQ(base.deactivationCount, 1);
     EXPECT_TRUE(manager.activePluginIds().isEmpty());
@@ -341,9 +360,7 @@ TEST(PluginManagerContract, Contract_InvalidMetadataAndExceptionsLeaveNoRegistra
     }
 
     ProbePlugin throwing(QStringLiteral("throwing"));
-    throwing.readMetadata = []() -> PluginMetadata {
-        throw std::runtime_error("metadata failure");
-    };
+    throwing.readMetadata = []() -> PluginMetadata { throw std::runtime_error("metadata failure"); };
     EXPECT_FALSE(manager.registerPlugin(&throwing, &error));
     EXPECT_TRUE(error.contains(QStringLiteral("metadata failure")));
     throwing.readMetadata = []() -> PluginMetadata { throw 42; };
@@ -355,12 +372,41 @@ TEST(PluginManagerContract, Contract_InvalidMetadataAndExceptionsLeaveNoRegistra
     EXPECT_TRUE(error.isEmpty());
 }
 
+TEST(PluginManagerContract, Contract_DeepSharedDependenciesRemainOrderedAcrossRepeatedActivation)
+{
+    QObject owner;
+    PluginManager manager;
+    constexpr int depth = 4096;
+    QStringList order;
+    for (int i = 0; i < depth; ++i) {
+        const auto name = QString::number(i);
+        const QStringList dependencies = order.isEmpty() ? QStringList{} : QStringList{order.last()};
+        ASSERT_TRUE(manager.registerPlugin(new ProbePlugin(name, dependencies, nullptr, &owner)));
+        order.append(name);
+    }
+    QSignalSpy activated(&manager, &PluginManager::pluginActivated);
+    ASSERT_TRUE(manager.activate(order.last()));
+    ASSERT_EQ(manager.activePluginIds(), order);
+    ASSERT_TRUE(manager.activate(order.last()));
+    EXPECT_EQ(activated.count(), depth);
+
+    ProbePlugin extra("shared", {order.first(), order.last()});
+    ASSERT_TRUE(manager.registerPlugin(&extra));
+    ASSERT_TRUE(manager.activate("shared"));
+    EXPECT_EQ(activated.count(), depth + 1);
+    ASSERT_TRUE(manager.deactivate(order.first()));
+    EXPECT_TRUE(manager.activePluginIds().isEmpty());
+    ASSERT_TRUE(manager.deactivate(order.first()));
+    ASSERT_TRUE(manager.activate("shared"));
+    order.append("shared");
+    EXPECT_EQ(manager.activePluginIds(), order);
+}
+
 TEST(PluginManagerContract, Contract_MissingDependenciesFailBeforeAnyActivationHook)
 {
     QStringList journal;
     ProbePlugin base(QStringLiteral("base"), {}, &journal);
-    ProbePlugin top(QStringLiteral("top"), {QStringLiteral("base"), QStringLiteral("missing")},
-                    &journal);
+    ProbePlugin top(QStringLiteral("top"), {QStringLiteral("base"), QStringLiteral("missing")}, &journal);
     PluginManager manager;
     ASSERT_TRUE(manager.registerPlugin(&base));
     ASSERT_TRUE(manager.registerPlugin(&top));
@@ -375,8 +421,7 @@ TEST(PluginManagerContract, Contract_MissingDependenciesFailBeforeAnyActivationH
     ASSERT_TRUE(manager.registerPlugin(&missing));
     ASSERT_TRUE(manager.activate(QStringLiteral("top"), &error)) << error.toStdString();
     EXPECT_TRUE(error.isEmpty());
-    EXPECT_EQ(journal, (QStringList{QStringLiteral("+base"), QStringLiteral("+missing"),
-                                    QStringLiteral("+top")}));
+    EXPECT_EQ(journal, (QStringList{QStringLiteral("+base"), QStringLiteral("+missing"), QStringLiteral("+top")}));
 }
 
 TEST(PluginManagerContract, Contract_CyclesAndSelfDependenciesFailBeforeHooks)
@@ -416,8 +461,9 @@ TEST(PluginManagerContract, Contract_ActivationFailureCleansAndRetainsExistingDe
 
     EXPECT_FALSE(manager.activate(QStringLiteral("failing"), &error));
     EXPECT_TRUE(error.contains(QStringLiteral("Partial initialization failed")));
-    EXPECT_EQ(journal, (QStringList{QStringLiteral("+fresh"), QStringLiteral("+failing"),
-                                    QStringLiteral("-failing"), QStringLiteral("-fresh")}));
+    EXPECT_EQ(journal,
+        (QStringList{QStringLiteral("+fresh"), QStringLiteral("+failing"), QStringLiteral("-failing"),
+            QStringLiteral("-fresh")}));
     EXPECT_TRUE(manager.isActive(QStringLiteral("existing")));
     EXPECT_EQ(existing.deactivationCount, 0);
     EXPECT_EQ(failing.deactivationCount, 1);
@@ -456,8 +502,8 @@ TEST(PluginManagerContract, Contract_ActivationExceptionsUseTheSameCleanupAndRol
             EXPECT_TRUE(error.contains(QStringLiteral("activation exception")));
         }
         EXPECT_EQ(journal,
-                  (QStringList{QStringLiteral("+dependency"), QStringLiteral("+extension"),
-                               QStringLiteral("-extension"), QStringLiteral("-dependency")}));
+            (QStringList{QStringLiteral("+dependency"), QStringLiteral("+extension"), QStringLiteral("-extension"),
+                QStringLiteral("-dependency")}));
         EXPECT_FALSE(extension.resourceAllocated);
         EXPECT_FALSE(dependency.resourceAllocated);
         EXPECT_TRUE(manager.activePluginIds().isEmpty());
@@ -482,9 +528,7 @@ TEST(PluginManagerContract, Contract_DeactivationCascadesToDependentsAndKeepsDep
         EXPECT_EQ(manager.context().activePlugin(QStringLiteral("middle")), &middle);
         EXPECT_EQ(manager.context().activePlugin(QStringLiteral("base")), &base);
     };
-    middle.deactivation = [&] {
-        EXPECT_EQ(manager.context().activePlugin(QStringLiteral("base")), &base);
-    };
+    middle.deactivation = [&] { EXPECT_EQ(manager.context().activePlugin(QStringLiteral("base")), &base); };
     ASSERT_TRUE(manager.activate(QStringLiteral("top")));
     ASSERT_TRUE(manager.activate(QStringLiteral("unrelated")));
     journal.clear();
@@ -532,12 +576,11 @@ TEST(PluginManagerContract, Contract_UnregisterSnapshotsCallerIdAcrossSignals)
     ASSERT_TRUE(manager.activate(QStringLiteral("first")));
     ASSERT_TRUE(manager.activate(QStringLiteral("second")));
     QString id = QStringLiteral("first");
-    QObject::connect(&manager, &PluginManager::pluginDeactivated, &manager,
-                     [&](const QString& stopped) {
-                         if (stopped == QStringLiteral("first")) {
-                             id = QStringLiteral("second");
-                         }
-                     });
+    QObject::connect(&manager, &PluginManager::pluginDeactivated, &manager, [&](const QString& stopped) {
+        if (stopped == QStringLiteral("first")) {
+            id = QStringLiteral("second");
+        }
+    });
 
     ASSERT_TRUE(manager.unregisterPlugin(id));
     EXPECT_EQ(id, QStringLiteral("second"));
@@ -689,12 +732,11 @@ TEST(PluginManagerContract, Contract_DependencyDestructionDuringCleanupHooksAndS
         ASSERT_TRUE(manager.activate(QStringLiteral("top")));
         journal.clear();
         if (fromSignal) {
-            QObject::connect(&manager, &PluginManager::pluginDeactivated, &manager,
-                             [&](const QString& id) {
-                                 if (id == QStringLiteral("top")) {
-                                     base.reset();
-                                 }
-                             });
+            QObject::connect(&manager, &PluginManager::pluginDeactivated, &manager, [&](const QString& id) {
+                if (id == QStringLiteral("top")) {
+                    base.reset();
+                }
+            });
         } else {
             top.deactivation = [&] { base.reset(); };
         }
@@ -723,9 +765,7 @@ TEST(PluginManagerContract, Contract_MetadataHooksLifecycleHooksAndSignalsReject
         EXPECT_FALSE(manager.activate(QStringLiteral("plugin"), &error));
         EXPECT_FALSE(manager.deactivate(QStringLiteral("plugin"), &error));
         EXPECT_FALSE(manager.deactivateAll(&error));
-        EXPECT_EQ(manager.createWidget(QStringLiteral("plugin"), QStringLiteral("button"), nullptr,
-                                       &error),
-                  nullptr);
+        EXPECT_EQ(manager.createWidget(QStringLiteral("plugin"), QStringLiteral("button"), nullptr, &error), nullptr);
         EXPECT_FALSE(error.isEmpty());
     };
     plugin.readMetadata = [&] {
@@ -737,14 +777,14 @@ TEST(PluginManagerContract, Contract_MetadataHooksLifecycleHooksAndSignalsReject
         return true;
     };
     plugin.deactivation = attemptMutations;
-    QObject::connect(&manager, &PluginManager::pluginRegistered, &manager,
-                     [&](const QString&) { attemptMutations(); });
-    QObject::connect(&manager, &PluginManager::pluginActivated, &manager,
-                     [&](const QString&) { attemptMutations(); });
-    QObject::connect(&manager, &PluginManager::pluginDeactivated, &manager,
-                     [&](const QString&) { attemptMutations(); });
-    QObject::connect(&manager, &PluginManager::pluginUnregistered, &manager,
-                     [&](const QString&) { attemptMutations(); });
+    QObject::connect(&manager, &PluginManager::pluginRegistered, &manager, [&](const QString&) { attemptMutations(); });
+    QObject::connect(&manager, &PluginManager::pluginActivated, &manager, [&](const QString&) { attemptMutations(); });
+    QObject::connect(&manager, &PluginManager::pluginDeactivated, &manager, [&](const QString&) {
+        attemptMutations();
+    });
+    QObject::connect(&manager, &PluginManager::pluginUnregistered, &manager, [&](const QString&) {
+        attemptMutations();
+    });
 
     ASSERT_TRUE(manager.registerPlugin(&plugin));
     ASSERT_TRUE(manager.activate(QStringLiteral("plugin")));
@@ -771,8 +811,9 @@ TEST(PluginManagerContract, Contract_ManagerDestructionDeactivatesWithoutDeletin
         ASSERT_TRUE(manager.registerPlugin(top));
         ASSERT_TRUE(manager.activate(QStringLiteral("top")));
     }
-    EXPECT_EQ(journal, (QStringList{QStringLiteral("+base"), QStringLiteral("+top"),
-                                    QStringLiteral("-top"), QStringLiteral("-base")}));
+    EXPECT_EQ(journal,
+        (QStringList{QStringLiteral("+base"), QStringLiteral("+top"), QStringLiteral("-top"),
+            QStringLiteral("-base")}));
     EXPECT_FALSE(baseLifetime.isNull());
     EXPECT_FALSE(topLifetime.isNull());
     EXPECT_EQ(base->parent(), &owner);
@@ -833,8 +874,7 @@ TEST(PluginManagerContract, Contract_CrossThreadOperationsAreRejectedBeforeState
         deactivated = manager.deactivate(QStringLiteral("plugin"), &error);
         allDeactivated = manager.deactivateAll(&error);
         unregistered = manager.unregisterPlugin(QStringLiteral("plugin"), &error);
-        widget = manager.createWidget(QStringLiteral("plugin"), QStringLiteral("button"), nullptr,
-                                      &error);
+        widget = manager.createWidget(QStringLiteral("plugin"), QStringLiteral("button"), nullptr, &error);
     });
     worker.join();
 
@@ -863,13 +903,11 @@ TEST(PluginManagerContract, Contract_RegistrationRejectsPluginsAndHostsOnAnother
     const bool pluginAccepted = manager.registerPlugin(&plugin, &error);
     const QString pluginError = error;
     QThread* originalThread = manager.thread();
-    QMetaObject::invokeMethod(
-        &plugin, [&] { plugin.moveToThread(originalThread); }, Qt::BlockingQueuedConnection);
+    QMetaObject::invokeMethod(&plugin, [&] { plugin.moveToThread(originalThread); }, Qt::BlockingQueuedConnection);
     host.moveToThread(&worker);
     PluginManager hostManager(&host);
     const bool hostAccepted = hostManager.registerPlugin(&plugin, &error);
-    QMetaObject::invokeMethod(
-        &host, [&] { host.moveToThread(originalThread); }, Qt::BlockingQueuedConnection);
+    QMetaObject::invokeMethod(&host, [&] { host.moveToThread(originalThread); }, Qt::BlockingQueuedConnection);
     worker.quit();
     const bool workerStopped = worker.wait(1000);
 
@@ -891,19 +929,13 @@ TEST(PluginWidgetContract, Contract_FactoryRequiresActiveInterfaceAndSupportedKe
     ASSERT_TRUE(manager.registerPlugin(&widgetPlugin));
     ASSERT_TRUE(manager.registerPlugin(&ordinary));
     QString error;
-    EXPECT_EQ(
-        manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error),
-        nullptr);
+    EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error), nullptr);
     EXPECT_FALSE(error.isEmpty());
     EXPECT_EQ(widgetPlugin.activationCount, 0);
     ASSERT_TRUE(manager.activate(QStringLiteral("ordinary")));
-    EXPECT_EQ(
-        manager.createWidget(QStringLiteral("ordinary"), QStringLiteral("button"), nullptr, &error),
-        nullptr);
+    EXPECT_EQ(manager.createWidget(QStringLiteral("ordinary"), QStringLiteral("button"), nullptr, &error), nullptr);
     ASSERT_TRUE(manager.activate(QStringLiteral("widgets")));
-    EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("unsupported"),
-                                   nullptr, &error),
-              nullptr);
+    EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("unsupported"), nullptr, &error), nullptr);
     EXPECT_EQ(widgetPlugin.factoryCalls, 0);
     EXPECT_FALSE(error.isEmpty());
 }
@@ -916,14 +948,14 @@ TEST(PluginWidgetContract, Contract_DeliveredWidgetsRemainCallerOwned)
     ASSERT_TRUE(manager->registerPlugin(&plugin));
     ASSERT_TRUE(manager->activate(QStringLiteral("widgets")));
     QString error;
-    QPointer<QWidget> child(manager->createWidget(QStringLiteral("widgets"),
-                                                  QStringLiteral("button"), &parent, &error));
+    QPointer<QWidget> child(
+        manager->createWidget(QStringLiteral("widgets"), QStringLiteral("button"), &parent, &error));
     ASSERT_FALSE(child.isNull()) << error.toStdString();
     EXPECT_EQ(child->parentWidget(), &parent);
-    std::unique_ptr<QWidget> first(manager->createWidget(
-        QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error));
-    std::unique_ptr<QWidget> second(manager->createWidget(
-        QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error));
+    std::unique_ptr<QWidget> first(
+        manager->createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error));
+    std::unique_ptr<QWidget> second(
+        manager->createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error));
     ASSERT_NE(first, nullptr);
     ASSERT_NE(second, nullptr);
     EXPECT_NE(first.get(), second.get());
@@ -953,30 +985,23 @@ TEST(PluginWidgetContract, Contract_FactoryFailuresDoNotDeliverWidgets)
         *detail = QStringLiteral("Factory declined request");
         return nullptr;
     };
-    EXPECT_EQ(
-        manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error),
-        nullptr);
+    EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error), nullptr);
     EXPECT_TRUE(error.contains(QStringLiteral("Factory declined request")));
     plugin.factoryCallback = [](const QString&, QWidget*, QString*) -> QWidget* {
         throw std::runtime_error("factory exception");
     };
-    EXPECT_EQ(
-        manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error),
-        nullptr);
+    EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error), nullptr);
     EXPECT_TRUE(error.contains(QStringLiteral("factory exception")));
     plugin.factoryCallback = [](const QString&, QWidget*, QString*) -> QWidget* { throw 42; };
-    EXPECT_EQ(
-        manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error),
-        nullptr);
+    EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error), nullptr);
     EXPECT_FALSE(error.isEmpty());
 
     QWidget requestedParent;
     plugin.factoryCallback = [](const QString&, QWidget*, QString*) -> QWidget* {
         return new fluent::basicinput::Button(QStringLiteral("Wrong parent"));
     };
-    EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"),
-                                   &requestedParent, &error),
-              nullptr);
+    EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), &requestedParent, &error),
+        nullptr);
     EXPECT_TRUE(plugin.lastWidget.isNull());
     EXPECT_TRUE(requestedParent.children().isEmpty());
     EXPECT_TRUE(manager.isActive(QStringLiteral("widgets")));
@@ -1028,9 +1053,7 @@ TEST(PluginWidgetContract, Contract_DependencyLossDuringKeyLookupOrFactoryReject
             };
         }
         QString error;
-        EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr,
-                                       &error),
-                  nullptr);
+        EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error), nullptr);
         EXPECT_FALSE(error.isEmpty());
         EXPECT_EQ(plugin.factoryCalls, duringKeyLookup ? 0 : 1);
         EXPECT_TRUE(plugin.lastWidget.isNull());
@@ -1062,9 +1085,8 @@ TEST(PluginWidgetContract, Contract_ParentDestructionDuringKeyLookupOrFactoryRej
         }
         QString error;
 
-        EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"),
-                                       parent.get(), &error),
-                  nullptr);
+        EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), parent.get(), &error),
+            nullptr);
         EXPECT_FALSE(error.isEmpty());
         EXPECT_EQ(parent, nullptr);
         EXPECT_EQ(plugin.factoryCalls, duringKeyLookup ? 0 : 1);
@@ -1084,9 +1106,7 @@ TEST(PluginWidgetContract, Contract_FactoryCallbacksRejectNestedOperationsButDel
         QString error;
         EXPECT_FALSE(manager.registerPlugin(&extra, &error));
         EXPECT_FALSE(manager.deactivateAll(&error));
-        EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr,
-                                       &error),
-                  nullptr);
+        EXPECT_EQ(manager.createWidget(QStringLiteral("widgets"), QStringLiteral("button"), nullptr, &error), nullptr);
         EXPECT_FALSE(error.isEmpty());
         return new fluent::basicinput::Button(QStringLiteral("Outer widget"), parent);
     };
