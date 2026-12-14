@@ -7,6 +7,7 @@
 #include <QTimer>
 #include <QWidget>
 #include <QWidgetAction>
+#include <utility>
 
 #include "utils/private/FluentQtLogging_p.h"
 
@@ -101,7 +102,10 @@ bool CommandActionModel::insert(Section section, QAction* before, QAction* actio
     if (!alreadyRegistered) {
         connectAction(action);
         m_presentationState.insert(action, true);
+        const QPointer<CommandActionModel> guard(this);
         ensureAssociated(action);
+        if (!guard)
+            return false;
     }
 
     emit structureChanged();
@@ -118,7 +122,10 @@ bool CommandActionModel::remove(QAction* action)
         return false;
 
     disconnectAction(action);
+    const QPointer<CommandActionModel> guard(this);
     removeAssociation(action);
+    if (!guard)
+        return false;
     emit structureChanged();
     return true;
 }
@@ -129,11 +136,19 @@ void CommandActionModel::clear(Section section)
     if (target.isEmpty())
         return;
 
-    const QList<QAction*> removed = target;
-    target.clear();
-    for (QAction* action : removed) {
+    const QPointer<CommandActionModel> guard(this);
+    QList<QPointer<QAction>> removed;
+    removed.reserve(target.size());
+    for (auto* action : std::as_const(target)) {
+        removed.append(action);
         disconnectAction(action);
-        removeAssociation(action);
+    }
+    target.clear();
+    for (const auto& action : std::as_const(removed)) {
+        if (action && !m_connections.contains(action))
+            removeAssociation(action);
+        if (!guard)
+            return;
     }
     emit structureChanged();
 }
@@ -303,18 +318,22 @@ void CommandActionModel::ensureAssociated(QAction* action)
 {
     if (!m_owner || !action || m_owner->actions().contains(action))
         return;
+    const QPointer<CommandActionModel> guard(this);
     ++m_associationChangeDepth;
     m_owner->QWidget::addAction(action);
-    --m_associationChangeDepth;
+    if (guard)
+        --m_associationChangeDepth;
 }
 
 void CommandActionModel::removeAssociation(QAction* action)
 {
     if (!m_owner || !action || !m_owner->actions().contains(action))
         return;
+    const QPointer<CommandActionModel> guard(this);
     ++m_associationChangeDepth;
     m_owner->QWidget::removeAction(action);
-    --m_associationChangeDepth;
+    if (guard)
+        --m_associationChangeDepth;
 }
 
 void CommandActionModel::connectAction(QAction* action)

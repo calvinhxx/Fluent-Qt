@@ -864,13 +864,15 @@ palette->setDim(true);
 palette->setDimOpacity(0.12);
 const QStringList pages{QStringLiteral("Home"), QStringLiteral("Inbox"),
     QStringLiteral("Documents"), QStringLiteral("Folders")};
+QList<QAction*> actions;
 for (const QString& page : pages) {
     auto* action = new QAction(page, this);
-    palette->addCommand(action, QStringLiteral("Navigation"));
+    actions.append(action);
     QObject::connect(action, &QAction::triggered, location, [location, page] {
         location->setText(QStringLiteral("Current page: %1").arg(page));
     });
 }
+palette->addCommands(actions, QStringLiteral("Navigation"));
 auto* open = new Button(QStringLiteral("Search pages"), this);
 open->setFluentStyle(Button::Accent);
 open->setIconGlyph(Typography::Icons::Search);
@@ -913,17 +915,19 @@ layout->addWidget(location);)sample"),
                     QStringLiteral("Folders")};
                 const QStringList glyphs{Typography::Icons::Home, Typography::Icons::Mail, Typography::Icons::Document,
                     Typography::Icons::Folder};
+                QList<QAction*> actions;
                 for (int i = 0; i < pages.size(); ++i) {
                     const QString& page = pages.at(i);
                     const QString& glyph = glyphs.at(i);
                     auto* action = new QAction(page, root);
                     root->setActionGlyph(action, glyph);
-                    palette->addCommand(action, QStringLiteral("Navigation"));
+                    actions.append(action);
                     QObject::connect(action, &QAction::triggered, location, [location, pageIcon, page, glyph] {
                         location->setText(QStringLiteral("Current page: %1").arg(page));
                         pageIcon->setGlyph(glyph);
                     });
                 }
+                palette->addCommands(actions, QStringLiteral("Navigation"));
                 auto* open = new Button(QStringLiteral("Search pages"), panel);
                 open->setObjectName(QStringLiteral("Gallery.CommandPalette.OpenBasic"));
                 open->setFluentStyle(Button::Accent);

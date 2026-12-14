@@ -232,6 +232,10 @@ Height follows the filtered commands up to a scrollable limit; the search row
 stays in place while the results shrink. Registration borrows the
 actions; updates to their labels, shortcuts, visibility, enabled and checked
 states are reflected in the palette. Register submenu leaves explicitly.
+Use `addCommands(actions, group, keywords)` in C++ or PySide6 to register a
+group in one refresh. It skips invalid and duplicate actions and returns the
+number of distinct actions accepted, including metadata updates. Use
+`addCommand()` for different keywords per action.
 The optional group and keywords belong to the palette's search metadata;
 applications retain command execution and shortcut registration.
 

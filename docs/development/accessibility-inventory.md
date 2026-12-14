@@ -730,6 +730,8 @@ Its accessible name includes the date, version, and headline. Its description
 contains the release notes. The C++ and Python Gallery shell tests check these
 model roles and that the list uses a delegate to display the entries.
 
+Batch command registration refreshes the result model once, keeping the
+current enabled command and its accessible selection when still available.
 `CommandPalette` composes the native accessible search editor and model-backed
 `ListView` rows inside a same-window `Popup`. Row names include the command group
 and shortcut; enabled and checked states follow the borrowed `QAction`.

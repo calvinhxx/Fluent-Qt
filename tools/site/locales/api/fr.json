@@ -847,6 +847,7 @@
 "db96dbcb":"Enregistre un Field sous une clé unique (le champ reste détenu par l'application).",
 "a10b57b1":"Enregistre un QObject du thread GUI sous name avant le chargement (passez nullptr pour supprimer ; \"fluentTheme\" est réservé). L'appelant conserve la durée de vie de l'objet ; les liaisons persistent après unload() et la destruction d'un objet lié décharge la scène.",
 "4ab7ff8e":"Enregistre une action feuille ou met à jour son groupe et ses mots-clés sans en prendre la propriété.",
+"e02682c4":"Enregistre ou met à jour les actions empruntées dans l’ordre indiqué et actualise les résultats une seule fois. Ignore les actions non valides ou répétées. Les actions partagent le groupe et les mots-clés. Renvoie le nombre d’actions acceptées.",
 "739cee55":"Enregistre un plugin sans l'activer (le plugin reste détenu par l'application). Requiert un ID non vide après suppression des espaces sur le thread du gestionnaire ; les dépendances peuvent être enregistrées ultérieurement.",
 "2d0060d4":"Enregistre une transition d'état par ordre de priorité.",
 "8f79a485":"Enregistre une police d'application comme police de repli spécifique à un script lorsque pris en charge (Qt 6.8+).",

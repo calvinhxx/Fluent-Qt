@@ -847,6 +847,7 @@
 "db96dbcb":"Registra un Field bajo una clave única (el campo sigue perteneciendo a la aplicación).",
 "a10b57b1":"Registra un QObject del hilo de la GUI bajo name antes de cargar (pasa nullptr para quitarlo; \"fluentTheme\" está reservado). El llamador conserva el ciclo de vida del objeto; los enlaces persisten tras unload() y destruir un objeto enlazado descarga la escena.",
 "4ab7ff8e":"Registra una acción hoja o actualiza su grupo y palabras clave sin asumir la propiedad.",
+"e02682c4":"Registra o actualiza en orden las acciones sin asumir su propiedad y actualiza los resultados una sola vez. Omite las acciones no válidas o repetidas. Todas comparten el grupo y las palabras clave. Devuelve el número de acciones aceptadas.",
 "739cee55":"Registra un complemento sin activarlo (el complemento sigue perteneciendo a la aplicación). Requiere un ID no vacío sin espacios externos en el hilo del gestor; las dependencias pueden registrarse después.",
 "2d0060d4":"Registra una transición de estado por orden de precedencia.",
 "8f79a485":"Registra una fuente de la aplicación como respaldo específico de escritura cuando sea compatible (Qt 6.8+).",

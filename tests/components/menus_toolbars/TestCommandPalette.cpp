@@ -26,6 +26,80 @@ using fluent::menus_toolbars::CommandPalette;
 using fluent::textfields::EditingCommandRouter;
 using fluent::textfields::LineEdit;
 
+TEST(CommandPaletteTest, BatchSkipsInvalidEntriesAndRefreshesOnceWithoutTakingOwnership)
+{
+    QAction first("First"), second("Second"), separator;
+    separator.setSeparator(true);
+    CommandPalette palette;
+    auto* view = palette.findChild<ListView*>();
+    ASSERT_NE(view, nullptr);
+    QSignalSpy reset(view->model(), &QAbstractItemModel::modelReset);
+    QSignalSpy counts(&palette, &CommandPalette::resultCountChanged);
+    const QList<QAction*> actions{&first, nullptr, &second, &separator, &first};
+    EXPECT_EQ(palette.addCommands(actions, "Tools", {"action"}), 2);
+    EXPECT_EQ(palette.commands(), (QList<QAction*>{&first, &second}));
+    EXPECT_EQ(first.parent(), nullptr);
+    EXPECT_EQ(counts.count(), 1);
+    EXPECT_EQ(reset.count(), 1);
+    palette.setCurrentAction(&second);
+    EXPECT_EQ(palette.addCommands(actions, "Tools", {"action"}), 2);
+    EXPECT_EQ(reset.count(), 1);
+    EXPECT_EQ(palette.addCommands(actions, "Edit", {"replace"}), 2);
+    EXPECT_EQ(reset.count(), 2);
+    EXPECT_EQ(palette.currentAction(), &second);
+    palette.setQuery("edit replace");
+    EXPECT_EQ(palette.filteredCommands(), palette.commands());
+    palette.setQuery("tools");
+    EXPECT_EQ(palette.resultCount(), 0);
+}
+
+TEST(CommandPaletteTest, BatchReentrantClearDoesNotPublishStaleResultCounts)
+{
+    QAction first("First"), second("Second");
+    CommandPalette palette;
+    QSignalSpy counts(&palette, &CommandPalette::resultCountChanged);
+    QObject::connect(&palette, &CommandPalette::currentActionChanged, [&](QAction* action) {
+        if (action)
+            palette.clearCommands();
+    });
+    palette.addCommands({&first, &second});
+    EXPECT_TRUE(palette.commands().isEmpty());
+    EXPECT_EQ(palette.resultCount(), 0);
+    EXPECT_EQ(counts.count(), 0);
+}
+
+TEST(CommandPaletteTest, BatchCompletionCanDestroyPalette)
+{
+    QAction first("First"), second("Second");
+    QPointer<CommandPalette> palette = new CommandPalette;
+    QObject::connect(palette, &CommandPalette::resultCountChanged, [&] { delete palette.data(); });
+    EXPECT_EQ(palette->addCommands({&first, &second}), 0);
+    EXPECT_TRUE(palette.isNull());
+}
+
+TEST(CommandPaletteTest, RegistrationRebuildsOnceAndGroupsByFirstMatch)
+{
+    QAction a("Alpha"), b("Beta"), c("Gamma");
+    CommandPalette palette;
+    auto* view = palette.findChild<ListView*>();
+    ASSERT_NE(view, nullptr);
+    QSignalSpy reset(view->model(), &QAbstractItemModel::modelReset);
+    ASSERT_TRUE(palette.addCommand(&a, "First"));
+    ASSERT_TRUE(palette.addCommand(&b, "Second", {"shared"}));
+    ASSERT_TRUE(palette.addCommand(&c, "First", {"shared"}));
+    EXPECT_EQ(reset.count(), 3);
+    EXPECT_EQ(palette.filteredCommands(), QList<QAction*>({&a, &c, &b}));
+    palette.setQuery("shared");
+    EXPECT_EQ(palette.filteredCommands(), QList<QAction*>({&b, &c}));
+    palette.setCurrentAction(&c);
+    ASSERT_TRUE(palette.addCommand(&a, "First", {"shared"}));
+    EXPECT_EQ(palette.filteredCommands(), QList<QAction*>({&a, &c, &b}));
+    EXPECT_EQ(palette.currentAction(), &c);
+    ASSERT_TRUE(palette.removeCommand(&c));
+    ASSERT_TRUE(palette.addCommand(&c));
+    EXPECT_EQ(palette.filteredCommands(), QList<QAction*>({&a, &b}));
+}
+
 TEST(CommandPaletteTest, Contract_AnimatedDismissalPreservesImmediateCommandDispatch)
 {
     auto& motion = fluent::MotionPolicy::instance();

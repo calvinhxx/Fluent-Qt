@@ -393,6 +393,7 @@
     ],
     "CommandPalette": [
       "addCommand",
+      "addCommands",
       "clearCommands",
       "close",
       "commands",

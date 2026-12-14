@@ -6256,6 +6256,24 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertFalse(palette.isOpen())
         host.close()
 
+    def test_command_palette_batches_keep_distinct_borrowed_actions(self):
+        palette = fluentqt.CommandPalette()
+        first, second = QAction("Open", None), QAction("Close", None)
+        ref = weakref.ref(first)
+        changes = QSignalSpy(palette.resultCountChanged)
+        self.assertEqual(palette.addCommands([first, second, first], "File", ["project"]), 2)
+        self.assertEqual(changes.count(), 1)
+        self.assertEqual(palette.commands(), [first, second])
+        self.assertIsNone(first.parent())
+        del first
+        gc.collect()
+        self.assertIsNotNone(ref())
+        palette.setQuery("project")
+        self.assertEqual(palette.resultCount(), 2)
+        palette.clearCommands()
+        gc.collect()
+        self.assertIsNone(ref())
+
     def test_command_palette_retains_borrowed_wrappers_until_removal(self):
         palette = fluentqt.CommandPalette()
         action = QAction("Search", None)

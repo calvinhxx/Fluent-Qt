@@ -13,11 +13,14 @@
 #include <QPointer>
 #include <QResizeEvent>
 #include <QSignalBlocker>
+#include <QSet>
+#include <QVector>
 #include <QStyle>
 #include <QStyledItemDelegate>
 #include <QVBoxLayout>
 #include <QWidgetAction>
 #include <QtMath>
+#include <utility>
 
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "components/collections/ListView.h"
@@ -251,8 +254,13 @@ public:
             if (guard)
                 emit guard->queryChanged(text);
         });
-        QObject::connect(&registry, &detail::CommandActionModel::structureChanged, q, [this]() { rebuild(); });
-        QObject::connect(&registry, &detail::CommandActionModel::presentationChanged, q, [this]() { rebuild(); });
+        QObject::connect(&registry, &detail::CommandActionModel::structureChanged, q, [this]() {
+            structureDirty = true;
+            refreshCommands();
+        });
+        QObject::connect(&registry, &detail::CommandActionModel::presentationChanged, q, [this]() {
+            refreshCommands();
+        });
         QObject::connect(view->selectionModel(), &QItemSelectionModel::currentChanged, q, [this]() {
             notifyCurrent();
         });
@@ -283,36 +291,70 @@ public:
         emit q->currentActionChanged(action);
     }
 
+    void refreshCommands()
+    {
+        if (batchDepth) {
+            refreshPending = true;
+            return;
+        }
+        refreshPending = false;
+        rebuild();
+    }
+
     void rebuild()
     {
         const QList<QAction*> registered = registry.actions(detail::CommandActionModel::Section::Primary);
-        for (auto it = metadata.begin(); it != metadata.end();) {
-            if (!registered.contains(it.key()))
-                it = metadata.erase(it);
-            else
-                ++it;
+        if (std::exchange(structureDirty, false)) {
+            const QSet<QAction*> live(registered.cbegin(), registered.cend());
+            for (auto it = metadata.begin(); it != metadata.end();) {
+                if (!live.contains(it.key()))
+                    it = metadata.erase(it);
+                else
+                    ++it;
+            }
         }
         const QStringList words = search->text().simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
-        QList<QPointer<QAction>> rows;
-        QStringList groups;
+        // Keep groups in first-match order without inserting into the middle of the result list.
+        // zh_CN: 按首次匹配顺序分组，避免在结果列表中间反复插入。
+        QHash<QString, int> groupIndex;
+        QVector<QList<QAction*>> buckets;
         for (QAction* action : registered) {
             if (!isLeaf(action) || !registry.isPresentable(action) || !action->isVisible())
                 continue;
             const SearchMetadata meta = metadata.value(action);
-            const QString haystack = commandLabel(action) + QLatin1Char(' ') + meta.group + QLatin1Char(' ')
-                + meta.keywords.join(QLatin1Char(' '));
-            bool matches = true;
-            for (const QString& word : words)
-                matches = matches && haystack.contains(word, Qt::CaseInsensitive);
-            if (!matches)
-                continue;
-            int at = groups.lastIndexOf(meta.group) + 1;
-            if (at == 0)
-                at = rows.size();
-            rows.insert(at, action);
-            groups.insert(at, meta.group);
+            if (!words.isEmpty()) {
+                const QString haystack = commandLabel(action) + QLatin1Char(' ') + meta.group + QLatin1Char(' ')
+                    + meta.keywords.join(QLatin1Char(' '));
+                bool matches = true;
+                for (const QString& word : words) {
+                    if (!haystack.contains(word, Qt::CaseInsensitive)) {
+                        matches = false;
+                        break;
+                    }
+                }
+                if (!matches)
+                    continue;
+            }
+            auto group = groupIndex.constFind(meta.group);
+            if (group == groupIndex.cend()) {
+                const int next = buckets.size();
+                groupIndex.insert(meta.group, next);
+                buckets.append(QList<QAction*>{action});
+            } else {
+                buckets[group.value()].append(action);
+            }
         }
-        const int oldCount = model->rowCount();
+        QList<QPointer<QAction>> rows;
+        QStringList groups;
+        rows.reserve(registered.size());
+        groups.reserve(registered.size());
+        for (const auto& bucket : std::as_const(buckets)) {
+            const auto group = metadata.value(bucket.first()).group;
+            for (QAction* action : bucket) {
+                rows.append(action);
+                groups.append(group);
+            }
+        }
         {
             const QSignalBlocker blocker(view->selectionModel());
             model->replace(rows, groups);
@@ -327,7 +369,6 @@ public:
             }
             view->setCurrentIndex(model->index(selected));
         }
-        const int count = model->rowCount();
         if (q->isOpen()) {
             q->resize(q->sizeHint());
             if (QWidget* parent = q->parentWidget()) {
@@ -341,8 +382,10 @@ public:
         }
         QPointer<CommandPalette> guard(q);
         notifyCurrent();
-        if (guard && oldCount != count)
-            emit guard->resultCountChanged(guard->resultCount());
+        if (guard && publishedCount != model->rowCount()) {
+            publishedCount = model->rowCount();
+            emit guard->resultCountChanged(publishedCount);
+        }
     }
 
     void moveCurrent(int direction)
@@ -368,7 +411,7 @@ public:
         QStyleOptionViewItem option;
         option.initFrom(view);
         option.fontMetrics = view->fontMetrics();
-        for (int row = 0; row < model->rowCount(); ++row)
+        for (int row = 0; row < model->rowCount() && resultsHeight < 360; ++row)
             resultsHeight += view->itemDelegate()->sizeHint(option, model->index(row)).height();
         resultsHeight = qBound(64, resultsHeight, 360);
         return q->contentsMargins().top() + q->contentsMargins().bottom() + 2 * ::Spacing::Medium + ::Spacing::Small
@@ -378,6 +421,10 @@ public:
     CommandPalette* q;
     detail::CommandActionModel registry;
     QHash<QAction*, SearchMetadata> metadata;
+    int publishedCount = 0;
+    int batchDepth = 0;
+    bool refreshPending = false;
+    bool structureDirty = false;
     QWidget* body = nullptr;
     textfields::LineEdit* search = nullptr;
     collections::ListView* view = nullptr;
@@ -401,18 +448,52 @@ bool CommandPalette::addCommand(QAction* action, const QString& group, const QSt
 {
     if (!isLeaf(action))
         return false;
-    const SearchMetadata previous = d->metadata.value(action);
+    if (d->registry.contains(detail::CommandActionModel::Section::Primary, action)) {
+        const auto previous = d->metadata.value(action);
+        if (group != previous.group || keywords != previous.keywords) {
+            d->metadata.insert(action, {group, keywords});
+            QPointer<CommandPalette> guard(this);
+            d->refreshCommands();
+            return !guard.isNull();
+        }
+        return true;
+    }
     d->metadata.insert(action, {group, keywords});
     QPointer<CommandPalette> guard(this);
     const bool registered = d->registry.add(detail::CommandActionModel::Section::Primary, action);
     if (!guard)
         return false;
-    if (!registered) {
-        d->metadata.insert(action, previous);
-        return false;
+    // A new registration synchronously emits structureChanged, which rebuilds once.
+    if (!registered)
+        d->metadata.remove(action);
+    return registered;
+}
+
+int CommandPalette::addCommands(const QList<QAction*>& actions, const QString& group, const QStringList& keywords)
+{
+    // Associating actions can synchronously dispatch action events and invalidate later entries.
+    // zh_CN: 关联动作可能同步分发事件，后续待注册的动作也可能已被销毁。
+    QVector<QPointer<QAction>> pending;
+    pending.reserve(actions.size());
+    QSet<QAction*> seen;
+    for (auto* action : actions) {
+        if (action && !seen.contains(action)) {
+            seen.insert(action);
+            pending.append(action);
+        }
     }
-    d->rebuild();
-    return true;
+    const QPointer<CommandPalette> guard(this);
+    ++d->batchDepth;
+    int accepted = 0;
+    for (const auto& action : std::as_const(pending)) {
+        if (action && addCommand(action, group, keywords))
+            ++accepted;
+        if (!guard)
+            return 0;
+    }
+    if (--d->batchDepth == 0 && d->refreshPending)
+        d->refreshCommands();
+    return guard ? accepted : 0;
 }
 
 bool CommandPalette::removeCommand(QAction* action)

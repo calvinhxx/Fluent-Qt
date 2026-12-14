@@ -847,6 +847,7 @@
 "db96dbcb":"Registriert ein Field unter einem eindeutigen Schlüssel (das Feld bleibt im Besitz der Anwendung).",
 "a10b57b1":"Registriert vor dem Laden ein QObject aus dem GUI-Thread unter name (nullptr zum Entfernen übergeben; \"fluentTheme\" ist reserviert). Der Aufrufer behält die Lebensdauer des Objekts; Bindungen bleiben über unload() hinweg bestehen, und das Zerstören eines gebundenen Objekts entlädt die Szene.",
 "4ab7ff8e":"Registriert eine Blattaktion oder aktualisiert deren Gruppe und Schlüsselwörter, ohne Eigentum zu übernehmen.",
+"e02682c4":"Registriert oder aktualisiert geliehene Aktionen in der angegebenen Reihenfolge und aktualisiert die Ergebnisse nur einmal. Ungültige und doppelte Einträge werden übersprungen. Alle Aktionen verwenden dieselbe Gruppe und dieselben Schlüsselwörter. Gibt die Anzahl der akzeptierten Aktionen zurück.",
 "739cee55":"Registriert ein Plugin, ohne es zu aktivieren (das Plugin bleibt im Besitz der Anwendung). Erfordert eine nicht-leere, getrimmte ID im Thread des Managers; Abhängigkeiten können später registriert werden.",
 "2d0060d4":"Registriert einen Zustandsübergang in Prioritätsreihenfolge.",
 "8f79a485":"Registriert eine Anwendungsschriftart als schriftsystemspezifischen Fallback, sofern unterstützt (Qt 6.8+).",
