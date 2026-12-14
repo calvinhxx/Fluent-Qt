@@ -2,6 +2,7 @@
 #include "MemberSelectionSample.h"
 #include "AsyncSearchSample.h"
 #include "CaretCompletionSample.h"
+#include "MarkdownCitationSample.h"
 #include "InputSampleColumns.h"
 
 #include <cmath>
@@ -1266,52 +1267,11 @@ QVector<GallerySample> markdownViewSamples()
             return container;
         },
         true);
-    auto references = makeSample(
-        QStringLiteral("markdown-view-citations"), QStringLiteral("Inspect cited changes"),
+    QFile citationSource(QStringLiteral(":/app/samples/MarkdownCitationSample.h"));
+    citationSource.open(QIODevice::ReadOnly | QIODevice::Text);
+    auto references = makeSample(QStringLiteral("markdown-view-citations"), QStringLiteral("Inspect cited changes"),
         QStringLiteral("Activate a source number to jump to its change in the configuration."),
-        QStringLiteral(
-            "auto* diff = new DiffView(this);\n"
-            "diff->setViewMode(DiffView::ViewMode::Unified);\n"
-            "diff->setContextLines(1);\n"
-            "const QString middle = \"\\nmode=auto\\nport=3\\nunit=C\\nlog=true\\nzone=1\\nsensor=board\\ncycle=20\\n\";\n"
-            "diff->setOriginalText(\"rpm=900\" + middle + \"limit=95\");\n"
-            "diff->setModifiedText(\"rpm=1200\" + middle + \"limit=85\");\n"
-            "auto* report = new MarkdownView(this);\n"
-            "report->setScrollable(false);\n"
-            "report->setFrameVisible(false);\n"
-            "report->setCitation(\"cfg.fan\", \"Fan speed\");\n"
-            "report->setCitation(\"cfg.temp\", \"Temperature limit\");\n"
-            "report->setMarkdown(\"Fan speed increased [1](cite:cfg.fan). Temperature limit lowered [2](cite:cfg.temp).\");\n"
-            "connect(report, &MarkdownView::citationActivated, diff, [diff](const QString& id) {\n"
-            "    diff->jumpToHunk(id == \"cfg.fan\" ? 0 : 1);\n"
-            "});"),
-        [](QWidget* parent) {
-            auto* root = samples::verticalGroup(parent, 8);
-            auto* report = new textfields::MarkdownView(root);
-            report->setObjectName(QStringLiteral("citationReport"));
-            report->setCitation(QStringLiteral("cfg.fan"), QStringLiteral("Fan speed"));
-            report->setCitation(QStringLiteral("cfg.temp"), QStringLiteral("Temperature limit"));
-            report->setScrollable(false);
-            report->setFrameVisible(false);
-            report->setMarkdown(
-                QStringLiteral("Fan speed increased [1](cite:cfg.fan). Temperature limit lowered [2](cite:cfg.temp)."));
-            auto* diff = new textfields::DiffView(root);
-            diff->setObjectName(QStringLiteral("citationDiff"));
-            diff->setViewMode(textfields::DiffView::ViewMode::Unified);
-            diff->setFixedHeight(230);
-            diff->setContextLines(1);
-            const auto common = QStringLiteral(
-                "\nmode=auto\nport=3\nunit=C\nlog=true\nzone=1\nsensor=board\ncycle=20\n");
-            diff->setOriginalText(QStringLiteral("rpm=900") + common + QStringLiteral("limit=95"));
-            diff->setModifiedText(QStringLiteral("rpm=1200") + common + QStringLiteral("limit=85"));
-            QObject::connect(report, &textfields::MarkdownView::citationActivated, diff, [diff](const QString& id) {
-                diff->jumpToHunk(id == QStringLiteral("cfg.fan") ? 0 : 1);
-            });
-            root->layout()->addWidget(report);
-            root->layout()->addWidget(diff);
-            return root;
-        },
-        true);
+        QString::fromUtf8(citationSource.readAll()), createMarkdownCitation, true);
     return {basic, references};
 }
 

@@ -114,6 +114,8 @@ register_source_samples("timeline", ("Timeline", "TimeScrubber", "FlexLayout", "
         layout.setColumnGap(32)
         layout.setRowGap(8)
         timeline, replay = fluentqt.Timeline(root), fluentqt.TimeScrubber(root)
+        timeline.setBackgroundVisible(False)
+        timeline.setBorderVisible(False)
         timeline.setProperty("fluentPreserveParentSurface", True)
         timeline.viewport().setProperty("fluentPreserveParentSurface", True)
         timeline.setAccessibleName("Sensor events")
@@ -126,11 +128,10 @@ register_source_samples("timeline", ("Timeline", "TimeScrubber", "FlexLayout", "
             options = fluentqt.FlexItemOptions()
             options.flexGrow, options.flexBasis = grow, basis
             layout.addWidget(widget, options)
-        model = QStandardItemModel(timeline)
+        model, times = QStandardItemModel(timeline), []
         events = [("capture-1/fan", "Fan slowdown", 8500),
                   ("capture-1/hot", "Temperature warning", 18000),
                   ("capture-1/ok", "Cooling restored", 26000)]
-        times = []
         role, node_state = fluentqt.Timeline.DataRole.StatusRole, fluentqt.Timeline.Status
         for key, label, time_ms in events:
             times.append(time_ms)
@@ -141,7 +142,6 @@ register_source_samples("timeline", ("Timeline", "TimeScrubber", "FlexLayout", "
             model.appendRow(item)
             replay.setEventTime(key, time_ms)
         timeline.setModel(model)
-
         def locate(index):
             event_id = index.data(Qt.ItemDataRole.UserRole) if index.isValid() else None
             if event_id and not replay.seekToEvent(event_id):

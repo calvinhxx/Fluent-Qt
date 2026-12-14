@@ -245,6 +245,9 @@ def main() -> int:
         ("tag-input", "tag-input-project-members", "MemberSelectionSample.h"),
         ("auto-suggest-box", "auto-suggest-box-async", "AsyncSearchSample.h"),
         ("flex-layout", "flex-layout-basic", "FlexLayoutSample.h"),
+        ("timeline", "timeline-replay", "TimelineReplaySample.h"),
+        ("markdown-view", "markdown-view-citations", "MarkdownCitationSample.h"),
+        ("heat-map-chart", "heat-map-chart-inspector", "HeatMapInspectorSample.h"),
     ):
         component = next(c for c in generated["components"] if c["id"] == route_id)
         sample = next(s for s in component["samples"] if s["id"] == sample_id)
@@ -265,17 +268,22 @@ def main() -> int:
            for route in base_contract["routes"]):
         raise AssertionError("The base Gallery must omit the empty Plugins subtree")
     cpp_spatial = [c for c in generated["components"] if c["category_id"] == "spatial"]
-    if len(cpp_spatial) != 2 or any(c["category_id"] != "spatial" for c in cpp_spatial):
+    if {c["id"] for c in cpp_spatial} != {"spatial-view", "spatial-item"}:
         raise AssertionError("native Spatial components must share their plugin module")
-    if sum(len(c["samples"]) for c in cpp_spatial) != 14:
-        raise AssertionError("Spatial composition samples are missing")
+    spatial_samples = {s["id"] for component in cpp_spatial for s in component["samples"]}
+    if "spatial-view-telemetry" not in spatial_samples or len(spatial_samples) != 14:
+        raise AssertionError("Spatial composition samples are missing or duplicated")
+    # The generator checks the reviewed totals. Independently verify membership and uniqueness.
     summary = generated["summary"]
     if summary != {
-        "route_count": 133,
-        "component_count": 107,
-        "sample_count": 319,
+        "route_count": len({r["id"] for r in generated["routes"]}),
+        "component_count": len({c["id"] for c in generated["components"]}),
+        "sample_count": len({(c["id"], sample["id"]) for c in generated["components"]
+                             for sample in c["samples"]}),
     }:
-        raise AssertionError("unexpected Gallery contract summary: {0!r}".format(summary))
+        raise AssertionError("duplicate Gallery entries or inconsistent totals: {0!r}".format(summary))
+    if "TimeScrubber" not in base_contract["binding_support_types"]:
+        raise AssertionError("Timeline replay requires the TimeScrubber binding")
     routes = {route["id"]: route for route in generated["routes"]}
     foundation = generated["foundation_samples"]["foundation-qmlplus"]
     if len(foundation) != 12 or [sample["id"] for sample in foundation] != [
