@@ -920,6 +920,48 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertTrue(shiboken6.isValid(self.app), "Deferred cleanup deleted QApplication")
         self.assertIs(QApplication.instance(), self.app)
 
+    def test_replacing_a_borrowed_delegate_disconnects_its_destroyed_signal(self):
+        for view_type in (
+            fluentqt.DataGrid, fluentqt.FlowView, fluentqt.GridView,
+            fluentqt.ListView, fluentqt.TreeView,
+        ):
+            with self.subTest(view=view_type.__name__):
+                view = view_type()
+                first = QStyledItemDelegate()
+                current = QStyledItemDelegate()
+                view.setItemDelegate(first)
+                view.setItemDelegate(current)
+                first.deleteLater()
+                QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+                self.assertFalse(Shiboken.isValid(first))
+                self.assertIs(view.itemDelegate(), current)
+                self.assertIsNone(current.parent())
+                view.setItemDelegate(None)
+                self.assertIsNone(view._fluentqt_item_delegate)
+                self.assertIsNone(view._fluentqt_item_delegate_destroyed)
+                self.assertTrue(Shiboken.isValid(current))
+
+    def test_destroyed_slot_can_install_a_replacement_delegate(self):
+        for view_type in (
+            fluentqt.DataGrid, fluentqt.FlowView, fluentqt.GridView,
+            fluentqt.ListView, fluentqt.TreeView,
+        ):
+            with self.subTest(view=view_type.__name__):
+                view = view_type()
+                first = QStyledItemDelegate()
+                current = QStyledItemDelegate()
+                # Register first so the binding's old cleanup slot runs last.
+                first.destroyed.connect(lambda *_: view.setItemDelegate(current))
+                view.setItemDelegate(first)
+                first.deleteLater()
+                QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+                self.assertIs(view._fluentqt_item_delegate, current)
+                self.assertIs(view.itemDelegate(), current)
+                current.deleteLater()
+                QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+                self.assertIsNone(view._fluentqt_item_delegate)
+                self.assertIsNone(view._fluentqt_item_delegate_destroyed)
+
     def _assert_item_view_gc_stress(self, view_type, model_factory):
         class PythonLifetimeDelegate(QStyledItemDelegate):
             pass
