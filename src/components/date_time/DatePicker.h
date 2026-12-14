@@ -200,16 +200,10 @@ protected:
 private:
     friend class DatePickerFlyout;
 
-    struct FieldSegment {
-        DateField field;
-        QRect rect;
-    };
-
+    QVector<DateField> visibleFields() const;
     int visibleFieldCount() const;
     bool isFieldVisible(DateField field) const;
     bool setFieldVisible(DateField field, bool visible);
-    QVector<FieldSegment> fieldSegments() const;
-    QRect fieldSurfaceRect() const;
     int preferredFieldWidth(DateField field) const;
 
     QString formatField(DateField field, const QDate& date) const;

@@ -2,15 +2,23 @@
 #define FLUENTQT_COMPONENTS_DATE_TIME_PRIVATE_PICKERFLYOUTGEOMETRY_P_H
 
 #include <QColor>
+#include <QPainter>
 #include <QPoint>
 #include <QRect>
 #include <QSize>
+#include <QVarLengthArray>
+#include <QVector>
 #include <QWidget>
+#include <QtMath>
 
 #include "components/basicinput/Button.h"
+#include "components/date_time/private/PickerWheel_p.h"
 #include "components/foundation/overlay/OverlayPresentation_p.h"
 
 namespace fluent::date_time::detail {
+
+inline constexpr int kPickerFieldPadding = 12;
+inline constexpr int kPickerDividerWidth = 1;
 
 struct PickerFieldColors {
     QColor background;
@@ -71,6 +79,62 @@ inline PickerFieldColors resolvePickerFieldColors(fluent::basicinput::Button::Bu
         resolved.text = (hovered || pressed) ? colors.textPrimary : colors.textSecondary;
     }
     return resolved;
+}
+
+// Closed fields use the full surface as the weight basis. The last field absorbs rounding;
+// the open wheel instead reserves divider space and distributes the remaining width.
+// zh_CN: 收起态以整行宽度分配字段，末段补足舍入差额；展开态滚轮先为分隔线预留空间。
+template <typename Picker, typename Field, typename Measure>
+void paintPickerFields(Picker& picker, const QVector<Field>& fields, Measure measure)
+{
+    const QRect surface(0, 0, picker.width(), qMin(picker.height(), pickerEntryHeight(picker.font())));
+    if (surface.isEmpty())
+        return;
+
+    QPainter painter(&picker);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const auto colors = resolvePickerFieldColors(picker.fluentStyle(), picker.themeColorsRef(), picker.isEnabled(),
+        picker.underMouse(), picker.isDown());
+    const auto radius = picker.themeRadius().control;
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(colors.background);
+    painter.drawRoundedRect(QRectF(surface), radius, radius);
+    if (colors.border != Qt::transparent) {
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(colors.border, 1.0));
+        painter.drawRoundedRect(QRectF(surface).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius);
+    }
+
+    QVarLengthArray<int, 3> weights;
+    int totalWeight = 0;
+    for (const auto field : fields) {
+        const int weight = measure(field);
+        weights.append(weight);
+        totalWeight += weight;
+    }
+
+    int x = surface.left();
+    int remaining = surface.width();
+    painter.setFont(picker.font());
+    for (int i = 0; i < fields.size(); ++i) {
+        const int width = i == fields.size() - 1
+            ? remaining
+            : qMin(remaining, qMax(32, qRound(double(surface.width()) * weights.at(i) / totalWeight)));
+        if (i > 0) {
+            painter.setPen(colors.divider);
+            painter.drawLine(x, surface.top() + 1, x, surface.bottom() - 1);
+        }
+
+        const auto field = fields.at(i);
+        const QRect segment(x, surface.top(), width, surface.height());
+        const QRect textRect = segment.adjusted(kPickerFieldPadding, 0, -kPickerFieldPadding, 0);
+        const QString text = picker.fieldDisplayText(field);
+        painter.setPen(colors.text);
+        painter.drawText(textRect, Qt::AlignVCenter | picker.fieldTextAlignment(field),
+            painter.fontMetrics().elidedText(text, Qt::ElideRight, textRect.width()));
+        x += width;
+        remaining -= width;
+    }
 }
 
 // Keep the active wheel row on the closed field's visual axis. When the card
