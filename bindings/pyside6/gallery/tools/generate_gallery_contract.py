@@ -118,6 +118,7 @@ QML_VIEW_SOURCES = (
 
 
 _CPP_RAW_STRING = re.compile(r'(?<![A-Za-z0-9_])(?:u8|u|U|L)?R"([^\s()\\]{0,16})\(')
+_CPP_CHAR = re.compile(r"(?<![A-Za-z0-9_])(?:u8|u|U|L)?'(?:\\.|[^'\\\n])+'")
 
 
 def _raw_string_end(text: str, opening: int) -> tuple[int, int]:
@@ -131,60 +132,47 @@ def _raw_string_end(text: str, opening: int) -> tuple[int, int]:
     return closing, closing + len(closing_text)
 
 
+def _cpp_punctuation(text: str, start: int, punctuation: str) -> Iterable[tuple[int, str]]:
+    """Yield structural characters outside comments, strings and character literals."""
+    index = start
+    while index < len(text):
+        char = text[index]
+        if text.startswith("//", index):
+            end = text.find("\n", index + 2)
+            if end < 0:
+                break
+            index = end + 1
+        elif text.startswith("/*", index):
+            end = text.find("*/", index + 2)
+            if end < 0:
+                break
+            index = end + 2
+        elif _CPP_RAW_STRING.match(text, index):
+            _, index = _raw_string_end(text, index)
+        elif literal := _CPP_CHAR.match(text, index):
+            # Apostrophes in numbers such as 1'000 are not opening quotes.
+            index = literal.end()
+        elif char == '"':
+            index += 1
+            while index < len(text):
+                if text[index] == char:
+                    index += 1
+                    break
+                index += 2 if text[index] == "\\" else 1
+        else:
+            if char in punctuation:
+                yield index, char
+            index += 1
+
+
 def _matching_delimiter(text: str, start: int, opening: str, closing: str) -> int:
     if start >= len(text) or text[start] != opening:
         raise ValueError("delimiter scan did not start at {0!r}".format(opening))
     depth = 0
-    index = start
-    in_string = False
-    escaped = False
-    line_comment = False
-    block_comment = False
-    while index < len(text):
-        char = text[index]
-        following = text[index + 1] if index + 1 < len(text) else ""
-        if line_comment:
-            if char == "\n":
-                line_comment = False
-            index += 1
-            continue
-        if block_comment:
-            if char == "*" and following == "/":
-                block_comment = False
-                index += 2
-            else:
-                index += 1
-            continue
-        if in_string:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                in_string = False
-            index += 1
-            continue
-        if char == "/" and following == "/":
-            line_comment = True
-            index += 2
-            continue
-        if char == "/" and following == "*":
-            block_comment = True
-            index += 2
-            continue
-        raw = _CPP_RAW_STRING.match(text, index)
-        if raw is not None:
-            _, index = _raw_string_end(text, index)
-            continue
-        if char == '"':
-            in_string = True
-        elif char == opening:
-            depth += 1
-        elif char == closing:
-            depth -= 1
-            if depth == 0:
-                return index
-        index += 1
+    for index, char in _cpp_punctuation(text, start, opening + closing):
+        depth += 1 if char == opening else -1
+        if depth == 0:
+            return index
     raise ValueError("unmatched {0!r} at offset {1}".format(opening, start))
 
 
@@ -193,59 +181,18 @@ def _split_arguments(text: str) -> list[str]:
     start = 0
     stack: list[str] = []
     pairs = {")": "(", "]": "[", "}": "{"}
-    in_string = False
-    escaped = False
-    line_comment = False
-    block_comment = False
-    index = 0
-    while index < len(text):
-        char = text[index]
-        following = text[index + 1] if index + 1 < len(text) else ""
-        if line_comment:
-            if char == "\n":
-                line_comment = False
-            index += 1
-            continue
-        if block_comment:
-            if char == "*" and following == "/":
-                block_comment = False
-                index += 2
-            else:
-                index += 1
-            continue
-        if in_string:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                in_string = False
-            index += 1
-            continue
-        if char == "/" and following == "/":
-            line_comment = True
-            index += 2
-            continue
-        if char == "/" and following == "*":
-            block_comment = True
-            index += 2
-            continue
-        raw = _CPP_RAW_STRING.match(text, index)
-        if raw is not None:
-            _, index = _raw_string_end(text, index)
-            continue
-        if char == '"':
-            in_string = True
-        elif char in "([{":
+    for index, char in _cpp_punctuation(text, 0, "([{)]},"):
+        if char in "([{":
             stack.append(char)
-        elif char in ")]}" and stack:
-            if stack[-1] != pairs[char]:
-                raise ValueError("mismatched delimiter in argument list")
+        elif char in pairs:
+            if not stack or stack[-1] != pairs[char]:
+                raise ValueError(f"unexpected {char!r} in argument list at offset {index}")
             stack.pop()
         elif char == "," and not stack:
             arguments.append(text[start:index].strip())
             start = index + 1
-        index += 1
+    if stack:
+        raise ValueError(f"unclosed {stack[-1]!r} in argument list")
     arguments.append(text[start:].strip())
     return arguments
 
