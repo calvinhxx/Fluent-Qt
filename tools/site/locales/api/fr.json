@@ -251,7 +251,7 @@
 "62844fe0":"Texte pratique affiché dans la zone de pied de page.",
 "a0a5f9bc":"Texte pratique affiché dans la zone d'en-tête.",
 "a127d86c":"Coordonne l'état modifié, la validation et l'envoi pour un groupe de contrôles Field sur le thread GUI. Répondez à validationRequested() avec completeValidation() et appelez markFieldChanged() à chaque mise à jour de valeur.",
-"6ceccf86":"Copie les lignes CSV exportées dans le presse-papiers et émet dataCopied(). Doit être appelé sur le thread GUI (les appels hors thread émettent dataCopied(false)).",
+"75be7818":"Copie les lignes CSV exportées dans le presse-papiers et émet dataCopied(). Doit être appelé sur le thread GUI (les appels hors thread émettent dataCopied(false)). Sur ordinateur, les copies volumineuses encodent un instantané de manière asynchrone. Attendez dataCopied() avant de confirmer la réussite.",
 "518f6941":"Copie le PNG du graphique dans le presse-papiers et émet imageCopied().",
 "3398c683":"Copie le texte source brut dans le presse-papiers et émet copyFinished().",
 "3cba9ca9":"Handle copiable vers une liaison de propriété gérée par l'objet cible. Copier ou détruire le handle ne supprime pas la liaison ; appelez unbind() pour la retirer définitivement.",

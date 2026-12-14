@@ -1,6 +1,7 @@
 #include <QClipboard>
 #include <QThread>
 #include <gtest/gtest.h>
+#include <utility>
 #include <QAccessible>
 #include <QApplication>
 #include <QDialog>
@@ -131,6 +132,130 @@ TEST(ChartViewTest, Contract_ExportKeepsRawRowsQuotesAndVisibleRange)
     chart.setChartType(ChartView::Pie);
     EXPECT_EQ(chart.exportCsv(true), all);
     EXPECT_EQ(model.rowCount(), 4);
+}
+
+TEST(ChartViewTest, CsvStopsIfReadingAPointReleasesAnotherSeries)
+{
+    class ReentrantModel : public ChartModel {
+    public:
+        mutable std::unique_ptr<ChartModel> other;
+        QPointF pointAt(int row) const override
+        {
+            other.reset();
+            return ChartModel::pointAt(row);
+        }
+    };
+    for (const int count : {1, 65536}) {
+        ReentrantModel first;
+        ChartView chart;
+        ASSERT_TRUE(first.setPoints(wave(count)));
+        chart.setModel(&first);
+        QSignalSpy copied(&chart, &ChartView::dataCopied);
+        auto releaseOnRead = [&] {
+            auto second = std::make_unique<ChartModel>();
+            ASSERT_TRUE(second->setPoints({{0, 1}}));
+            ASSERT_TRUE(chart.addSeries(second.get()));
+            first.other = std::move(second);
+        };
+        releaseOnRead();
+        EXPECT_TRUE(chart.exportCsv().isEmpty());
+        ASSERT_FALSE(first.other);
+        releaseOnRead();
+        chart.copyData();
+        ASSERT_EQ(copied.count(), 1);
+        EXPECT_FALSE(copied.takeFirst().first().toBool());
+    }
+}
+
+TEST(ChartViewTest, CsvStopsWhenReadingAnotherSeriesShrinksTheNextRange)
+{
+    class ReentrantModel : public ChartModel {
+    public:
+        mutable ChartModel* next = nullptr;
+        QPointF pointAt(int row) const override
+        {
+            if (auto* model = std::exchange(next, nullptr))
+                model->setPoints({{0, 5}});
+            return ChartModel::pointAt(row);
+        }
+    };
+    ReentrantModel first;
+    ChartModel second;
+    ChartView chart;
+    ASSERT_TRUE(first.setPoints({{0, 1}}));
+    ASSERT_TRUE(second.setPoints(wave(65536)));
+    ASSERT_TRUE(chart.addSeries(&first));
+    ASSERT_TRUE(chart.addSeries(&second));
+    QSignalSpy copied(&chart, &ChartView::dataCopied);
+    first.next = &second;
+    chart.copyData();
+    ASSERT_EQ(copied.count(), 1);
+    EXPECT_FALSE(copied.first().first().toBool());
+}
+
+TEST(ChartViewTest, LargeBuiltInClipboardSnapshotSurvivesSlidingWindowAndDestruction)
+{
+    ChartView chart;
+    QSignalSpy copied(&chart, &ChartView::dataCopied);
+    QByteArray expected;
+    {
+        ChartModel model;
+        model.setMaximumPoints(65536);
+        ASSERT_TRUE(model.setPoints(wave(65536)));
+        ASSERT_TRUE(model.appendPoints({{65536, 1}}, {"last, label"}));
+        chart.setModel(&model);
+        expected = chart.exportCsv();
+        ASSERT_TRUE(expected.contains("last, label"));
+        chart.copyData();
+        ASSERT_TRUE(model.appendPoints({{65537, 2}}, {"replacement"}));
+        model.clear();
+    }
+    if (copied.isEmpty())
+        ASSERT_TRUE(copied.wait(10000));
+    ASSERT_EQ(copied.count(), 1);
+    EXPECT_TRUE(copied.first().first().toBool());
+    EXPECT_EQ(QApplication::clipboard()->text().toUtf8(), expected);
+}
+
+TEST(ChartViewTest, LargeClipboardCopyUsesOriginalVirtualPointsAndSurvivesModelRelease)
+{
+    class CustomSeries : public ChartModel {
+    public:
+        QPointF pointAt(int row) const override
+        {
+            EXPECT_EQ(QThread::currentThread(), thread());
+            return {double(row), -3.5};
+        }
+    };
+    ChartView chart;
+    QSignalSpy copies(&chart, &ChartView::dataCopied);
+    QByteArray expected;
+    {
+        CustomSeries model;
+        model.setName("a, b");
+        auto points = wave(65538);
+        QStringList labels;
+        labels.reserve(points.size());
+        for (int i = 0; i < points.size(); ++i) {
+            points[i].setX(i);
+            labels.append(i == 3 ? QStringLiteral("one, two") : QString());
+        }
+        ASSERT_TRUE(model.setPoints(points, labels));
+        chart.setModel(&model);
+        chart.setValueSuffix(" V");
+        chart.setXRange(1, 65536);
+        expected = chart.exportCsv(true);
+        ASSERT_TRUE(expected.contains(",3,-3.5,\"one, two\",\" V\""));
+        ASSERT_EQ(expected.count('\n'), 65537);
+        chart.copyData(true);
+        chart.setValueSuffix(" A");
+        ASSERT_TRUE(model.setPoints({{0, 3}}));
+    }
+    if (copies.isEmpty())
+        ASSERT_TRUE(copies.wait(10000));
+    ASSERT_EQ(copies.count(), 1);
+    EXPECT_TRUE(copies.takeFirst().first().toBool());
+    EXPECT_EQ(QApplication::clipboard()->text().toUtf8(), expected);
 }
 
 TEST(ChartViewTest, Contract_ImageExportOmitsInteractionAndPreservesGeometry)

@@ -251,7 +251,7 @@
 "62844fe0":"Komforttext, der im Fußbereich angezeigt wird.",
 "a0a5f9bc":"Komforttext, der im Kopfbereich angezeigt wird.",
 "a127d86c":"Koordiniert Änderungsstatus, Validierung und Übermittlung über eine Gruppe von Field-Steuerelementen im GUI-Thread. Reagieren Sie auf validationRequested() mit completeValidation() und rufen Sie bei jeder Wertänderung markFieldChanged() auf.",
-"6ceccf86":"Kopiert exportierte CSV-Zeilen in die Zwischenablage und sendet dataCopied(). Muss im GUI-Thread aufgerufen werden (Aufrufe außerhalb dieses Threads senden dataCopied(false)).",
+"75be7818":"Kopiert exportierte CSV-Zeilen in die Zwischenablage und sendet dataCopied(). Muss im GUI-Thread aufgerufen werden (Aufrufe außerhalb dieses Threads senden dataCopied(false)). Bei großen Datenmengen wird auf dem Desktop eine Momentaufnahme asynchron kodiert. Warten Sie auf dataCopied(), bevor Sie den Erfolg melden.",
 "518f6941":"Kopiert das Diagramm-PNG in die Zwischenablage und sendet imageCopied().",
 "3398c683":"Kopiert den unverarbeiteten Quelltext in die Zwischenablage und sendet copyFinished().",
 "3cba9ca9":"Kopierbares Handle auf eine vom Zielobjekt verwaltete Eigenschaftsbindung. Das Kopieren oder Zerstören des Handles hebt die Bindung nicht auf; rufen Sie unbind() auf, um die Bindung dauerhaft zu entfernen.",

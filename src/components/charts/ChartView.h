@@ -146,7 +146,8 @@ public:
     /**
      * @brief Copies exported CSV rows to the clipboard and emits dataCopied().
      * Must be called on the GUI thread (off-thread calls emit dataCopied(false)).
-     * zh_CN: 将导出的 CSV 数据复制到剪贴板，须在 GUI 线程调用，完成后发出 dataCopied()。
+     * Large desktop copies encode a snapshot asynchronously. Wait for dataCopied() before reporting success.
+     * zh_CN: 须在 GUI 线程调用。桌面大批量复制会异步编码快照，请以 dataCopied() 确认结果。
      */
     Q_SLOT void copyData(bool visibleRangeOnly = false);
     QSize sizeHint() const override;

@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <typeinfo>
 
 #include "ChartRenderer_p.h"
 #include "ChartReadout_p.h"
@@ -1219,35 +1220,89 @@ QByteArray ChartView::exportPng(double scale)
     return bytes;
 }
 
+namespace {
+constexpr auto csvHeader = "series,name,x,y,label,unit\r\n";
+
+QByteArray quotedCsv(QString text)
+{
+    text.replace(QLatin1Char('"'), QStringLiteral("\"\""));
+    return '"' + text.toUtf8() + '"';
+}
+
+struct CsvRange {
+    QPointer<ChartModel> model;
+    QByteArray prefix;
+    int first;
+    int last;
+
+    template <typename Append> bool visit(const QPointer<const ChartView>& chart, Append append) const
+    {
+        // A custom pointAt() can synchronously destroy another series or its host.
+        if (!model || last > model->rowCount())
+            return false;
+        for (int i = first; i < last; ++i) {
+            const auto point = model->pointAt(i);
+            if (!chart || !model || last > model->rowCount())
+                return false;
+            append(point, model->labelAt(i));
+        }
+        return true;
+    }
+};
+
+QVector<CsvRange> csvRanges(const ChartView& chart, bool visibleRangeOnly, bool radial)
+{
+    QVector<CsvRange> ranges;
+    const bool ranged = visibleRangeOnly && !radial && !chart.isAutoRange();
+    const int count = radial ? qMin(1, chart.seriesCount()) : chart.seriesCount();
+    for (int s = 0; s < count; ++s) {
+        auto* source = chart.seriesModel(s);
+        if (!source)
+            continue;
+        ranges.append({source, QByteArray::number(s) + ',' + quotedCsv(source->name()) + ',',
+            ranged ? source->lowerBound(chart.minimumX()) : 0,
+            ranged ? source->upperBound(chart.maximumX()) : source->rowCount()});
+    }
+    return ranges;
+}
+
+void appendCsvRow(QByteArray& bytes,
+    const QByteArray& prefix,
+    const QPointF& point,
+    const QString& label,
+    const QByteArray& suffix)
+{
+    bytes += prefix;
+    bytes += QByteArray::number(point.x(), 'g', 17);
+    bytes += ',';
+    if (std::isfinite(point.y()))
+        bytes += QByteArray::number(point.y(), 'g', 17);
+    bytes += ',';
+    if (label.isEmpty())
+        bytes += "\"\"";
+    else
+        bytes += quotedCsv(label);
+    bytes += suffix;
+}
+
+QByteArray encodeCsv(const QPointer<const ChartView>& chart, const QVector<CsvRange>& ranges, const QByteArray& suffix)
+{
+    QByteArray bytes(csvHeader);
+    for (const auto& range : ranges) {
+        if (!range.visit(chart, [&](const QPointF& point, const QString& label) {
+                appendCsvRow(bytes, range.prefix, point, label, suffix);
+            }))
+            return {};
+    }
+    return bytes;
+}
+} // namespace
+
 QByteArray ChartView::exportCsv(bool visibleRangeOnly) const
 {
     if (QThread::currentThread() != thread())
         return {};
-    const auto quoted = [](QString text) {
-        text.replace(QLatin1Char('"'), QStringLiteral("\"\""));
-        return '"' + text.toUtf8() + '"';
-    };
-    QByteArray bytes("series,name,x,y,label,unit\r\n");
-    const bool radial = d->circular();
-    const int count = radial ? qMin(1, seriesCount()) : seriesCount();
-    for (int s = 0; s < count; ++s) {
-        const ChartModel* source = seriesModel(s);
-        if (!source)
-            continue;
-        const bool ranged = visibleRangeOnly && !radial && !isAutoRange();
-        const int first = ranged ? source->lowerBound(minimumX()) : 0;
-        const int last = ranged ? source->upperBound(maximumX()) : source->rowCount();
-        const QByteArray prefix = QByteArray::number(s) + ',' + quoted(source->name()) + ',';
-        const QByteArray unit = quoted(valueSuffix());
-        for (int row = first; row < last; ++row) {
-            const QPointF point = source->pointAt(row);
-            bytes += prefix + QByteArray::number(point.x(), 'g', 17) + ',';
-            if (std::isfinite(point.y()))
-                bytes += QByteArray::number(point.y(), 'g', 17);
-            bytes += ',' + quoted(source->labelAt(row)) + ',' + unit + "\r\n";
-        }
-    }
-    return bytes;
+    return encodeCsv(this, csvRanges(*this, visibleRangeOnly, d->circular()), ',' + quotedCsv(valueSuffix()) + "\r\n");
 }
 
 void ChartView::copyImage(double scale)
@@ -1261,9 +1316,72 @@ void ChartView::copyData(bool visibleRangeOnly)
         emit dataCopied(false);
         return;
     }
-    ::compatibility::detail::copyText(this, QString::fromUtf8(exportCsv(visibleRangeOnly)), [this](bool success) {
-        emit dataCopied(success);
-    });
+    const QPointer<const ChartView> guard(this);
+    const auto ranges = csvRanges(*this, visibleRangeOnly, d->circular());
+    const QByteArray suffix = ',' + quotedCsv(valueSuffix()) + "\r\n";
+    auto completed = [this](bool success) { emit dataCopied(success); };
+    qint64 rows = 0;
+    for (const auto& range : ranges)
+        rows += range.last - range.first;
+    if (rows < 65536) {
+        const auto bytes = encodeCsv(guard, ranges, suffix);
+        if (bytes.isEmpty()) {
+            if (guard)
+                completed(false);
+            return;
+        }
+        ::compatibility::detail::copyText(this, QString::fromUtf8(bytes), std::move(completed));
+        return;
+    }
+
+    // Built-in series already have immutable copy-on-write data. A subclass can override pointAt()
+    // even without Q_OBJECT, so resolve only its virtual coordinates on the GUI thread.
+    // zh_CN: 内建模型直接共享写时复制快照。子类即使没有 Q_OBJECT 也可覆写坐标，须在界面线程取值。
+    struct Snapshot {
+        QByteArray prefix;
+        ChartData data;
+        int first;
+        int last;
+        QVector<QPointF> customPoints;
+    };
+    QVector<Snapshot> series;
+    series.reserve(ranges.size());
+    for (const auto& range : ranges) {
+        auto* source = range.model.data();
+        if (!source || range.last > source->rowCount()) {
+            completed(false);
+            return;
+        }
+        Snapshot snapshot{range.prefix, source->dataSnapshot(), range.first, range.last, {}};
+        if (typeid(*source) != typeid(ChartModel)) {
+            snapshot.customPoints.reserve(range.last - range.first);
+            for (int i = range.first; i < range.last; ++i) {
+                const auto point = source->pointAt(i);
+                if (!guard || !range.model || range.last > source->rowCount()) {
+                    if (guard)
+                        completed(false);
+                    return;
+                }
+                snapshot.customPoints.append(point);
+            }
+        }
+        series.append(std::move(snapshot));
+    }
+    ::compatibility::detail::copyGeneratedText(
+        this,
+        [series = std::move(series), suffix] {
+            QByteArray bytes(csvHeader);
+            for (const auto& snapshot : series) {
+                for (int i = snapshot.first; i < snapshot.last; ++i) {
+                    const auto point = snapshot.customPoints.isEmpty()
+                        ? snapshot.data.pointAt(i)
+                        : snapshot.customPoints.at(i - snapshot.first);
+                    appendCsvRow(bytes, snapshot.prefix, point, snapshot.data.labelAt(i), suffix);
+                }
+            }
+            return QString::fromUtf8(bytes);
+        },
+        std::move(completed));
 }
 
 void ChartView::paintChart(QPainter& painter, bool interactive)

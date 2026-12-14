@@ -251,7 +251,7 @@
 "62844fe0":"顯示於頁尾區域的便利文字。",
 "a0a5f9bc":"顯示於頁首區域的便利文字。",
 "a127d86c":"在 GUI 執行緒上協調一組 Field 控制項的變更狀態、驗證與提交。收到 validationRequested() 時以 completeValidation() 回應，並在每次數值更新時呼叫 markFieldChanged()。",
-"6ceccf86":"將匯出的 CSV 資料列複製到剪貼簿並發出 dataCopied()。必須在 GUI 執行緒上呼叫（非 GUI 執行緒呼叫會發出 dataCopied(false)）。",
+"75be7818":"將匯出的 CSV 資料列複製到剪貼簿並發出 dataCopied()。必須在 GUI 執行緒上呼叫（非 GUI 執行緒呼叫會發出 dataCopied(false)）。在桌面平台上，大量複製時會非同步編碼快照。請等候 dataCopied() 確認結果。",
 "518f6941":"將圖表 PNG 複製到剪貼簿並發出 imageCopied()。",
 "3398c683":"將原始來源文字複製到剪貼簿並發出 copyFinished()。",
 "3cba9ca9":"指向由目標物件管理之屬性繫結的可複製控制代碼。複製或銷毀該控制代碼不會解除繫結；請呼叫 unbind() 以永久移除繫結。",
