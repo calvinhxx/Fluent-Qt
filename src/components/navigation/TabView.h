@@ -228,7 +228,7 @@ private:
     qreal compactExpansionProgress(int index) const;
     void animateCompactExpansion(int index, qreal start, qreal end);
     void stopCompactExpansionAnimation(int index);
-    int naturalTabWidth(int index, const QFontMetrics& fontMetrics, bool reserveClose) const;
+    int naturalTabWidth(int index, const QFontMetrics& fontMetrics, bool reserveClose);
     bool shouldReserveCloseSpace(int index) const;
     bool shouldShowCloseButton(int index) const;
     QVector<int> computeVisibleIndexes(int stripWidth, const QVector<int>& widths, bool overflow) const;
@@ -278,6 +278,7 @@ private:
     QVector<QRect> tabSeparatorRects() const;
 
     QVector<TabViewItem> m_items;
+    QVector<int> m_textWidths;
     mutable QVector<TabRecord> m_tabRecords;
     mutable QVector<int> m_visibleTabIndexes;
     mutable QRect m_addButtonRect;
@@ -476,6 +477,8 @@ signals:
     void tabMoved(int from, int to);
 
 protected:
+    void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -504,6 +507,7 @@ private:
 
     QVector<TabViewItem> m_items;
     TabStrip* m_tabStrip = nullptr;
+    quint64 m_selectionRevision = 0;
     int m_selectedIndex = -1;
     TabWidthMode m_tabWidthMode = TabWidthMode::Equal;
     CloseButtonOverlayMode m_closeButtonOverlayMode = CloseButtonOverlayMode::Auto;

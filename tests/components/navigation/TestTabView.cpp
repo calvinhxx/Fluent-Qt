@@ -1168,3 +1168,51 @@ TEST_F(TabViewTest, VisualCheck)
     }
     qApp->exec();
 }
+
+TEST_F(TabViewTest, HiddenTabsDoNotFilterUnrelatedApplicationEvents)
+{
+    class CountingTabs final : public TabView {
+    public:
+        int deliveries = 0;
+
+    protected:
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (event->type() == QEvent::User)
+                ++deliveries;
+            return TabView::eventFilter(watched, event);
+        }
+    };
+    CountingTabs tabs;
+    QWidget target;
+    const auto send = [&] {
+        QEvent unrelated(QEvent::User);
+        QApplication::sendEvent(&target, &unrelated);
+    };
+    send();
+    EXPECT_EQ(tabs.deliveries, 0);
+    tabs.show();
+    send();
+    EXPECT_EQ(tabs.deliveries, 1);
+    tabs.hide();
+    send();
+    EXPECT_EQ(tabs.deliveries, 1);
+    tabs.show();
+    send();
+    EXPECT_EQ(tabs.deliveries, 2);
+}
+
+TEST_F(TabViewTest, MeasuredTextWidthTracksRenamesAndSelectionInCompactMode)
+{
+    TabView tabs;
+    tabs.resize(720, 48);
+    tabs.setTabWidthMode(TabView::TabWidthMode::Compact);
+    tabs.addTab(QStringLiteral("A"));
+    tabs.addTab(QStringLiteral("B"));
+    const auto compact = tabs.tabGeometry(1).width();
+    ASSERT_TRUE(tabs.setTabText(1, QStringLiteral("Long renamed document")));
+    tabs.setSelectedIndex(1);
+    EXPECT_GT(tabs.tabGeometry(1).width(), compact);
+    tabs.setSelectedIndex(0);
+    EXPECT_EQ(tabs.tabGeometry(1).width(), compact);
+}

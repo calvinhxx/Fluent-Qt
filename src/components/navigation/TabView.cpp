@@ -1,6 +1,7 @@
 #include "compatibility/InputEventCompat.h"
 #include "compatibility/private/PointerEventCompat_p.h"
 #include "TabView.h"
+#include "private/SelectionNotification_p.h"
 
 #include <algorithm>
 
@@ -153,6 +154,7 @@ TabStrip::TabStrip(QWidget* parent)
 void TabStrip::setItems(const QVector<TabViewItem>& items)
 {
     m_items = items;
+    m_textWidths.clear();
     clearDragState();
     stopDragOffsetAnimation();
     m_dragAnimatedOffsets.clear();
@@ -290,6 +292,7 @@ void TabStrip::setTabFontRole(Typography::FontRole role)
     if (m_tabFontRole == role)
         return;
     m_tabFontRole = role;
+    m_textWidths.clear();
     setFont(tabFont());
     invalidateLayout();
 }
@@ -400,6 +403,7 @@ QSize TabStrip::minimumSizeHint() const
 
 void TabStrip::onThemeUpdated()
 {
+    m_textWidths.clear();
     setFont(tabFont());
     m_indicatorAnimation->setDuration(themeAnimation().fast);
     m_indicatorAnimation->setEasingCurve(themeAnimation().decelerate);
@@ -794,6 +798,8 @@ void TabStrip::updateLayout()
         rightReserve += currentMetrics.buttonWidth;
 
     QFontMetrics fontMetrics(tabFont());
+    if (m_textWidths.size() != m_items.size())
+        m_textWidths.fill(-1, m_items.size());
     QVector<int> widths;
     widths.reserve(m_items.size());
     for (int index = 0; index < m_items.size(); ++index)
@@ -1218,7 +1224,7 @@ void TabStrip::stopCompactExpansionAnimation(int index)
     }
 }
 
-int TabStrip::naturalTabWidth(int index, const QFontMetrics& fontMetrics, bool reserveClose) const
+int TabStrip::naturalTabWidth(int index, const QFontMetrics& fontMetrics, bool reserveClose)
 {
     if (!isValidIndex(index))
         return 0;
@@ -1241,8 +1247,10 @@ int TabStrip::naturalTabWidth(int index, const QFontMetrics& fontMetrics, bool r
     // is actually rendered, not merely that its rounded advance fits.
     const QString& text = m_items.at(index).text;
     if (!text.isEmpty()) {
-        widthValue += qMax(fontMetrics.horizontalAdvance(text), fontMetrics.boundingRect(text).width())
-            + kTextElideSafetyMargin;
+        int& measured = m_textWidths[index];
+        if (measured < 0)
+            measured = qMax(fontMetrics.horizontalAdvance(text), fontMetrics.boundingRect(text).width());
+        widthValue += measured + kTextElideSafetyMargin;
     }
     if (reserveClose)
         widthValue += currentMetrics.textGap + currentMetrics.closeButtonSize;
@@ -1895,10 +1903,6 @@ TabView::TabView(QWidget* parent) : QWidget(parent), m_tabStrip(new TabStrip(thi
 {
     detail::ensureNavigationSelectionAccessibilityFactory();
     setFocusPolicy(Qt::StrongFocus);
-    if (qApp)
-        qApp->installEventFilter(this);
-    if (!s_activeShortcutOwner)
-        s_activeShortcutOwner = this;
 
     connect(m_tabStrip, &TabStrip::selectedIndexRequested, this, &TabView::setSelectedIndex);
     connect(m_tabStrip, &TabStrip::tabCloseRequested, this, &TabView::tabCloseRequested);
@@ -1961,12 +1965,7 @@ bool TabView::insertTab(int index, const TabViewItem& item)
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
     if (m_selectedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-        QPointer<TabView> guard(this);
-        emit selectedIndexChanged(m_selectedIndex);
-        if (!guard)
-            return true;
-        emit currentChanged(m_selectedIndex);
-        if (!guard)
+        if (!detail::publishSelection(this, m_selectionRevision))
             return true;
     }
     emit tabsChanged();
@@ -1996,12 +1995,7 @@ bool TabView::removeTab(int index)
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
     if (previousIndex == index || m_selectedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-        QPointer<TabView> guard(this);
-        emit selectedIndexChanged(m_selectedIndex);
-        if (!guard)
-            return true;
-        emit currentChanged(m_selectedIndex);
-        if (!guard)
+        if (!detail::publishSelection(this, m_selectionRevision))
             return true;
     }
     emit tabsChanged();
@@ -2029,12 +2023,7 @@ void TabView::clearTabs()
     fluent::accessibility::detail::notifyLogicalItemAccessibilityStructure(this);
     if (selectionChanged) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, -1);
-        QPointer<TabView> guard(this);
-        emit selectedIndexChanged(-1);
-        if (!guard)
-            return;
-        emit currentChanged(-1);
-        if (!guard)
+        if (!detail::publishSelection(this, m_selectionRevision))
             return;
     }
     emit tabsChanged();
@@ -2064,18 +2053,15 @@ bool TabView::moveTab(int from, int to)
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
     }
     QPointer<TabView> guard(this);
+    const auto revision = m_selectionRevision;
     emit tabMoved(from, to);
     if (!guard)
         return true;
     emit tabsChanged();
     if (!guard)
         return true;
-    if (m_selectedIndex != oldSelected) {
-        emit selectedIndexChanged(m_selectedIndex);
-        if (!guard)
-            return true;
-        emit currentChanged(m_selectedIndex);
-    }
+    if (revision == m_selectionRevision && m_selectedIndex != oldSelected)
+        detail::publishSelection(this, m_selectionRevision);
     return true;
 }
 
@@ -2133,12 +2119,7 @@ bool TabView::setTabEnabled(int index, bool enabled)
     fluent::accessibility::detail::notifyLogicalItemAccessibilityState(this, index);
     if (m_selectedIndex != previousIndex) {
         fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-        QPointer<TabView> guard(this);
-        emit selectedIndexChanged(m_selectedIndex);
-        if (!guard)
-            return true;
-        emit currentChanged(m_selectedIndex);
-        if (!guard)
+        if (!detail::publishSelection(this, m_selectionRevision))
             return true;
     }
     emit tabsChanged();
@@ -2172,16 +2153,11 @@ void TabView::setSelectedIndex(int index)
     if (m_selectedIndex == normalized)
         return;
 
-    const int previousIndex = m_selectedIndex;
     m_selectedIndex = normalized;
-    syncTabStrip();
-    Q_UNUSED(previousIndex)
+    m_tabStrip->setSelectedIndex(normalized);
     updateAccessibleText();
     fluent::accessibility::detail::notifyLogicalItemAccessibilitySelection(this, m_selectedIndex);
-    QPointer<TabView> guard(this);
-    emit selectedIndexChanged(m_selectedIndex);
-    if (guard)
-        emit guard->currentChanged(guard->m_selectedIndex);
+    detail::publishSelection(this, m_selectionRevision);
 }
 
 void TabView::setTabWidthMode(TabWidthMode mode)
@@ -2307,6 +2283,24 @@ void TabView::onThemeUpdated()
 {
     m_tabStrip->onThemeUpdated();
     update();
+}
+
+void TabView::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    if (qApp)
+        qApp->installEventFilter(this);
+    if (!s_activeShortcutOwner)
+        setActiveShortcutOwner();
+}
+
+void TabView::hideEvent(QHideEvent* event)
+{
+    if (qApp)
+        qApp->removeEventFilter(this);
+    if (s_activeShortcutOwner == this)
+        s_activeShortcutOwner = nullptr;
+    QWidget::hideEvent(event);
 }
 
 void TabView::resizeEvent(QResizeEvent* event)
