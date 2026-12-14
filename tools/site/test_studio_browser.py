@@ -1085,8 +1085,23 @@ def verify_overlap_picking(page, base_url, output_dir, wasm):
     assert picked.inner_text() == "#back"
     top.click(button="right")
     dialog.locator('[data-pick-node="back"] [data-action="select"]').hover()
+    if wasm:
+        # A layout reply can replace the snapshot while the picker is still open.
+        image = page.evaluate("""() => {
+            const frame = document.querySelector('#wasm-stage');
+            const session = new URL(frame.src).searchParams.get('host-session');
+            const stage = document.querySelector('#layer3d-stage');
+            frame.contentWindow.postMessage({source: 'fluent-qt-site', type: 'studio-refresh', session}, location.origin);
+            return stage.style.getPropertyValue('--layer3d-image');
+        }""")
+        page.wait_for_function("""previous => {
+            const current = document.querySelector('#layer3d-stage').style.getPropertyValue('--layer3d-image');
+            return current && current !== previous;
+        }""", arg=image)
     assert bottom.evaluate("n => n.classList.contains('is-pick-preview')")
     page.keyboard.press("Escape")
+    expect(dialog.locator(".pick-row")).to_have_count(0)
+    expect(page.locator(".is-pick-preview")).to_have_count(0)
     assert top.is_visible()
     initial = top.evaluate("n => n.style.top")
     spread = page.locator("#btn-layer3d-spread")
