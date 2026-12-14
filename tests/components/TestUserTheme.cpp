@@ -4,6 +4,10 @@
 #include "components/foundation/ThemeRegistry.h"
 #include "components/foundation/UserTheme.h"
 #include "design/Oklch.h"
+#include "design/ThemeColors.h"
+#include "components/foundation/private/ThemeColorFields_p.h"
+#include "components/foundation/private/ThemeSpec_p.h"
+#include <QSet>
 
 #include <QDir>
 #include <QFile>
@@ -68,6 +72,85 @@ TEST_F(UserThemeTest, Contract_ExportWritesVersionedEnvelopeAndPreservesIt)
     EXPECT_TRUE(overrides.value(QStringLiteral("radius")).isObject());
     EXPECT_TRUE(overrides.value(QStringLiteral("light")).isObject());
     EXPECT_TRUE(overrides.value(QStringLiteral("dark")).isObject());
+}
+
+TEST_F(UserThemeTest, Contract_OnlyPublicColorsRoundTripAndEveryPaletteFieldHasChangeDetection)
+{
+    using fluent::FluentElement;
+    using Colors = FluentElement::Colors;
+    auto& registry = fluent::ThemeRegistry::instance();
+    const auto defaults = fluent::ThemeRegistry::defaultExtendedSnapshot();
+    EXPECT_EQ(defaults.base.lightColors.textOnAccent, ThemeColors::Light::Text::OnAccentPrimary);
+    EXPECT_EQ(defaults.base.darkColors.textOnAccent, ThemeColors::Dark::Text::OnAccentPrimary);
+    EXPECT_EQ(defaults.contrastColors.textOnAccent, ThemeColors::Contrast::Text::OnAccent);
+
+    ASSERT_TRUE(fluent::UserTheme::exportTemplate());
+    QFile file(fluent::UserTheme::filePath());
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+    const auto exported =
+        QJsonDocument::fromJson(file.readAll()).object().value(QStringLiteral("overrides")).toObject();
+    const QColor marker(17, 33, 71, 193);
+    const QString token = fluent::detail::colorToHex(marker);
+    for (auto theme : {FluentElement::Light, FluentElement::Dark, FluentElement::HighContrast}) {
+        const QString mode = theme == FluentElement::Light ? QStringLiteral("light")
+            : theme == FluentElement::Dark
+            ? QStringLiteral("dark")
+            : QStringLiteral("contrast");
+        SCOPED_TRACE(mode.toStdString());
+        const auto keys = exported.value(mode).toObject();
+        const auto base = registry.colors(theme);
+        auto colors = base;
+        auto verifyField = [&](QColor& field) {
+            ASSERT_TRUE(field.isValid());
+            const auto original = field;
+            field = original == marker ? QColor(Qt::magenta) : marker;
+            const auto revision = registry.revision();
+            registry.setColors(theme, colors);
+            EXPECT_EQ(registry.revision(), revision + 1);
+            registry.setColors(theme, colors);
+            EXPECT_EQ(registry.revision(), revision + 1);
+            // Release the registry's shared chart palette before writing through a QList element reference.
+            registry.setColors(theme, base);
+            EXPECT_EQ(registry.revision(), revision + 2);
+            field = original;
+        };
+
+        // Compare one field at a time. A sparse accent override can derive additional colors.
+        QSet<QString> names;
+        fluent::detail::forEachColorField(colors, [&](const char* key, QColor& field) {
+            SCOPED_TRACE(key);
+            const QString name = QString::fromLatin1(key);
+            EXPECT_FALSE(names.contains(name));
+            names.insert(name);
+            EXPECT_EQ(keys.value(name).toString(), fluent::detail::colorToHex(field));
+            verifyField(field);
+            auto spec = defaults;
+            const QJsonObject overrideSpec{{mode, QJsonObject{{name, token}}}};
+            ASSERT_TRUE(fluent::detail::validateThemeSpec(overrideSpec));
+            fluent::detail::applyThemeSpec(spec, overrideSpec);
+            const auto& applied = theme == FluentElement::Light ? spec.base.lightColors
+                : theme == FluentElement::Dark
+                ? spec.base.darkColors
+                : spec.contrastColors;
+            fluent::detail::forEachColorField(applied, [&](const char* fieldName, const QColor& value) {
+                if (QLatin1String(fieldName) == name)
+                    EXPECT_EQ(value, marker);
+            });
+        });
+        EXPECT_EQ(keys.size(), names.size());
+        EXPECT_EQ(names.size(), 39);
+        for (auto member :
+            {&Colors::grey10, &Colors::grey20, &Colors::grey30, &Colors::grey40, &Colors::grey50, &Colors::grey60,
+                &Colors::grey90, &Colors::grey130, &Colors::grey160, &Colors::grey190, &Colors::subtleTransparent})
+            verifyField(colors.*member);
+        ASSERT_FALSE(colors.charts.isEmpty());
+        verifyField(colors.charts.first());
+        for (const auto& reserved : {QStringLiteral("grey10"), QStringLiteral("subtleTransparent"),
+                 QStringLiteral("charts"), QStringLiteral("unknownColor")}) {
+            EXPECT_FALSE(keys.contains(reserved));
+            EXPECT_FALSE(fluent::detail::validateThemeSpec(QJsonObject{{mode, QJsonObject{{reserved, token}}}}));
+        }
+    }
 }
 
 TEST_F(UserThemeTest, Contract_LegacyFlatThemeMigratesOnExplicitEdit)
