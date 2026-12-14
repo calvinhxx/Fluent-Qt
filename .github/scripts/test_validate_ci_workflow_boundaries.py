@@ -287,6 +287,12 @@ class ValidateCiWorkflowBoundariesTest(unittest.TestCase):
                 errors = self.workflow_errors_with_replacement(workflow, command, "echo skipped")
                 self.assertTrue(any("generate catalog inputs" in error for error in errors))
 
+    def test_site_packaging_verifies_the_same_preparation_as_preview_discovery(self):
+        errors = self.workflow_errors_with_replacement(
+            "ci-site.yml", '--commit "$GITHUB_SHA" --catalog-stamp "$RUNNER_TEMP/site-catalogs.sha256"',
+            '--commit "$GITHUB_SHA"')
+        self.assertTrue(any("must generate and validate" in error for error in errors))
+
     def test_capture_environment_is_shared_with_cache_lookup(self):
         errors = self.workflow_errors_with_replacement(
             "ci-site.yml", '      QT_SCALE_FACTOR: "2"\n', '')

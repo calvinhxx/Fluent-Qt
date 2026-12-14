@@ -1791,7 +1791,7 @@ def site_generation_errors(contents: str) -> list[str]:
     prepare = named_step_section(build, "Generate documentation inputs")
     if uncommented_workflow_lines(prepare) != [
         "      - name: Generate documentation inputs",
-        "        run: python tools/site/build_site.py --prepare",
+        '        run: python tools/site/build_site.py --prepare --catalog-stamp "$RUNNER_TEMP/site-catalogs.sha256"',
     ] or build.find(prepare) > build.find("      - name: Identify preview inputs"):
         errors.append("ci-site.yml must generate catalog inputs before preview discovery")
     job_environment = build.split("    steps:\n", 1)[0]
@@ -1800,7 +1800,7 @@ def site_generation_errors(contents: str) -> list[str]:
             errors.append("ci-site.yml must share the capture environment across lookup, capture and generation: " + setting)
     for step, commands in {
         "Generate and validate website": [
-            'python tools/site/build_site.py --output build/site-pages --commit "$GITHUB_SHA"',
+            'python tools/site/build_site.py --output build/site-pages --commit "$GITHUB_SHA" --catalog-stamp "$RUNNER_TEMP/site-catalogs.sha256"',
             "python tools/site/test_build_site.py",
             "python tools/site/test_site_assets.py",
             "node --test tools/site/test_hero_particles.mjs tools/site/test_spatial_showcase.mjs",

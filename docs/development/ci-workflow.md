@@ -112,10 +112,12 @@ developer's local formatter environment. The Gallery language gate validates
 localized category labels as well as property and preset labels.
 The source-contract job
 regenerates the AI catalog and `site/api/catalog.json` from current source before
-running their consistency checks. The website module repeats this preparation
-before discovering preview recipes, then generates the
-homepage and component documents from the installed headers, Gallery examples,
-and editorial translations. Generated pages and captures are not tracked in
+running their consistency checks. The website module prepares its own checkout
+before discovering preview recipes. It records the commit and checkout contents
+in a job-local digest. Final assembly reuses that preparation only if the
+digest still matches. It always checks the native preview manifest and generates
+the homepage and component documents from the installed headers, Gallery
+examples, and editorial translations. Generated pages and captures are not tracked in
 Git. Catalog snapshots remain available for tools that run without a build;
 their checked-in freshness is not a prerequisite for publication. Generation
 does not write commits or push back to the branch.
