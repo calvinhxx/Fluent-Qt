@@ -35,7 +35,8 @@ on:
         type: boolean
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && format('{0}-{1}', inputs.tag, inputs.package_set) || github.ref_name }}
+  # Tag pushes and manual writers must serialize. Check-only runs use a separate group.
+  group: ${{ github.workflow }}-${{ inputs.tag || github.ref_name }}-${{ github.event_name == 'workflow_dispatch' && !inputs.publish && inputs.package_set || 'publish' }}
   cancel-in-progress: false
 
 permissions:
@@ -476,7 +477,7 @@ jobs:
           set -euo pipefail
 
           mapfile -d '' packages < <(
-            find release-dist -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.zip' \) -print0 | sort -z
+            find release-dist -maxdepth 1 -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.pkg.tar.zst' -o -name '*.zip' \) -print0 | LC_ALL=C sort -z
           )
           if [[ "${#packages[@]}" == "0" ]]; then
             echo "::error::No release packages were downloaded."
@@ -502,41 +503,16 @@ jobs:
           prerelease="${{ needs.preflight.outputs.prerelease }}"
 
           mapfile -d '' release_assets < <(
-            find release-dist -maxdepth 1 -type f -print0 | sort -z
+            find release-dist -maxdepth 1 -type f -print0 | LC_ALL=C sort -z
           )
           if [[ "${#release_assets[@]}" == "0" ]]; then
             echo "::error::No release assets were prepared."
             exit 1
           fi
 
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$tag" \
-              --repo "$GITHUB_REPOSITORY" \
-              --title "Fluent-Qt $tag" \
-              --notes-file release-notes.md \
-              --draft="$draft" \
-              --prerelease="$prerelease"
-            gh release upload "$tag" "${release_assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
-            exit 0
-          fi
-
-          args=(
-            release create "$tag"
-            "${release_assets[@]}"
-            --repo "$GITHUB_REPOSITORY"
-            --verify-tag
-            --title "Fluent-Qt $tag"
-            --notes-file release-notes.md
-          )
-
-          if [[ "$draft" == "true" ]]; then
-            args+=(--draft)
-          fi
-          if [[ "$prerelease" == "true" ]]; then
-            args+=(--prerelease)
-          fi
-
-          gh "${args[@]}"
+          python3 scripts/release/publish_github.py \
+            --repo "$GITHUB_REPOSITORY" --tag "$tag" --notes release-notes.md \
+            --draft "$draft" --prerelease "$prerelease" "${release_assets[@]}"
 
       - name: Summarize release assets
         shell: bash
