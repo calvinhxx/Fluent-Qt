@@ -673,7 +673,6 @@ protected:
         m_glyphImages.clear();
         m_hasPresentedFrame = false;
         m_surfaceSamplesKnown = false;
-        auto* gl = context()->functions();
         m_maxDimension = spatial::SpatialRuntime::maximumTextureDimension();
         // A driver may round the requested sample count up. Query a tiny target
         // before planning large allocations so the memory bound remains accurate.

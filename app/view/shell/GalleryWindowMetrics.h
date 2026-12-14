@@ -89,11 +89,6 @@ struct TitleBar {
         return leadingChromeRight(systemReservedLeadingWidth, showAppIcon, showTitle, backReveal, showMenu) + ItemGap;
     }
 
-    static int searchRightBound(int barWidth, int systemReservedTrailingWidth)
-    {
-        return barWidth - systemReservedTrailingWidth - HorizontalMargin;
-    }
-
     static int searchAvailableWidth(int leftBound, int rightBound) { return rightBound - leftBound; }
 
     static bool canShowSearch(int availableWidth, bool compact = false)

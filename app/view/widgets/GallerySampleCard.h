@@ -31,7 +31,6 @@ public:
 
     QString sampleId() const { return m_sampleId; }
     QWidget* previewWidget() const { return m_preview; }
-    QWidget* optionsWidget() const { return m_options; }
     GalleryCodeBlock* codeBlock() const { return m_codeBlock; }
     fluent::textfields::Label* titleLabel() const { return m_titleLabel; }
 

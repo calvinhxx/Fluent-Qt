@@ -78,11 +78,6 @@ QStringList GalleryNavigationPane::visibleTitles() const
     return titles;
 }
 
-bool GalleryNavigationPane::containsRoute(const QString& routeId) const
-{
-    return m_routeIndexes.contains(routeId);
-}
-
 QModelIndex GalleryNavigationPane::indexForRouteId(const QString& routeId) const
 {
     const auto iterator = m_routeIndexes.constFind(routeId);

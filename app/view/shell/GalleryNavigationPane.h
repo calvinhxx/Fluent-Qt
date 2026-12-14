@@ -51,10 +51,8 @@ public:
     QString selectedRouteId() const { return m_selectedRouteId; }
     QStringList routeIds() const;
     QStringList visibleTitles() const;
-    bool containsRoute(const QString& routeId) const;
     QModelIndex indexForRouteId(const QString& routeId) const;
     bool isCompact() const { return m_compact; }
-    bool isSurfaceVisible() const { return m_surfaceVisible; }
     qreal compactVisualProgress() const { return m_compactVisualProgress; }
     qreal settingsIconRotation() const { return m_settingsIconRotation; }
     void setSelectedRouteId(const QString& routeId);

@@ -117,15 +117,6 @@ template <typename DialogType> DialogType* themedDialog(DialogType* dialog, QWid
     return dialog;
 }
 
-QString contentDialogResultText(int result)
-{
-    if (result == ContentDialog::ResultPrimary)
-        return QStringLiteral("Primary");
-    if (result == ContentDialog::ResultSecondary)
-        return QStringLiteral("Secondary");
-    return QStringLiteral("Close");
-}
-
 QString closeReasonText(TeachingTip::CloseReason reason)
 {
     switch (reason) {
@@ -192,28 +183,6 @@ QString teachingTipPlacementText(TeachingTip::PreferredPlacement placement)
     default:
         return QStringLiteral("Auto");
     }
-}
-
-void addDialogButtons(QVBoxLayout* layout, Dialog* dialog, Label* status)
-{
-    auto* buttonRow = new QHBoxLayout;
-    buttonRow->setSpacing(8);
-    buttonRow->addStretch(1);
-
-    auto* applyButton = new Button(QStringLiteral("Apply"), dialog);
-    applyButton->setFluentStyle(Button::Accent);
-    auto* cancelButton = new Button(QStringLiteral("Cancel"), dialog);
-
-    QObject::connect(applyButton, &Button::clicked, dialog, [dialog]() { dialog->done(1); });
-    QObject::connect(cancelButton, &Button::clicked, dialog, [dialog]() { dialog->done(0); });
-
-    buttonRow->addWidget(applyButton);
-    buttonRow->addWidget(cancelButton);
-    layout->addLayout(buttonRow);
-
-    QObject::connect(dialog, &QDialog::finished, status, [status](int result) {
-        status->setText(result == 1 ? QStringLiteral("Dialog result: Apply") : QStringLiteral("Dialog result: Cancel"));
-    });
 }
 
 void populateFlyout(Flyout* flyout, const QString& title, const QString& body)

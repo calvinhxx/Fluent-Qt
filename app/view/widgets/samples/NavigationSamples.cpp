@@ -372,15 +372,6 @@ public:
 
     void onThemeUpdated() override { update(); }
 
-    void setContentLeftInset(int inset)
-    {
-        const int normalized = qMax(0, inset);
-        if (m_contentLeftInset == normalized)
-            return;
-        m_contentLeftInset = normalized;
-        update();
-    }
-
 protected:
     void paintEvent(QPaintEvent*) override
     {
@@ -390,8 +381,7 @@ protected:
 
         const auto colors = themeColors();
         const int sidePad = 22;
-        const int leftInset = qMin(m_contentLeftInset, qMax(0, width() - 220));
-        const int leftPad = sidePad + leftInset;
+        const int leftPad = sidePad;
         const int contentWidth = qMax(0, width() - leftPad - sidePad);
         painter.fillRect(rect(), colors.bgLayer);
 
@@ -447,7 +437,6 @@ private:
     QString m_secondMetricTitle;
     QString m_secondMetricValue;
     QStringList m_activityRows;
-    int m_contentLeftInset = 0;
 
     void drawCard(QPainter& painter,
         const QRect& rectValue,
