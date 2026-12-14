@@ -230,7 +230,7 @@ def capture_raw_scenes(base_url: str) -> dict[str, object]:
             studio_light = resize_capture(Image.open(BytesIO(page.screenshot())))
 
             page.locator('[data-canvas-node="chart_line"]').click()
-            expect(page.locator('.tree-row[data-node-id="chart_line"]')).to_have_attribute("aria-selected", "true")
+            expect(page.locator("#selected-id-pill")).to_have_text("#chart_line")
             studio_selected = resize_capture(Image.open(BytesIO(page.screenshot())))
 
             page.locator("#artboard-theme-dark").click()

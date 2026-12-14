@@ -13,7 +13,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
 import sys
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+
+
+def node_count(page) -> int:
+    return int(page.locator("#node-count").inner_text().split("/")[0])
 
 
 def select_fluent_combo(page, combo_id: str, value: str) -> None:
@@ -82,6 +86,43 @@ def wait_wasm_settled(page) -> None:
     )
 
 
+def verify_snapshot_protocol(page) -> None:
+    """New clients transfer PNG bytes. Requests without a format retain the data URL response."""
+    result = page.evaluate("""async () => {
+        const frame = document.querySelector('#wasm-stage');
+        const session = new URL(frame.src).searchParams.get('host-session');
+        const request = (requestId, options) => new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                window.removeEventListener('message', receive);
+                reject(new Error('Snapshot request timed out'));
+            }, 8000);
+            function receive(event) {
+                const msg = event.data;
+                if (event.source !== frame.contentWindow || event.origin !== location.origin ||
+                    msg?.state !== 'studio-snapshot' || msg.session !== session ||
+                    msg.detail?.requestId !== requestId) return;
+                clearTimeout(timer);
+                window.removeEventListener('message', receive);
+                resolve(msg.detail);
+            }
+            window.addEventListener('message', receive);
+            frame.contentWindow.postMessage({
+                source: 'fluent-qt-site', type: 'studio-snapshot', session, requestId, ...options
+            }, location.origin);
+        });
+        const binary = await request(1000001, {format: 'png-bytes'});
+        const legacy = await request(1000002, {});
+        return {
+            bytes: binary.png instanceof ArrayBuffer && !binary.dataUrl &&
+                new Uint8Array(binary.png, 0, 8).join(',') === '137,80,78,71,13,10,26,10',
+            legacy: !legacy.png && Boolean(legacy.dataUrl?.startsWith('data:image/png;base64,iVBORw0KGgo')),
+            geometry: [binary, legacy].every(d => d.width > 0 && d.height > 0 && d.layout?.nodes?.root)
+        };
+    }""")
+    if not all(result.values()):
+        raise RuntimeError(f"Studio snapshot compatibility check failed: {result}")
+
+
 def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     palette_size = verify_homepage_entry_points(page, base_url, output_dir)
     wait_wasm_settled(page)
@@ -106,10 +147,11 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
             raise RuntimeError(f"Expected 0 elements matching removed control {removed_sel}")
     if page.locator("#selection-box").is_visible():
         raise RuntimeError("Expected initial root selection box to stay calm/hidden before user selection")
-    if page.locator("#outline-tree .tree-row").count() != 2:
-        raise RuntimeError(
-            f"Expected starter canvas to have 2 outline rows (root + button_1), got {page.locator('#outline-tree .tree-row').count()}"
-        )
+    assert node_count(page) == 2
+    assert page.locator("#outline-tree .tree-row").count() == 0
+    page.locator("#tab-layers").click()
+    expect(page.locator("#outline-tree .tree-row")).to_have_count(2)
+    page.locator("#tab-props").click()
     if "AnchorLayout" not in page.locator("#selected-api-hint").inner_text():
         raise RuntimeError(
             f"Expected root inspector hint to advertise AnchorLayout, got {page.locator('#selected-api-hint').inner_text()!r}"
@@ -244,7 +286,7 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     shell_box = page.locator("#canvas-shell").bounding_box()
     if not toggle_box or not shell_box:
         raise RuntimeError("Missing palette or canvas geometry for Figma palette drag verification")
-    drag_before = page.locator("#outline-tree .tree-row").count()
+    drag_before = node_count(page)
     start_x = toggle_box["x"] + toggle_box["width"] / 2
     start_y = toggle_box["y"] + toggle_box["height"] / 2
     page.mouse.move(start_x, start_y)
@@ -263,7 +305,7 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
 
     page.keyboard.press("Escape")
     page.wait_for_function(
-        "prev => document.querySelector('#drag-ghost')?.hidden && document.querySelector('#drag-preview-box')?.hidden && document.querySelectorAll('#outline-tree .tree-row').length === prev",
+        "prev => document.querySelector('#drag-ghost')?.hidden && document.querySelector('#drag-preview-box')?.hidden && parseInt(document.querySelector('#node-count').textContent, 10) === prev",
         arg=drag_before,
         timeout=8000,
     )
@@ -274,7 +316,7 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     page.wait_for_selector("#drag-preview-box:not([hidden])", timeout=10000)
     page.mouse.up()
     page.wait_for_function(
-        "prev => document.querySelectorAll('#outline-tree .tree-row').length === prev + 1 && Boolean(document.querySelector('[data-canvas-node=\"toggle_switch_1\"]'))",
+        "prev => parseInt(document.querySelector('#node-count').textContent, 10) === prev + 1 && Boolean(document.querySelector('[data-canvas-node=\"toggle_switch_1\"]'))",
         arg=drag_before,
         timeout=10000,
     )
@@ -348,11 +390,13 @@ def run_wasm_checks(page, base_url: str, output_dir: Path) -> None:
     # Clear Canvas preserves AnchorLayout root; Restore Sample brings back button_1
     page.locator("#node-crumb button").first.click()
     page.locator("#btn-clear-canvas").click()
-    page.wait_for_function("() => document.querySelectorAll('#outline-tree .tree-row').length === 1", timeout=8000)
+    assert node_count(page) == 1
     if "AnchorLayout" not in page.locator("#selected-api-hint").inner_text():
         raise RuntimeError("Clear Canvas unexpectedly lost AnchorLayout root")
     page.locator("#btn-restore-sample").click()
     page.wait_for_selector('[data-canvas-node="button_1"]', timeout=10000)
+
+    verify_snapshot_protocol(page)
 
     # Verify 3D Layer Inspector overlay & depth card selection in WASM mode
     page.locator("#btn-layer-3d").click()
@@ -968,13 +1012,42 @@ def verify_batch_numeric_editor(page, base_url):
     assert [c["props"]["value"] for c in saved["root"]["children"]] == [2, 2]
 
 
-def overlapping_buttons_url(base_url, wasm):
+def overlapping_buttons_url(base_url, wasm, lang="en"):
     buttons = [{"id": name, "type": "Button", "props": {"text": text, "fluentStyle": style, "anchorPosition": "Center"}}
                for name, text, style in (("back", "AAAA", "Accent"), ("front", "BBBB", "Standard"))]
     doc = {"schemaVersion": 1, "root": {"id": "root", "type": "AnchorBox", "children": buttons}}
     token = base64.urlsafe_b64encode(json.dumps(doc).encode()).decode().rstrip("=")
     renderer = "" if wasm else "&renderer=schematic"
-    return base_url + "studio/?lang=en" + renderer + "#state=v1." + token
+    return base_url + "studio/?lang=" + lang + renderer + "#state=v1." + token
+
+
+def verify_narrow_layer_actions(page, base_url, wasm):
+    initial_size = page.viewport_size
+    try:
+        for lang in ("ru", "es", "ja"):
+            page.set_viewport_size({"width": 320, "height": 860})
+            page.goto(overlapping_buttons_url(base_url, wasm, lang))
+            if wasm:
+                wait_wasm_settled(page)
+            else:
+                expect(page.locator("#schematic-banner")).to_be_visible()
+            page.locator("#btn-layer-3d").click()
+            for width in (320, 375):
+                page.set_viewport_size({"width": width, "height": 860})
+                for name, action in (("front", "lock"), ("back", "hide")):
+                    page.locator(f'[data-layer-node-id="{name}"]').press("Shift+F10")
+                    page.locator(f'[data-pick-node="{name}"] [data-action="{action}"]').press("Enter")
+                    # The wrapped status buttons must not push the scene over the inspector.
+                    page.locator("#tab-layers").click(timeout=5000)
+                    expect(page.locator(f'.tree-row[data-node-id="{name}"] .is-flagged')).to_be_visible()
+                    page.locator("#tab-props").click()
+                page.locator("#btn-layer3d-show").click()
+                page.locator("#btn-unlock-picking").click()
+                page.locator("#tab-layers").click()
+                expect(page.locator("#outline-tree .is-flagged")).to_have_count(0)
+                page.locator("#tab-props").click()
+    finally:
+        page.set_viewport_size(initial_size)
 
 
 def verify_overlap_picking(page, base_url, output_dir, wasm):
@@ -1036,11 +1109,21 @@ def verify_overlap_picking(page, base_url, output_dir, wasm):
     top.focus()
     page.keyboard.press("Shift+F10")
     assert dialog.is_visible()
+    # Reopen synchronously before the queued close event runs.
+    top.evaluate("""card => new Promise(resolve => {
+        const dialog = document.querySelector('#layer-picker');
+        dialog.addEventListener('close', () => resolve(), {once: true});
+        dialog.close();
+        card.dispatchEvent(new KeyboardEvent('keydown', {key: 'F10', shiftKey: true, bubbles: true}));
+    })""")
+    expect(dialog.locator('[data-pick-node="front"]')).to_be_visible()
     page.keyboard.press("Escape")
+    expect(dialog.locator(".pick-row")).to_have_count(0)
     assert top.evaluate("n => document.activeElement === n")
     for action, restore in [("hide", "#btn-layer3d-show"), ("lock", "#btn-unlock-picking")]:
         page.keyboard.press("Shift+F10")
         dialog.locator(f'[data-pick-node="front"] [data-action="{action}"]').press("Enter")
+        expect(dialog.locator(".pick-row")).to_have_count(0)
         assert bottom.evaluate("n => document.activeElement === n")
         page.keyboard.press("Home")
         assert page.locator(".layer3d-card.is-root").evaluate("n => document.activeElement === n")
@@ -1134,6 +1217,40 @@ def verify_layer_isolation(page, base_url, wasm):
     page.keyboard.press("Escape")
     local.wait_for(state="detached")
     assert stage.is_visible()
+
+    def flag_in_local_view(node, action):
+        isolate.click()
+        local.wait_for()
+        page.locator(f'[data-layer-node-id="{node}"]').press("Shift+F10")
+        page.locator(f'[data-pick-node="{node}"] [data-action="{action}"]').press("Enter")
+        page.keyboard.press("Escape")
+        local.wait_for(state="detached")
+
+    count = node_count(page)
+    wave = page.locator('#outline-tree [data-node-id="sc_wave"]')
+    for action, restore in (("hide", "#btn-layer3d-show"), ("lock", "#btn-unlock-picking")):
+        select("sc_wave")
+        flag_in_local_view("sc_wave", action)
+        expect(page.locator(".layer3d-card.is-root")).to_be_focused()
+        expect(page.locator("#selected-id-pill")).to_have_text("#root")
+        page.keyboard.press("Delete")
+        # Explicit outline selection of an unavailable layer must not mutate the document either.
+        select("sc_wave")
+        page.keyboard.press("ControlOrMeta+d")
+        assert node_count(page) == count
+        expect(wave.locator(".is-flagged")).to_be_visible()
+        page.locator(restore).click()
+
+    # An unavailable ancestor excludes just its descendants from the saved multi-selection.
+    select("sc_wave")
+    row = wave.element_handle()
+    page.locator('#outline-tree [data-node-id="sc_send"]').click(modifiers=["Shift"])
+    assert row.evaluate("n => n.isConnected && n.classList.contains('is-multi-selected')")
+    flag_in_local_view("sc_tx_card", "hide")
+    expect(page.locator('.layer3d-card[data-layer-node-id="sc_wave"]')).to_be_focused()
+    expect(page.locator('#outline-tree [aria-selected="true"]')).to_have_count(1)
+    expect(wave).to_have_attribute("aria-selected", "true")
+    page.locator("#btn-layer3d-show").click()
     isolate.click()
     local.wait_for()
     page.locator("#mode-play").click()
@@ -1171,8 +1288,10 @@ def verify_cancelled_marquee(browser, base_url):
                 page.evaluate("window.dispatchEvent(new Event('blur'))")
             page.mouse.up()
             assert page.locator("#marquee-box").is_hidden() and page.locator("#multi-selection-layer").is_hidden()
-            assert page.locator('.tree-row.is-selected').get_attribute("data-node-id") == "first"
+            expect(page.locator('#selected-id-pill')).to_have_text("#first")
             assert page.locator('#inspector-body [data-prop-key="text"]').input_value() == "first"
+            page.locator("#tab-layers").click()
+            expect(page.locator('.tree-row.is-selected')).to_have_attribute("data-node-id", "first")
             page.keyboard.press("Delete")
             page.locator('[data-sch-id="first"]').wait_for(state="detached")
             assert page.locator('[data-sch-id="second"]').count() == 1
@@ -1368,7 +1487,7 @@ def run_schematic_checks(page, base_url: str, output_dir: Path) -> None:
 
     # Test Figma live WYSIWYG pointer drag-and-drop in schematic mode (including mid-drag preview + drag_to)
     ensure_palette_category_open(page, "basic-input")
-    before = page.locator("#outline-tree .tree-row").count()
+    before = node_count(page)
     btn_item = page.locator('.palette-item[data-type="Button"]')
     btn_item.scroll_into_view_if_needed()
     b_box = btn_item.bounding_box()
@@ -1384,17 +1503,17 @@ def run_schematic_checks(page, base_url: str, output_dir: Path) -> None:
 
     btn_item.drag_to(page.locator("#edit-overlay"))
     page.wait_for_function(
-        "prev => document.querySelectorAll('#outline-tree .tree-row').length > prev",
+        "prev => parseInt(document.querySelector('#node-count').textContent, 10) > prev",
         arg=before,
         timeout=8000,
     )
 
     # Test Undo / Redo
     page.locator("#btn-undo").click()
-    if page.locator("#outline-tree .tree-row").count() != before:
+    if node_count(page) != before:
         raise RuntimeError("Undo did not revert dragged node in schematic mode")
     page.locator("#btn-redo").click()
-    if page.locator("#outline-tree .tree-row").count() <= before:
+    if node_count(page) <= before:
         raise RuntimeError("Redo did not restore dragged node in schematic mode")
     page.locator("#btn-undo").click()
 
@@ -1997,6 +2116,7 @@ def main() -> int:
         verify_brand_token_download(page, url, args.output, args.wasm)
         verify_layer_isolation(page, url, args.wasm)
         verify_overlap_picking(page, url, args.output, args.wasm)
+        verify_narrow_layer_actions(page, url, args.wasm)
         verify_heat_map_editor(page, url, args.output, args.wasm)
         verify_responsive_setting_card(page, url, args.wasm)
         browser.close()

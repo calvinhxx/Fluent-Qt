@@ -165,11 +165,23 @@ extern "C" EMSCRIPTEN_KEEPALIVE int fluentQtGalleryStudioSnapshot()
     QBuffer buffer(&png);
     if (!buffer.open(QIODevice::WriteOnly) || !pixmap.save(&buffer, "PNG"))
         return 0;
-    const QString dataUrl = QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.toBase64());
-    emitJsonCallback("fluentQtStudioSnapshot",
-        QJsonObject{{QStringLiteral("requestId"), requestId}, {QStringLiteral("dataUrl"), dataUrl},
-            {QStringLiteral("width"), studioCanvas->width()}, {QStringLiteral("height"), studioCanvas->height()},
-            {QStringLiteral("layout"), studioCanvas->layoutSnapshot(true)}});
+    QJsonObject metadata{{QStringLiteral("requestId"), requestId}, {QStringLiteral("width"), studioCanvas->width()},
+        {QStringLiteral("height"), studioCanvas->height()},
+        {QStringLiteral("layout"), studioCanvas->layoutSnapshot(true)}};
+    // Copy the PNG out of WASM memory before transferring it. Older hosts still accept data URLs.
+    // zh_CN: 仅转移独立的 PNG 缓冲区，旧宿主保留原有数据 URL 协议。
+    // clang-format off
+    if (EM_ASM_INT({ return window.fluentQtStudioBinarySnapshot === true ? 1 : 0; })) {
+        const auto encoded = QJsonDocument(metadata).toJson(QJsonDocument::Compact);
+        EM_ASM({
+            window.fluentQtStudioSnapshot(UTF8ToString($0), HEAPU8.slice($1, $1 + $2).buffer);
+        }, encoded.constData(), png.constData(), int(png.size()));
+    } else {
+        // clang-format on
+        metadata[QStringLiteral("dataUrl")] = QStringLiteral("data:image/png;base64,")
+            + QString::fromLatin1(png.toBase64());
+        emitJsonCallback("fluentQtStudioSnapshot", metadata);
+    }
     return 1;
 }
 

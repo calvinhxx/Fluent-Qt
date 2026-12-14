@@ -784,7 +784,11 @@ function setInspectorTab(nextTab) {
   els.tabProps?.setAttribute('aria-selected', String(!showLayers));
   els.tabLayers?.setAttribute('aria-selected', String(showLayers));
   if (els.propsPane) els.propsPane.hidden = showLayers;
-  if (els.layersPane) els.layersPane.hidden = !showLayers;
+  if (els.layersPane.hidden === showLayers) {
+    els.layersPane.hidden = !showLayers;
+    if (showLayers) renderOutline();
+    else els.outlineTree.replaceChildren();
+  }
 }
 
 /* Fluent 2 ComboBox (replaces native OS <select> popups across Studio) */
@@ -1145,7 +1149,8 @@ function commitDocument(nextDoc, nextSelectedOrIds = state.selectedIds, pushHist
   syncSelectionToWasm();
 }
 
-function setSelection(idsOrSingle, { userInitiated = true } = {}) {
+function setSelection(idsOrSingle, { userInitiated = true, flagsChanged = false } = {}) {
+  const previousIds = flagsChanged || state.liveDraftDoc ? null : state.selectedIds;
   flushLiveDraft({ syncWasm: true });
   const doc = currentDoc();
   const nextIds = normalizeSelectionIds(doc, idsOrSingle);
@@ -1155,7 +1160,7 @@ function setSelection(idsOrSingle, { userInitiated = true } = {}) {
   if (userInitiated) state.hasUserSelection = true;
   updateToolbarButtons();
   renderBreadcrumbs();
-  renderOutline();
+  renderOutline(previousIds);
   renderInspector();
   syncOverlay();
   if (state.layer3d.active) renderLayer3d();
@@ -1479,25 +1484,36 @@ function renderBreadcrumbs() {
   });
 }
 
-function renderOutline() {
-  const doc = currentDoc();
+function renderOutline(previousIds = null) {
   els.btnUnlockPicking.hidden = state.mode === 'play' || !state.lockedPicking.size;
-  els.nodeCount.textContent = `${countNodes(doc.root)} / ${MAX_NODES}`;
-  els.outlineTree.innerHTML = '';
+  if (els.layersPane.hidden) return;
 
+  function updateSelection(row, id) {
+    const selected = state.selectedIds.includes(id);
+    row.classList.toggle('is-selected', id === state.selectedId);
+    row.classList.toggle('is-multi-selected', selected && state.selectedIds.length > 1);
+    row.setAttribute('aria-selected', String(selected));
+  }
+  if (previousIds) {
+    for (const id of new Set([...previousIds, ...state.selectedIds])) {
+      const row = qs(`.tree-row[data-node-id="${CSS.escape(id)}"]`, els.outlineTree);
+      if (row) updateSelection(row, id);
+    }
+    return;
+  }
+
+  const doc = currentDoc();
+  els.outlineTree.replaceChildren();
   function buildRows(node, depth) {
     const meta = STUDIO_CATALOG[node.type];
     const hasChildren = (node.children || []).length > 0;
     const isCollapsed = state.collapsedIds.has(node.id);
-
-    const isMultiSelected = state.selectedIds.includes(node.id);
-    const isPrimarySelected = node.id === state.selectedId;
     const row = document.createElement('div');
-    row.className = `tree-row${isPrimarySelected ? ' is-selected' : ''}${isMultiSelected && state.selectedIds.length > 1 ? ' is-multi-selected' : ''}`;
+    row.className = 'tree-row';
+    updateSelection(row, node.id);
     row.dataset.nodeId = node.id;
     row.title = `${node.type}#${node.id}`;
     row.setAttribute('role', 'treeitem');
-    row.setAttribute('aria-selected', String(isMultiSelected));
     row.dataset.draggable = node.id !== 'root' ? '1' : '0';
 
     const indent = document.createElement('span');
@@ -2977,6 +2993,7 @@ function applyDocumentDesign(doc) {
 
 function renderAll() {
   const { root } = currentDoc();
+  els.nodeCount.textContent = `${countNodes(root)} / ${MAX_NODES}`;
   for (const flags of [state.lockedPicking, state.layer3d.hiddenIds]) {
     for (const id of flags) if (!findNode(root, id)) flags.delete(id);
   }
@@ -4900,10 +4917,10 @@ function syncSchematicShellHeight() {
   }
 }
 
-function syncOverlay() {
+function syncOverlay({ layoutRects } = {}) {
   if (state.mode !== 'edit') return;
   if (state.dragSession?.active) return;
-  const rects = getLayoutRects();
+  const rects = layoutRects ?? getLayoutRects();
   const doc = currentDoc();
 
   syncSchematicShellHeight();
@@ -5862,7 +5879,8 @@ window.addEventListener('message', (event) => {
     const snap = data.detail;
     if (isLayer3dEditing() && snap.requestId === state.layer3d.snapshotReqId && snap.layout
         && snap.layout.revision === state.wasmLayout?.revision && snap.width > 0 && snap.height > 0
-        && typeof snap.dataUrl === 'string' && snap.dataUrl.startsWith('data:image/png;base64,')) {
+        && ((snap.png instanceof ArrayBuffer && snap.png.byteLength > 0)
+          || (typeof snap.dataUrl === 'string' && snap.dataUrl.startsWith('data:image/png;base64,')))) {
       setLayer3dImage(snap);
     }
     return;
@@ -5928,14 +5946,27 @@ function moveSelectedByOffset(delta) {
   if (res.ok) commitDocument(res.document, state.selectedId, true);
 }
 
-function duplicateSelected() {
+function selectionForCommand() {
   flushLiveDraft({ syncWasm: false });
   const doc = currentDoc();
   const nonRoot = getSelectedNonRootIds(doc);
   if (!nonRoot.length) {
     showToast(t('rootProtected'));
-    return;
+    return null;
   }
+  const targets = pickableLayerIds(doc, nonRoot);
+  if (targets.length !== nonRoot.length) {
+    // Never mutate a different set of nodes than the user selected.
+    setSelection(targets);
+    return null;
+  }
+  return { doc, nonRoot };
+}
+
+function duplicateSelected() {
+  const selection = selectionForCommand();
+  if (!selection) return;
+  const { doc, nonRoot } = selection;
   if (nonRoot.length > 1) {
     const res = duplicateMultipleNodes(doc, nonRoot);
     if (!res.ok) {
@@ -5954,13 +5985,9 @@ function duplicateSelected() {
 }
 
 function deleteSelected() {
-  flushLiveDraft({ syncWasm: false });
-  const doc = currentDoc();
-  const nonRoot = getSelectedNonRootIds(doc);
-  if (!nonRoot.length) {
-    showToast(t('rootProtected'));
-    return;
-  }
+  const selection = selectionForCommand();
+  if (!selection) return;
+  const { doc, nonRoot } = selection;
   if (nonRoot.length > 1) {
     const res = removeMultipleNodes(doc, nonRoot);
     if (!res.ok) {
@@ -6639,7 +6666,8 @@ function togglePickingFlag(id, flags) {
   flags.add(id);
   state.hoveredNodeId = null;
   els.hoverBox.hidden = true;
-  setSelection(state.selectedIds.filter(selected => hiding ? !findNode(node, selected) : id !== selected));
+  setSelection(state.selectedIds.filter(selected => hiding ? !findNode(node, selected) : id !== selected),
+    { flagsChanged: true });
 }
 
 function previewLayer(id) {
@@ -6724,7 +6752,12 @@ els.canvasShell.addEventListener('contextmenu', event => {
   event.preventDefault();
   openLayerPicker(ids, event.clientX, event.clientY);
 });
-els.layerPicker.addEventListener('close', () => previewLayer(null));
+els.layerPicker.addEventListener('close', () => {
+  // A queued close may arrive after another picker has opened.
+  if (els.layerPicker.open) return;
+  previewLayer(null);
+  els.layerPickerItems.replaceChildren();
+});
 els.layerPicker.addEventListener('click', event => {
   if (event.target === els.layerPicker) els.layerPicker.close();
 });
@@ -6751,10 +6784,13 @@ function clearLayer3dImage() {
   els.layer3dStage.style.removeProperty('--layer3d-image');
 }
 
-function setLayer3dImage({ dataUrl, width, height, layout }) {
-  const binary = atob(dataUrl.slice('data:image/png;base64,'.length));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+function setLayer3dImage({ png, dataUrl, width, height, layout }) {
+  let bytes = png;
+  if (!(bytes instanceof ArrayBuffer) || !bytes.byteLength) {
+    const binary = atob(dataUrl.slice('data:image/png;base64,'.length));
+    bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  }
   const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
   clearLayer3dImage();
   state.layer3d.snapshot = { url, width, height, layout };
@@ -6774,6 +6810,7 @@ function requestWasmSnapshot() {
   if (!isLayer3dEditing() || !state.wasmReady || !state.wasmPainted || state.wasmFallback) return;
   postToWasm({
     type: 'studio-snapshot',
+    format: 'png-bytes',
     session: state.wasmSession,
     requestId: ++state.layer3d.snapshotReqId,
   });
@@ -6818,6 +6855,14 @@ function getLayer3dLocalNode(doc = currentDoc()) {
   return nodeId ? findNode(doc.root, nodeId) : null;
 }
 
+function pickableLayerIds(doc, ids) {
+  if (!isLayer3dEditing()) return ids.filter(id => !state.lockedPicking.has(id));
+  const root = getLayer3dLocalNode(doc) || doc.root;
+  const rects = state.layer3d.snapshot?.layout.nodes ?? getLayoutRects();
+  const visible = new Set(collectLayerEntries(root, rects).map(({ node }) => node.id));
+  return ids.filter(id => visible.has(id) && !state.lockedPicking.has(id));
+}
+
 function inspectableContainer(root, selectedId) {
   const id = resolveLocalViewContainerId(root, selectedId);
   if (id && state.layer3d.hiddenIds.size) {
@@ -6846,7 +6891,12 @@ function exitLayer3dLocalView({ restoreSelection = true } = {}) {
     }
   }
   if (restoreSelection && Array.isArray(saved.selectedIds) && saved.selectedIds.length) {
-    setSelection(saved.selectedIds, { userInitiated: true });
+    const restoreFocus = els.layer3dStage.contains(document.activeElement);
+    setSelection(pickableLayerIds(currentDoc(), saved.selectedIds));
+    if (restoreFocus) {
+      const card = qs('.layer3d-card[tabindex="0"]', els.layer3dStage);
+      (card || els.btnLayer3dClose).focus({ preventScroll: true });
+    }
   } else {
     renderLayer3d();
   }
@@ -7277,7 +7327,7 @@ function updateMarqueeAt(m, clientX, clientY) {
   };
   walkHits(doc.root);
   m.previewIds = m.additive ? [...new Set([...m.baseIds, ...hit])] : hit;
-  syncOverlay();
+  syncOverlay({ layoutRects: rects });
 }
 
 let cancelledMarqueeClick = false;

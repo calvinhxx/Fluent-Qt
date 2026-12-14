@@ -238,8 +238,12 @@ void publishState()
 {
     if (!previewWindow || !sampleContent)
         return;
+    auto widgets = sampleContent->findChildren<QWidget*>();
     QJsonArray controls;
-    for (auto* button : sampleContent->findChildren<QAbstractButton*>()) {
+    for (auto* widget : std::as_const(widgets)) {
+        auto* button = qobject_cast<QAbstractButton*>(widget);
+        if (!button)
+            continue;
         const QPoint origin = button->mapTo(previewWindow, QPoint());
         QJsonObject control{{"text", button->text()}, {"name", button->objectName()}, {"enabled", button->isEnabled()},
             {"checked", button->isChecked()}, {"x", origin.x()}, {"y", origin.y()}, {"width", button->width()},
@@ -252,7 +256,7 @@ void publishState()
     state["revision"] = ++revision;
     state["controls"] = controls;
     QJsonArray focusTargets;
-    auto widgets = sampleContent->findChildren<QWidget*>();
+    state["widgetCount"] = static_cast<int>(widgets.size());
     widgets.prepend(sampleContent);
     for (auto* widget : widgets) {
         if (!widget->isVisible() || !widget->isEnabled() || widget->focusPolicy() == Qt::NoFocus)
@@ -268,7 +272,6 @@ void publishState()
     state["clicks"] = clicks;
     state["contentWidth"] = sampleContent->width();
     state["contentHeight"] = sampleContent->height();
-    state["widgetCount"] = static_cast<int>(sampleContent->findChildren<QWidget*>().size());
     QJsonArray dialogs;
     // The browser desktop owns same-window overlays alongside the preview.
     // zh_CN: 浏览器桌面在预览窗口旁承载同窗口浮层。
