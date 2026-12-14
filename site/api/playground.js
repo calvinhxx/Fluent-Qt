@@ -4,6 +4,7 @@
 window.FluentQtPlayground = {
   create(root, transport, i18n = null) {
     if (!root.hasAttribute('data-playground')) return null;
+    const { evalConditionExpr } = transport;
     const zh = document.documentElement.lang === 'zh-CN';
     const baseWords = zh ? {
       preview: '属性动态预览',
@@ -2040,90 +2041,6 @@ window.FluentQtPlayground = {
       requestedHover = Boolean(state.hovered);
       clearTimeout(replyTimer); retry.hidden = true; status.hidden = !state.error; status.textContent = state.error ? words.invalid : '';
 
-      function isFieldEnabled(field, values, effectiveValue) {
-        if (effectiveValue === null) return false;
-        const expr = field.enabledWhen;
-        if (!expr) return true;
-        if (expr === 'hasIcon' || expr === 'icon') return Boolean(values.icon && values.icon !== 'None');
-        if (expr === 'stackedIcon') return Boolean(values.icon && values.icon !== 'None' && ['IconAbove', 'IconBelow'].includes(values.fluentLayout));
-        if (expr === 'hasVisibleIcon') return Boolean(values.icon && values.icon !== 'None') && values.fluentLayout !== 'TextOnly';
-        const tokens = [];
-        for (let i = 0; i < expr.length;) {
-          const ch = expr[i];
-          if (/\s/.test(ch)) { i += 1; continue; }
-          if (expr.startsWith('&&', i) || expr.startsWith('||', i) || expr.startsWith('==', i) || expr.startsWith('!=', i) || expr.startsWith('<=', i) || expr.startsWith('>=', i)) {
-            tokens.push({ t: expr.slice(i, i + 2) }); i += 2; continue;
-          }
-          if ('!()<>'.includes(ch)) { tokens.push({ t: ch }); i += 1; continue; }
-          if (ch === '\'' || ch === '"') {
-            let j = i + 1, s = '';
-            while (j < expr.length && expr[j] !== ch) { if (expr[j] === '\\' && j + 1 < expr.length) j += 1; s += expr[j]; j += 1; }
-            tokens.push({ t: 'lit', v: s }); i = j + 1; continue;
-          }
-          if (/[-0-9.]/.test(ch) && (ch !== '-' || /[0-9]/.test(expr[i + 1] || ''))) {
-            let j = i + (ch === '-' ? 1 : 0);
-            while (j < expr.length && /[0-9.]/.test(expr[j])) j += 1;
-            tokens.push({ t: 'lit', v: Number(expr.slice(i, j)) }); i = j; continue;
-          }
-          let j = i;
-          while (j < expr.length && /[A-Za-z0-9_.]/.test(expr[j])) j += 1;
-          if (j === i) return Boolean(values[expr]);
-          const word = expr.slice(i, j);
-          if (word === 'true') tokens.push({ t: 'lit', v: true });
-          else if (word === 'false') tokens.push({ t: 'lit', v: false });
-          else if (word === 'null') tokens.push({ t: 'lit', v: null });
-          else tokens.push({ t: 'id', v: word });
-          i = j;
-        }
-        let pos = 0;
-        const peek = () => tokens[pos]?.t;
-        const resolveId = (name) => {
-          if (name === 'hasIcon' || name === 'icon') return Boolean(values.icon && values.icon !== 'None');
-          if (name === 'stackedIcon') return Boolean(values.icon && values.icon !== 'None' && ['IconAbove', 'IconBelow'].includes(values.fluentLayout));
-          if (name === 'hasVisibleIcon') return Boolean(values.icon && values.icon !== 'None') && values.fluentLayout !== 'TextOnly';
-          if (name.endsWith('.length')) { const base = values[name.slice(0, -7)]; return base == null ? 0 : (base.length ?? 0); }
-          return values[name];
-        };
-        const parsePrimary = () => {
-          const tok = tokens[pos];
-          if (!tok) return undefined;
-          if (tok.t === '(') { pos += 1; const v = parseOr(); if (peek() === ')') pos += 1; return v; }
-          if (tok.t === 'lit') { pos += 1; return tok.v; }
-          if (tok.t === 'id') { pos += 1; return resolveId(tok.v); }
-          return undefined;
-        };
-        const parseUnary = () => {
-          if (peek() === '!') { pos += 1; return !parseUnary(); }
-          return parsePrimary();
-        };
-        const parseCmp = () => {
-          const left = parseUnary();
-          const op = peek();
-          if (op === '==' || op === '!=' || op === '<' || op === '<=' || op === '>' || op === '>=') {
-            pos += 1;
-            const right = parseUnary();
-            if (op === '==') return left === right;
-            if (op === '!=') return left !== right;
-            if (op === '<') return Number(left) < Number(right);
-            if (op === '<=') return Number(left) <= Number(right);
-            if (op === '>') return Number(left) > Number(right);
-            return Number(left) >= Number(right);
-          }
-          return left;
-        };
-        const parseAnd = () => {
-          let left = parseCmp();
-          while (peek() === '&&') { pos += 1; const right = parseCmp(); left = Boolean(left) && Boolean(right); }
-          return left;
-        };
-        const parseOr = () => {
-          let left = parseAnd();
-          while (peek() === '||') { pos += 1; const right = parseAnd(); left = Boolean(left) || Boolean(right); }
-          return left;
-        };
-        return Boolean(parseOr());
-      }
-
       for (const [id, entry] of rows) {
         if (entry.field.previewOnly) {
           entry.input.value = state.hovered ? 'Hover' : 'Rest';
@@ -2187,18 +2104,17 @@ window.FluentQtPlayground = {
         }
         const fixedRange = entry.field.type === 'number' && entry.field.control !== 'model-select'
           && entry.field.minimum === entry.field.maximum;
-        const enabled = !fixedRange && isFieldEnabled(entry.field, state.values,
+        const enabled = !fixedRange && evalConditionExpr(entry.field.enabledWhen, state.values,
           value === null && (entry.field.type === 'date' || entry.field.emptyValue) ? true : value);
         entry.enabledByValue = enabled;
         entry.input.disabled = !enabled;
-        const visible = !entry.field.visibleWhen || isFieldEnabled({enabledWhen: entry.field.visibleWhen}, state.values, true);
+        const visible = evalConditionExpr(entry.field.visibleWhen, state.values);
         entry.row.hidden = !visible;
         if (!visible) { entry.enabledByValue = false; entry.input.disabled = true; entry.dropdown?.close(); }
         const rowDisabled = !enabled && !entry.field.nullable;
         entry.row.classList.toggle('disabled', rowDisabled);
         if (entry.hint) {
-          const effectVisible = !entry.field.effectWhen
-            || isFieldEnabled({enabledWhen: entry.field.effectWhen}, state.values, true);
+          const effectVisible = evalConditionExpr(entry.field.effectWhen, state.values);
           let explanation = fixedRange ? words.fixedRangeHint
             : !enabled && entry.field.disabledHint ? localized(entry.field.disabledHint)
             : !effectVisible || entry.field.effect ? localized(entry.field.effectHint) : '';

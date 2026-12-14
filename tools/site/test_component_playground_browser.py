@@ -180,14 +180,16 @@ def run_preview_entries(browser, base_url):
     from playwright.sync_api import expect
 
     page = browser.new_page(viewport={'width': 1280, 'height': 850})
-    errors, scripts = [], []
+    errors, scripts, modules = [], [], []
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.on('request', lambda request: scripts.append(request.url)
             if urlsplit(request.url).path.endswith('/playground.js') else None)
+    page.on('request', lambda request: modules.append(request.url)
+            if urlsplit(request.url).path.endswith('/field-condition.mjs') else None)
     try:
         page.goto(urljoin(base_url, 'api/qml-view/'))
         expect(page.locator('[data-component]')).to_have_attribute('data-live-state', 'ready', timeout=60000)
-        assert not scripts, 'Reading an example must not load the editor'
+        assert not scripts and not modules, 'Reading an example must not load the editor'
         trigger = page.locator('.document-heading [data-playground-toggle]')
         popup = page.locator('.playground-popover')
         page.route('**/playground.js*', lambda route: route.abort())
@@ -243,7 +245,13 @@ def run_preview_entries(browser, base_url):
         for route, suffix in (('checkbox', ''), ('checkbox', '?playground=1'), ('button', '?playground=1')):
             page.goto(urljoin(base_url, f'zh-CN/api/{route}/{suffix}'))
             if not suffix:
-                page.locator('[data-playground-toggle]').click()
+                # Loading the common expression parser may fail independently of the editor.
+                page.route('**/field-condition.mjs*', lambda request: request.abort())
+                trigger.click()
+                expect(page.locator('[data-preview-error]')).to_be_visible()
+                expect(trigger).to_have_attribute('aria-busy', 'false')
+                page.unroute('**/field-condition.mjs*')
+                trigger.click()
             expect(popup).to_have_attribute('data-preview-state', 'ready', timeout=60000)
             page.locator('.playground-close').click()
             expect(page.locator('[data-playground-toggle]')).to_be_focused()

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { evalConditionExpr } from '../../site/field-condition.mjs';
 import { parseHeatMapRows } from '../../site/studio/studio-heatmap.mjs';
 
 import {
@@ -60,6 +61,26 @@ import {
   generateStudioPageWithAi,
   sanitizeAiDocument,
 } from '../../site/studio/studio-ai.mjs';
+
+test('shared field conditions preserve playground null gating, aliases and expression precedence', () => {
+  const values = { icon: 'Save', fluentLayout: 'IconAbove', rows: [1, 2], offset: -1.5 };
+  assert.equal(evalConditionExpr('hasVisibleIcon', values), true);
+  assert.equal(evalConditionExpr('hasVisibleIcon', values, null), false);
+  assert.equal(evalConditionExpr('hasVisibleIcon', values, 0), true);
+  assert.equal(evalConditionExpr(undefined, values, false), true);
+  assert.equal(evalConditionExpr(undefined, values, null), false);
+  assert.equal(evalConditionExpr(undefined, values), true);
+  assert.equal(evalConditionExpr('hasIcon && !stackedIcon', values), false);
+  assert.equal(evalConditionExpr('icon && stackedIcon && rows.length >= 2', values), true);
+  assert.equal(evalConditionExpr('false && rows.length || offset == -1.5', values), true);
+  assert.equal(evalConditionExpr('(true || rows.length) && false', values), false);
+  assert.equal(evalConditionExpr('rows.length == 0', { rows: null }), true);
+  assert.equal(evalConditionExpr('visible-items', { 'visible-items': true }), true);
+  assert.equal(evalConditionExpr('hasVisibleIcon', { ...values, fluentLayout: 'TextOnly' }), false);
+  assert.equal(evalConditionExpr('icon', { icon: 'None' }), false);
+  assert.equal(evalConditionExpr("fluentLayout == 'IconAbove'", values), true);
+  assert.equal(evalConditionExpr('missing || present', { present: null }), false);
+});
 
 test('3D spread follows overlapping siblings and their children without moving other branches', () => {
   const root = { id: 'root', children: [

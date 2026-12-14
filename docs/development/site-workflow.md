@@ -86,6 +86,12 @@ python3 tools/site/build_site.py --prepare
 tracked. The catalog does not depend on preview images, so it stays the
 same whichever machine captured them.
 
+The component playground and Studio use
+[`field-condition.mjs`](../../site/field-condition.mjs) for property conditions.
+Reading a component page loads neither the editor nor its evaluator. Open the
+editor to exercise both. The playground treats a null effective value as
+disabled unless the field explicitly accepts an empty value.
+
 ### Component visual documentation
 
 All nine homepages and root READMEs link to guides, component API pages,
