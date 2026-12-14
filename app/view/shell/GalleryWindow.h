@@ -55,7 +55,6 @@ public:
 
     QString currentRouteId() const;
     QStringList navigationEntryIds() const;
-    QStringList visibleNavigationTitles() const;
     bool selectRoute(const QString& routeId);
     /**
      * @brief Navigates using known routes or the completed example index, without loading samples.
@@ -82,8 +81,6 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
-    enum class AppWindowWidthState { Expanded, Compact, Minimal };
-
     void createTitleBarContent();
     void installCommands();
     void focusSearch();
@@ -98,7 +95,6 @@ private:
     void handleSelectedRouteChanged(const QString& routeId);
     void recordNavigationHistory(const QString& nextRouteId);
     bool navigateBack();
-    AppWindowWidthState appWindowWidthState() const;
     void applyNavigationStyle(GallerySettings::NavigationStyle style);
     void setTopNavigationChrome(bool top);
     void toggleNavigationDisplayMode();

@@ -212,14 +212,6 @@ QStringList GalleryNavigationViewModel::navigationEntryIds() const
     return ids;
 }
 
-QStringList GalleryNavigationViewModel::visibleTitles() const
-{
-    QStringList titles;
-    for (const GalleryNavigationItem& item : m_items)
-        titles.append(item.title);
-    return titles;
-}
-
 QString GalleryNavigationViewModel::defaultRouteId() const
 {
     return QStringLiteral("home");

@@ -137,11 +137,6 @@ QStringList GalleryWindow::navigationEntryIds() const
     return m_navigationViewModel.navigationEntryIds();
 }
 
-QStringList GalleryWindow::visibleNavigationTitles() const
-{
-    return m_navigationViewModel.visibleTitles();
-}
-
 bool GalleryWindow::selectRoute(const QString& routeId)
 {
     if (!m_navigationView) {
@@ -685,24 +680,6 @@ bool GalleryWindow::navigateBack()
     m_isNavigatingHistory = false;
     updateNavigationCommands();
     return currentRouteId() == routeId;
-}
-
-GalleryWindow::AppWindowWidthState GalleryWindow::appWindowWidthState() const
-{
-    using DisplayMode = fluent::navigation::NavigationView::DisplayMode;
-    const DisplayMode mode = m_navigationView ? m_navigationView->effectiveDisplayMode() : DisplayMode::Left;
-    switch (mode) {
-    case DisplayMode::Left:
-        return AppWindowWidthState::Expanded;
-    case DisplayMode::LeftCompact:
-        return AppWindowWidthState::Compact;
-    case DisplayMode::LeftMinimal:
-        return AppWindowWidthState::Minimal;
-    case DisplayMode::Auto:
-    case DisplayMode::Top:
-        break;
-    }
-    return AppWindowWidthState::Expanded;
 }
 
 void GalleryWindow::applyNavigationStyle(GallerySettings::NavigationStyle style)

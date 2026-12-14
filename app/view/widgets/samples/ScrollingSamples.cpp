@@ -2041,7 +2041,7 @@ QVector<GallerySample> imageViewerSamples()
                 }
 
                 auto* status = makeStatusLabel(surface, QString());
-                auto updateStatus = [album, status, names](int index) {
+                auto updateStatus = [status, names](int index) {
                     status->setText(
                         QStringLiteral("Photo %1 of %2: %3").arg(index + 1).arg(names.size()).arg(names.value(index)));
                 };

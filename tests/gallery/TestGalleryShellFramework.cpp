@@ -224,24 +224,6 @@ QRect mappedGeometry(const QWidget* widget, const QWidget* ancestor)
         << "Expected mapped centerY within " << tolerance << " px. actual=" << actual << " expected=" << expected;
 }
 
-::testing::AssertionResult visibleWithinAncestor(const QWidget* widget, const QWidget* ancestor)
-{
-    if (!widget || !ancestor)
-        return ::testing::AssertionFailure() << "Cannot compare visible area with null widget";
-    if (!widget->isVisibleTo(const_cast<QWidget*>(ancestor)))
-        return ::testing::AssertionFailure() << widget->objectName().toStdString() << " is not visible";
-
-    const QRect mappedRect = mappedGeometry(widget, ancestor);
-    const QRect visibleRect = mappedRect.intersected(ancestor->rect());
-    if (!visibleRect.isEmpty() && visibleRect.height() >= widget->height() / 2)
-        return ::testing::AssertionSuccess();
-
-    return ::testing::AssertionFailure()
-        << widget->objectName().toStdString() << " is clipped outside ancestor. mapped=" << mappedRect.x() << ","
-        << mappedRect.y() << " " << mappedRect.width() << "x" << mappedRect.height()
-        << " ancestor=" << ancestor->rect().width() << "x" << ancestor->rect().height();
-}
-
 TreeView* navigationTree(GalleryNavigationPane* pane)
 {
     return pane ? pane->findChild<TreeView*>() : nullptr;

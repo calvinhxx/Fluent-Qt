@@ -17,7 +17,6 @@ public:
     QVector<GalleryNavigationItem> mainPaneItems() const;
     QVector<GalleryNavigationItem> footerPaneItems() const;
     QStringList navigationEntryIds() const;
-    QStringList visibleTitles() const;
     QString defaultRouteId() const;
     const GalleryNavigationItem* itemById(const QString& id) const;
     QString parentRouteId(const QString& id) const;

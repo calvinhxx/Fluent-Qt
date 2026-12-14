@@ -75,7 +75,7 @@ QVector<GallerySample> treeViewSamples()
 {
     const QColor folderColor(0xCA, 0x8A, 0x1A);
     const QColor fileColor(0x52, 0x8B, 0xC4);
-    const int rowHeight = Spacing::ControlHeight::Standard + Spacing::Gap::Tight;
+    constexpr int rowHeight = Spacing::ControlHeight::Standard + Spacing::Gap::Tight;
 
     return {
         makeSample(QStringLiteral("tree-view-basic"), QStringLiteral("Folder hierarchy"),
@@ -88,7 +88,7 @@ QVector<GallerySample> treeViewSamples()
                 "tree->setModel(model);\n"
                 "tree->setAccessibleName(\"Folders\");\n"
                 "tree->expandAll();"),
-            [folderColor, fileColor, rowHeight](QWidget* parent) {
+            [folderColor, fileColor](QWidget* parent) {
                 auto* tree = flatPreviewSurface(new TreeView(parent));
                 tree->setHeaderHidden(true);
                 tree->setFixedHeight(252);
@@ -184,7 +184,7 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 "tree->setItemDelegate(d);\n"
                 "tree->setAccessibleName(\"Sync settings\");\n"
                 "// clicks cascade down + roll the tri-state up"),
-            [folderColor, rowHeight](QWidget* parent) {
+            [folderColor](QWidget* parent) {
                 auto* tree = flatPreviewSurface(new TreeView(parent));
                 tree->setHeaderHidden(true);
                 tree->setFixedHeight(258);
@@ -244,7 +244,7 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 "QObject::connect(tree, &TreeView::itemReordered,\n"
                 "    [](const QModelIndex& srcParent, int srcRow,\n"
                 "       const QModelIndex& dstParent, int dstRow) { /* ... */ });"),
-            [folderColor, fileColor, rowHeight](QWidget* parent) {
+            [folderColor, fileColor](QWidget* parent) {
                 auto* tree = flatPreviewSurface(new TreeView(parent));
                 tree->setHeaderHidden(true);
                 tree->setFixedHeight(252);
@@ -280,7 +280,7 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 "auto updateStatus = [tree, status] { /* refresh transition label */ };\n"
                 "QObject::connect(tree, &TreeView::indicatorHierarchyTransitionChanged,\n"
                 "                 status, updateStatus);"),
-            [folderColor, fileColor, rowHeight](QWidget* parent) {
+            [folderColor, fileColor](QWidget* parent) {
                 QWidget* group = verticalGroup(parent, 10);
                 auto* tree = flatPreviewSurface(new TreeView(group));
                 tree->setHeaderHidden(true);
@@ -358,7 +358,7 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 "tree->setStickyParentEnabled(true);\n"
                 "tree->setModel(model);\n"
                 "tree->expandAll();"),
-            [folderColor, fileColor, rowHeight](QWidget* parent) {
+            [folderColor, fileColor](QWidget* parent) {
                 auto* tree = flatPreviewSurface(new TreeView(parent));
                 tree->setHeaderHidden(true);
                 tree->setFixedHeight(258);
