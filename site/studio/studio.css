@@ -3798,14 +3798,17 @@ dialog.ai-modal-backdrop::backdrop { background: transparent; }
   .ai-prompt-row { flex-direction: column; }
   .ai-field-grid { grid-template-columns: 1fr; }
   #studio-workspace {
-    grid-template-columns: 1fr;
+    /* Let wrapped controls and the fallback banner grow the single-column page. */
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
   }
+  #stage-scroll { max-height: 80vh; overscroll-behavior-y: auto; }
   #palette-panel, #inspector-panel {
     border: 0;
     border-top: 1px solid var(--line);
   }
-  .pane-scroll { max-height: 360px; }
+  .pane-scroll { max-height: 360px; overscroll-behavior-y: auto; }
 }
 @media (max-width: 960px) {
   .studio-header { display: flex; flex-wrap: wrap; gap: 8px; }

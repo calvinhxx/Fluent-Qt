@@ -341,6 +341,7 @@
           wasmInstance?._fluentQtGalleryStudioRefresh?.();
         }
         if (event.data.type === 'studio-snapshot') {
+          window.fluentQtStudioBinarySnapshot = event.data.format === 'png-bytes';
           window.fluentQtStudioSnapshotRequestId =
             Number.isSafeInteger(event.data.requestId) ? event.data.requestId : 0;
           wasmInstance?._fluentQtGalleryStudioSnapshot?.();
@@ -366,14 +367,14 @@
       listenForMediaChange(window.fluentQtHostThemeMedia.systemDark,
         event => applyHostTheme(event.matches ? 'dark' : 'light'));
     listenForMediaChange(window.fluentQtHostThemeMedia.forcedColors, syncHostTheme);
-    const notifyHost = (state, detail = {}) => {
+    const notifyHost = (state, detail = {}, transfer = []) => {
       if (!window.fluentQtEmbedded || window.parent === window) return;
       window.parent.postMessage({
         source: 'fluent-qt-gallery',
         state,
         session: showcaseSession,
         detail
-      }, window.location.origin);
+      }, window.location.origin, transfer);
     };
     // The component preview reports the height its sample needs; the host clamps it.
     window.fluentQtComponentResized = height => {
@@ -407,8 +408,11 @@
     window.fluentQtStudioInspected = json => {
       if (studioPreview) notifyHost('studio-inspected', JSON.parse(json));
     };
-    window.fluentQtStudioSnapshot = json => {
-      if (studioPreview) notifyHost('studio-snapshot', JSON.parse(json));
+    window.fluentQtStudioSnapshot = (json, png) => {
+      if (!studioPreview) return;
+      const detail = JSON.parse(json);
+      if (png) detail.png = png;
+      notifyHost('studio-snapshot', detail, png ? [png] : []);
     };
     const syncPlaygroundFocus = () => {
       if (!window.fluentQtInteractivePlayground) return;

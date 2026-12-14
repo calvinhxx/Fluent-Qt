@@ -517,6 +517,11 @@ layers. Exiting 3D clears both view adjustments. Confirm that Play and exported
 forms still use the authored layout. With a 3D card focused, press Shift+F10
 to open the layer picker. Escape returns to that card. Hiding or locking it
 with the keyboard moves focus to another available card or a toolbar action.
+After using **Isolate container**, hide or lock a selected layer and press
+Escape. Only visible, pickable layers from the saved selection should return.
+If none remain, the root should receive selection and Delete should leave the
+document unchanged. On a narrow screen, keep the schematic fallback notice
+open and confirm the Layers tab remains clickable after locking a layer.
 
 After deployment, verify the homepage URLs in the locale registry and submit `sitemap.xml` to the
 configured search-engine webmaster tools. Search Console ownership and sitemap
