@@ -21,6 +21,7 @@
 #include "components/foundation/ThemeRegistry.h"
 #include "components/textfields/Label.h"
 #include "design/Typography.h"
+#include "PickerFlyoutChecks.h"
 #include "QtFontComparison.h"
 #include "QtTestEnvironment.h"
 
@@ -566,6 +567,7 @@ TEST_F(TimePickerTest, WinUiLayoutUsesContinuousSelectionAndStretchedActions)
     EXPECT_EQ(cancel->geometry().left() - confirm->geometry().right() - 1, 4);
     EXPECT_EQ(confirm->size(), cancel->size());
     EXPECT_GT(confirm->width(), 90);
+    expectPickerFrameAndSelection(*popup, *panel, *minuteColumn);
 }
 
 TEST_F(TimePickerTest, FlyoutAlignsSelectedRowWithClosedField)
