@@ -658,6 +658,48 @@ class SplitView(_NativeSplitView):
         return pane
 
 
+def _set_item_delegate(view, delegate, native_set):
+    """Keep the borrowed Python delegate alive only after Qt accepts it."""
+    previous = view._fluentqt_item_delegate
+    callback = view._fluentqt_item_delegate_destroyed
+    native_set(delegate)
+
+    if previous is not None and callback is not None:
+        try:
+            previous.destroyed.disconnect(callback)
+        except (RuntimeError, TypeError):
+            pass
+
+    view._fluentqt_item_delegate = delegate
+    view._fluentqt_item_delegate_destroyed = None
+    if delegate is None:
+        return
+
+    host_ref = weakref.ref(view)
+
+    def forget_destroyed_delegate(*_args):
+        host = host_ref()
+        # An earlier destroyed slot may already have installed a replacement.
+        if host is not None and host._fluentqt_item_delegate_destroyed is callback_ref():
+            host._fluentqt_item_delegate = None
+            host._fluentqt_item_delegate_destroyed = None
+
+    callback_ref = weakref.ref(forget_destroyed_delegate)
+    delegate.destroyed.connect(forget_destroyed_delegate)
+    view._fluentqt_item_delegate_destroyed = forget_destroyed_delegate
+
+
+def _retained_item_delegate(view):
+    delegate = view._fluentqt_item_delegate
+    if Shiboken.isValid(delegate):
+        return delegate
+    # Shiboken 6.2 on Windows can invalidate the delegate before the Python
+    # destroyed slot runs. The application may also have disconnected the slot.
+    view._fluentqt_item_delegate = None
+    view._fluentqt_item_delegate_destroyed = None
+    return None
+
+
 class DataGrid(_NativeDataGrid):
     """Fluent table view for caller-owned Qt models and delegates."""
 
@@ -684,41 +726,12 @@ class DataGrid(_NativeDataGrid):
         return _native.dataGridHorizontalFluentScrollBar(self)
 
     def setItemDelegate(self, delegate):
-        previous = self._fluentqt_item_delegate
-        callback = self._fluentqt_item_delegate_destroyed
-        super().setItemDelegate(delegate)
-
-        if previous is not None and callback is not None:
-            try:
-                previous.destroyed.disconnect(callback)
-            except (RuntimeError, TypeError):
-                pass
-
-        self._fluentqt_item_delegate = delegate
-        self._fluentqt_item_delegate_destroyed = None
-        if delegate is None:
-            return
-
-        host_ref = weakref.ref(self)
-
-        def forget_destroyed_delegate(*_args):
-            host = host_ref()
-            if host is not None:
-                host._fluentqt_item_delegate = None
-                host._fluentqt_item_delegate_destroyed = None
-
-        delegate.destroyed.connect(forget_destroyed_delegate)
-        self._fluentqt_item_delegate_destroyed = forget_destroyed_delegate
+        _set_item_delegate(self, delegate, super().setItemDelegate)
 
     def itemDelegate(self, *args):
-        delegate = self._fluentqt_item_delegate
-        if delegate is not None and not args:
-            if Shiboken.isValid(delegate):
-                return delegate
-            self._fluentqt_item_delegate = None
-            self._fluentqt_item_delegate_destroyed = None
-            return None
-        return super().itemDelegate(*args)
+        if args or self._fluentqt_item_delegate is None:
+            return super().itemDelegate(*args)
+        return _retained_item_delegate(self)
 
 
 class FlowView(_NativeFlowView):
@@ -749,41 +762,12 @@ class FlowView(_NativeFlowView):
         return _native.flowViewVerticalFluentScrollBar(self)
 
     def setItemDelegate(self, delegate):
-        previous = self._fluentqt_item_delegate
-        callback = self._fluentqt_item_delegate_destroyed
-        super().setItemDelegate(delegate)
-
-        if previous is not None and callback is not None:
-            try:
-                previous.destroyed.disconnect(callback)
-            except (RuntimeError, TypeError):
-                pass
-
-        self._fluentqt_item_delegate = delegate
-        self._fluentqt_item_delegate_destroyed = None
-        if delegate is None:
-            return
-
-        host_ref = weakref.ref(self)
-
-        def forget_destroyed_delegate(*_args):
-            host = host_ref()
-            if host is not None:
-                host._fluentqt_item_delegate = None
-                host._fluentqt_item_delegate_destroyed = None
-
-        delegate.destroyed.connect(forget_destroyed_delegate)
-        self._fluentqt_item_delegate_destroyed = forget_destroyed_delegate
+        _set_item_delegate(self, delegate, super().setItemDelegate)
 
     def itemDelegate(self, *args):
-        delegate = self._fluentqt_item_delegate
-        if delegate is not None and not args:
-            if Shiboken.isValid(delegate):
-                return delegate
-            self._fluentqt_item_delegate = None
-            self._fluentqt_item_delegate_destroyed = None
-            return None
-        return super().itemDelegate(*args)
+        if args or self._fluentqt_item_delegate is None:
+            return super().itemDelegate(*args)
+        return _retained_item_delegate(self)
 
 
 class GridView(_NativeGridView):
@@ -809,43 +793,12 @@ class GridView(_NativeGridView):
         return _native.gridViewVerticalFluentScrollBar(self)
 
     def setItemDelegate(self, delegate):
-        previous = self._fluentqt_item_delegate
-        callback = self._fluentqt_item_delegate_destroyed
-        super().setItemDelegate(delegate)
-
-        if previous is not None and callback is not None:
-            try:
-                previous.destroyed.disconnect(callback)
-            except (RuntimeError, TypeError):
-                pass
-
-        self._fluentqt_item_delegate = delegate
-        self._fluentqt_item_delegate_destroyed = None
-        if delegate is None:
-            return
-
-        host_ref = weakref.ref(self)
-
-        def forget_destroyed_delegate(*_args):
-            host = host_ref()
-            if host is not None:
-                host._fluentqt_item_delegate = None
-                host._fluentqt_item_delegate_destroyed = None
-
-        delegate.destroyed.connect(forget_destroyed_delegate)
-        self._fluentqt_item_delegate_destroyed = forget_destroyed_delegate
+        _set_item_delegate(self, delegate, super().setItemDelegate)
 
     def itemDelegate(self, *args):
-        delegate = self._fluentqt_item_delegate
-        if delegate is not None and not args:
-            if Shiboken.isValid(delegate):
-                return delegate
-            # Shiboken 6.2 on Windows can invalidate a native Qt delegate
-            # before its Python destroyed callback clears the retained wrapper.
-            self._fluentqt_item_delegate = None
-            self._fluentqt_item_delegate_destroyed = None
-            return None
-        return super().itemDelegate(*args)
+        if args or self._fluentqt_item_delegate is None:
+            return super().itemDelegate(*args)
+        return _retained_item_delegate(self)
 
 
 class Timeline(_NativeTimeline):
@@ -1022,43 +975,12 @@ class ListView(_NativeListView):
             raise
 
     def setItemDelegate(self, delegate):
-        previous = self._fluentqt_item_delegate
-        callback = self._fluentqt_item_delegate_destroyed
-        super().setItemDelegate(delegate)
-
-        if previous is not None and callback is not None:
-            try:
-                previous.destroyed.disconnect(callback)
-            except (RuntimeError, TypeError):
-                pass
-
-        self._fluentqt_item_delegate = delegate
-        self._fluentqt_item_delegate_destroyed = None
-        if delegate is None:
-            return
-
-        host_ref = weakref.ref(self)
-
-        def forget_destroyed_delegate(*_args):
-            host = host_ref()
-            if host is not None:
-                host._fluentqt_item_delegate = None
-                host._fluentqt_item_delegate_destroyed = None
-
-        delegate.destroyed.connect(forget_destroyed_delegate)
-        self._fluentqt_item_delegate_destroyed = (
-            forget_destroyed_delegate
-        )
+        _set_item_delegate(self, delegate, super().setItemDelegate)
 
     def itemDelegate(self, *args):
-        delegate = self._fluentqt_item_delegate
-        if delegate is not None and not args:
-            if Shiboken.isValid(delegate):
-                return delegate
-            self._fluentqt_item_delegate = None
-            self._fluentqt_item_delegate_destroyed = None
-            return None
-        return super().itemDelegate(*args)
+        if args or self._fluentqt_item_delegate is None:
+            return super().itemDelegate(*args)
+        return _retained_item_delegate(self)
 
 
 class TreeView(_NativeTreeView):
@@ -1092,41 +1014,12 @@ class TreeView(_NativeTreeView):
         return _native.treeViewHorizontalFluentScrollBar(self)
 
     def setItemDelegate(self, delegate):
-        previous = self._fluentqt_item_delegate
-        callback = self._fluentqt_item_delegate_destroyed
-        super().setItemDelegate(delegate)
-
-        if previous is not None and callback is not None:
-            try:
-                previous.destroyed.disconnect(callback)
-            except (RuntimeError, TypeError):
-                pass
-
-        self._fluentqt_item_delegate = delegate
-        self._fluentqt_item_delegate_destroyed = None
-        if delegate is None:
-            return
-
-        host_ref = weakref.ref(self)
-
-        def forget_destroyed_delegate(*_args):
-            host = host_ref()
-            if host is not None:
-                host._fluentqt_item_delegate = None
-                host._fluentqt_item_delegate_destroyed = None
-
-        delegate.destroyed.connect(forget_destroyed_delegate)
-        self._fluentqt_item_delegate_destroyed = forget_destroyed_delegate
+        _set_item_delegate(self, delegate, super().setItemDelegate)
 
     def itemDelegate(self, *args):
-        delegate = self._fluentqt_item_delegate
-        if delegate is not None and not args:
-            if Shiboken.isValid(delegate):
-                return delegate
-            self._fluentqt_item_delegate = None
-            self._fluentqt_item_delegate_destroyed = None
-            return None
-        return super().itemDelegate(*args)
+        if args or self._fluentqt_item_delegate is None:
+            return super().itemDelegate(*args)
+        return _retained_item_delegate(self)
 
 
 class StackView(_NativeStackView):
