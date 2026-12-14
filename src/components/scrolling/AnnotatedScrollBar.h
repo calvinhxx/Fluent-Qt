@@ -305,6 +305,7 @@ private:
     int m_lineStepFallback = 16;
 
     QVector<AnnotatedScrollBarLabel> m_labels;
+    mutable QVector<int> m_labelOrder;
     mutable QVector<VisibleLabel> m_visibleLabels;
     mutable bool m_labelLayoutDirty = true;
     mutable QSize m_labelLayoutSize;

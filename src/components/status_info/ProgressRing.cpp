@@ -52,7 +52,7 @@ ProgressRing::ProgressRing(QWidget* parent) : QWidget(parent)
         }
     });
 
-    fluent::detail::WindowActivityGate::attach(this, fluent::detail::WindowActivityGate::Mode::EventDriven, [this] {
+    fluent::detail::WindowActivityGate::attach(this, fluent::detail::WindowActivityGate::Mode::ViewportAware, [this] {
         const bool wasRunning = isAnimationRunning();
         updateAnimationState();
         if (wasRunning != isAnimationRunning()) {

@@ -26,7 +26,7 @@ public:
 
     void invalidateTicks()
     {
-        cachedWidth = -1;
+        dirty = true;
         update();
     }
 
@@ -55,26 +55,46 @@ protected:
         Slider::paintEvent(event);
         QPainter painter(this);
         painter.setPen(QPen(themeColorsRef().textPrimary, 2));
-        if (cachedWidth != width() || cachedDirection != layoutDirection() || cachedHandle != handleSize()) {
-            cachedWidth = width();
-            cachedDirection = layoutDirection();
-            cachedHandle = handleSize();
-            pixels.clear();
-            for (auto it = ticks.lowerBound(minimum()); it != ticks.end() && it.key() <= maximum(); ++it) {
-                const int x = valueToPixelPos(it.key());
-                if (pixels.isEmpty() || pixels.last() != x)
-                    pixels.append(x);
-            }
+        const auto track = qMakePair(valueToPixelPos(minimum()), valueToPixelPos(maximum()));
+        if (dirty || track != cachedTrack) {
+            cachedTrack = track;
+            dirty = false;
+            rebuildPixels();
         }
         for (int x : std::as_const(pixels))
             painter.drawLine(x, 1, x, 5);
     }
 
 private:
+    void rebuildPixels()
+    {
+        pixels.clear();
+        const auto& times = std::as_const(ticks);
+        const auto [start, end] = cachedTrack;
+        const int length = qAbs(end - start);
+        const qint64 range = qint64(maximum()) - minimum();
+        // The slider rounds half-pixels toward the right, including on a reversed track.
+        // zh_CN: 半像素向右取整。逆向轨道须越过中点，才进入下一个像素。
+        const qint64 threshold = start < end ? range - range / 2 : range / 2 + 1;
+        auto it = times.lowerBound(minimum());
+        while (it != times.end() && it.key() <= maximum()) {
+            const int x = valueToPixelPos(it.key());
+            pixels.append(x);
+            if (x == end)
+                break;
+            ++it;
+            if (it == times.end())
+                break;
+            // Sparse ticks advance normally. Skip dense runs that map to the same pixel.
+            const qint64 next = minimum() + (qAbs(x - start) * range + threshold + length - 1) / length;
+            if (it.key() < next)
+                it = times.lowerBound(int(next));
+        }
+    }
+
     QVector<int> pixels;
-    int cachedWidth = -1;
-    int cachedHandle = 0;
-    Qt::LayoutDirection cachedDirection = Qt::LeftToRight;
+    QPair<int, int> cachedTrack;
+    bool dirty = true;
 };
 
 QString timeText(int ms)
@@ -98,6 +118,7 @@ struct TimeScrubber::Private {
     basicinput::Button* play = nullptr;
     basicinput::Button* speed = nullptr;
     textfields::Label* time = nullptr;
+    QString intervalText;
 
     void restart()
     {
@@ -105,11 +126,14 @@ struct TimeScrubber::Private {
         elapsed.restart();
     }
 
-    void refresh()
+    void refresh() { time->setText(timeText(cursor->value()) + intervalText); }
+
+    void refreshInterval()
     {
-        time->setText(timeText(cursor->value()) + QStringLiteral("  ·  ") + timeText(window->lowerValue())
-            + QStringLiteral(" – ") + timeText(window->upperValue()));
+        intervalText = QStringLiteral("  ·  ") + timeText(window->lowerValue()) + QStringLiteral(" – ")
+            + timeText(window->upperValue());
         play->setEnabled(window->maximum() > 0);
+        refresh();
     }
 };
 
@@ -160,7 +184,7 @@ TimeScrubber::TimeScrubber(QWidget* parent) : QWidget(parent), d(std::make_uniqu
     d->speed = button(QStringLiteral("1×"), tr("Playback speed"));
     controls->addStretch();
     layout->addLayout(controls);
-    d->refresh();
+    d->refreshInterval();
 
     connect(d->window, &basicinput::RangeSlider::valuesChanged, this, &TimeScrubber::syncSelection);
     connect(d->window, &basicinput::RangeSlider::sliderPressed, this, [this] { setPlaying(false); });
@@ -247,7 +271,7 @@ void TimeScrubber::setDuration(int ms)
     if (first != 0 || last != ms)
         syncSelection();
     else
-        d->refresh();
+        d->refreshInterval();
     if (!guard || duration() != ms)
         return;
     if (previousCount != d->events.size())
@@ -277,7 +301,7 @@ void TimeScrubber::syncSelection()
         d->cursor->invalidateTicks();
     }
     d->restart();
-    d->refresh();
+    d->refreshInterval();
     const int clamped = position();
     QPointer<TimeScrubber> guard(this);
     // A stop handler may immediately load another recording. Publish only the settled state.
