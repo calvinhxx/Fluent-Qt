@@ -404,14 +404,27 @@ endif()
 set(FLUENTQT_PYSIDE6_GENERATION_STAMP
     "${FLUENTQT_PYSIDE6_GENERATED_ROOT}/generation.stamp")
 set(FLUENTQT_PYSIDE6_HEADER_STAMP "${FLUENTQT_PYSIDE6_GENERATED_ROOT}/headers.sha256")
+# Every type wrapper has a sibling header. Give Ninja a producer for these
+# files so compiler-discovered edges (including other wrappers' overrides)
+# participate in the same build. Keep a shared digest for the module header
+# and any extra headers introduced by a different generator.
+set(FLUENTQT_PYSIDE6_WRAPPER_HEADERS ${FLUENTQT_PYSIDE6_GENERATED_SOURCES})
+list(REMOVE_ITEM FLUENTQT_PYSIDE6_WRAPPER_HEADERS
+    "${FLUENTQT_PYSIDE6_GENERATED_DIR}/_fluentqt_module_wrapper.cpp")
+list(TRANSFORM FLUENTQT_PYSIDE6_WRAPPER_HEADERS REPLACE "[.]cpp$" ".h")
+set(FLUENTQT_PYSIDE6_WRAPPER_INDEX "${CMAKE_CURRENT_BINARY_DIR}/wrapper-headers.txt")
+file(GENERATE OUTPUT "${FLUENTQT_PYSIDE6_WRAPPER_INDEX}"
+    CONTENT "$<JOIN:${FLUENTQT_PYSIDE6_WRAPPER_HEADERS},\n>\n")
 add_custom_command(
     OUTPUT "${FLUENTQT_PYSIDE6_GENERATION_STAMP}"
     BYPRODUCTS ${FLUENTQT_PYSIDE6_GENERATED_SOURCES} "${FLUENTQT_PYSIDE6_HEADER_STAMP}"
+        ${FLUENTQT_PYSIDE6_WRAPPER_HEADERS}
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/_fluentqt_python.h"
     COMMAND "${CMAKE_COMMAND}" -E make_directory
         "${FLUENTQT_PYSIDE6_GENERATED_ROOT}"
     COMMAND "${Python_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_bindings.py"
         "--output-directory=${FLUENTQT_PYSIDE6_GENERATED_ROOT}"
+        "--wrapper-index=${FLUENTQT_PYSIDE6_WRAPPER_INDEX}"
         -- "${FLUENTQT_SHIBOKEN6_GENERATOR}"
         ${FLUENTQT_PYSIDE6_GENERATOR_ARGUMENTS}
         "${FLUENTQT_PYSIDE6_BINDING_HEADER}"
@@ -420,6 +433,7 @@ add_custom_command(
         "${FLUENTQT_PYSIDE6_GENERATION_STAMP}"
     DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_bindings.py"
+        "${FLUENTQT_PYSIDE6_WRAPPER_INDEX}"
         "${CMAKE_CURRENT_SOURCE_DIR}/native/BindingApi.h"
         "${CMAKE_CURRENT_SOURCE_DIR}/native/PluginBindingApi.h"
         "${CMAKE_CURRENT_SOURCE_DIR}/native/typesystem_fluentqt.xml"
@@ -449,7 +463,7 @@ add_library(_fluentqt MODULE
 add_dependencies(_fluentqt fluentqt_pyside6_generate)
 include(CMakeDependentOption)
 cmake_dependent_option(FLUENT_QT_PYSIDE6_PRECOMPILE_WRAPPERS
-    "Precompile the generated module header for macOS stable-ABI wrappers" OFF
+    "Precompile the generated module header for macOS stable-ABI wrappers" ON
     "APPLE;FLUENT_QT_PYSIDE6_STABLE_ABI" OFF)
 if(FLUENT_QT_PYSIDE6_PRECOMPILE_WRAPPERS)
     target_precompile_headers(_fluentqt PRIVATE native/WrapperPch.h)
