@@ -40,7 +40,10 @@ NON_DOCUMENTATION_PATHS = {
 }
 
 STUDIO_PREFIXES = ("site/studio/", "tools/site/studio-check/")
-STUDIO_FILES = {"tools/site/generate_studio_metadata.py", "tools/site/test_studio.mjs", "tools/site/test_studio_browser.py"}
+STUDIO_FILES = {
+    "site/field-condition.mjs", "tools/site/generate_studio_metadata.py",
+    "tools/site/test_studio.mjs", "tools/site/test_studio_browser.py",
+}
 
 
 def is_studio_path(path: str) -> bool:

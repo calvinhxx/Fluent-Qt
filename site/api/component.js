@@ -176,6 +176,7 @@ function createInteractivePreview() {
   const editorError = root.querySelector('[data-preview-error]');
   let loadingEditor = false;
   let editorScriptReady;
+  let conditionRetries = 0;
   let pendingOpen;
 
   function updateTrigger(open = false) {
@@ -208,6 +209,17 @@ function createInteractivePreview() {
     }
     return editorScriptReady;
   }
+  async function loadFieldConditions(url) {
+    // A rejected module fetch can stay cached until the document is reloaded.
+    const source = new URL(url, document.baseURI);
+    if (conditionRetries) source.searchParams.set('retry', conditionRetries);
+    try {
+      return await import(source.href);
+    } catch (error) {
+      conditionRetries += 1;
+      throw error;
+    }
+  }
   async function loadEditorLocale(url) {
     if (!url) return null; // English and Simplified Chinese ship with the editor.
     const response = await fetch(url);
@@ -228,12 +240,13 @@ function createInteractivePreview() {
     loadingEditor = true;
     try {
       const assets = document.querySelector('script[data-playground-script]').dataset;
-      const [, i18n] = await Promise.all([
+      const [, i18n, { evalConditionExpr }] = await Promise.all([
         loadEditorScript(assets.playgroundScript),
         loadEditorLocale(assets.playgroundI18n),
+        loadFieldConditions(assets.fieldConditions),
       ]);
       playground = window.FluentQtPlayground.create(root, {
-        example: selected, trigger, updateTrigger,
+        example: selected, trigger, updateTrigger, evalConditionExpr,
         send(type, command, requestId, selection) {
           // Picking reads the original widget, including when a deep link starts offscreen.
           const sampleOffscreen = type === 'component-playground-pick' && command.operation === 'open' && !visible;
