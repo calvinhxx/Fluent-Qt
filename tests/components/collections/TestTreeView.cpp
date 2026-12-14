@@ -238,20 +238,6 @@ QStandardItemModel* createCheckableTreeModel(QObject* parent = nullptr)
     return model;
 }
 
-void selectCheckedRows(TreeView* tv, const QModelIndex& parent = QModelIndex())
-{
-    if (!tv || !tv->model() || !tv->selectionModel())
-        return;
-
-    for (int row = 0; row < tv->model()->rowCount(parent); ++row) {
-        const QModelIndex index = tv->model()->index(row, 0, parent);
-        const QVariant checkState = index.data(Qt::CheckStateRole);
-        if (checkState.isValid() && static_cast<Qt::CheckState>(checkState.toInt()) == Qt::Checked)
-            tv->selectionModel()->select(index, QItemSelectionModel::Select | QItemSelectionModel::Rows);
-        selectCheckedRows(tv, index);
-    }
-}
-
 class FluentTestWindow : public QWidget, public fluent::FluentElement {
 public:
     using QWidget::QWidget;

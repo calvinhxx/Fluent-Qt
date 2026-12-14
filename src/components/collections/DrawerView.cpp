@@ -941,12 +941,6 @@ QRect DrawerView::availableRect() const
     return topRect.adjusted(left, topInset, -right, -bottom);
 }
 
-int DrawerView::availableAxisLength() const
-{
-    const QRect area = availableRect();
-    return (m_edge == DrawerEdge::Left || m_edge == DrawerEdge::Right) ? area.height() : area.width();
-}
-
 int DrawerView::effectiveDrawerLength() const
 {
     const QRect area = availableRect();

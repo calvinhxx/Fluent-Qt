@@ -426,7 +426,7 @@ TEST_F(LabelTest, VisualCheck)
     body->anchors()->left = {window, Edge::Left, 40};
     layout->addWidget(body);
 
-    Label* caption = createTypographyLabel("Small Caption Text", Typography::FontRole::Caption, body);
+    createTypographyLabel("Small Caption Text", Typography::FontRole::Caption, body);
 
     Label* elideTitle = new Label("Elide + ToolTip", window);
     elideTitle->setFluentTypography(Typography::FontRole::Title);

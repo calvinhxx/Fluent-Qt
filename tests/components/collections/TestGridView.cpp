@@ -54,14 +54,6 @@ QStringListModel* attachStringListModel(GridView* gv, const QStringList& rows = 
     return m;
 }
 
-QString itemText(GridView* gv, int index)
-{
-    const auto* m = gv->model();
-    if (!m || index < 0 || index >= m->rowCount())
-        return {};
-    return m->index(index, 0).data(Qt::DisplayRole).toString();
-}
-
 QStringList modelTexts(const QAbstractItemModel* model)
 {
     QStringList texts;
