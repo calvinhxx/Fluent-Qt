@@ -263,6 +263,99 @@ class SiteGenerationTest(unittest.TestCase):
             self.build(failing="tools/ai/generate_ai_catalog.py")
         self.stage.assert_not_called()
 
+    def test_only_the_same_prepared_checkout_reuses_catalogs(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(build_site, "catalog_digest") as digest:
+            stamp = Path(directory) / "stamp"
+            option = ("--catalog-stamp", str(stamp))
+            digest.return_value = "prepared"
+            self.build("--prepare", *option)
+            preparation = self.commands
+            self.assertEqual(len(preparation), 7)
+            self.assertEqual(stamp.read_bytes(), build_site.CATALOG_STAMP + b"prepared")
+            self.build(*option)
+            self.assertNotIn(preparation[0], self.commands)
+            self.stage.assert_called_once()
+            digest.return_value = "modified"
+            self.build(*option)
+            self.assertEqual(self.commands[:7], preparation)
+            stamp.unlink()
+            self.build(*option)
+            self.assertEqual(self.commands[:7], preparation)
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.build("--prepare", *option, failing="tools/site/generate_playgrounds.py")
+            self.assertFalse(stamp.exists())
+
+    def test_failed_refresh_invalidates_an_existing_record(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(
+                build_site, "catalog_digest", return_value="ready"):
+            stamp = Path(directory) / "nested" / "stamp"
+            option = ("--catalog-stamp", str(stamp))
+            self.build("--prepare", *option)
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.build("--prepare", *option, failing="tools/site/generate_playgrounds.py")
+            self.build(*option)
+            self.assertIn(("tools/site/release_history.py",), self.commands)
+
+    def test_unrelated_file_is_never_replaced_or_removed_as_a_stamp(self):
+        with tempfile.TemporaryDirectory() as directory:
+            stamp = Path(directory) / "other"
+            stamp.write_bytes(b"keep this")
+            self.build("--catalog-stamp", str(stamp))
+            self.assertIn(("tools/site/release_history.py",), self.commands)
+            with self.assertRaisesRegex(ValueError, "unrelated file"):
+                self.build("--prepare", "--catalog-stamp", str(stamp))
+            self.assertEqual(stamp.read_bytes(), b"keep this")
+            with self.assertRaisesRegex(ValueError, "regular catalog stamp"):
+                self.build("--catalog-stamp", directory)
+
+    def test_catalog_digest_distinguishes_missing_and_empty_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            path = root / "input"
+            with patch.object(build_site, "ROOT", root), patch.object(
+                    build_site.subprocess, "check_output", return_value=b"input\0"):
+                missing = build_site.catalog_digest("head")
+                path.touch()
+                self.assertNotEqual(missing, build_site.catalog_digest("head"))
+                path.unlink()
+                self.assertEqual(missing, build_site.catalog_digest("head"))
+                path.mkdir()
+                with self.assertRaisesRegex(ValueError, "regular catalog input"):
+                    build_site.catalog_digest("head")
+
+    def test_catalog_inputs_and_stamps_reject_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, alias = root / "source", root / "alias"
+            source.write_bytes(b"unmodified")
+            try:
+                alias.symlink_to(source)
+            except OSError as error:
+                self.skipTest(f"symlinks are unavailable: {error}")
+            with patch.object(build_site, "ROOT", root), patch.object(
+                    build_site.subprocess, "check_output", return_value=b"alias\0"):
+                with self.assertRaisesRegex(ValueError, "symlink"):
+                    build_site.catalog_digest("head")
+            with self.assertRaisesRegex(ValueError, "regular catalog stamp"):
+                self.build("--prepare", "--catalog-stamp", str(alias))
+            self.assertEqual(source.read_bytes(), b"unmodified")
+
+    def test_catalog_digest_covers_checkout_and_generated_results(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, catalog = root / "source", root / "catalog"
+            source.write_bytes(b"first")
+            catalog.write_bytes(b"ready")
+            with patch.object(build_site, "ROOT", root), patch.object(
+                    build_site.subprocess, "check_output", return_value=b"source\0catalog\0"):
+                original = build_site.catalog_digest("first-commit")
+                self.assertNotEqual(original, build_site.catalog_digest("second-commit"))
+                for path in source, catalog:
+                    data = path.read_bytes()
+                    path.write_bytes(b"other")
+                    self.assertNotEqual(original, build_site.catalog_digest("first-commit"))
+                    path.write_bytes(data)
+
     def test_invalid_release_copy_stops_before_catalogs_or_page_generation(self):
         with self.assertRaises(subprocess.CalledProcessError):
             self.build(failing="tools/site/release_history.py")

@@ -86,6 +86,16 @@ python3 tools/site/build_site.py --prepare
 tracked. The catalog does not depend on preview images, so it stays the
 same whichever machine captured them.
 
+A standalone site build prepares and validates the catalogs by default. In
+website CI, both the preparation and assembly steps pass the same
+`--catalog-stamp` path outside the checkout. The digest covers the commit,
+tracked files (including generated catalogs), and non-ignored new files.
+A missing or stale record triggers full preparation. An unstaged deletion
+changes the digest. The generator invalidates its previous record before a
+refresh and records success only after validation. Choose a dedicated file
+in a temporary directory. Preparation creates missing parent directories
+and rejects unrelated files, symlinks and special files.
+
 The component playground and Studio use
 [`field-condition.mjs`](../../site/field-condition.mjs) for property conditions.
 Reading a component page loads neither the editor nor its evaluator. Open the

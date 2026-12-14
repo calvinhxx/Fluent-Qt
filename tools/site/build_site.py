@@ -14,6 +14,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,7 @@ from site_assets import COPIED_ASSETS, copy_assets
 from site_locales import LOCALES
 
 RECEIPT = "site-build-info.json"
+CATALOG_STAMP = b"FluentQt site catalogs v1\n"
 
 
 def run(*arguments: str) -> None:
@@ -39,6 +41,71 @@ def prepare_catalogs() -> None:
     run("tools/site/generate_api_reference.py", "--catalog-only")
     run("tools/ai/generate_ai_catalog.py", "--project-root", str(ROOT), "--check")
     run("tools/site/generate_api_reference.py", "--check")
+
+
+def catalog_digest(commit: str) -> str:
+    """Bind a successful preparation to the checkout, including its generated catalogs."""
+    names = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT)
+    digest = hashlib.sha256(commit.encode("ascii"))
+    root = ROOT.resolve()
+    checked_dirs = set()
+    for name in sorted(names.split(b"\0")[:-1]):
+        path = root / name.decode("utf-8", errors="surrogateescape")
+        if path.parent not in checked_dirs:
+            if path.parent.resolve() != path.parent:
+                raise ValueError(f"Unexpected symlink in catalog inputs: {path.parent}")
+            checked_dirs.add(path.parent)
+        digest.update(name + b"\0")
+        try:
+            mode = path.lstat().st_mode
+        except (FileNotFoundError, NotADirectoryError):
+            # An unstaged deletion remains in the Git index until it is staged.
+            digest.update(b"missing\0")
+            continue
+        if stat.S_ISLNK(mode):
+            raise ValueError(f"Unexpected symlink in catalog inputs: {path}")
+        if not stat.S_ISREG(mode):
+            raise ValueError(f"Expected a regular catalog input: {path}")
+        content = hashlib.sha256()
+        with path.open("rb") as source:
+            for block in iter(lambda: source.read(256 * 1024), b""):
+                content.update(block)
+        digest.update(b"file\0" + content.digest())
+    return digest.hexdigest()
+
+
+def write_catalog_stamp(path: Path, digest: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        temporary = Path(directory) / "stamp"
+        temporary.write_bytes(CATALOG_STAMP + digest.encode("ascii"))
+        temporary.replace(path)
+
+
+def prepare_site_inputs(stamp: Path | None, commit: str, *, record: bool) -> None:
+    if stamp is None:
+        prepare_catalogs()
+        return
+    try:
+        mode = stamp.lstat().st_mode
+    except FileNotFoundError:
+        previous = None
+    else:
+        if not stat.S_ISREG(mode):
+            raise ValueError(f"Expected a regular catalog stamp: {stamp}")
+        with stamp.open("rb") as source:
+            previous = source.read(len(CATALOG_STAMP) + 65)
+    if previous is not None and previous.startswith(CATALOG_STAMP):
+        if not record and previous == CATALOG_STAMP + catalog_digest(commit).encode("ascii"):
+            return
+        # A failed refresh must never leave a reusable digest behind.
+        write_catalog_stamp(stamp, "")
+    elif record and previous is not None:
+        raise ValueError(f"Refusing to overwrite an unrelated file: {stamp}")
+    prepare_catalogs()
+    if record:
+        write_catalog_stamp(stamp, catalog_digest(commit))
 
 
 def current_previews(gallery: Path | None = None) -> bool:
@@ -158,8 +225,11 @@ def main() -> None:
     parser.add_argument("--gallery", type=Path, help="Current native Gallery executable, needed for stale captures")
     parser.add_argument("--output", type=Path, default=ROOT / "build/site-pages")
     parser.add_argument("--commit", help="Expected checkout commit (required when verifying)")
+    parser.add_argument("--catalog-stamp", type=Path,
+                        help="Record the prepared checkout with --prepare, or reuse it in the same CI job")
     args = parser.parse_args()
-    if args.prepare:
+    stamp = args.catalog_stamp
+    if args.prepare and stamp is None:
         prepare_catalogs()
         return
     if args.preview_key:
@@ -173,7 +243,9 @@ def main() -> None:
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     if args.commit and args.commit != commit:
         raise ValueError("Checkout does not match the requested site commit")
-    prepare_catalogs()
+    prepare_site_inputs(stamp, commit, record=args.prepare)
+    if args.prepare:
+        return
     run("tools/site/generate_localized_site.py")
     run("tools/site/build_studio_ai_sdk.py")
     if not current_previews(args.gallery):
