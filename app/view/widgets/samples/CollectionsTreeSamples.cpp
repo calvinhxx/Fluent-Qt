@@ -75,7 +75,7 @@ QVector<GallerySample> treeViewSamples()
 {
     const QColor folderColor(0xCA, 0x8A, 0x1A);
     const QColor fileColor(0x52, 0x8B, 0xC4);
-    constexpr int rowHeight = Spacing::ControlHeight::Standard + Spacing::Gap::Tight;
+    static constexpr int rowHeight = Spacing::ControlHeight::Standard + Spacing::Gap::Tight;
 
     return {
         makeSample(QStringLiteral("tree-view-basic"), QStringLiteral("Folder hierarchy"),
