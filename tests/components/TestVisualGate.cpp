@@ -36,24 +36,29 @@ protected:
     }
 };
 
-void skipUnlessVisualGate()
-{
-    if (!tests::support::shouldRunVisualGate()) {
-        GTEST_SKIP()
-            << "Opt-in visual gate. Run with VISUAL_SNAPSHOT=1 VISUAL_COMPARE=1 "
-               "(or VISUAL_UPDATE_BASELINE=1). Automated CTest keeps SKIP_VISUAL_TEST=1.";
+class VisualGateTest : public ::testing::Test {
+protected:
+    // A skip in a helper alone still lets the test body capture an unsupported surface.
+    // zh_CN: 在 SetUp 中跳过，避免在不受支持的平台继续截取和比较图像。
+    void SetUp() override
+    {
+        if (!tests::support::shouldRunVisualGate()) {
+            GTEST_SKIP()
+                << "Opt-in visual gate. Run with VISUAL_SNAPSHOT=1 VISUAL_COMPARE=1 "
+                   "(or VISUAL_UPDATE_BASELINE=1). Automated CTest keeps SKIP_VISUAL_TEST=1.";
+        }
+        if (tests::support::isHeadlessPlatform()) {
+            GTEST_SKIP()
+                << "Visual gate baselines are desktop-captured; "
+                   "offscreen/minimal is not an approval host.";
+        }
+        if (!tests::support::isVisualGateApprovalHost()) {
+            GTEST_SKIP()
+                << "Visual gate baselines require the documented macOS arm64 "
+                   "Fusion approval host with QT_SCALE_FACTOR=1 and QT_FONT_DPI=96.";
+        }
     }
-    if (tests::support::isHeadlessPlatform()) {
-        GTEST_SKIP()
-            << "Visual gate baselines are desktop-captured; "
-               "offscreen/minimal is not an approval host.";
-    }
-    if (!tests::support::isVisualGateApprovalHost()) {
-        GTEST_SKIP()
-            << "Visual gate baselines require the documented macOS arm64 "
-               "Fusion approval host with QT_SCALE_FACTOR=1 and QT_FONT_DPI=96.";
-    }
-}
+};
 
 GateSurface* makeButtonStateWindow()
 {
@@ -146,10 +151,8 @@ constexpr QSize kTreeGateSize(360, 280);
 
 } // namespace
 
-TEST(VisualGateTest, ButtonStatesLightLtr)
+TEST_F(VisualGateTest, ButtonStatesLightLtr)
 {
-    skipUnlessVisualGate();
-
     std::unique_ptr<GateSurface> window(makeButtonStateWindow());
     tests::support::VisualSnapshotOptions options;
     options.windowSize = kButtonGateSize;
@@ -159,10 +162,8 @@ TEST(VisualGateTest, ButtonStatesLightLtr)
     ASSERT_TRUE(tests::support::captureVisualSnapshot(window.get(), options));
 }
 
-TEST(VisualGateTest, ButtonStatesDarkLtr)
+TEST_F(VisualGateTest, ButtonStatesDarkLtr)
 {
-    skipUnlessVisualGate();
-
     std::unique_ptr<GateSurface> window(makeButtonStateWindow());
     tests::support::VisualSnapshotOptions options;
     options.windowSize = kButtonGateSize;
@@ -172,10 +173,8 @@ TEST(VisualGateTest, ButtonStatesDarkLtr)
     ASSERT_TRUE(tests::support::captureVisualSnapshot(window.get(), options));
 }
 
-TEST(VisualGateTest, TreeViewRtl)
+TEST_F(VisualGateTest, TreeViewRtl)
 {
-    skipUnlessVisualGate();
-
     std::unique_ptr<GateSurface> window(makeTreeViewRtlWindow());
     tests::support::VisualSnapshotOptions options;
     options.windowSize = kTreeGateSize;
