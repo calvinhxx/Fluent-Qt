@@ -34,7 +34,7 @@ def stable_header(content: bytes) -> bytes:
     return b"".join(lines)
 
 
-def publish(staging: Path, output: Path) -> tuple[int, int]:
+def publish(staging: Path, output: Path, wrapper_headers: frozenset[str] = frozenset()) -> tuple[int, int]:
     manifest = output / "generated-files.json"
     previous = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else []
     files = sorted(path.relative_to(staging).as_posix() for path in staging.rglob("*") if path.is_file())
@@ -71,10 +71,10 @@ def publish(staging: Path, output: Path) -> tuple[int, int]:
     content = json.dumps(files, indent=2) + "\n"
     if not manifest.exists() or manifest.read_text(encoding="utf-8") != content:
         manifest.write_text(content, encoding="utf-8")
-    # Ninja must see a declared output change even if only generated headers
-    # changed. Their dynamic names are not known at CMake configure time.
+    # Paired headers are declared byproducts with compiler-tracked consumers.
+    # Standalone invocations and unlisted headers retain full invalidation.
     headers = [(name, hashlib.sha256((staging / name).read_bytes()).hexdigest())
-               for name in files if Path(name).suffix in (".h", ".hpp", ".hxx")]
+               for name in files if name not in wrapper_headers and Path(name).suffix in (".h", ".hpp", ".hxx")]
     header_digest = hashlib.sha256(json.dumps(headers).encode()).hexdigest() + "\n"
     header_stamp = output / "headers.sha256"
     if not header_stamp.exists() or header_stamp.read_text() != header_digest:
@@ -82,8 +82,12 @@ def publish(staging: Path, output: Path) -> tuple[int, int]:
     return changed, len(removed)
 
 
-def generate(output: Path, command: list[str]) -> int:
+def generate(output: Path, command: list[str], wrapper_index: Path | None = None) -> int:
     output = output.resolve()
+    wrapper_headers = frozenset(
+        Path(line).resolve().relative_to(output).as_posix()
+        for line in wrapper_index.read_text(encoding="utf-8").splitlines()
+    ) if wrapper_index else frozenset()
     output.parent.mkdir(parents=True, exist_ok=True)
     if any(arg.startswith("--output-directory") for arg in command):
         raise ValueError("The wrapper owns Shiboken's output directory")
@@ -97,7 +101,7 @@ def generate(output: Path, command: list[str]) -> int:
         if result.returncode:
             return result.returncode
         output.mkdir(parents=True, exist_ok=True)
-        changed, removed = publish(staging, output)
+        changed, removed = publish(staging, output, wrapper_headers)
         print(f"Binding outputs: {changed} changed, {removed} removed; unchanged files retain timestamps.", flush=True)
     return 0
 
@@ -105,12 +109,13 @@ def generate(output: Path, command: list[str]) -> int:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-directory", type=Path, required=True)
+    parser.add_argument("--wrapper-index", type=Path)
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("a Shiboken command is required after --")
-    return generate(args.output_directory, command)
+    return generate(args.output_directory, command, args.wrapper_index)
 
 
 if __name__ == "__main__":

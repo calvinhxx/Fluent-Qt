@@ -147,8 +147,16 @@ last successful outputs in place and fail the build. The generator process uses
 a deterministic Qt hash seed, sorts Shiboken's unordered `Extra includes` block,
 and places adjacent nonvirtual protected-access helpers before their matching
 overrides. Virtual-method order, declarations, bodies, and other includes are preserved.
-A generated-header digest makes header-only changes invalidate wrapper objects
-in the same Make/Ninja build. Application hash settings remain unchanged. See the
+Each generated type header is a declared build output. Make and Ninja use
+compiler dependencies to rebuild its consumers, including wrappers that share
+overrides. The shared digest covers the module header and unlisted headers.
+Public component headers still reach the entire module through the common
+type registry. Application hash settings remain unchanged.
+
+New macOS stable-ABI builds precompile the common header for generated wrappers.
+Native adapters compile separately. For an existing build directory,
+reconfigure with `-DFLUENT_QT_PYSIDE6_PRECOMPILE_WRAPPERS=ON` to replace a
+cached `OFF`. Set it to `OFF` for a comparison without precompilation. See the
 [persistent WSL workflow](linux-workflow.md#repeated-validation-from-a-windows-checkout)
 when validating a Windows checkout on Linux repeatedly.
 

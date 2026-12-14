@@ -50,6 +50,32 @@ class BindingGeneratorTest(unittest.TestCase):
         self.assertFalse((self.output / "module/old.cpp").exists())
         self.assertEqual((self.output / "generation.stamp").read_text(), "owned by CMake")
 
+    def test_only_declared_wrapper_headers_are_exempt_from_shared_invalidation(self):
+        declared = frozenset({"module/first_wrapper.h"})
+        paired = self.stage / "module/first_wrapper.h"
+        shared = self.stage / "module/module_python.h"
+        extra = self.stage / "module/unlisted_wrapper.h"
+        stamp = self.output / "headers.sha256"
+        for path in (paired, shared, extra):
+            path.write_text("initial")
+        self.assertEqual(GENERATOR.publish(self.stage, self.output, declared), (3, 0))
+        initial = stamp.read_text()
+        paired.write_text("new override")
+        self.assertEqual(GENERATOR.publish(self.stage, self.output, declared), (1, 0))
+        self.assertEqual((self.output / "module/first_wrapper.h").read_text(), "new override")
+        self.assertEqual(stamp.read_text(), initial)
+        for path in (shared, extra):
+            previous = stamp.read_text()
+            path.write_text("new shared declaration")
+            self.assertEqual(GENERATOR.publish(self.stage, self.output, declared), (1, 0))
+            self.assertNotEqual(stamp.read_text(), previous)
+
+    def test_wrapper_index_cannot_exempt_headers_outside_the_output(self):
+        index = self.root / "wrapper-headers.txt"
+        index.write_text(f"{self.root / 'other.h'}\n", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            GENERATOR.generate(self.output, ["shiboken"], index)
+
     def test_only_generator_extra_include_order_is_canonicalized(self):
         preamble = b'#include "z.h"\n#include "a.h"\n'
         tail = b'#if FEATURE\n#include "z.h"\n#include "a.h"\n#endif\n'
