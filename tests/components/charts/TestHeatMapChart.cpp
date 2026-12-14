@@ -814,15 +814,26 @@ TEST(HeatMapChartTest, LargeClipboardCopiesCaptureTheRequestedSnapshot)
     ASSERT_TRUE(model.setValue(0, 0, 7));
     if (copies.isEmpty())
         ASSERT_TRUE(copies.wait(5000));
-    ASSERT_TRUE(copies.takeFirst().first().toBool());
+    ASSERT_EQ(copies.count(), 1);
+    ASSERT_TRUE(copies.first().first().toBool());
     EXPECT_EQ(QApplication::clipboard()->text().toUtf8(), expected);
+}
 
+TEST(HeatMapChartTest, NewerClipboardCopySupersedesPendingLargeSnapshot)
+{
+    HeatMapModel model;
+    HeatMapChart chart;
+    chart.setModel(&model);
+    ASSERT_TRUE(model.setValues(256, 256, QVector<double>(256 * 256, 1.25)));
+    QSignalSpy copies(&chart, &HeatMapChart::dataCopied);
     chart.copyData();
     ASSERT_TRUE(model.setMatrix({{42}}));
     chart.copyData();
     if (copies.count() < 2)
         ASSERT_TRUE(copies.wait(5000));
     ASSERT_EQ(copies.count(), 2);
+    EXPECT_TRUE(copies.first().first().toBool());
+    EXPECT_FALSE(copies.last().first().toBool());
     EXPECT_EQ(QApplication::clipboard()->text().toUtf8(), chart.exportCsv());
 }
 
