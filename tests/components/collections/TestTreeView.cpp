@@ -328,6 +328,31 @@ TEST_F(TreeViewTest, Contract_AccessibilityStickyParentFollowsViewportNotSelecti
     tree.setStickyParentEnabled(false);
 }
 
+TEST_F(TreeViewTest, StickyParentRefreshesTitleAfterModelReplacementAndReenable)
+{
+    QStandardItemModel original, replacement;
+    TreeView tree;
+    populateStickyTree(tree, original);
+    tree.setStickyParentEnabled(true);
+    showOffscreen(&tree);
+    auto* pin = tree.findChild<basicinput::Button*>("fluentTreeStickyParent");
+    ASSERT_TRUE(pin);
+    tree.verticalScrollBar()->setValue(100);
+    ASSERT_TRUE(pin->isVisible());
+    tree.setStickyParentEnabled(false);
+    original.setData(original.index(0, 0), QStringLiteral("While disabled"));
+    tree.setStickyParentEnabled(true);
+    EXPECT_EQ(pin->text(), QStringLiteral("While disabled"));
+    populateStickyTree(tree, replacement);
+    QApplication::processEvents();
+    tree.verticalScrollBar()->setValue(100);
+    original.setData(original.index(0, 0), QStringLiteral("Old model"));
+    EXPECT_EQ(pin->text(), QStringLiteral("Rack A"));
+    replacement.setData(replacement.index(0, 0), QStringLiteral("New model"));
+    EXPECT_EQ(pin->text(), QStringLiteral("New model"));
+    EXPECT_TRUE(pin->accessibleName().contains("New model"));
+}
+
 TEST_F(TreeViewTest, Contract_StickyParentChangesInPlaceAcrossFoldersInBothDirections)
 {
     for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
@@ -982,6 +1007,49 @@ TEST_F(TreeViewTest, SelectionIndicatorPaintsAccentPillNearLeftOfSelectedRow)
     EXPECT_FALSE(hasAccentPixelInRect(tv->viewport(), rightProbe, accent));
 }
 
+TEST_F(TreeViewTest, SelectionIndicatorAndHitTestingFollowElasticRows)
+{
+    QStandardItemModel model;
+    TreeView tree;
+    populateStickyTree(tree, model);
+    tree.setSelectionIndicatorVisible(true);
+    tree.setIndicatorMotionAnimationEnabled(false);
+    tree.setScrollChainingEnabled(false);
+    tree.setOverscrollEnabled(true);
+    showOffscreen(&tree);
+    auto* viewport = tree.viewport();
+    const auto accent = tree.themeColors().accentDefault;
+    for (const bool bottom : {false, true}) {
+        SCOPED_TRACE(bottom);
+        const auto selected = bottom ? model.index(29, 0, model.index(1, 0)) : model.index(0, 0);
+        tree.setSelectedItem(selected);
+        processEvents();
+        auto* bar = tree.verticalScrollBar();
+        bar->setValue(bottom ? bar->maximum() : bar->minimum());
+        const auto row = tree.visualRect(selected);
+        const auto pill = tree.selectedIndicatorRect();
+        ASSERT_FALSE(pill.isEmpty());
+        ASSERT_EQ(tree.indexAt(row.center()), selected);
+        const int dy = bottom ? -52 : 52;
+        const auto pos = row.center();
+        FLUENT_MAKE_WHEEL_EVENT_WITH_PHASE(wheel, pos, viewport->mapToGlobal(pos), QPoint(0, 2 * dy), QPoint(),
+            Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
+        QApplication::sendEvent(viewport, &wheel);
+        const auto moved = row.translated(0, dy);
+        const auto image = renderWidget(viewport);
+        EXPECT_EQ(tree.visualRect(selected), moved);
+        EXPECT_EQ(tree.selectedIndicatorRect(), pill.translated(0, dy));
+        EXPECT_TRUE(hasAccentPixelInImage(image, pill.translated(0, dy).toAlignedRect(), accent));
+        EXPECT_FALSE(hasAccentPixelInImage(image, pill.toAlignedRect(), accent));
+        EXPECT_EQ(tree.indexAt(moved.center()), selected);
+        EXPECT_FALSE(tree.indexAt(pos).isValid());
+        tree.setOverscrollEnabled(false);
+        EXPECT_EQ(tree.selectedIndicatorRect(), pill);
+        EXPECT_EQ(tree.indexAt(pos), selected);
+        tree.setOverscrollEnabled(true);
+    }
+}
+
 TEST_F(TreeViewTest, AnimatedCollapseDefersModelCollapseUntilFinished)
 {
     TreeView* tv = new TreeView(window);
@@ -1106,6 +1174,11 @@ TEST_F(TreeViewTest, AnimatedCollapseHitTestingFollowsVisualRows)
     const qreal subtreeHeight = tv->visualRect(firstChild).height() + tv->visualRect(secondChild).height();
     const QRect personalRect = tv->visualRect(personal);
     ASSERT_FALSE(personalRect.isEmpty());
+    tv->setIndicatorMotionAnimationEnabled(false);
+    tv->setSelectionIndicatorVisible(true);
+    tv->setSelectedItem(personal);
+    const auto pill = tv->selectedIndicatorRect();
+    ASSERT_FALSE(pill.isEmpty());
 
     tv->toggleExpanded(work);
     ASSERT_TRUE(QTest::qWaitFor(
@@ -1121,7 +1194,9 @@ TEST_F(TreeViewTest, AnimatedCollapseHitTestingFollowsVisualRows)
 
     const QPoint visualPersonalCenter = personalRect.center() - QPoint(0, qRound(subtreeHeight * (1.0 - progress)));
     EXPECT_EQ(tv->indexAt(visualPersonalCenter), personal);
+    EXPECT_NEAR(tv->selectedIndicatorRect().center().y(), pill.center().y() - subtreeHeight * (1.0 - progress), 0.51);
 
+    tv->setSelectedItem(work);
     QTest::mouseClick(tv->viewport(), Qt::LeftButton, Qt::NoModifier, visualPersonalCenter);
     processEvents();
     EXPECT_EQ(tv->selectedItem(), personal);

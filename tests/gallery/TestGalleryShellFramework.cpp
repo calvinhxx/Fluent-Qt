@@ -3803,6 +3803,13 @@ TEST_F(GalleryShellFrameworkTest, PluginNavigationKeepsThreeLevelsInExpandedAndC
     EXPECT_TRUE(tree->isExpanded(plugins));
     EXPECT_TRUE(tree->isExpanded(spatial));
     EXPECT_TRUE(routeVisibleInTree(&pane, QStringLiteral("spatial-view")));
+    // Expanded indexes exist before their reveal clip reaches the child. Wait for the actual
+    // row and selection bar to be visible before measuring both hierarchy insets.
+    ASSERT_TRUE(QTest::qWaitFor([&] {
+        const auto row = tree->visualRect(view);
+        return tree->indexAt(row.center()) == view
+            && qFuzzyCompare(tree->selectedIndicatorRect(1.0).height(), tree->selectionIndicatorStyle().height);
+    }));
     tree->setIndicatorMotionAnimationEnabled(false);
     tree->setSelectionIndicatorVisible(true);
     pane.setSelectedRouteId(QStringLiteral("spatial"));
