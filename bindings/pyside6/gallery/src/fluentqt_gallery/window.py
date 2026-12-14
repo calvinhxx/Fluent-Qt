@@ -32,13 +32,10 @@ from PySide6.QtGui import (
     QAction,
     QColor,
     QDesktopServices,
-    QFontMetrics,
     QKeySequence,
     QPalette,
     QPainter,
-    QPainterPath,
     QPen,
-    QSurface,
 )
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -341,11 +338,6 @@ def _body(text: str, parent: QWidget) -> fluentqt.Label:
     return label
 
 
-def _enum_name(value: object) -> str:
-    name = value.name
-    return name.decode("ascii") if isinstance(name, bytes) else str(name)
-
-
 def _add_page_header(
     layout: QVBoxLayout,
     content: QWidget,
@@ -622,171 +614,6 @@ def build_foundation_page(
         defer_entries=defer_entries, image_category="foundation",
     )
     return page
-
-
-class _TypographyRampCard(fluentqt.Card):
-    _ROWS = (
-        (fluentqt.FontRole.Display, "Display", 68, 92, "SemiBold"),
-        (fluentqt.FontRole.TitleLarge, "Title Large", 40, 52, "SemiBold"),
-        (fluentqt.FontRole.Title, "Title", 28, 36, "SemiBold"),
-        (fluentqt.FontRole.Subtitle, "Subtitle", 20, 28, "SemiBold"),
-        (
-            fluentqt.FontRole.BodyLargeStrong,
-            "Body Large Strong",
-            18,
-            24,
-            "SemiBold",
-        ),
-        (fluentqt.FontRole.BodyLarge, "Body Large", 18, 24, "Regular"),
-        (fluentqt.FontRole.BodyStrong, "Body Strong", 14, 20, "SemiBold"),
-        (fluentqt.FontRole.Body, "Body", 14, 20, "Regular"),
-        (fluentqt.FontRole.Caption, "Caption", 12, 16, "Regular"),
-    )
-
-    def __init__(self, parent: QWidget) -> None:
-        super().__init__(parent)
-        self.setAppearance(fluentqt.Card.Appearance.Layer)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-
-    def _row_height(self, role: object, line_height: int) -> int:
-        return max(line_height, QFontMetrics(fluentqt.font_for_role(role)).height())
-
-    def _total_height(self) -> int:
-        return 40 + sum(
-            self._row_height(role, line_height)
-            for role, _name, _size, line_height, _weight in self._ROWS
-        ) + 12 * (len(self._ROWS) - 1)
-
-    def sizeHint(self) -> QSize:
-        return QSize(480, self._total_height())
-
-    def minimumSizeHint(self) -> QSize:
-        return QSize(0, self._total_height())
-
-    def paintEvent(self, event) -> None:
-        super().paintEvent(event)
-        colors = gallery_colors()
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.TextAntialiasing)
-        caption_font = fluentqt.font_for_role(fluentqt.FontRole.Caption)
-        content_left = 20
-        content_right = self.width() - 20
-        metrics_width = 220
-        y = 20
-        divider = (
-            QColor(255, 255, 255, 20)
-            if fluentqt.theme_uses_dark_appearance(
-                fluentqt.current_theme()
-            )
-            else QColor(0, 0, 0, 20)
-        )
-        for index, (role, name, size, line_height, weight) in enumerate(self._ROWS):
-            role_font = fluentqt.font_for_role(role)
-            height = self._row_height(role, line_height)
-            painter.setFont(role_font)
-            painter.setPen(colors.text_primary)
-            painter.drawText(
-                QRect(
-                    content_left,
-                    y,
-                    content_right - content_left - metrics_width,
-                    height,
-                ),
-                Qt.AlignLeft | Qt.AlignVCenter,
-                name,
-            )
-            painter.setFont(caption_font)
-            painter.setPen(colors.text_secondary)
-            painter.drawText(
-                QRect(content_right - metrics_width, y, metrics_width, height),
-                Qt.AlignRight | Qt.AlignVCenter,
-                "{0} / {1} · {2}".format(size, line_height, weight),
-            )
-            y += height
-            if index != len(self._ROWS) - 1:
-                painter.setPen(QPen(divider, 1.0))
-                painter.drawLine(content_left, y + 6, content_right, y + 6)
-                y += 12
-
-
-def _typography_specimens(parent: QWidget) -> QWidget:
-    return _TypographyRampCard(parent)
-
-
-def _iconography_specimens(parent: QWidget) -> QWidget:
-    card = fluentqt.Card(parent)
-    card.setAppearance(fluentqt.Card.Appearance.Layer)
-    grid = QGridLayout(card)
-    grid.setContentsMargins(20, 18, 20, 20)
-    grid.setSpacing(12)
-    icons = (
-        "ic_fluent_home_20_regular",
-        "ic_fluent_settings_20_regular",
-        "ic_fluent_search_20_regular",
-        "ic_fluent_add_20_regular",
-        "ic_fluent_calendar_20_regular",
-        "ic_fluent_checkmark_20_regular",
-        "ic_fluent_copy_20_regular",
-        "ic_fluent_edit_20_regular",
-        "ic_fluent_grid_20_regular",
-        "ic_fluent_info_20_regular",
-        "ic_fluent_navigation_20_regular",
-        "ic_fluent_save_20_regular",
-    )
-    for index, icon_name in enumerate(icons):
-        tile = fluentqt.Card(card)
-        tile.setAppearance(fluentqt.Card.Appearance.LayerAlt)
-        tile.setFixedSize(72, 64)
-        tile_layout = QVBoxLayout(tile)
-        tile_layout.setContentsMargins(0, 0, 0, 0)
-        glyph = fluentqt.FontIcon(icon_name, tile)
-        glyph.setFixedSize(28, 28)
-        tile_layout.addWidget(glyph, 0, Qt.AlignCenter)
-        grid.addWidget(tile, index // 6, index % 6)
-    grid.setColumnStretch(6, 1)
-    return card
-
-
-def _foundation_token_card(route: GalleryRoute, parent: QWidget) -> QWidget:
-    card = fluentqt.Card(parent)
-    card.setAppearance(fluentqt.Card.Appearance.Layer)
-    layout = QVBoxLayout(card)
-    layout.setContentsMargins(20, 18, 20, 20)
-    layout.setSpacing(12)
-    labels = {
-        "foundation-qmlplus": (
-            "Anchor layouts",
-            "Reactive property binding",
-            "Named visual states",
-        ),
-        "foundation-color": (
-            "Text and fill tokens",
-            "Stroke and background tokens",
-            "Light and dark palettes",
-        ),
-        "foundation-geometry": (
-            "4 px control radius",
-            "8 px card radius",
-            "1 px standard stroke",
-        ),
-        "foundation-spacing": (
-            "4 px base unit",
-            "12 px related-item gap",
-            "24 px page inset",
-        ),
-    }.get(route.id, (route.description,))
-    for text in labels:
-        row = fluentqt.Card(card)
-        row.setAppearance(fluentqt.Card.Appearance.LayerAlt)
-        row.setMinimumHeight(54)
-        row_layout = QHBoxLayout(row)
-        row_layout.setContentsMargins(16, 10, 16, 10)
-        label = fluentqt.Label(text, row)
-        label.setFluentTypography(fluentqt.FontRole.BodyStrong)
-        row_layout.addWidget(label)
-        row_layout.addStretch()
-        layout.addWidget(row)
-    return card
 
 
 def build_foundation_topic_page(

@@ -499,17 +499,6 @@ def native_expression(value):
     return "_native.{0}".format(value.__qualname__)
 
 
-def native_base(public_class):
-    for base in public_class.__mro__[1:]:
-        if base.__module__ == NATIVE_MODULE_NAME:
-            return base
-    raise RuntimeError(
-        "Python facade {0} has no native FluentQt base".format(
-            public_class.__qualname__
-        )
-    )
-
-
 def optional_native_base(public_class):
     for base in public_class.__mro__[1:]:
         if base.__module__ == NATIVE_MODULE_NAME:

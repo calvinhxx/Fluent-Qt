@@ -9,7 +9,7 @@ import math
 from pathlib import Path
 import re
 import sys
-from typing import Callable, Iterable
+from typing import Iterable
 
 import fluentqt
 from fluentqt.particles import ParticleBackdrop
@@ -18,13 +18,11 @@ from fluentqt._qt_compat import single_shot as _single_shot
 from fluentqt._qt_painting import font_style_strategy as _font_style_strategy
 from fluentqt._qt_painting import draw_image_at, draw_pixmap_at
 from PySide6.QtCore import (
-    QCoreApplication,
     QEasingCurve,
     QEvent,
     QModelIndex,
     QMargins,
     QMarginsF,
-    QObject,
     QPersistentModelIndex,
     QPoint,
     QPointF,
@@ -36,7 +34,6 @@ from PySide6.QtCore import (
     QSize,
     QSizeF,
     Qt,
-    QTimer,
     QUrl,
     QVariantAnimation,
     Signal,
@@ -68,7 +65,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QGraphicsEffect,
-    QGraphicsOpacityEffect,
     QBoxLayout,
     QHBoxLayout,
     QLabel,
