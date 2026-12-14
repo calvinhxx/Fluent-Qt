@@ -23,16 +23,6 @@ using Thumb = fluent::basicinput::RangeSlider::Thumb;
 
 namespace {
 
-void pressMoveRelease(RangeSlider& slider, const QPoint& from, const QPoint& to)
-{
-    QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, from);
-    // Send the drag directly: offscreen cursor relocation can coalesce moves.
-    // zh_CN: 直接发送拖动事件，避免离屏光标重定位合并移动事件。
-    QMouseEvent move(QEvent::MouseMove, QPointF(to), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
-    QApplication::sendEvent(&slider, &move);
-    QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, to);
-}
-
 void sendMove(RangeSlider& slider, const QPoint& to)
 {
     QMouseEvent move(QEvent::MouseMove, QPointF(to), Qt::NoButton, Qt::LeftButton, Qt::NoModifier);

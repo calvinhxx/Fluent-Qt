@@ -158,18 +158,6 @@ QList<QAction*> CommandActionModel::actions(Section section) const
     return sectionActions(section);
 }
 
-QList<QAction*> CommandActionModel::presentableActions(Section section) const
-{
-    QList<QAction*> result;
-    const QList<QAction*>& source = sectionActions(section);
-    result.reserve(source.size());
-    for (QAction* action : source) {
-        if (isPresentable(action))
-            result.append(action);
-    }
-    return result;
-}
-
 bool CommandActionModel::contains(Section section, const QAction* action) const
 {
     return sectionActions(section).contains(const_cast<QAction*>(action));

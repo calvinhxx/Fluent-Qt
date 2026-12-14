@@ -290,7 +290,6 @@ private:
     void stopAnimation();
 
     QRect availableRect() const;
-    int availableAxisLength() const;
     int effectiveDrawerLength() const;
     QRect openPanelRect() const;
     QRect panelRectForPosition(qreal position) const;

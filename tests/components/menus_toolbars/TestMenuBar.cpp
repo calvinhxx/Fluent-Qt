@@ -217,15 +217,6 @@ QVector<FluentMenu*> sampleMenus(const MenuBarSample& sample)
     return result;
 }
 
-void closeMenus(const QVector<FluentMenu*>& menus)
-{
-    for (FluentMenu* menu : menus) {
-        if (menu)
-            menu->hide();
-    }
-    QApplication::processEvents();
-}
-
 QString actionLabelText(QString text)
 {
     const int tabIndex = text.indexOf(QLatin1Char('\t'));

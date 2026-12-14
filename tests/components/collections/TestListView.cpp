@@ -1307,12 +1307,6 @@ void scrollToBottom(ListView* lv)
     QTest::qWait(10);
 }
 
-void scrollToTop(ListView* lv)
-{
-    lv->verticalScrollBar()->setValue(0);
-    QTest::qWait(10);
-}
-
 QWheelEvent makeWheelEvent(QWidget* target, QPoint pixelDelta, QPoint angleDelta, Qt::ScrollPhase phase)
 {
     const QPointF pos = target->rect().center();

@@ -32,7 +32,6 @@ public:
     void clear(Section section);
 
     QList<QAction*> actions(Section section) const;
-    QList<QAction*> presentableActions(Section section) const;
     bool contains(Section section, const QAction* action) const;
     bool isPresentable(const QAction* action) const;
 
