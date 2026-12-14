@@ -251,7 +251,7 @@
 "62844fe0":"Texto práctico mostrado en el área del pie.",
 "a0a5f9bc":"Texto práctico mostrado en el área del encabezado.",
 "a127d86c":"Coordina el estado modificado, la validación y el envío de un grupo de controles Field en el hilo de GUI. Responde a validationRequested() con completeValidation() y llama a markFieldChanged() en cada actualización de valor.",
-"6ceccf86":"Copia las filas CSV exportadas al portapapeles y emite dataCopied(). Debe llamarse en el hilo de GUI (las llamadas fuera de este hilo emiten dataCopied(false)).",
+"75be7818":"Copia las filas CSV exportadas al portapapeles y emite dataCopied(). Debe llamarse en el hilo de GUI (las llamadas fuera de este hilo emiten dataCopied(false)). En equipos de escritorio, las copias grandes codifican una instantánea de forma asíncrona. Espere a dataCopied() antes de confirmar el éxito.",
 "518f6941":"Copia el PNG del gráfico al portapapeles y emite imageCopied().",
 "3398c683":"Copia el texto fuente sin procesar al portapapeles y emite copyFinished().",
 "3cba9ca9":"Manejador copiable de un enlace de propiedad gestionado por el objeto destino. Copiar o destruir el manejador no desenlaza la propiedad; llama a unbind() para eliminar el enlace de forma permanente.",

@@ -280,13 +280,18 @@ Pie/Donut export the complete first series, matching their presentation.
 
 CSV work and result memory grow with the exported row count. Applications with
 large streaming histories should export bounded snapshots outside interactive
-updates; these convenience methods are synchronous. File selection and storage
+updates. The export methods return their results synchronously. File selection and storage
 belong to the application. Gallery uses Qt's host-aware `saveFileContent` for
 desktop saves and browser downloads.
 
 `copyImage(scale)` and `copyData(visibleRangeOnly)` report completion through
-`imageCopied(bool)` and `dataCopied(bool)`. The clipboard compatibility adapter
-owns browser promises and suppresses completion after the requesting view is
+`imageCopied(bool)` and `dataCopied(bool)`. Desktop CSV copies of at least 65,536 rows share the built-in model's
+copy-on-write data snapshot and encode it on a worker. The first concurrent
+append may detach shared data. For model subclasses, including binding wrappers,
+the GUI thread reads the virtual coordinates before dispatching the worker.
+The worker never reads a live model.
+A newer copy supersedes a pending result. Browser copies start within the input
+event. The clipboard compatibility adapter owns browser promises and suppresses completion after the requesting view is
 destroyed. Browser permissions can deny a copy; the Gallery offers Save PNG/CSV
 as an alternative and never reports a denied write as successful.
 
