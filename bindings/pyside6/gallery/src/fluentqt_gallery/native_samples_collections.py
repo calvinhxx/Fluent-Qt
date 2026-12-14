@@ -3205,6 +3205,7 @@ register_source_samples(
                 tree = fluentqt.TreeView(root)
                 tree.setHeaderHidden(True)
                 tree.setFixedHeight(238)
+                tree.setAccessibleName("Folders and documents")
                 tree.setBackgroundVisible(False)
                 tree.setBorderVisible(False)
                 tree.setSelectionIndicatorVisible(True)
@@ -3374,6 +3375,7 @@ def _list_view_source(sample_id: str) -> str:
         source_lines.extend(
             (
                 "view.setHeaderText('Downloads')",
+                "view.setAccessibleName(view.headerText())",
                 "view.setFooterText('0 items')",
                 "view.setPlaceholderText('No downloads yet')",
                 "view.setFixedSize(340, 178)",

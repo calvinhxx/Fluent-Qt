@@ -261,6 +261,7 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
             QStringLiteral(
                 "Selecting rows at different depths updates the indicator direction and hierarchy transition."),
             QStringLiteral(
+                "tree->setAccessibleName(\"Folders and documents\");\n"
                 "tree->setSelectionIndicatorVisible(true);\n"
                 "tree->setIndicatorMotionAnimationEnabled(true);\n"
                 "\n"
@@ -285,6 +286,7 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 auto* tree = flatPreviewSurface(new TreeView(group));
                 tree->setHeaderHidden(true);
                 tree->setFixedHeight(238);
+                tree->setAccessibleName(QStringLiteral("Folders and documents"));
                 tree->setSelectionIndicatorVisible(true);
                 tree->setIndicatorMotionAnimationEnabled(true);
                 tree->setItemDelegate(
