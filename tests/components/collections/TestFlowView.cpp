@@ -1032,6 +1032,31 @@ TEST_F(FlowViewTest, VisualCheck)
     qApp->exec();
 }
 
+TEST_F(FlowViewTest, ChangingItemFontDoesNotReapplyUnchangedHeaderStyle)
+{
+    struct StyleCounter final : QObject {
+        int changes = 0;
+        bool eventFilter(QObject*, QEvent* event) override
+        {
+            if (event->type() == QEvent::StyleChange)
+                ++changes;
+            return false;
+        }
+    } counter;
+
+    FlowView view;
+    view.setHeaderText(QStringLiteral("Flow Header"));
+    auto* header = view.findChild<QLabel*>();
+    ASSERT_NE(header, nullptr);
+    header->ensurePolished();
+    header->installEventFilter(&counter);
+    view.setFontRole(Typography::FontRole::Caption);
+    view.setFontRole(Typography::FontRole::Body);
+    EXPECT_EQ(counter.changes, 0);
+    view.setEnabled(false);
+    EXPECT_GT(counter.changes, 0);
+}
+
 TEST_F(FlowViewTest, DisabledStateUpdatesTextPaletteAndHeaderStyle)
 {
     FlowView view;
@@ -1042,6 +1067,8 @@ TEST_F(FlowViewTest, DisabledStateUpdatesTextPaletteAndHeaderStyle)
     view.resize(260, 180);
 
     EXPECT_EQ(view.palette().color(QPalette::Disabled, QPalette::Text), view.themeColors().textDisabled);
+    EXPECT_EQ(view.palette().color(QPalette::Active, QPalette::Highlight), view.themeColors().subtleSecondary);
+    EXPECT_EQ(view.palette().color(QPalette::Disabled, QPalette::Highlight).alpha(), 0);
     auto* hdr = view.findChild<QLabel*>();
     ASSERT_NE(hdr, nullptr);
     QFont customFont = view.font();
