@@ -8,6 +8,8 @@
 #include "components/foundation/private/ThemeColorFields_p.h"
 #include "components/foundation/private/ThemeSpec_p.h"
 #include <QSet>
+#include <algorithm>
+#include <vector>
 
 #include <QDir>
 #include <QFile>
@@ -83,6 +85,16 @@ TEST_F(UserThemeTest, Contract_OnlyPublicColorsRoundTripAndEveryPaletteFieldHasC
     EXPECT_EQ(defaults.base.lightColors.textOnAccent, ThemeColors::Light::Text::OnAccentPrimary);
     EXPECT_EQ(defaults.base.darkColors.textOnAccent, ThemeColors::Dark::Text::OnAccentPrimary);
     EXPECT_EQ(defaults.contrastColors.textOnAccent, ThemeColors::Contrast::Text::OnAccent);
+    EXPECT_EQ(defaults.base.lightColors.bgLayerOverlay, ThemeColors::Light::BackgroundLayerOverlay);
+    EXPECT_EQ(defaults.base.darkColors.bgLayerOverlay, ThemeColors::Dark::BackgroundLayerOverlay);
+    EXPECT_EQ(defaults.contrastColors.bgLayerOverlay, ThemeColors::Contrast::BackgroundLayerOverlay);
+    const auto checkCharts = [](const Colors& colors, const std::vector<QColor>& tokens) {
+        ASSERT_EQ(static_cast<size_t>(colors.charts.size()), tokens.size());
+        EXPECT_TRUE(std::equal(tokens.cbegin(), tokens.cend(), colors.charts.cbegin()));
+    };
+    checkCharts(defaults.base.lightColors, ThemeColors::Light::Charts);
+    checkCharts(defaults.base.darkColors, ThemeColors::Dark::Charts);
+    checkCharts(defaults.contrastColors, ThemeColors::Contrast::Charts);
 
     ASSERT_TRUE(fluent::UserTheme::exportTemplate());
     QFile file(fluent::UserTheme::filePath());

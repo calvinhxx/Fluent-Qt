@@ -7,25 +7,77 @@ namespace fluent {
 namespace {
 
 using Colors = FluentElement::Colors;
-using ColorMember = QColor Colors::*;
+struct DefaultColor {
+    QColor Colors::* member;
+    const QColor& light;
+    const QColor& dark;
+    const QColor& contrast;
+};
 
-constexpr ColorMember kColorMembers[] = {&Colors::accentDefault, &Colors::accentSecondary, &Colors::accentTertiary,
-    &Colors::accentDisabled, &Colors::controlDefault, &Colors::controlSecondary, &Colors::controlTertiary,
-    &Colors::controlDisabled, &Colors::controlAltSecondary, &Colors::controlAltTertiary, &Colors::subtleTransparent,
-    &Colors::subtleSecondary, &Colors::subtleTertiary, &Colors::strokeDefault, &Colors::strokeSecondary,
-    &Colors::strokeStrong, &Colors::strokeCard, &Colors::strokeDivider, &Colors::strokeSurface,
-    &Colors::strokeFocusOuter, &Colors::strokeFocusInner, &Colors::textPrimary, &Colors::textSecondary,
-    &Colors::textTertiary, &Colors::textDisabled, &Colors::textOnAccent, &Colors::textAccentPrimary, &Colors::bgCanvas,
-    &Colors::bgLayer, &Colors::bgLayerAlt, &Colors::bgSolid, &Colors::grey10, &Colors::grey20, &Colors::grey30,
-    &Colors::grey40, &Colors::grey50, &Colors::grey60, &Colors::grey90, &Colors::grey130, &Colors::grey160,
-    &Colors::grey190, &Colors::systemCritical, &Colors::systemCriticalBg, &Colors::systemCaution,
-    &Colors::systemCautionBg, &Colors::systemInfo, &Colors::systemInfoBg, &Colors::systemSuccess,
-    &Colors::systemSuccessBg, &Colors::bgLayerOverlay};
+// Seeding and change detection must cover the same fields. The user override
+// allowlist in ThemeColorFields_p.h is intentionally narrower.
+// zh_CN: 默认值和变化检测共用字段映射。允许用户覆盖的字段另由 ThemeColorFields_p.h 限定。
+#define FLUENT_QT_DEFAULT_COLOR(field, token)                                                                          \
+    {&Colors::field, ThemeColors::Light::token, ThemeColors::Dark::token, ThemeColors::Contrast::token}
+constexpr DefaultColor kDefaultColors[] = {
+    FLUENT_QT_DEFAULT_COLOR(accentDefault, Fill::AccentDefault),
+    FLUENT_QT_DEFAULT_COLOR(accentSecondary, Fill::AccentSecondary),
+    FLUENT_QT_DEFAULT_COLOR(accentTertiary, Fill::AccentTertiary),
+    FLUENT_QT_DEFAULT_COLOR(accentDisabled, Fill::AccentDisabled),
+    FLUENT_QT_DEFAULT_COLOR(controlDefault, Fill::ControlDefault),
+    FLUENT_QT_DEFAULT_COLOR(controlSecondary, Fill::ControlSecondary),
+    FLUENT_QT_DEFAULT_COLOR(controlTertiary, Fill::ControlTertiary),
+    FLUENT_QT_DEFAULT_COLOR(controlDisabled, Fill::ControlDisabled),
+    FLUENT_QT_DEFAULT_COLOR(controlAltSecondary, Fill::ControlAltSecondary),
+    FLUENT_QT_DEFAULT_COLOR(controlAltTertiary, Fill::ControlAltTertiary),
+    FLUENT_QT_DEFAULT_COLOR(subtleTransparent, Fill::SubtleTransparent),
+    FLUENT_QT_DEFAULT_COLOR(subtleSecondary, Fill::SubtleSecondary),
+    FLUENT_QT_DEFAULT_COLOR(subtleTertiary, Fill::SubtleTertiary),
+    FLUENT_QT_DEFAULT_COLOR(strokeDefault, Stroke::ControlDefault),
+    FLUENT_QT_DEFAULT_COLOR(strokeSecondary, Stroke::ControlSecondary),
+    FLUENT_QT_DEFAULT_COLOR(strokeStrong, Stroke::ControlStrong),
+    FLUENT_QT_DEFAULT_COLOR(strokeCard, Stroke::CardDefault),
+    FLUENT_QT_DEFAULT_COLOR(strokeDivider, Stroke::DividerDefault),
+    FLUENT_QT_DEFAULT_COLOR(strokeSurface, Stroke::SurfaceDefault),
+    FLUENT_QT_DEFAULT_COLOR(strokeFocusOuter, Stroke::FocusOuter),
+    FLUENT_QT_DEFAULT_COLOR(strokeFocusInner, Stroke::FocusInner),
+    FLUENT_QT_DEFAULT_COLOR(textPrimary, Text::Primary),
+    FLUENT_QT_DEFAULT_COLOR(textSecondary, Text::Secondary),
+    FLUENT_QT_DEFAULT_COLOR(textTertiary, Text::Tertiary),
+    FLUENT_QT_DEFAULT_COLOR(textDisabled, Text::Disabled),
+    {&Colors::textOnAccent, ThemeColors::Light::Text::OnAccentPrimary, ThemeColors::Dark::Text::OnAccentPrimary,
+        ThemeColors::Contrast::Text::OnAccent},
+    FLUENT_QT_DEFAULT_COLOR(textAccentPrimary, Text::AccentPrimary),
+    FLUENT_QT_DEFAULT_COLOR(bgCanvas, BackgroundCanvas),
+    FLUENT_QT_DEFAULT_COLOR(bgLayer, BackgroundLayer),
+    FLUENT_QT_DEFAULT_COLOR(bgLayerAlt, BackgroundLayerAlt),
+    FLUENT_QT_DEFAULT_COLOR(bgSolid, BackgroundSolid),
+    FLUENT_QT_DEFAULT_COLOR(grey10, Grey10),
+    FLUENT_QT_DEFAULT_COLOR(grey20, Grey20),
+    FLUENT_QT_DEFAULT_COLOR(grey30, Grey30),
+    FLUENT_QT_DEFAULT_COLOR(grey40, Grey40),
+    FLUENT_QT_DEFAULT_COLOR(grey50, Grey50),
+    FLUENT_QT_DEFAULT_COLOR(grey60, Grey60),
+    FLUENT_QT_DEFAULT_COLOR(grey90, Grey90),
+    FLUENT_QT_DEFAULT_COLOR(grey130, Grey130),
+    FLUENT_QT_DEFAULT_COLOR(grey160, Grey160),
+    FLUENT_QT_DEFAULT_COLOR(grey190, Grey190),
+    FLUENT_QT_DEFAULT_COLOR(systemCritical, System::Critical),
+    FLUENT_QT_DEFAULT_COLOR(systemCriticalBg, System::CriticalBackground),
+    FLUENT_QT_DEFAULT_COLOR(systemCaution, System::Caution),
+    FLUENT_QT_DEFAULT_COLOR(systemCautionBg, System::CautionBackground),
+    FLUENT_QT_DEFAULT_COLOR(systemInfo, System::Informational),
+    FLUENT_QT_DEFAULT_COLOR(systemInfoBg, System::InfoBackground),
+    FLUENT_QT_DEFAULT_COLOR(systemSuccess, System::Success),
+    FLUENT_QT_DEFAULT_COLOR(systemSuccessBg, System::SuccessBackground),
+    FLUENT_QT_DEFAULT_COLOR(bgLayerOverlay, BackgroundLayerOverlay),
+};
+#undef FLUENT_QT_DEFAULT_COLOR
 
 bool colorsEqual(const Colors& lhs, const Colors& rhs)
 {
-    for (ColorMember member : kColorMembers) {
-        if (lhs.*member != rhs.*member)
+    for (const auto& color : kDefaultColors) {
+        if (lhs.*color.member != rhs.*color.member)
             return false;
     }
     return lhs.charts == rhs.charts;
@@ -155,175 +207,16 @@ bool ThemeRegistry::applyExtendedSnapshot(const ExtendedSnapshot& next)
 
 void ThemeRegistry::seedDefaults()
 {
-    // Build the three default palettes directly from the design tokens. buildColors<> can't take a
-    // namespace as a template argument, so resolve each namespace's members inline here.
-    // zh_CN: 直接用设计 token 构建三套默认调色板。命名空间不能作模板实参,故在此就地解析各命名空间成员。
-    {
-        using namespace ThemeColors::Light;
-        FluentElement::Colors& c = m_light;
-        c.accentDefault = Fill::AccentDefault;
-        c.accentSecondary = Fill::AccentSecondary;
-        c.accentTertiary = Fill::AccentTertiary;
-        c.accentDisabled = Fill::AccentDisabled;
-        c.controlDefault = Fill::ControlDefault;
-        c.controlSecondary = Fill::ControlSecondary;
-        c.controlTertiary = Fill::ControlTertiary;
-        c.controlDisabled = Fill::ControlDisabled;
-        c.controlAltSecondary = Fill::ControlAltSecondary;
-        c.controlAltTertiary = Fill::ControlAltTertiary;
-        c.subtleTransparent = Fill::SubtleTransparent;
-        c.subtleSecondary = Fill::SubtleSecondary;
-        c.subtleTertiary = Fill::SubtleTertiary;
-        c.strokeDefault = Stroke::ControlDefault;
-        c.strokeSecondary = Stroke::ControlSecondary;
-        c.strokeStrong = Stroke::ControlStrong;
-        c.strokeCard = Stroke::CardDefault;
-        c.strokeDivider = Stroke::DividerDefault;
-        c.strokeSurface = Stroke::SurfaceDefault;
-        c.strokeFocusOuter = Stroke::FocusOuter;
-        c.strokeFocusInner = Stroke::FocusInner;
-        c.textPrimary = Text::Primary;
-        c.textSecondary = Text::Secondary;
-        c.textTertiary = Text::Tertiary;
-        c.textDisabled = Text::Disabled;
-        c.textOnAccent = Text::OnAccentPrimary;
-        c.textAccentPrimary = Text::AccentPrimary;
-        c.bgCanvas = BackgroundCanvas;
-        c.bgLayer = BackgroundLayer;
-        c.bgLayerAlt = BackgroundLayerAlt;
-        c.bgSolid = BackgroundSolid;
-        c.grey10 = Grey10;
-        c.grey20 = Grey20;
-        c.grey30 = Grey30;
-        c.grey40 = Grey40;
-        c.grey50 = Grey50;
-        c.grey60 = Grey60;
-        c.grey90 = Grey90;
-        c.grey130 = Grey130;
-        c.grey160 = Grey160;
-        c.grey190 = Grey190;
-        c.systemCritical = System::Critical;
-        c.systemCriticalBg = System::CriticalBackground;
-        c.systemCaution = System::Caution;
-        c.systemCautionBg = System::CautionBackground;
-        c.systemInfo = System::Informational;
-        c.systemInfoBg = System::InfoBackground;
-        c.systemSuccess = System::Success;
-        c.systemSuccessBg = System::SuccessBackground;
-        c.charts = QList<QColor>(Charts.begin(), Charts.end());
-        c.bgLayerOverlay = BackgroundLayerOverlay;
-    }
-    {
-        using namespace ThemeColors::Dark;
-        FluentElement::Colors& c = m_dark;
-        c.accentDefault = Fill::AccentDefault;
-        c.accentSecondary = Fill::AccentSecondary;
-        c.accentTertiary = Fill::AccentTertiary;
-        c.accentDisabled = Fill::AccentDisabled;
-        c.controlDefault = Fill::ControlDefault;
-        c.controlSecondary = Fill::ControlSecondary;
-        c.controlTertiary = Fill::ControlTertiary;
-        c.controlDisabled = Fill::ControlDisabled;
-        c.controlAltSecondary = Fill::ControlAltSecondary;
-        c.controlAltTertiary = Fill::ControlAltTertiary;
-        c.subtleTransparent = Fill::SubtleTransparent;
-        c.subtleSecondary = Fill::SubtleSecondary;
-        c.subtleTertiary = Fill::SubtleTertiary;
-        c.strokeDefault = Stroke::ControlDefault;
-        c.strokeSecondary = Stroke::ControlSecondary;
-        c.strokeStrong = Stroke::ControlStrong;
-        c.strokeCard = Stroke::CardDefault;
-        c.strokeDivider = Stroke::DividerDefault;
-        c.strokeSurface = Stroke::SurfaceDefault;
-        c.strokeFocusOuter = Stroke::FocusOuter;
-        c.strokeFocusInner = Stroke::FocusInner;
-        c.textPrimary = Text::Primary;
-        c.textSecondary = Text::Secondary;
-        c.textTertiary = Text::Tertiary;
-        c.textDisabled = Text::Disabled;
-        c.textOnAccent = Text::OnAccentPrimary;
-        c.textAccentPrimary = Text::AccentPrimary;
-        c.bgCanvas = BackgroundCanvas;
-        c.bgLayer = BackgroundLayer;
-        c.bgLayerAlt = BackgroundLayerAlt;
-        c.bgSolid = BackgroundSolid;
-        c.grey10 = Grey10;
-        c.grey20 = Grey20;
-        c.grey30 = Grey30;
-        c.grey40 = Grey40;
-        c.grey50 = Grey50;
-        c.grey60 = Grey60;
-        c.grey90 = Grey90;
-        c.grey130 = Grey130;
-        c.grey160 = Grey160;
-        c.grey190 = Grey190;
-        c.systemCritical = System::Critical;
-        c.systemCriticalBg = System::CriticalBackground;
-        c.systemCaution = System::Caution;
-        c.systemCautionBg = System::CautionBackground;
-        c.systemInfo = System::Informational;
-        c.systemInfoBg = System::InfoBackground;
-        c.systemSuccess = System::Success;
-        c.systemSuccessBg = System::SuccessBackground;
-        c.charts = QList<QColor>(Charts.begin(), Charts.end());
-        c.bgLayerOverlay = BackgroundLayerOverlay;
-    }
-    {
-        using namespace ThemeColors::Contrast;
-        FluentElement::Colors& c = m_contrast;
-        c.accentDefault = Fill::AccentDefault;
-        c.accentSecondary = Fill::AccentSecondary;
-        c.accentTertiary = Fill::AccentTertiary;
-        c.accentDisabled = Fill::AccentDisabled;
-        c.controlDefault = Fill::ControlDefault;
-        c.controlSecondary = Fill::ControlSecondary;
-        c.controlTertiary = Fill::ControlTertiary;
-        c.controlDisabled = Fill::ControlDisabled;
-        c.controlAltSecondary = Fill::ControlAltSecondary;
-        c.controlAltTertiary = Fill::ControlAltTertiary;
-        c.subtleTransparent = Fill::SubtleTransparent;
-        c.subtleSecondary = Fill::SubtleSecondary;
-        c.subtleTertiary = Fill::SubtleTertiary;
-        c.strokeDefault = Stroke::ControlDefault;
-        c.strokeSecondary = Stroke::ControlSecondary;
-        c.strokeStrong = Stroke::ControlStrong;
-        c.strokeCard = Stroke::CardDefault;
-        c.strokeDivider = Stroke::DividerDefault;
-        c.strokeSurface = Stroke::SurfaceDefault;
-        c.strokeFocusOuter = Stroke::FocusOuter;
-        c.strokeFocusInner = Stroke::FocusInner;
-        c.textPrimary = Text::Primary;
-        c.textSecondary = Text::Secondary;
-        c.textTertiary = Text::Tertiary;
-        c.textDisabled = Text::Disabled;
-        c.textOnAccent = Text::OnAccent;
-        c.textAccentPrimary = Text::AccentPrimary;
-        c.bgCanvas = BackgroundCanvas;
-        c.bgLayer = BackgroundLayer;
-        c.bgLayerAlt = BackgroundLayerAlt;
-        c.bgSolid = BackgroundSolid;
-        c.grey10 = Grey10;
-        c.grey20 = Grey20;
-        c.grey30 = Grey30;
-        c.grey40 = Grey40;
-        c.grey50 = Grey50;
-        c.grey60 = Grey60;
-        c.grey90 = Grey90;
-        c.grey130 = Grey130;
-        c.grey160 = Grey160;
-        c.grey190 = Grey190;
-        c.systemCritical = System::Critical;
-        c.systemCriticalBg = System::CriticalBackground;
-        c.systemCaution = System::Caution;
-        c.systemCautionBg = System::CautionBackground;
-        c.systemInfo = System::Informational;
-        c.systemInfoBg = System::InfoBackground;
-        c.systemSuccess = System::Success;
-        c.systemSuccessBg = System::SuccessBackground;
-        c.charts = QList<QColor>(Charts.begin(), Charts.end());
-        c.bgLayerOverlay = BackgroundLayerOverlay;
+    for (const auto& color : kDefaultColors) {
+        m_light.*color.member = color.light;
+        m_dark.*color.member = color.dark;
+        m_contrast.*color.member = color.contrast;
     }
 
+    const auto charts = [](const std::vector<QColor>& tokens) { return QList<QColor>(tokens.begin(), tokens.end()); };
+    m_light.charts = charts(ThemeColors::Light::Charts);
+    m_dark.charts = charts(ThemeColors::Dark::Charts);
+    m_contrast.charts = charts(ThemeColors::Contrast::Charts);
     m_radiusNone = ::CornerRadius::None;
     m_radiusControl = ::CornerRadius::Control;
     m_radiusOverlay = ::CornerRadius::Overlay;
