@@ -21,6 +21,13 @@ endif()
 set(FLUENTQT_PYSIDE6_GALLERY_PACKAGE_DIR
     "${PROJECT_BINARY_DIR}/python/fluentqt_gallery")
 set(FLUENTQT_PYSIDE6_GALLERY_FILES
+    _diagnostic_previews.py
+    _teaching.py
+    _teaching_commands.py
+    _teaching_controls.py
+    _teaching_layout.py
+    _teaching_navigation.py
+    _teaching_status.py
     diagnostics.py
     __init__.py
     __main__.py

@@ -3004,6 +3004,33 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
         self.assertTrue(expected)
         self.assertEqual(ported_sample_keys(), expected)
 
+    def test_unknown_route_has_no_teaching_override_but_cannot_build(self):
+        from fluentqt_gallery.native_samples import _explicit_display_override
+
+        self.assertIsNone(_explicit_display_override("missing-route", "button-styles"))
+        with self.assertRaisesRegex(KeyError, "Unknown native Gallery component route"):
+            build_sample("missing-route", "button-styles")
+
+    def test_diagnostic_previews_load_only_for_missing_ports(self):
+        probe = """
+import sys
+from fluentqt_gallery.native_samples import _explicit_display_override
+assert _explicit_display_override("button", "button-interaction-state")
+print("fluentqt_gallery._diagnostic_previews" in sys.modules)
+"""
+        completed = subprocess.run(
+            (sys.executable, "-c", probe), capture_output=True, text=True, timeout=10
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(completed.stdout.strip(), "False")
+
+        with patch("fluentqt_gallery.native_samples.build_native_sample", return_value=None):
+            result = build_sample("button", "button-styles")
+        self.addCleanup(result.widget.deleteLater)
+        self.assertIsInstance(result.widget, fluentqt.Button)
+        self.assertEqual(result.parity_level, "component-smoke")
+        self.assertEqual((result.route_id, result.sample_id), ("button", "button-styles"))
+
     def test_cached_sample_code_keeps_preview_instances_independent(self):
         from fluentqt_gallery import native_samples
 
