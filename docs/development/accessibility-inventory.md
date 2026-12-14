@@ -60,6 +60,12 @@ live zoom to 80% followed by clicking Settings in both 2D and 3D. Native screen
 captures cover the composited focus-ring boundary, which is absent from GL
 texture captures. These checks do not constitute screen-reader certification.
 
+During elastic scrolling, the selection indicator and pointer hit area move
+with the row. The exposed space at either edge has no item target.
+`TreeViewTest.SelectionIndicatorAndHitTestingFollowElasticRows` checks both
+edges. `TreeViewTest.AnimatedCollapseHitTestingFollowsVisualRows` checks the
+indicator and hit area as a preceding branch collapses.
+
 The optional sticky parent uses a keyboard-focusable Fluent button at the top
 of the viewport. The title changes in place as the next folder reaches the
 top, without resizing the row or changing the scroll range. When aligned

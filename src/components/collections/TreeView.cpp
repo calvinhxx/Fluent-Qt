@@ -217,6 +217,27 @@ public:
         });
     }
 
+    void watchModel(QAbstractItemModel* model)
+    {
+        disconnect(modelChange);
+        if (!model)
+            return;
+        modelChange = connect(model, &QAbstractItemModel::dataChanged, this,
+            [this](const QModelIndex& first, const QModelIndex& last) {
+                if (anchor.isValid() && first.parent() == anchor.parent() && first.row() <= anchor.row()
+                    && anchor.row() <= last.row() && first.column() == 0)
+                    refreshTitle();
+            });
+    }
+
+    void refreshTitle()
+    {
+        const auto title = anchor.data(Qt::DisplayRole).toString();
+        setText(title);
+        setAccessibleName(tr("Scroll to parent %1").arg(title));
+        update();
+    }
+
     bool animateBy(int delta, bool wheel)
     {
         auto* bar = view->verticalScrollBar();
@@ -302,6 +323,7 @@ protected:
     }
 
 private:
+    QMetaObject::Connection modelChange;
     TreeView* view;
 };
 
@@ -446,25 +468,51 @@ TreeView::~TreeView()
     QTreeView::setModel(nullptr);
 }
 
-QModelIndex TreeView::indexAt(const QPoint& point) const
+// QTreeView lays out rows from the scrollbar. Map that layout to the same frame
+// for delegate painting, selection overlays and pointer input.
+// zh_CN: 行绘制、选中条和命中测试共用同一帧的回弹与展开位移。
+struct TreeView::RowMotion {
+    int bounce = 0;
+    int subtreeTop = 0;
+    int subtreeEnd = 0;
+    qreal slide = 0.0;
+
+    qreal offset(int top) const { return top >= subtreeEnd ? bounce - slide : bounce; }
+    bool inSubtree(int top) const { return top >= subtreeTop && top < subtreeEnd; }
+    qreal boundary() const { return subtreeEnd - slide; }
+};
+
+TreeView::RowMotion TreeView::rowMotion() const
 {
-    if (m_animParent.isValid() && m_expandRevealAnim && m_expandRevealAnim->state() == QAbstractAnimation::Running
-        && m_animSubtreeHeight > 0.0) {
-        const QModelIndex parent = QModelIndex(m_animParent);
-        const QRect parentRect = QTreeView::visualRect(parent);
-        if (!parentRect.isEmpty()) {
+    RowMotion motion;
+    motion.bounce = m_overscroll ? qRound(m_overscroll->value()) : 0;
+    if (m_animParent.isValid() && m_expandRevealAnim && m_expandRevealAnim->state() == QAbstractAnimation::Running) {
+        const auto parent = QTreeView::visualRect(m_animParent);
+        if (!parent.isEmpty()) {
+            motion.subtreeTop = parent.bottom() + 1;
+            motion.subtreeEnd = motion.subtreeTop + qRound(m_animSubtreeHeight);
             const qreal progress = qBound(0.0, m_expandRevealAnim->currentValue().toReal(), 1.0);
-            const qreal boundaryY = parentRect.bottom() + 1 + m_animSubtreeHeight * progress;
-            const qreal slideUp = m_animSubtreeHeight * (1.0 - progress);
-            if (point.y() >= boundaryY && slideUp > 0.0) {
-                QPoint mappedPoint = point;
-                mappedPoint.setY(qRound(point.y() + slideUp));
-                return QTreeView::indexAt(mappedPoint);
-            }
+            motion.slide = m_animSubtreeHeight * (1.0 - progress);
         }
     }
+    return motion;
+}
 
-    return QTreeView::indexAt(point);
+QRect TreeView::visualRect(const QModelIndex& index) const
+{
+    auto row = QTreeView::visualRect(index);
+    if (!row.isEmpty())
+        row.translate(0, qRound(rowMotion().offset(row.top())));
+    return row;
+}
+
+QModelIndex TreeView::indexAt(const QPoint& point) const
+{
+    const auto motion = rowMotion();
+    const int y = point.y() - motion.bounce;
+    if (motion.bounce != 0 && (y < 0 || y >= viewport()->height()))
+        return {};
+    return QTreeView::indexAt(QPoint(point.x(), y >= motion.boundary() ? y + qRound(motion.slide) : y));
 }
 
 void TreeView::setModel(QAbstractItemModel* model)
@@ -476,8 +524,10 @@ void TreeView::setModel(QAbstractItemModel* model)
     clearExpandRevealState();
     QTreeView::setModel(model);
     connectIndicatorMotionModel(model);
-    if (m_stickyButton)
+    if (m_stickyParentEnabled) {
+        m_stickyButton->watchModel(model);
         updateStickyParent();
+    }
 }
 
 void TreeView::setSelectionModel(QItemSelectionModel* selectionModel)
@@ -585,6 +635,8 @@ void TreeView::setStickyParentEnabled(bool enabled)
     if (enabled && !m_stickyButton) {
         m_stickyButton = new StickyParentButton(this);
         connect(verticalScrollBar(), &QScrollBar::valueChanged, m_stickyButton, [this](int value) {
+            if (!m_stickyParentEnabled)
+                return;
             auto& motion = m_stickyButton->motion;
             if (motion.state() == QAbstractAnimation::Running && value != motion.currentValue().toInt())
                 motion.stop();
@@ -593,6 +645,7 @@ void TreeView::setStickyParentEnabled(bool enabled)
     }
     if (!enabled)
         m_stickyButton->motion.stop();
+    m_stickyButton->watchModel(enabled ? model() : nullptr);
     updateStickyParent();
     emit stickyParentEnabledChanged();
 }
@@ -638,12 +691,7 @@ void TreeView::updateStickyParent()
         if (!pin->wheelMotion)
             pin->motion.stop();
         pin->anchor = parent;
-        pin->update();
-    }
-    const auto title = parent.data(Qt::DisplayRole).toString();
-    if (pin->text() != title || pin->accessibleName().isEmpty()) {
-        pin->setText(title);
-        pin->setAccessibleName(tr("Scroll to parent %1").arg(title));
+        pin->refreshTitle();
     }
     const QRect geometry(bounds.topLeft(), QSize(bounds.width(), row.height()));
     if (pin->geometry() != geometry)
@@ -953,7 +1001,7 @@ void TreeView::paintEvent(QPaintEvent* event)
     // --- 3. Tree items (QTreeView default) ---
     QTreeView::paintEvent(event);
     // Model edits and expansion can change the top row without moving the scrollbar.
-    if (m_stickyParentEnabled)
+    if (m_stickyParentEnabled && event->rect().top() < qMax(1, m_stickyButton->height()))
         updateStickyParent();
 
     // --- 3.5 Drop indicator: OnItem highlight ---
@@ -1127,7 +1175,6 @@ void TreeView::wheelEvent(QWheelEvent* event)
 
 int TreeView::verticalOffset() const
 {
-    // Keep indexAt()/visualRect() aligned with the overscroll shift applied in drawRow();
     // m_overscroll may be null while QTreeView queries offsets during construction.
     const qreal overscroll = m_overscroll ? m_overscroll->value() : 0.0;
     return QTreeView::verticalOffset() - qRound(overscroll);
@@ -1167,42 +1214,26 @@ void TreeView::drawBranches(QPainter* /*painter*/, const QRect& /*rect*/, const 
 
 void TreeView::drawRow(QPainter* painter, const QStyleOptionViewItem& options, const QModelIndex& index) const
 {
-    // QTreeView positions rows from scrollbar value rather than verticalOffset(),
-    // so apply elastic bounce via painter translation while the container background stays put.
-    const int overscrollDy = m_overscroll ? qRound(m_overscroll->value()) : 0;
-    if (overscrollDy != 0)
-        painter->translate(0, overscrollDy);
-    const auto restoreOverscroll = qScopeGuard([painter, overscrollDy] {
-        if (overscrollDy != 0)
-            painter->translate(0, -overscrollDy);
+    const auto motion = rowMotion();
+    const int top = options.rect.top();
+    const qreal dy = motion.offset(top);
+    if (dy != 0)
+        painter->translate(0, dy);
+    const auto restoreMotion = qScopeGuard([painter, dy] {
+        if (dy != 0)
+            painter->translate(0, -dy);
     });
 
-    // Clip the animating subtree to its revealed height and slide rows below along with that edge.
-    if (m_animParent.isValid() && m_expandRevealAnim && m_expandRevealAnim->state() == QAbstractAnimation::Running) {
-        const QModelIndex parent = QModelIndex(m_animParent);
-        const QRect parentRect = visualRect(parent);
-        const qreal progress = qBound(0.0, m_expandRevealAnim->currentValue().toReal(), 1.0);
-        const qreal boundaryY = parentRect.bottom() + 1 + m_animSubtreeHeight * progress;
-        const qreal slideUp = m_animSubtreeHeight * (1.0 - progress);
-
-        if (index != parent && isDescendantOf(index, parent)) {
-            if (options.rect.top() >= boundaryY)
-                return;
-            QRect clip = options.rect;
-            clip.setBottom(qMin<int>(options.rect.bottom(), qFloor(boundaryY)));
-            painter->save();
-            painter->setClipRect(clip);
-            QTreeView::drawRow(painter, options, index);
-            painter->restore();
+    if (motion.inSubtree(top)) {
+        if (top >= motion.boundary())
             return;
-        }
-        if (index != parent && options.rect.top() >= parentRect.bottom()) {
-            painter->save();
-            painter->translate(0, -slideUp);
-            QTreeView::drawRow(painter, options, index);
-            painter->restore();
-            return;
-        }
+        QRect clip = options.rect;
+        clip.setBottom(qMin(clip.bottom(), qFloor(motion.boundary())));
+        painter->save();
+        painter->setClipRect(clip, Qt::IntersectClip);
+        QTreeView::drawRow(painter, options, index);
+        painter->restore();
+        return;
     }
 
     // --- Drag: dim source row ---
@@ -1382,6 +1413,8 @@ void TreeView::computeDropTarget(const QPoint& pos)
     QModelIndex idx = indexAt(pos);
 
     if (!idx.isValid()) {
+        if (pos.y() < rowMotion().bounce)
+            return;
         // Below all items → insert at end of root
         m_dropMode = DropMode::Between;
         m_dropTargetRow = model()->rowCount();
@@ -1400,37 +1433,14 @@ void TreeView::computeDropTarget(const QPoint& pos)
         return;
     int relY = pos.y() - rect.top();
 
-    bool hasChildren = model()->rowCount(idx) > 0;
-
-    if (hasChildren) {
-        // Three zones: top 25% / middle 50% / bottom 25%
-        if (relY < rowH / 4) {
-            m_dropMode = DropMode::Between;
-            m_dropTargetParent = QPersistentModelIndex(idx.parent());
-            m_dropTargetRow = idx.row();
-        } else if (relY > rowH * 3 / 4) {
-            m_dropMode = DropMode::Between;
-            m_dropTargetParent = QPersistentModelIndex(idx.parent());
-            m_dropTargetRow = idx.row() + 1;
-        } else {
-            m_dropMode = DropMode::OnItem;
-            m_dropOnIndex = QPersistentModelIndex(idx);
-        }
+    // Leaves and branches share the same insertion zones. The center accepts nesting.
+    if (relY < rowH / 4 || relY > rowH * 3 / 4) {
+        m_dropMode = DropMode::Between;
+        m_dropTargetParent = QPersistentModelIndex(idx.parent());
+        m_dropTargetRow = idx.row() + (relY > rowH * 3 / 4 ? 1 : 0);
     } else {
-        // Three zones for leaf items too: top 25% / middle 50% / bottom 25%
-        // Middle zone = drop onto item (create new nesting)
-        if (relY < rowH / 4) {
-            m_dropMode = DropMode::Between;
-            m_dropTargetParent = QPersistentModelIndex(idx.parent());
-            m_dropTargetRow = idx.row();
-        } else if (relY > rowH * 3 / 4) {
-            m_dropMode = DropMode::Between;
-            m_dropTargetParent = QPersistentModelIndex(idx.parent());
-            m_dropTargetRow = idx.row() + 1;
-        } else {
-            m_dropMode = DropMode::OnItem;
-            m_dropOnIndex = QPersistentModelIndex(idx);
-        }
+        m_dropMode = DropMode::OnItem;
+        m_dropOnIndex = QPersistentModelIndex(idx);
     }
 }
 
@@ -1861,14 +1871,21 @@ QRectF TreeView::selectedIndicatorBaseRect(const QModelIndex& index) const
     if (!index.isValid() || index.model() != model() || !viewport())
         return {};
 
-    const QRect itemRect = visualRect(index);
-    if (itemRect.isEmpty() || !viewport()->rect().intersects(itemRect))
+    const auto row = QTreeView::visualRect(index);
+    if (row.isEmpty())
         return {};
 
-    const QRectF itemRectF(itemRect);
-    const qreal x = itemRect.left() + indicatorInsetForIndex(index, m_selectionIndicatorStyle);
-    const qreal y = itemRectF.top() + itemRectF.height() / 2.0 - m_selectionIndicatorStyle.height / 2.0;
-    return QRectF(x, y, m_selectionIndicatorStyle.width, m_selectionIndicatorStyle.height);
+    const auto motion = rowMotion();
+    const auto painted = QRectF(row).translated(0, motion.offset(row.top()));
+    if (!painted.intersects(viewport()->rect()))
+        return {};
+
+    const qreal x = painted.left() + indicatorInsetForIndex(index, m_selectionIndicatorStyle);
+    const qreal y = painted.center().y() - m_selectionIndicatorStyle.height / 2.0;
+    QRectF pill(x, y, m_selectionIndicatorStyle.width, m_selectionIndicatorStyle.height);
+    if (motion.inSubtree(row.top()))
+        pill.setBottom(qMin(pill.bottom(), motion.boundary() + motion.bounce));
+    return pill.isEmpty() ? QRectF() : pill;
 }
 
 QRectF TreeView::currentSelectedIndicatorRect() const

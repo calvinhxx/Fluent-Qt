@@ -173,6 +173,7 @@ public:
     explicit TreeView(QWidget* parent = nullptr);
     ~TreeView() override;
 
+    QRect visualRect(const QModelIndex& index) const override;
     QModelIndex indexAt(const QPoint& point) const override;
     void setModel(QAbstractItemModel* model) override;
     void setSelectionModel(QItemSelectionModel* selectionModel) override;
@@ -371,6 +372,8 @@ private:
     void updateAncestorCheckStates(const QModelIndex& index);
     Qt::CheckState aggregateChildCheckState(const QModelIndex& parent) const;
     void setCheckStateAndSelection(const QModelIndex& index, Qt::CheckState state);
+    struct RowMotion;
+    RowMotion rowMotion() const;
     void clearExpandRevealState();
     void completeActiveExpandReveal();
     qreal computeSubtreeHeight(const QModelIndex& parent) const;
