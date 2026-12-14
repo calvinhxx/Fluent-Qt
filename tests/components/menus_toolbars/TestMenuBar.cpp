@@ -325,6 +325,16 @@ TEST_F(MenuBarTest, TopLevelGeometryVisibilityAndThemeAreDeterministic)
     EXPECT_EQ(sample.bar->fluentActionGeometry(sample.fileAction).height(), beforeTheme.height());
 }
 
+TEST_F(MenuBarTest, CaptionWidthPreservesSpacesAndLiteralAmpersandsWithoutShortcut)
+{
+    FluentMenuBar bar(window);
+    bar.resize(620, 40);
+    QAction action(QStringLiteral("  &File && &Edit  \tCtrl+F"), &bar);
+    bar.addAction(&action);
+    const int textWidth = QFontMetrics(bar.font()).horizontalAdvance(QStringLiteral("  File & Edit  "));
+    EXPECT_EQ(bar.fluentActionGeometry(&action).width(), textWidth + 2 * bar.themeSpacing().small);
+}
+
 TEST_F(MenuBarTest, BackgroundVisiblePropertyTogglesAndNotifies)
 {
     MenuBarSample sample = createSimpleMenuBar(window);

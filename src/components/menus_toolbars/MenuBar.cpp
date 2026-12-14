@@ -3,6 +3,7 @@
 #include "Menu.h"
 #include "components/basicinput/DropDownButton.h"
 #include "components/foundation/overlay/OverlayPresentation_p.h"
+#include "components/menus_toolbars/private/CommandText_p.h"
 
 #include <QAction>
 #include <QActionEvent>
@@ -21,27 +22,6 @@
 namespace fluent::menus_toolbars {
 
 namespace {
-QString stripAccessMarkers(QString text)
-{
-    const int tabIndex = text.indexOf(QLatin1Char('\t'));
-    if (tabIndex >= 0)
-        text.truncate(tabIndex);
-
-    QString result;
-    result.reserve(text.size());
-    for (int i = 0; i < text.size(); ++i) {
-        if (text.at(i) == QLatin1Char('&')) {
-            if (i + 1 < text.size() && text.at(i + 1) == QLatin1Char('&')) {
-                result.append(QLatin1Char('&'));
-                ++i;
-            }
-            continue;
-        }
-        result.append(text.at(i));
-    }
-    return result;
-}
-
 QString accessMarkerFromText(const QString& text)
 {
     for (int i = 0; i + 1 < text.size(); ++i) {
@@ -58,7 +38,7 @@ QString accessMarkerFromText(const QString& text)
 
 QString displayText(QAction* action)
 {
-    return action ? stripAccessMarkers(action->text()) : QString();
+    return action ? detail::decodeMnemonics(detail::textBeforeShortcut(action->text())) : QString();
 }
 
 QString accessKeyText(QAction* action)

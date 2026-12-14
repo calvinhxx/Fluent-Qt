@@ -520,6 +520,27 @@ TEST(CommandBarTest, Contract_DisablingDynamicOverflowKeepsPrimaryCommandsInline
     EXPECT_FALSE(more->isVisible());
 }
 
+TEST(CommandBarTest, CaptionPreservesLiteralAmpersandAndOmitsShortcut)
+{
+    CommandBar bar;
+    QAction action(QStringLiteral("&File && Tools\tCtrl+T"));
+    action.setIconText(QStringLiteral(" &File && Tools\tCtrl+T "));
+    ASSERT_TRUE(bar.addPrimaryAction(&action));
+    bar.resize(640, bar.sizeHint().height());
+    bar.show();
+    processDeferredUiWork();
+
+    auto* button = commandButton(&bar, QStringLiteral("FluentCommandBar.PrimaryPresenter"),
+        QStringLiteral("File & Tools"));
+    ASSERT_NE(button, nullptr);
+    EXPECT_EQ(button->text(), QStringLiteral("File & Tools"));
+
+    action.setIconText(QStringLiteral("  &  "));
+    processDeferredUiWork();
+    EXPECT_NE(commandButton(&bar, QStringLiteral("FluentCommandBar.PrimaryPresenter"), QStringLiteral("File & Tools")),
+        nullptr);
+}
+
 TEST(CommandBarTest, Contract_PresentersTrackActionStateAndCollapsedLabels)
 {
     QWidget window;
