@@ -243,6 +243,41 @@ TEST_P(ParticleBackdropPresetTest, Contract_TransparentFadePreservesParentAndPau
     EXPECT_NE(parent.grab().toImage(), after);
 }
 
+TEST_P(ParticleBackdropPresetTest, Contract_FrozenMaskedFramesRefreshAfterInputChanges)
+{
+    ParticleBackdrop backdrop;
+    backdrop.setEffect(GetParam());
+    backdrop.setAnimationEnabled(false);
+    backdrop.resize(311, 177);
+    const QMarginsF margins(104, 20, 0, 90);
+    backdrop.setFadeMargins(margins);
+    backdrop.show();
+    const auto snapshot = [&] { return backdrop.grab().toImage(); };
+    const auto initial = snapshot();
+    EXPECT_EQ(snapshot(), initial);
+    backdrop.resize(360, 205);
+    EXPECT_NE(snapshot().size(), initial.size());
+    backdrop.resize(311, 177);
+    EXPECT_EQ(snapshot(), initial);
+    backdrop.setFadeMargins(QMarginsF(12, 0, 200, 0));
+    EXPECT_NE(snapshot(), initial);
+    backdrop.setFadeMargins(margins);
+    EXPECT_EQ(snapshot(), initial);
+    backdrop.setProperty("fluentThemeOverride", int(fluent::FluentElement::Light));
+    backdrop.onThemeUpdated();
+    EXPECT_NE(snapshot(), initial);
+    backdrop.setProperty("fluentThemeOverride", int(fluent::FluentElement::Dark));
+    backdrop.onThemeUpdated();
+    EXPECT_EQ(snapshot(), initial);
+    backdrop.setPauseWhenInactive(false);
+    backdrop.setAnimationEnabled(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return snapshot() != initial; }));
+    backdrop.setAnimationEnabled(false);
+    const auto stopped = snapshot();
+    EXPECT_NE(stopped, initial);
+    EXPECT_EQ(snapshot(), stopped);
+}
+
 TEST_P(ParticleBackdropPresetTest, Contract_ChildButtonRetainsPointerInput)
 {
     ParticleBackdrop backdrop;

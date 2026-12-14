@@ -24,6 +24,7 @@
 #include <QGraphicsEffect>
 #include "components/foundation/overlay/OverlayGeometry.h"
 #include "components/foundation/overlay/OverlayPresentation_p.h"
+#include "components/spatial/SpatialSurface_p.h"
 
 using fluent::spatial::SpatialItem;
 using fluent::spatial::SpatialView;
@@ -515,6 +516,64 @@ TEST_F(SpatialViewTest, Contract_AnnotationPinCyclesThroughCollapsedReadingsInIn
     }
 }
 
+TEST_F(SpatialViewTest, Contract_AnnotationCollisionKeepsFractionalPinsInTheSamePixel)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(560, 340);
+    auto* board = new fluent::layout::Card;
+    board->setFixedSize(420, 230);
+    auto* item = view.addWidget(board, WidgetOwnership::Owned);
+    ASSERT_TRUE(item);
+    view.show();
+    QApplication::processEvents();
+    item->addAnnotation({.5, .5}, "Center", 1);
+    // The preferred label's protected edge is two logical pixels above its pin.
+    item->addAnnotation({.5, .5 - 1.75 / board->height()}, "Outside");
+    const auto center = item->annotationPosition(0);
+    ASSERT_LT(item->annotationRect(0).bottom(), center.y());
+    item->addAnnotation({.5, .5 - 2.25 / board->height()}, "Inside");
+    EXPECT_EQ(item->annotationPosition(1).toPoint(), item->annotationPosition(2).toPoint());
+    EXPECT_NEAR(item->annotationPosition(1).y() - item->annotationPosition(2).y(), .5, .001);
+    EXPECT_GT(item->annotationRect(0).top(), center.y());
+}
+
+TEST_F(SpatialViewTest, Contract_AnnotationBlockedClusterRetainsEveryReading)
+{
+    SpatialView view;
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    view.resize(800, 550);
+    auto* board = new fluent::layout::Card;
+    board->setFixedSize(680, 430);
+    auto* item = view.addWidget(board, WidgetOwnership::Owned);
+    ASSERT_TRUE(item);
+    view.show();
+    QApplication::processEvents();
+    constexpr int count = 400;
+    for (int i = 0; i < count; ++i)
+        item->addAnnotation({.5, .5}, "Pin", i);
+    for (int x : {-14, 0, 14})
+        for (int y : {-14, 0, 14})
+            if (x || y)
+                item->addAnnotation({.5 + double(x) / board->width(), .5 + double(y) / board->height()}, "H", -1);
+    ASSERT_EQ(item->annotationCount(), count + 8);
+    auto* canvas = view.findChild<QGraphicsView*>();
+    ASSERT_TRUE(canvas);
+    const auto point = item->annotationPosition(0);
+    const auto pin = canvas->viewport()->mapFrom(&view, point.toPoint());
+    for (int i = 0; i < count; ++i) {
+        EXPECT_EQ(item->annotationPosition(i), point);
+        EXPECT_TRUE(item->annotationRect(i).isEmpty());
+    }
+    for (int index : {count - 1, 0, 1}) {
+        QTest::mouseClick(canvas->viewport(), Qt::LeftButton, Qt::NoModifier, pin);
+        EXPECT_EQ(item->currentAnnotation(), index);
+        EXPECT_TRUE(item->annotationRect(index).isEmpty());
+    }
+}
+
 TEST_F(SpatialViewTest, Contract_AnnotationBatchKeepsReadsAndSignalsSynchronous)
 {
     SpatialView view;
@@ -767,6 +826,51 @@ TEST_F(SpatialViewTest, Contract_SurfacePropertiesNormalizeAndPreserveContent)
         EXPECT_EQ(item->position(), QVector3D());
         EXPECT_EQ(item->surfaceIntensity(), 1);
         EXPECT_EQ(item->hoverLift(), 16);
+    }
+}
+
+TEST_F(SpatialViewTest, Contract_ShadowSpansMatchRoundedCornerFalloffAtRestAndOnHover)
+{
+    fluent::layout::Card theme;
+    fluent::spatial::SpatialSurfaceDecoration shadow(nullptr);
+    constexpr qreal radius = 6;
+    for (const auto size : {QSizeF(119, 75), QSizeF(10, 9), QSizeF(151, 82)}) {
+        const QRectF card(QPointF(), size);
+        shadow.configure(size, 1, radius, theme.themeColorsRef(), false);
+        const auto bounds = shadow.boundingRect();
+        for (const qreal dpr : {1.0, 1.25, 2.0}) {
+            for (const bool raised : {false, true, false}) {
+                shadow.setRaised(raised ? 1 : 0);
+                QImage image(qCeil(bounds.width() * dpr), qCeil(bounds.height() * dpr),
+                    QImage::Format_ARGB32_Premultiplied);
+                image.setDevicePixelRatio(dpr);
+                image.fill(Qt::transparent);
+                QPainter painter(&image);
+                painter.translate(-bounds.topLeft());
+                shadow.paint(&painter, nullptr, nullptr);
+                painter.end();
+
+                // Compare the shadow outside the separate rim against the per-pixel signed distance formula.
+                for (int y = 0; y < image.height(); y += 3) {
+                    for (int x = 0; x < image.width(); x += 3) {
+                        const QPointF point = bounds.topLeft() + QPointF((x + .5) / dpr, (y + .5) / dpr);
+                        if (card.adjusted(-2, -2, 2, 2).contains(point))
+                            continue;
+                        const auto distance = [&](qreal offset) {
+                            const qreal dx = std::abs(point.x() - card.center().x()) - card.width() / 2 + radius;
+                            const qreal dy = std::abs(point.y() - card.center().y() - offset) - card.height() / 2
+                                + radius;
+                            return std::hypot(std::max(dx, 0.0), std::max(dy, 0.0)) + std::min(std::max(dx, dy), 0.0)
+                                - radius;
+                        };
+                        const qreal cast = .125 * std::erfc(distance(raised ? 12 : 5) / (raised ? 18 : 10));
+                        const qreal contact = .08 * std::erfc(distance(1.5) / 2.4);
+                        ASSERT_EQ(qAlpha(image.pixel(x, y)), qRound(255 * (1 - (1 - cast) * (1 - contact))))
+                            << "x=" << x << ", y=" << y << ", dpr=" << dpr << ", raised=" << raised;
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -70,15 +70,21 @@ public:
             1536.0 / std::max(bounds.width(), bounds.height()));
         if (m_rest.isNull() || !qFuzzyCompare(m_rest.devicePixelRatio(), dpr)) {
             m_rest = shadow(dpr, false);
-            m_raised = shadow(dpr, true);
+            m_raised = {};
         }
         painter->save();
         painter->setRenderHint(QPainter::Antialiasing);
         const qreal opacity = m_intensity * (m_dark ? 1.7 : 1.0);
-        painter->setOpacity(std::min(1.0, opacity * (1 - m_raisedAmount)));
-        painter->drawImage(bounds.topLeft(), m_rest);
-        painter->setOpacity(std::min(1.0, opacity * m_raisedAmount));
-        painter->drawImage(bounds.topLeft(), m_raised);
+        if (m_raisedAmount < 1) {
+            painter->setOpacity(std::min(1.0, opacity * (1 - m_raisedAmount)));
+            painter->drawImage(bounds.topLeft(), m_rest);
+        }
+        if (m_raisedAmount > 0) {
+            if (m_raised.isNull())
+                m_raised = shadow(dpr, true);
+            painter->setOpacity(std::min(1.0, opacity * m_raisedAmount));
+            painter->drawImage(bounds.topLeft(), m_raised);
+        }
         painter->restore();
 
         painter->save();
@@ -110,17 +116,39 @@ private:
             const qreal dy = std::abs(y - m_rect.center().y() - offset) - (m_rect.height() / 2 - m_radius);
             return std::hypot(std::max(dx, 0.0), std::max(dy, 0.0)) + std::min(std::max(dx, dy), 0.0) - m_radius;
         };
+        // Below the card, the cast shadow can still be inside its shifted rectangle.
+        // Keep both the corner and the full cast offset outside the repeated middle span.
+        // zh_CN: 底边外仍可能在偏移阴影内部。横向复用须避开圆角和投影偏移影响的区域。
+        const qreal offset = raised ? 12 : 5;
+        const qreal inset = std::max(m_radius, offset);
+        const int left = std::clamp(qCeil((m_rect.left() + inset - bounds.left()) * dpr - .5), 0, image.width());
+        const int right = std::clamp(qCeil((m_rect.right() - inset - bounds.left()) * dpr - .5), left, image.width());
+        bool previousFlat = false;
         for (int y = 0; y < image.height(); ++y) {
             auto* row = reinterpret_cast<QRgb*>(image.scanLine(y));
-            for (int x = 0; x < image.width(); ++x) {
+            const qreal py = (y + .5) / dpr + bounds.top();
+            const bool flat = py >= m_rect.top() + m_radius + offset && py <= m_rect.bottom() - m_radius;
+            if (flat && previousFlat) {
+                std::copy_n(reinterpret_cast<const QRgb*>(image.constScanLine(y - 1)), image.width(), row);
+                continue;
+            }
+            previousFlat = flat;
+            const auto pixel = [&](int x) {
                 const qreal px = (x + .5) / dpr + bounds.left();
-                const qreal py = (y + .5) / dpr + bounds.top();
-                const qreal cast = .125 * std::erfc(distance(px, py, raised ? 12 : 5) / (raised ? 18 : 10));
-                const qreal contact = .08 * std::erfc(distance(px, py, 1.5) / 2.4);
                 // Cut the card interior out of the shadow alpha because software rasterization can drop projective clips.
                 const qreal outside = std::clamp(distance(px, py, 0) * dpr, 0.0, 1.0);
-                row[x] = qRgba(0, 0, 0, qRound(255 * outside * (1 - (1 - cast) * (1 - contact))));
-            }
+                if (outside == 0)
+                    return QRgb(0);
+                const qreal cast = .125 * std::erfc(distance(px, py, offset) / (raised ? 18 : 10));
+                const qreal contact = .08 * std::erfc(distance(px, py, 1.5) / 2.4);
+                return qRgba(0, 0, 0, qRound(255 * outside * (1 - (1 - cast) * (1 - contact))));
+            };
+            for (int x = 0; x < left; ++x)
+                row[x] = pixel(x);
+            if (right > left)
+                std::fill(row + left, row + right, pixel(left));
+            for (int x = right; x < image.width(); ++x)
+                row[x] = pixel(x);
         }
         return image;
     }

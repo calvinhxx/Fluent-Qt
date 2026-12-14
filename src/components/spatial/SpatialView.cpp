@@ -1356,19 +1356,23 @@ void SpatialView::layoutAnnotations()
     auto* canvas = d->canvas;
     detail::AnnotationLayout layout;
     const QRectF viewport(canvas->viewport()->rect());
+    const auto sceneToViewport = canvas->viewportTransform();
+    const bool projected = isVisible() && d->spatial;
     for (auto* item : d->items) {
         if (item->d->labels.isEmpty())
             continue;
         const auto* proxy = item->d->proxy.data();
+        const bool visible = projected && proxy && proxy->isVisible();
+        const auto size = visible ? proxy->boundingRect().size() : QSizeF();
+        const auto sheetToScene = visible ? proxy->sceneTransform() : QTransform();
         for (int i = 0; i < item->annotationCount(); ++i) {
             auto& label = item->d->labels[i];
             label.point = {-1, -1};
             label.box = {};
-            if (!isVisible() || !d->spatial || !proxy || !proxy->isVisible())
+            if (!visible)
                 continue;
-            const auto size = proxy->boundingRect().size();
             const QPointF local(label.anchor.x() * size.width(), label.anchor.y() * size.height());
-            const auto point = canvas->viewportTransform().map(proxy->mapToScene(local));
+            const auto point = sceneToViewport.map(sheetToScene.map(local));
             if (finite(point) && viewport.contains(point)) {
                 label.point = point;
                 layout.add(item, i, label);

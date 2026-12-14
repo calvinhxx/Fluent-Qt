@@ -95,7 +95,7 @@ public:
     QElapsedTimer clock;
     bool animationEnabled = true, interactive = false, pauseWhenInactive = true;
     bool gpuAccelerationEnabled = false;
-    bool pointerActive = false, visibilityQueued = false;
+    bool pointerActive = false, visibilityQueued = false, ancestorsDirty = false;
     qreal speed = 1;
     int particleCount = 240, maximumFrameRate = 30;
     ParticleBackdrop::Effect effect = ParticleBackdrop::FlowingRibbons;
@@ -113,10 +113,11 @@ public:
     std::array<QPixmap, 4> fades;
     std::array<QPixmap, 3> dotSprites;
     QImage layer;
-    QSize cachedPixels;
+    QSize cachedSize;
     qreal cachedDpr = 0;
     bool cachedIsolated = false;
     quint64 frameRevision = 1;
+    quint64 layerRevision = 0;
     QPointer<QObject> frameOwner;
     std::function<void()> requestFrame;
     QMetaObject::Connection frameOwnerDestroyed;
@@ -194,21 +195,25 @@ public:
             ancestors.push_back(parent);
         }
     }
-    void scheduleVisibility()
+    void scheduleVisibility(QEvent::Type change)
     {
+        ancestorsDirty |= change == QEvent::ParentChange;
         if (visibilityQueued)
             return;
         visibilityQueued = true;
         QTimer::singleShot(0, q, [this] {
             visibilityQueued = false;
-            watchAncestors();
+            if (ancestorsDirty) {
+                ancestorsDirty = false;
+                watchAncestors();
+            }
             syncTimer();
         });
     }
     void invalidate()
     {
         ++frameRevision;
-        cachedPixels = {};
+        cachedSize = {};
         backdrop = {};
         layer = {};
         fades = {};
@@ -235,13 +240,14 @@ public:
     void ensureCache(const QColor& background, const std::array<QColor, 3>& hues, bool dark, bool isolated)
     {
         const qreal dpr = q->devicePixelRatioF();
-        const QSize pixels(qCeil(width() * dpr), qCeil(height() * dpr));
-        if (pixels == cachedPixels && dpr == cachedDpr && isolated == cachedIsolated)
+        if (q->size() == cachedSize && dpr == cachedDpr && isolated == cachedIsolated)
             return;
-        cachedPixels = pixels;
+        const QSize pixels(qCeil(width() * dpr), qCeil(height() * dpr));
+        cachedSize = q->size();
         cachedDpr = dpr;
         cachedIsolated = isolated;
         layer = {};
+        layerRevision = 0;
         if (effect == ParticleBackdrop::FloatingDots) {
             // Small reusable raster sprites avoid per-particle gradients and blur passes.
             for (int hue = 0; hue < 3; ++hue) {
@@ -322,13 +328,16 @@ public:
             applyFades(painter);
             painter.restore();
         } else if (!layer.isNull()) {
-            // Mask only this isolated image, never the parent's shared backing-store pixels.
-            layer.fill(Qt::transparent);
-            FluentRasterCachePainter effect(&layer);
-            draw(effect, hues);
-            effect.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-            applyFades(effect);
-            effect.end();
+            // Exposure or a child repaint can request the same simulation frame repeatedly.
+            // zh_CN: 重复曝光或子控件重绘只需合成已有的渐隐图层，无需重新模拟或绘制粒子。
+            if (layerRevision != frameRevision) {
+                layer.fill(Qt::transparent);
+                FluentRasterCachePainter effect(&layer);
+                draw(effect, hues);
+                effect.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+                applyFades(effect);
+                layerRevision = frameRevision;
+            }
             fluentDrawImageAt(painter, QPointF(), layer);
         } else {
             draw(painter, hues);
@@ -717,7 +726,7 @@ bool ParticleBackdrop::event(QEvent* e)
     case QEvent::ParentChange:
     case QEvent::WindowStateChange:
     case QEvent::EnabledChange:
-        d->scheduleVisibility();
+        d->scheduleVisibility(e->type());
         d->syncTimer();
         break;
     default:
@@ -734,7 +743,7 @@ bool ParticleBackdrop::eventFilter(QObject* watched, QEvent* e)
     case QEvent::Resize:
     case QEvent::ParentChange:
     case QEvent::WindowStateChange:
-        d->scheduleVisibility();
+        d->scheduleVisibility(e->type());
         break;
     default:
         break;
@@ -751,7 +760,10 @@ void ParticleBackdrop::paintEvent(QPaintEvent*)
 void ParticleBackdrop::mouseMoveEvent(QMouseEvent* event)
 {
     if (d->interactive) {
-        d->pointer = fluentMousePos(event);
+        const auto position = fluentMousePos(event);
+        if (d->pointerStrength > .001 && d->pointer != position)
+            ++d->frameRevision;
+        d->pointer = position;
         d->pointerActive = true;
     }
     QWidget::mouseMoveEvent(event);

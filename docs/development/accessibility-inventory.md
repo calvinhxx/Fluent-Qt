@@ -908,7 +908,8 @@ apply. This rendering boundary does not change the host's accessibility
 classification or certify projected screen-reader or IME behavior.
 
 The telemetry example pairs its projected sensor labels with a keyboard
-selector. A collapsed label remains reachable using the selector. View-space
+selector. The physical board keeps its sensor order in RTL layouts while
+the surrounding controls mirror. A collapsed label remains reachable using the selector. View-space
 rays are an application input path. The native selector also works in 2D.
 Hardware XR input and headset accessibility require device verification.
 
