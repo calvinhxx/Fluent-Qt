@@ -166,8 +166,9 @@ TEST_F(AnchorLayoutTest, Contract_LongReverseOrderDependencyChainResolvesOnce)
 
     for (int i = itemCount - 1; i >= 0; --i) {
         AnchorLayout::Anchors anchors;
-        anchors.left = i == 0 ? AnchorLayout::Anchor(window, AnchorLayout::Edge::Left, 10)
-                              : AnchorLayout::Anchor(widgets[i - 1], AnchorLayout::Edge::Right, 3);
+        anchors.left = i == 0
+            ? AnchorLayout::Anchor(window, AnchorLayout::Edge::Left, 10)
+            : AnchorLayout::Anchor(widgets[i - 1], AnchorLayout::Edge::Right, 3);
         anchors.top = {window, AnchorLayout::Edge::Top, 5};
         layout->addAnchoredWidget(widgets[i], anchors);
     }
@@ -447,4 +448,31 @@ TEST_F(AnchorLayoutTest, FullScenarioVisualCheck)
     }
 
     qApp->exec();
+}
+
+TEST_F(AnchorLayoutTest, Contract_ForwardReferencesSurviveIndexChanges)
+{
+    QWidget neighbor(window);
+    neighbor.setFixedSize(30, 10);
+    AnchorLayout::Anchors linked;
+    linked.left = {&neighbor, AnchorLayout::Edge::Right, 5};
+    linked.top = {window, AnchorLayout::Edge::Top, 3};
+    auto* spacer = new QSpacerItem(4, 4);
+    layout->addItem(spacer);
+    for (int i = 0; i < 64; ++i) {
+        auto* widget = new QWidget(window);
+        widget->setFixedSize(20, 10);
+        layout->addAnchoredWidget(widget, linked);
+    }
+    AnchorLayout::Anchors base;
+    base.left = {window, AnchorLayout::Edge::Left, 10};
+    layout->addAnchoredWidget(&neighbor, base);
+    layout->setGeometry(window->rect());
+    EXPECT_EQ(layout->itemAt(1)->widget()->x(), 45);
+    delete layout->takeAt(0);
+    base.left.offset = 30;
+    ASSERT_TRUE(layout->setWidgetAnchors(&neighbor, base));
+    layout->setGeometry(window->rect());
+    for (int i = 0; i < 64; ++i)
+        EXPECT_EQ(layout->itemAt(i)->widget()->geometry(), QRect(65, 3, 20, 10));
 }

@@ -1,5 +1,5 @@
 #include "DropDownButton.h"
-#include "components/basicinput/private/MenuButtonAccessibility_p.h"
+#include "components/basicinput/private/MenuButtonBinding_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include <QEasingCurve>
 #include <QKeyEvent>
@@ -7,7 +7,6 @@
 #include <QPainter>
 #include <QPropertyAnimation>
 #include <QStyleOptionButton>
-#include <QTimer>
 #include <QtMath>
 
 namespace fluent::basicinput {
@@ -41,33 +40,7 @@ void DropDownButton::initAnimation()
 
 void DropDownButton::setMenu(QMenu* menu)
 {
-    if (m_menu == menu)
-        return;
-
-    const bool hadMenu = m_menu != nullptr;
-    if (m_menu)
-        disconnect(m_menu.data(), nullptr, this, nullptr);
-    setOpen(false);
-    m_menu = menu;
-    if (m_menu) {
-        connect(m_menu, &QMenu::aboutToShow, this, [this]() {
-            // Empty QMenu emits aboutToShow without aboutToHide; recheck after one event-loop turn.
-            QTimer::singleShot(0, this, [this, menu = m_menu] {
-                if (menu && menu == m_menu && menu->isEmpty() && !menu->isVisible())
-                    setOpen(false);
-            });
-            setOpen(true);
-        });
-        connect(m_menu, &QMenu::aboutToHide, this, [this]() { setOpen(false); });
-        connect(m_menu, &QObject::destroyed, this, [this]() {
-            setOpen(false);
-            detail::notifyMenuButtonMenuAccessibility(this, true);
-            emit menuChanged();
-        });
-        setOpen(m_menu->isVisible());
-    }
-    detail::notifyMenuButtonMenuAccessibility(this, hadMenu != (m_menu != nullptr));
-    emit menuChanged();
+    detail::bindButtonMenu(this, m_menu, menu, [this](bool open) { setOpen(open); });
 }
 
 void DropDownButton::setOpen(bool open)

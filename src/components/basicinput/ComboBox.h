@@ -217,6 +217,9 @@ private:
     void applyLineEditStyle();
     void applyFontRole();
     void synchronizeFont(bool refreshEditorStyle = true);
+    struct ItemWidths;
+    mutable std::unique_ptr<ItemWidths> m_itemWidths;
+    qreal widestItemText(const QFont& font) const;
     int chevronAreaWidth() const;
     QRect chevronButtonRect() const;
 

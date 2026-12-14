@@ -1,6 +1,6 @@
 #include "SplitButton.h"
 #include "private/ButtonContentPainter_p.h"
-#include "components/basicinput/private/MenuButtonAccessibility_p.h"
+#include "components/basicinput/private/MenuButtonBinding_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -8,7 +8,6 @@
 #include <QPainterPath>
 #include <QStyle>
 #include <QStyleOptionButton>
-#include <QTimer>
 #include <QVariantAnimation>
 #include <QtMath>
 
@@ -66,33 +65,7 @@ void SplitButton::startPressAnimation(SplitPart part)
 
 void SplitButton::setMenu(QMenu* menu)
 {
-    if (m_menu == menu)
-        return;
-
-    const bool hadMenu = m_menu != nullptr;
-    if (m_menu)
-        disconnect(m_menu.data(), nullptr, this, nullptr);
-    setOpen(false);
-    m_menu = menu;
-    if (m_menu) {
-        connect(m_menu, &QMenu::aboutToShow, this, [this]() {
-            // Empty QMenu stays hidden without emitting aboutToHide; recheck after one event-loop turn.
-            QTimer::singleShot(0, this, [this, menu = m_menu] {
-                if (menu && menu == m_menu && menu->isEmpty() && !menu->isVisible())
-                    setOpen(false);
-            });
-            setOpen(true);
-        });
-        connect(m_menu, &QMenu::aboutToHide, this, [this]() { setOpen(false); });
-        connect(m_menu, &QObject::destroyed, this, [this]() {
-            setOpen(false);
-            detail::notifyMenuButtonMenuAccessibility(this, true);
-            emit menuChanged();
-        });
-        setOpen(m_menu->isVisible());
-    }
-    detail::notifyMenuButtonMenuAccessibility(this, hadMenu != (m_menu != nullptr));
-    emit menuChanged();
+    detail::bindButtonMenu(this, m_menu, menu, [this](bool open) { setOpen(open); });
 }
 
 void SplitButton::setOpen(bool open)

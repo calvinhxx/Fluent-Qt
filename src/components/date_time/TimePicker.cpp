@@ -7,6 +7,7 @@
 #include <QResizeEvent>
 #include <QTime>
 #include <QtMath>
+#include <QVarLengthArray>
 
 #include "components/basicinput/Button.h"
 #include "components/date_time/private/PickerAccessibility_p.h"
@@ -797,9 +798,10 @@ void TimePicker::setFieldTextAlignment(TimeField field, Qt::Alignment alignment)
 QSize TimePicker::sizeHint() const
 {
     int width = 0;
-    for (TimeField field : visibleFields())
+    const auto fields = visibleFields();
+    for (TimeField field : fields)
         width += preferredFieldWidth(field);
-    width += qMax(0, visibleFields().size() - 1) * kDividerWidth;
+    width += qMax(0, fields.size() - 1) * kDividerWidth;
     width = qMax(width, kTimePickerThemeMinWidth);
 
     return QSize(width, detail::pickerEntryHeight(font()));
@@ -925,14 +927,18 @@ QVector<TimePicker::FieldSegment> TimePicker::fieldSegments() const
     if (surface.isEmpty() || fields.isEmpty())
         return result;
 
+    QVarLengthArray<int, 3> weights;
     int totalWeight = 0;
-    for (TimeField field : fields)
-        totalWeight += preferredFieldWidth(field);
+    for (const auto field : fields) {
+        const int weight = preferredFieldWidth(field);
+        weights.append(weight);
+        totalWeight += weight;
+    }
 
     int x = surface.left();
     int remainingW = surface.width();
     for (int i = 0; i < fields.size(); ++i) {
-        const int weight = preferredFieldWidth(fields.at(i));
+        const int weight = weights.at(i);
         int w = i == fields.size() - 1
             ? remainingW
             : qMax(32, qRound(double(surface.width()) * double(weight) / double(totalWeight)));

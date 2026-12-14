@@ -75,6 +75,14 @@ int maxShortcutWidth(const FluentMenu* menu, const QFontMetrics& fontMetrics)
     return result > 0 ? result + 6 : 0;
 }
 
+QRect shortcutGeometry(const QRect& row, int shortcutColumn, int rightInset)
+{
+    if (shortcutColumn <= 0 || row.isEmpty())
+        return {};
+    const int left = qMax(row.left(), row.right() - rightInset - shortcutColumn + 1);
+    return QRect(left, row.top(), shortcutColumn, row.height());
+}
+
 bool hasSubmenuAction(const FluentMenu* menu)
 {
     for (QAction* action : menu->actions()) {
@@ -284,8 +292,7 @@ void FluentMenu::actionEvent(QActionEvent* event)
         QObject::disconnect(m_actionTriggerConnections.take(event->action()));
     }
 
-    if (event->type() == QEvent::ActionAdded || event->type() == QEvent::ActionRemoved
-        || event->type() == QEvent::ActionChanged) {
+    if (trackActionMetrics) {
         syncAutoMinimumWidth();
         updateGeometry();
         update();
@@ -446,9 +453,7 @@ QRect FluentMenu::itemShortcutGeometry(QAction* action) const
     QRect rect = actionGeometry(action);
     rect.setLeft(m_shadowSize);
     rect.setWidth(width() - 2 * m_shadowSize);
-    const int textPadding = spacing.padding.controlH;
-    const int right = rect.right() - textPadding - trailingColumn;
-    return QRect(qMax(rect.left(), right - shortcutColumn + 1), rect.top(), shortcutColumn, rect.height());
+    return shortcutGeometry(rect, shortcutColumn, spacing.padding.controlH + trailingColumn);
 }
 
 QRect FluentMenu::itemSubmenuIndicatorGeometry(QAction* action) const
@@ -571,7 +576,9 @@ void FluentMenu::paintEvent(QPaintEvent* event)
         }
 
         const QString shortcutText = shortcutTextForAction(action);
-        const QRect shortcutRect = itemShortcutGeometry(action);
+        // The menu-wide columns have already been measured for this paint pass.
+        const QRect shortcutRect =
+            shortcutText.isEmpty() ? QRect() : shortcutGeometry(itemRect, shortcutColumn, textPadding + trailingColumn);
         const int shortcutReserve = shortcutColumn > 0 ? shortcutColumn + shortcutGap : 0;
         const int textRight = itemRect.right() - textPadding - trailingColumn - shortcutReserve;
         const int textLeft = itemRect.left() + textPadding + leadingColumn;

@@ -66,6 +66,51 @@ private:
 
 } // namespace
 
+TEST(ComboBoxTrailingContentTest, ItemWidthReusesMeasurementsUntilModelOrFontChanges)
+{
+    class CountingModel final : public QStandardItemModel {
+    public:
+        mutable int reads = 0;
+        QVariant data(const QModelIndex& index, int role) const override
+        {
+            if (role == Qt::DisplayRole || role == Qt::EditRole)
+                ++reads;
+            return QStandardItemModel::data(index, role);
+        }
+    } model;
+    const QString wide(80, QLatin1Char('W'));
+    for (int row = 0; row < 40; ++row)
+        model.appendRow({new QStandardItem("Short"), new QStandardItem(wide)});
+    model.setData(model.index(3, 0), QStringLiteral("Other"));
+    QStringListModel replacement(QStringList{"Short"});
+    ComboBox field;
+    field.setModel(&model);
+    const int small = field.sizeHint().width();
+    model.reads = 0;
+    EXPECT_EQ(field.sizeHint().width(), small);
+    EXPECT_EQ(model.reads, 0);
+    field.setCurrentIndex(3);
+    model.reads = 0;
+    EXPECT_EQ(field.sizeHint().width(), small);
+    EXPECT_EQ(model.reads, 0);
+    model.setData(model.index(37, 0), wide);
+    const int large = field.sizeHint().width();
+    EXPECT_GT(large, small);
+    model.removeRow(37);
+    EXPECT_EQ(field.sizeHint().width(), small);
+    field.setModelColumn(1);
+    EXPECT_EQ(field.sizeHint().width(), large);
+    QFont font = field.font();
+    font.setPixelSize(50);
+    field.setFont(font);
+    EXPECT_GT(field.sizeHint().width(), large);
+    field.setModelColumn(0);
+    field.setModel(&replacement);
+    const int initial = field.sizeHint().width();
+    replacement.setStringList({wide});
+    EXPECT_GT(field.sizeHint().width(), initial);
+}
+
 TEST(ComboBoxTrailingContentTest, EditableFieldStopsPostingLayoutRequestsWhenIdle)
 {
     LayoutRequestCounter counter;
@@ -1619,6 +1664,36 @@ TEST_F(ComboBoxTest, PopupFitIncludesAnchorGapAndSurfaceMargin)
     const QRect card = popupCardRect(popup);
 
     EXPECT_LT(card.bottom(), cb->geometry().top());
+}
+
+TEST_F(ComboBoxTest, CurrentTextSlotSeesUpdatedHintAndPopupWidth)
+{
+    for (bool external : {false, true}) {
+        auto* cb = new ComboBox(window);
+        cb->setGeometry(40, 40, 150, Spacing::ControlHeight::Standard);
+        if (external)
+            cb->setModel(new QStringListModel(QStringList{"A", "B"}, cb));
+        else
+            cb->addItems({"A", "B"});
+        window->show();
+        cb->show();
+        QApplication::processEvents();
+        const int initial = cb->sizeHint().width();
+        int hint = 0;
+        int card = 0;
+        QObject::connect(cb, &QComboBox::currentTextChanged, cb, [this, cb, &hint, &card] {
+            hint = cb->sizeHint().width();
+            cb->showPopup();
+            auto* popup = window->findChild<fluent::dialogs_flyouts::Flyout*>("ComboBoxPopup");
+            if (popup)
+                card = popupCardRect(popup).width();
+        });
+        cb->setItemText(cb->currentIndex(), QString(90, QLatin1Char('W')));
+        EXPECT_GT(hint, initial);
+        EXPECT_EQ(hint, cb->sizeHint().width());
+        EXPECT_GT(card, cb->width());
+        delete cb;
+    }
 }
 
 TEST_F(ComboBoxTest, ScrollingPopupWidensForItsLongestLabel)

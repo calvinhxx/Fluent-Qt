@@ -1,3 +1,4 @@
+#include <QHash>
 #include "compatibility/WidgetCompat.h"
 #include "components/foundation/QMLPlus.h"
 #include "components/foundation/FluentElement.h"
@@ -155,6 +156,17 @@ QVector<QRect> AnchorLayout::resolveGeometries(const QRect& parentRect, bool min
     QVector<QSize> naturalSizes(itemCount);
     QVector<Anchors> anchors(itemCount);
     QVector<QVector<int>> dependencies(itemCount);
+    // Rebuild per solve: targets may move, disappear or refer to a later sibling.
+    // zh_CN: 每次求解重建控件索引，允许前向引用及动态替换。
+    QHash<QWidget*, int> widgetIndexes;
+    widgetIndexes.reserve(itemCount);
+    for (int i = 0; i < itemCount; ++i) {
+        if (QWidget* widget = fluentLayoutItemWidget(m_items[i].item)) {
+            if (!widgetIndexes.contains(widget))
+                widgetIndexes.insert(widget, i);
+        }
+    }
+    QWidget* const host = parentWidget();
 
     Anchor Anchors::* const anchorMembers[] = {
         &Anchors::left,
@@ -176,7 +188,9 @@ QVector<QRect> AnchorLayout::resolveGeometries(const QRect& parentRect, bool min
             const Anchor& anchor = anchors[i].*member;
             if (anchor.edge == Edge::None || anchor.target.isNull())
                 continue;
-            const int targetIndex = getWidgetIndex(anchor.target.data());
+            if (anchor.target == host)
+                continue;
+            const int targetIndex = widgetIndexes.value(anchor.target.data(), -1);
             if (targetIndex >= 0 && !dependencies[i].contains(targetIndex))
                 dependencies[i].append(targetIndex);
         }
@@ -315,9 +329,11 @@ QVector<QRect> AnchorLayout::resolveGeometries(const QRect& parentRect, bool min
     }
     // The SCC reduction above should always produce a DAG. Keep a stable
     // fallback so malformed future constraint types cannot reintroduce drift.
-    for (int i = 0; i < itemCount; ++i) {
-        if (!resolutionOrder.contains(i))
-            resolutionOrder.append(i);
+    if (resolutionOrder.size() != itemCount) {
+        for (int i = 0; i < itemCount; ++i) {
+            if (inDegree.at(i) > 0)
+                resolutionOrder.append(i);
+        }
     }
 
     auto targetRect = [&](int itemIndex, const Anchor& anchor, QRect* result) -> bool {
@@ -330,7 +346,7 @@ QVector<QRect> AnchorLayout::resolveGeometries(const QRect& parentRect, bool min
             return true;
         }
 
-        const int targetIndex = getWidgetIndex(target);
+        const int targetIndex = widgetIndexes.value(target, -1);
         if (targetIndex >= 0) {
             if (isIgnoredCycleEdge(itemIndex, targetIndex))
                 return false;

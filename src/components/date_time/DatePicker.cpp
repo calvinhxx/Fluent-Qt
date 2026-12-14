@@ -8,6 +8,7 @@
 #include <QLocale>
 #include <QPainter>
 #include <QtMath>
+#include <QVarLengthArray>
 
 #include "components/basicinput/Button.h"
 #include "components/date_time/private/PickerAccessibility_p.h"
@@ -1034,16 +1035,18 @@ QVector<DatePicker::FieldSegment> DatePicker::fieldSegments() const
     if (surface.isEmpty() || fields.isEmpty())
         return result;
 
+    QVarLengthArray<int, 3> weights;
     int totalWeight = 0;
-    auto weightFor = [this](DateField field) { return preferredFieldWidth(field); };
-    for (DateField field : fields)
-        totalWeight += weightFor(field);
+    for (const auto field : fields) {
+        const int weight = preferredFieldWidth(field);
+        weights.append(weight);
+        totalWeight += weight;
+    }
 
     int x = surface.left();
     int remainingW = surface.width();
-    int remainingWeight = totalWeight;
     for (int i = 0; i < fields.size(); ++i) {
-        const int weight = weightFor(fields.at(i));
+        const int weight = weights.at(i);
         int w = i == fields.size() - 1
             ? remainingW
             : qMax(32, qRound(double(surface.width()) * double(weight) / double(totalWeight)));
@@ -1051,8 +1054,6 @@ QVector<DatePicker::FieldSegment> DatePicker::fieldSegments() const
         result.append({fields.at(i), QRect(x, surface.top(), w, surface.height())});
         x += w;
         remainingW -= w;
-        remainingWeight -= weight;
-        Q_UNUSED(remainingWeight);
     }
     return result;
 }
