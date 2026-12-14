@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QImage>
 #include <QPainter>
+#include <QPointer>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QScopeGuard>
@@ -14,6 +15,7 @@
 #include <QTextBrowser>
 #include <QVBoxLayout>
 
+#include "QtTestEnvironment.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/ThemeRegistry.h"
@@ -380,6 +382,73 @@ TEST_F(MarkdownViewTest, Contract_CitationDependenciesFollowReusedBlocksAndStrea
     EXPECT_EQ(view.plainText(), QStringLiteral("Plain"));
 }
 
+TEST_F(MarkdownViewTest, StreamingTableReusesCellsAndTracksLateReferencesAcrossEdits)
+{
+    MarkdownView view;
+    view.setStreaming(true);
+    view.setMarkdown("| Name | Value |\n| --- | --- |\n| stable | [](cite:first) |\n");
+    const auto cells = [&] { return view.findChildren<Label*>("fluentMarkdownTableCell"); };
+    ASSERT_EQ(cells().size(), 2);
+    QPointer<Label> stable = cells().at(0);
+    QPointer<Label> first = cells().at(1);
+    stable->setSelection(0, 3);
+    for (int i = 0; i < 60; ++i)
+        view.appendMarkdownChunk(QStringLiteral("| %1 | row |\n").arg(i));
+    // No event pump: even a burst should only allocate cells for the final table.
+    ASSERT_EQ(cells().size(), 122);
+    ASSERT_EQ(cells().first(), stable.data());
+    ASSERT_EQ(cells().at(1), first.data());
+    view.appendMarkdownChunk("| next | [](cite:sec");
+    view.appendMarkdownChunk("ond) |");
+    view.setCitation("second", "Two");
+    view.setCitation("first", "One");
+    EXPECT_TRUE(first->text().contains("[One]"));
+    EXPECT_TRUE(cells().last()->text().contains("[Two]"));
+    EXPECT_EQ(stable->selectedText(), "sta");
+    view.setMarkdown("| Name | Value |\n| --- | --- |\n| stable | [](cite:second) |");
+    ASSERT_EQ(cells().size(), 2);
+    view.setCitation("first", "Obsolete");
+    view.setCitation("second", "New");
+    ASSERT_TRUE(first);
+    EXPECT_TRUE(first->text().contains("[New]"));
+    view.setMarkdown("| X |\n| ---: |\n| [](cite:first) |");
+    EXPECT_FALSE(stable);
+    EXPECT_FALSE(first);
+    ASSERT_EQ(cells().size(), 1);
+    EXPECT_TRUE(cells().first()->alignment().testFlag(Qt::AlignRight));
+    view.setCitation("second", "Removed");
+    view.setCitation("first", "Current");
+    EXPECT_TRUE(cells().first()->text().contains("[Current]"));
+    view.clearCitations();
+    EXPECT_FALSE(cells().first()->text().contains("href="));
+}
+
+TEST_F(MarkdownViewTest, StreamingListRetainsUnaffectedRowsAndUpdatesChangedTasks)
+{
+    MarkdownView view;
+    view.setMarkdown("- first\n- [ ] second");
+    auto* list = view.findChild<QWidget*>("fluentMarkdownListBlock");
+    ASSERT_TRUE(list);
+    QPointer<Label> first;
+    for (auto* label : list->findChildren<Label*>())
+        if (label->text().contains("first"))
+            first = label;
+    ASSERT_TRUE(first);
+    first->setSelection(0, 3);
+    view.appendMarkdownChunk(" continued\n- [](cite:item)");
+    view.setCitation("item", "Three");
+    ASSERT_TRUE(first);
+    EXPECT_EQ(first->selectedText(), "fir");
+    EXPECT_TRUE(view.plainText().contains("[Three]"));
+    view.setMarkdown("- first\n- [x] second\n- text");
+    view.setCitation("item", "Removed");
+    EXPECT_FALSE(view.plainText().contains("[Removed]"));
+    EXPECT_EQ(list->layout()->count(), 3);
+    view.setMarkdown("1. new\n2. [](cite:item)");
+    EXPECT_EQ(list->layout()->count(), 2);
+    EXPECT_TRUE(view.plainText().contains("[Removed]"));
+}
+
 TEST_F(MarkdownViewTest, Contract_LightDarkAndHighContrastRenderCleanly)
 {
     const QString doc = QStringLiteral("# Contrast Check\n\nBody with `inline` code and **emphasis**.\n");
@@ -529,6 +598,13 @@ TEST_F(MarkdownViewTest, VisualCheck)
     previewView->setStreaming(true);
     previewView->setMarkdown(sampleMarkdown);
     previewLayout->addWidget(previewView);
+    if (tests::support::isVisualSnapshotMode()) {
+        tests::support::VisualSnapshotOptions options;
+        options.windowSize = previewWindow.size();
+        options.variant = QStringLiteral("streaming");
+        EXPECT_TRUE(tests::support::captureVisualSnapshot(&previewWindow, options));
+        return;
+    }
     previewWindow.show();
     qApp->exec();
 }

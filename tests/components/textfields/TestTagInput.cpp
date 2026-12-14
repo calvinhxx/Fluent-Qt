@@ -125,6 +125,25 @@ TEST(TagInputTest, QueryButtonPlacementKeepsTagsAndInputClear)
     }
 }
 
+TEST(TagInputTest, EditableQueryPreservesWrappedTagGeometryAndTextInsets)
+{
+    TagInput input;
+    input.resize(230, 40);
+    input.setSelectedItems({member("a", "First long name"), member("b", "Second long name")});
+    input.show();
+    QApplication::processEvents();
+    const auto controls = tags(input);
+    ASSERT_EQ(controls.size(), 2);
+    const auto last = tagBounds(controls.last(), input);
+    const auto insets = input.textMargins();
+    for (const auto& query : {QStringLiteral("a"), QStringLiteral("abc"), QString()}) {
+        input.setText(query);
+        QApplication::processEvents();
+        EXPECT_EQ(tagBounds(controls.last(), input), last);
+        EXPECT_EQ(input.textMargins(), insets);
+    }
+}
+
 TEST(TagInputTest, WrapsWithoutLosingQuerySelectionOrTags)
 {
     TagInput input;

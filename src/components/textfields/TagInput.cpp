@@ -62,7 +62,12 @@ TagInput::TagInput(QWidget* parent) : AutoSuggestBox(parent)
     setClearButtonEnabled(false);
     setInputHeight(40);
     setPlaceholderText(tr("Add items"));
-    connect(this, &QLineEdit::textChanged, this, [this] { layoutTags(); });
+    connect(this, &QLineEdit::textChanged, this, [this] {
+        // Editable tags always reserve the same query slot. Button and trailing
+        // content changes already reach trailingContentGeometryChanged().
+        if (isReadOnly())
+            layoutTags();
+    });
     connect(this, &QLineEdit::textEdited, this, [this] { scheduleDelimitedInput(); });
     connect(this, &AutoSuggestBox::headerChanged, this, [this] { layoutTags(); });
     connect(this, &AutoSuggestBox::queryIconVisibleChanged, this, [this] { layoutTags(); });
@@ -518,10 +523,13 @@ void TagInput::submitText(const QString& value)
     if (isInputMethodComposing() || isReadOnly() || !isEnabled())
         return;
     QStringList tokens;
+    QSet<QString> seen;
     for (const auto& piece : value.split(separators(), Qt::SkipEmptyParts)) {
         const auto token = piece.trimmed();
-        if (!token.isEmpty() && !tokens.contains(token))
+        if (!token.isEmpty() && !seen.contains(token)) {
+            seen.insert(token);
             tokens.append(token);
+        }
     }
     if (tokens.isEmpty())
         return;

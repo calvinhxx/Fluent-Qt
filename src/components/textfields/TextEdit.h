@@ -203,7 +203,7 @@ private:
      *        viewport margins.
      * zh_CN: 应用文本内边距、剩余垂直居中空间及 viewport margin。
      */
-    void applyBlockCenterFormat();
+    void applyBlockCenterFormat(int firstPosition = 0, int lastPosition = -1);
 
     QTextEdit* m_editor = nullptr;
     bool m_autoResizeEnabled = true;
@@ -211,6 +211,8 @@ private:
     bool m_frameVisible = true;
     ::fluent::scrolling::ScrollBar* m_vScrollBar = nullptr;
     bool m_updatingFormat = false;
+    int m_changeStart = -1;
+    int m_changeEnd = -1;
     bool m_updatingHeight = false;
     bool m_heightUpdateScheduled = false;
     bool m_scrollEnabled = false;

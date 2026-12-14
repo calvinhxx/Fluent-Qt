@@ -57,9 +57,60 @@ Typography::FontRole fontRoleForHeading(int level)
     }
 }
 
-void setRichText(Label* label, const QString& text, const detail::MarkdownInlineStyle& style, bool selectable)
+// Index individual rich labels, including citations that are registered after the text.
+// zh_CN: 按富文本标签记录引用，即使来源稍后才注册也能精确更新。
+class CitationIndex final : public QObject {
+    struct Source {
+        QString text;
+        QSet<QString> ids;
+    };
+    QHash<Label*, Source> sources;
+    QHash<QString, QSet<Label*>> labels;
+
+    void detach(Label* label, const QSet<QString>& ids)
+    {
+        for (const auto& id : ids) {
+            auto it = labels.find(id);
+            it.value().remove(label);
+            if (it.value().isEmpty())
+                labels.erase(it);
+        }
+    }
+
+public:
+    void track(Label* label, const QString& text, const QSet<QString>& ids)
+    {
+        auto it = sources.find(label);
+        if (it == sources.end()) {
+            if (ids.isEmpty())
+                return;
+            it = sources.insert(label, Source{});
+            connect(label, &QObject::destroyed, this, [this, label] { detach(label, sources.take(label).ids); });
+        }
+        if (it->ids != ids) {
+            detach(label, it->ids);
+            for (const auto& id : ids)
+                labels[id].insert(label);
+            it->ids = ids;
+        }
+        it->text = ids.isEmpty() ? QString() : text;
+    }
+
+    QSet<Label*> targets(const QString& id) const { return labels.value(id); }
+    QString source(Label* label) const { return sources.value(label).text; }
+};
+
+struct BlockStyle : detail::MarkdownInlineStyle {
+    CitationIndex* references = nullptr;
+};
+
+void setRichText(Label* label, const QString& text, const BlockStyle& style, bool selectable)
 {
-    const QString html = detail::formatInlineMarkdownToHtml(text, style);
+    QSet<QString> ids;
+    auto format = style;
+    format.referencedIds = &ids;
+    const QString html = detail::formatInlineMarkdownToHtml(text, format);
+    style.references->track(label, text, ids);
     Qt::TextInteractionFlags flags = Qt::LinksAccessibleByMouse;
     if (selectable)
         flags |= Qt::TextSelectableByMouse;
@@ -101,7 +152,7 @@ public:
         layout->addWidget(m_divider);
     }
 
-    void updateBlock(const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style, bool selectable)
+    void updateBlock(const detail::MarkdownBlock& block, const BlockStyle& style, bool selectable)
     {
         m_block = block;
         m_label->setFluentTypography(fontRoleForHeading(block.headingLevel));
@@ -111,10 +162,7 @@ public:
         m_divider->onThemeUpdated();
     }
 
-    void refreshStyle(const detail::MarkdownInlineStyle& style, bool selectable)
-    {
-        updateBlock(m_block, style, selectable);
-    }
+    void refreshStyle(const BlockStyle& style, bool selectable) { updateBlock(m_block, style, selectable); }
 
     void onThemeUpdated() override
     {
@@ -141,17 +189,14 @@ public:
         configureRichLabel(this, std::move(onLink), this);
     }
 
-    void updateBlock(const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style, bool selectable)
+    void updateBlock(const detail::MarkdownBlock& block, const BlockStyle& style, bool selectable)
     {
         m_block = block;
         setRichText(this, block.text, style, selectable);
         onThemeUpdated();
     }
 
-    void refreshStyle(const detail::MarkdownInlineStyle& style, bool selectable)
-    {
-        updateBlock(m_block, style, selectable);
-    }
+    void refreshStyle(const BlockStyle& style, bool selectable) { updateBlock(m_block, style, selectable); }
 
 private:
     detail::MarkdownBlock m_block;
@@ -174,7 +219,7 @@ public:
         layout->addWidget(m_label);
     }
 
-    void updateBlock(const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style, bool selectable)
+    void updateBlock(const detail::MarkdownBlock& block, const BlockStyle& style, bool selectable)
     {
         m_block = block;
         setRichText(m_label, block.text, style, selectable);
@@ -182,10 +227,7 @@ public:
         update();
     }
 
-    void refreshStyle(const detail::MarkdownInlineStyle& style, bool selectable)
-    {
-        updateBlock(m_block, style, selectable);
-    }
+    void refreshStyle(const BlockStyle& style, bool selectable) { updateBlock(m_block, style, selectable); }
 
     void onThemeUpdated() override
     {
@@ -295,21 +337,38 @@ public:
         return QSize(360, qMax(20, heightForWidth(w)));
     }
 
-    void updateBlock(const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style, bool selectable)
+    void updateBlock(const detail::MarkdownBlock& block, const BlockStyle& style, bool selectable)
     {
-        m_block = block;
-        while (m_layout->count() > 0) {
-            QLayoutItem* item = m_layout->takeAt(0);
-            if (QWidget* w = item->widget())
-                w->deleteLater();
+        // Reuse rows until a structural change, even as the last item's text grows.
+        int keep = 0;
+        if (block.ordered == m_block.ordered && block.startNumber == m_block.startNumber) {
+            const auto count = qMin(block.listItems.size(), m_block.listItems.size());
+            while (keep < count) {
+                const auto& old = m_block.listItems.at(keep);
+                const auto& entry = block.listItems.at(keep);
+                if (old.isTask != entry.isTask || !m_labels.at(keep))
+                    break;
+                if (old.text != entry.text)
+                    setRichText(m_labels.at(keep), entry.text, style, selectable);
+                if (old.checked != entry.checked) {
+                    m_taskGlyphs.at(keep)->setChecked(entry.checked);
+                    m_labels.at(keep)->setTextColorRole(
+                        entry.checked ? Label::TextColorRole::Secondary : Label::TextColorRole::Primary);
+                }
+                ++keep;
+            }
+        }
+        while (m_layout->count() > keep) {
+            auto* item = m_layout->takeAt(m_layout->count() - 1);
+            delete item->widget();
             delete item;
         }
-        m_labels.clear();
-        m_markers.clear();
-        m_taskGlyphs.clear();
-
-        for (int idx = 0; idx < block.listItems.size(); ++idx) {
-            const detail::MarkdownListItem& entry = block.listItems.at(idx);
+        m_labels.resize(keep);
+        m_markers.resize(keep);
+        m_taskGlyphs.resize(keep);
+        m_block = block;
+        for (int idx = keep; idx < block.listItems.size(); ++idx) {
+            const auto& entry = block.listItems.at(idx);
             auto* rowWidget = new QWidget(this);
             auto* row = new QHBoxLayout(rowWidget);
             row->setContentsMargins(0, 0, 0, 0);
@@ -318,6 +377,7 @@ public:
             if (entry.isTask) {
                 auto* box = new TaskGlyphWidget(entry.checked, rowWidget);
                 m_taskGlyphs.append(box);
+                m_markers.append(nullptr);
                 row->addWidget(box, 0, Qt::AlignTop);
             } else {
                 const QString markerText =
@@ -329,6 +389,7 @@ public:
                 marker->setAlignment(
                     block.ordered ? (Qt::AlignRight | Qt::AlignTop) : (Qt::AlignHCenter | Qt::AlignTop));
                 m_markers.append(marker);
+                m_taskGlyphs.append(nullptr);
                 row->addWidget(marker, 0, Qt::AlignTop);
             }
 
@@ -345,14 +406,13 @@ public:
         }
     }
 
-    void refreshStyle(const detail::MarkdownInlineStyle& style, bool selectable)
+    void refreshStyle(const BlockStyle& style, bool selectable)
     {
         for (int idx = 0; idx < m_labels.size() && idx < m_block.listItems.size(); ++idx) {
             Label* label = m_labels.at(idx);
             if (!label)
                 continue;
             setRichText(label, m_block.listItems.at(idx).text, style, selectable);
-            label->onThemeUpdated();
         }
         onThemeUpdated();
     }
@@ -395,72 +455,69 @@ public:
         m_grid->setVerticalSpacing(1);
     }
 
-    void updateBlock(const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style, bool selectable)
+    void updateBlock(const detail::MarkdownBlock& block, const BlockStyle& style, bool selectable)
     {
-        m_block = block;
-        while (m_grid->count() > 0) {
-            QLayoutItem* item = m_grid->takeAt(0);
-            if (QWidget* w = item->widget())
-                w->deleteLater();
-            delete item;
-        }
-        m_headerLabels.clear();
-        m_cellLabels.clear();
-
+        // Keep unchanged cells alive across streamed rows. Width/alignment changes
+        // reconfigure the grid, while editing a row only changes its own labels.
+        // zh_CN: 流式追加复用稳定单元格；列结构变化时重配网格。
         const int cols = block.tableHeaders.size();
-        for (int c = 0; c < cols; ++c) {
-            const Qt::Alignment align = block.tableAlignments.value(c, Qt::AlignLeft);
-            auto* cell = new Label(this);
-            cell->setObjectName(QStringLiteral("fluentMarkdownTableHeaderCell"));
-            cell->setFluentTypography(Typography::FontRole::BodyStrong);
-            cell->setTextColorRole(Label::TextColorRole::Primary);
-            cell->setContentsMargins(12, 8, 12, 8);
-            configureRichLabel(cell, m_onLink, cell);
-            cell->setAlignment(align | Qt::AlignVCenter);
-            setRichText(cell, block.tableHeaders.at(c), style, selectable);
-            m_headerLabels.append(cell);
-            m_grid->addWidget(cell, 0, c);
-            m_grid->setColumnStretch(c, 1);
+        const bool rebuild = m_headerLabels.size() != cols || m_block.tableAlignments != block.tableAlignments;
+        if (rebuild) {
+            for (int c = 0; c < m_headerLabels.size(); ++c)
+                m_grid->setColumnStretch(c, 0);
+            qDeleteAll(m_headerLabels);
+            m_headerLabels.clear();
         }
+        const int keep = rebuild ? 0 : qMin(m_block.tableRows.size(), block.tableRows.size());
+        while (m_cellLabels.size() > keep * cols)
+            delete m_cellLabels.takeLast().data();
 
-        for (int r = 0; r < block.tableRows.size(); ++r) {
-            const QStringList& rowCells = block.tableRows.at(r);
-            for (int c = 0; c < cols; ++c) {
-                const Qt::Alignment align = block.tableAlignments.value(c, Qt::AlignLeft);
-                auto* cell = new Label(this);
-                cell->setObjectName(QStringLiteral("fluentMarkdownTableCell"));
-                cell->setFluentTypography(Typography::FontRole::Body);
-                cell->setTextColorRole(Label::TextColorRole::Primary);
-                cell->setContentsMargins(12, 7, 12, 7);
-                configureRichLabel(cell, m_onLink, cell);
-                cell->setAlignment(align | Qt::AlignVCenter);
-                setRichText(cell, rowCells.value(c), style, selectable);
-                m_cellLabels.append(cell);
-                m_grid->addWidget(cell, r + 1, c);
-            }
+        auto addCell = [&](int row, int c, const QString& text) {
+            const bool header = row == 0;
+            auto* cell = new Label(this);
+            cell->setObjectName(
+                header ? QStringLiteral("fluentMarkdownTableHeaderCell") : QStringLiteral("fluentMarkdownTableCell"));
+            cell->setFluentTypography(header ? Typography::FontRole::BodyStrong : Typography::FontRole::Body);
+            cell->setTextColorRole(Label::TextColorRole::Primary);
+            cell->setContentsMargins(12, header ? 8 : 7, 12, header ? 8 : 7);
+            configureRichLabel(cell, m_onLink, cell);
+            cell->setAlignment(block.tableAlignments.value(c, Qt::AlignLeft) | Qt::AlignVCenter);
+            setRichText(cell, text, style, selectable);
+            m_grid->addWidget(cell, row, c);
+            return cell;
+        };
+        for (int c = 0; c < cols; ++c) {
+            const auto& text = block.tableHeaders.at(c);
+            if (rebuild) {
+                m_headerLabels.append(addCell(0, c, text));
+                m_grid->setColumnStretch(c, 1);
+            } else if (text != m_block.tableHeaders.at(c))
+                setRichText(m_headerLabels.at(c), text, style, selectable);
         }
+        for (int r = 0; r < block.tableRows.size(); ++r) {
+            const auto& row = block.tableRows.at(r);
+            if (r >= keep) {
+                for (int c = 0; c < cols; ++c)
+                    m_cellLabels.append(addCell(r + 1, c, row.value(c)));
+                continue;
+            }
+            const auto& old = m_block.tableRows.at(r);
+            for (int c = 0; c < cols; ++c)
+                if (row.value(c) != old.value(c))
+                    setRichText(m_cellLabels.at(r * cols + c), row.value(c), style, selectable);
+        }
+        m_block = block;
         update();
     }
 
-    void refreshStyle(const detail::MarkdownInlineStyle& style, bool selectable)
+    void refreshStyle(const BlockStyle& style, bool selectable)
     {
-        const int cols = m_block.tableHeaders.size();
-        for (int c = 0; c < cols && c < m_headerLabels.size(); ++c) {
-            if (Label* cell = m_headerLabels.at(c)) {
-                setRichText(cell, m_block.tableHeaders.at(c), style, selectable);
-                cell->onThemeUpdated();
-            }
-        }
-        int cellIdx = 0;
-        for (int r = 0; r < m_block.tableRows.size(); ++r) {
-            for (int c = 0; c < cols && cellIdx < m_cellLabels.size(); ++c, ++cellIdx) {
-                if (Label* cell = m_cellLabels.at(cellIdx)) {
-                    setRichText(cell, m_block.tableRows.at(r).value(c), style, selectable);
-                    cell->onThemeUpdated();
-                }
-            }
-        }
-        update();
+        const int cols = m_headerLabels.size();
+        for (int c = 0; c < cols; ++c)
+            setRichText(m_headerLabels.at(c), m_block.tableHeaders.at(c), style, selectable);
+        for (int i = 0; i < m_cellLabels.size(); ++i)
+            setRichText(m_cellLabels.at(i), m_block.tableRows.at(i / cols).value(i % cols), style, selectable);
+        onThemeUpdated();
     }
 
     void onThemeUpdated() override
@@ -731,24 +788,7 @@ private:
 
 struct MarkdownView::Private {
     QHash<QString, QString> citations;
-    QHash<QString, QVector<int>> citationBlocks;
-
-    void discardReferencesFrom(int first)
-    {
-        if (!first) {
-            citationBlocks.clear();
-            return;
-        }
-        for (auto it = citationBlocks.begin(); it != citationBlocks.end();) {
-            auto& indices = it.value();
-            while (!indices.isEmpty() && indices.last() >= first)
-                indices.removeLast();
-            if (indices.isEmpty())
-                it = citationBlocks.erase(it);
-            else
-                ++it;
-        }
-    }
+    CitationIndex references;
 
     QVector<detail::MarkdownBlock> blocks;
     int codeBlocks = 0;
@@ -762,13 +802,14 @@ struct MarkdownView::Private {
     QVBoxLayout* contentLayout = nullptr;
     StreamingIndicatorWidget* streamingFooter = nullptr;
 
-    detail::MarkdownInlineStyle buildInlineStyle(const MarkdownView* owner) const
+    BlockStyle buildInlineStyle(const MarkdownView* owner)
     {
         const auto& colors = owner->themeColorsRef();
         const bool dark = owner->effectiveThemeUsesDarkAppearance();
         const bool highContrast = owner->effectiveTheme() == HighContrast;
-        detail::MarkdownInlineStyle style;
+        BlockStyle style;
         style.citations = citations;
+        style.references = &references;
         style.linkColor = colors.textAccentPrimary.isValid() ? colors.textAccentPrimary : colors.accentDefault;
         style.inlineCodeBg =
             highContrast ? colors.bgLayerAlt : blendOpaque(colors.bgLayer, colors.textPrimary, dark ? 0.11 : 0.06);
@@ -795,8 +836,7 @@ struct MarkdownView::Private {
             QDesktopServices::openUrl(url);
     }
 
-    QWidget*
-    createBlockWidget(MarkdownView* owner, const detail::MarkdownBlock& block, const detail::MarkdownInlineStyle& style)
+    QWidget* createBlockWidget(MarkdownView* owner, const detail::MarkdownBlock& block, const BlockStyle& style)
     {
         const QPointer<MarkdownView> ownerGuard(owner);
         auto onLink = [this, ownerGuard](const QString& href) {
@@ -852,10 +892,8 @@ struct MarkdownView::Private {
         return nullptr;
     }
 
-    void updateBlockWidget(MarkdownView* owner,
-        QWidget* widget,
-        const detail::MarkdownBlock& block,
-        const detail::MarkdownInlineStyle& style)
+    void
+    updateBlockWidget(MarkdownView* owner, QWidget* widget, const detail::MarkdownBlock& block, const BlockStyle& style)
     {
         const bool selectable = owner->isTextSelectable();
         switch (block.kind) {
@@ -892,7 +930,7 @@ struct MarkdownView::Private {
         }
     }
 
-    void refreshBlockStyle(int idx, const detail::MarkdownInlineStyle& style, MarkdownView* owner)
+    void refreshBlockStyle(int idx, const BlockStyle& style, MarkdownView* owner)
     {
         const bool selectable = owner->isTextSelectable();
         QWidget* widget = blockWidgets.at(idx);
@@ -940,13 +978,13 @@ struct MarkdownView::Private {
             streamingFooter->onThemeUpdated();
     }
 
-    template <typename Indices> void refreshReferences(MarkdownView* owner, const Indices& indices)
+    void refreshReferences(MarkdownView* owner, const QSet<Label*>& labels)
     {
-        if (indices.isEmpty())
+        if (labels.isEmpty())
             return;
         const auto style = buildInlineStyle(owner);
-        for (int idx : indices)
-            refreshBlockStyle(idx, style, owner);
+        for (Label* label : labels)
+            setRichText(label, references.source(label), style, owner->isTextSelectable());
         contentWidget->updateGeometry();
         owner->updateGeometry();
     }
@@ -1114,7 +1152,7 @@ bool MarkdownView::setCitation(const QString& id, const QString& title)
         d->citations.remove(id);
     else
         d->citations.insert(id, title);
-    d->refreshReferences(this, d->citationBlocks.value(id));
+    d->refreshReferences(this, d->references.targets(id));
     emit citationsChanged();
     return true;
 }
@@ -1128,12 +1166,9 @@ void MarkdownView::clearCitations()
 {
     if (d->citations.isEmpty())
         return;
-    QSet<int> affected;
-    for (auto it = d->citations.cbegin(); it != d->citations.cend(); ++it) {
-        const auto indices = d->citationBlocks.value(it.key());
-        for (int idx : indices)
-            affected.insert(idx);
-    }
+    QSet<Label*> affected;
+    for (auto it = d->citations.cbegin(); it != d->citations.cend(); ++it)
+        affected.unite(d->references.targets(it.key()));
     d->citations.clear();
     d->refreshReferences(this, affected);
     emit citationsChanged();
@@ -1347,8 +1382,6 @@ void MarkdownView::reconcileBlocks(int firstBlock)
         ++prefix;
     }
     // Keep the stable prefix and replace metadata only for the changed suffix.
-    if (prefix < d->blocks.size())
-        d->discardReferencesFrom(prefix);
     while (d->blocks.size() > prefix) {
         if (d->blocks.constLast().kind == detail::MarkdownBlock::Kind::CodeFence)
             --d->codeBlocks;
@@ -1364,21 +1397,13 @@ void MarkdownView::reconcileBlocks(int firstBlock)
             d->firstHeading = d->blocks.size();
         d->blocks.append(std::move(block));
     }
-    auto style = d->buildInlineStyle(this);
-    QSet<QString> referencedIds;
-    style.referencedIds = &referencedIds;
-    const auto indexBlock = [&](int index) {
-        for (const auto& id : std::as_const(referencedIds))
-            d->citationBlocks[id].append(index);
-        referencedIds.clear();
-    };
+    const auto style = d->buildInlineStyle(this);
     // Update changed tail blocks in place whenever the block kind matches so streaming
     // paragraphs and unclosed CodeBlocks keep their widget identity cleanly.
     int reuseCount = prefix;
     while (reuseCount < d->blockWidgets.size() && reuseCount < d->blocks.size()
         && d->widgetKinds.at(reuseCount) == d->blocks.at(reuseCount).kind) {
         d->updateBlockWidget(this, d->blockWidgets.at(reuseCount), d->blocks.at(reuseCount), style);
-        indexBlock(reuseCount);
         ++reuseCount;
     }
 
@@ -1393,7 +1418,6 @@ void MarkdownView::reconcileBlocks(int firstBlock)
     for (int idx = reuseCount; idx < d->blocks.size(); ++idx) {
         const detail::MarkdownBlock& block = d->blocks.at(idx);
         QWidget* created = d->createBlockWidget(this, block, style);
-        indexBlock(idx);
         if (!created)
             continue;
         d->blockWidgets.append(created);
