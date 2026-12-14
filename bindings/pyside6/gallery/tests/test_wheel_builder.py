@@ -27,6 +27,13 @@ class GalleryWheelBuilderTest(unittest.TestCase):
         for name in (
             "__init__.py",
             "__main__.py",
+            "_diagnostic_previews.py",
+            "_teaching.py",
+            "_teaching_commands.py",
+            "_teaching_controls.py",
+            "_teaching_layout.py",
+            "_teaching_navigation.py",
+            "_teaching_status.py",
             "application_controller.py",
             "diagnostics.py",
             "app.py",
