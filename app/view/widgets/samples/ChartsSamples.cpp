@@ -526,15 +526,21 @@ chart->setModel(model);)cpp"),
                 QString::fromUtf8(file.readAll()), [](QWidget* parent) { return new HeatMapInspectorSample(parent); },
                 true);
             inspector.usageSnippet = QStringLiteral(
-                "// Follow the selected cell with a full row profile.\n"
+                "// Keep the row profile until a new row or matrix is selected.\n"
                 "connect(chart, &HeatMapChart::currentCellChanged, this,\n"
-                "    [model, series, line](int row, int column) {\n"
-                "        if (row < 0) return;\n"
-                "        QVector<QPointF> points;\n"
-                "        for (int i = 0; i < model->columnCount(); ++i)\n"
-                "            points.append(QPointF(i, model->valueAt(row, i)));\n"
-                "        series->setPoints(points);\n"
+                "    [model, series, line, last = -1](int row, int column) mutable {\n"
+                "        if (row < 0) { last = -1; return; }\n"
+                "        if (row != last) {\n"
+                "            QVector<QPointF> points(model->columnCount());\n"
+                "            for (int i = 0; i < points.size(); ++i)\n"
+                "                points[i] = QPointF(i, model->valueAt(row, i));\n"
+                "            series->setPoints(points);\n"
+                "            last = row;\n"
+                "        }\n"
                 "        line->setCurrentPoint(0, column);\n"
+                "    });\n"
+                "connect(chart, &HeatMapChart::cellActivated, this, [line](int, int column) {\n"
+                "        if (line->currentRow() != column) line->setCurrentPoint(0, column);\n"
                 "    });");
             inspector.sourceFiles = {{QStringLiteral("HeatMapInspectorSample.h"), QStringLiteral("cpp"),
                 inspector.codeSnippet, inspector.usageSnippet}};

@@ -774,7 +774,7 @@ register_source_samples(
         "heat-map-chart-inspector": ("panel", _script("""
             import math
             from PySide6.QtCore import QLineF, QPoint, QSignalBlocker
-            from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen, QPolygonF
+            from PySide6.QtGui import QAction, QColor, QKeySequence, QMouseEvent, QPainter, QPen, QPixmap, QPolygonF
             from PySide6.QtWidgets import QStackedLayout
 
             tiles = 40
@@ -790,6 +790,7 @@ register_source_samples(
                 def __init__(self, parent):
                     super().__init__(parent)
                     self.matches = []
+                    self.profile_key = None
 
                 def markers(self):
                     for row, col in self.matches:
@@ -844,18 +845,51 @@ register_source_samples(
                     super().__init__(parent)
                     self.means = []
                     self.tilt = 45
+                    self.surface = QPixmap()
+                    self.surface_key = None
                     self.setAccessibleName("Block averages and 10 C contours")
+
+                def set_means(self, values):
+                    self.means = values
+                    self.surface_key = None
 
                 def paintEvent(self, event):
                     if not self.means:
                         return
-                    contours = []
                     depth = self.tilt / 90
                     def project(x, y, value):
                         u = x + depth * 0.45 * (1 - y - x)
                         v = y * (1 - depth) + depth * (0.32 * x + 0.68 * (1 - value / 100))
                         return QPointF(10 + (self.width() - 20) * u, 10 + (self.height() - 20) * v)
 
+                    # Redraw only markers when the filter or selection changes.
+                    dpr = self.devicePixelRatioF()
+                    key = (self.size(), dpr, self.tilt, fluentqt.widget_theme_tokens(chart)["theme"])
+                    if key != self.surface_key:
+                        self.surface = QPixmap(self.size() * dpr)
+                        self.surface.setDevicePixelRatio(dpr)
+                        self.surface.fill(Qt.GlobalColor.transparent)
+                        with QPainter(self.surface) as base:
+                            self.paint_surface(base, project)
+                        self.surface_key = key
+
+                    size = chart.model().rowCount()
+                    def mark(row, col, radius):
+                        x, y = (col + 0.5) / size, (row + 0.5) / size
+                        mean = self.means[int(y * tiles) * tiles + int(x * tiles)]
+                        if math.isfinite(mean):
+                            ring(painter, project(x, y, mean), radius)
+
+                    with QPainter(self) as painter:
+                        painter.drawPixmap(0, 0, self.surface)
+                        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                        for row, col in chart.matches:
+                            mark(row, col, 3)
+                        if chart.currentRow() >= 0:
+                            mark(chart.currentRow(), chart.currentColumn(), 8)
+
+                def paint_surface(self, painter, project):
+                    contours = []
                     def point(row, col, value):
                         return project(col / tiles, row / tiles, value)
 
@@ -870,35 +904,22 @@ register_source_samples(
                         if int(value / 10) != int(neighbor / 10):
                             contours.append(QLineF(start, end))
 
-                    def mark(row, col, radius):
-                        x = (col + 0.5) / chart.model().columnCount()
-                        y = (row + 0.5) / chart.model().rowCount()
-                        mean = self.means[int(y * tiles) * tiles + int(x * tiles)]
-                        if math.isfinite(mean):
-                            ring(painter, project(x, y, mean), radius)
-
-                    with QPainter(self) as painter:
-                        for index, value in enumerate(self.means):
-                            if not math.isfinite(value):
-                                continue
-                            row, col = divmod(index, tiles)
-                            color = chart.colorForValue(value)
-                            a = point(row, col, value)
-                            b = point(row, col + 1, value)
-                            c = point(row + 1, col + 1, value)
-                            d = point(row + 1, col, value)
-                            painter.setBrush(color)
-                            painter.setPen(QPen(color, 1))
-                            painter.drawPolygon(QPolygonF([a, b, c, d]))
-                            edge(b, c, self.means[index + 1] if col + 1 < tiles else 0, 135)
-                            edge(d, c, self.means[index + tiles] if row + 1 < tiles else 0, 165)
-                        painter.setPen(QPen(QColor(255, 255, 255, 165), 1))
-                        painter.drawLines(contours)
-                        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                        for row, col in chart.matches:
-                            mark(row, col, 3)
-                        if chart.currentRow() >= 0:
-                            mark(chart.currentRow(), chart.currentColumn(), 8)
+                    for index, value in enumerate(self.means):
+                        if not math.isfinite(value):
+                            continue
+                        row, col = divmod(index, tiles)
+                        color = chart.colorForValue(value)
+                        a = point(row, col, value)
+                        b = point(row, col + 1, value)
+                        c = point(row + 1, col + 1, value)
+                        d = point(row + 1, col, value)
+                        painter.setBrush(color)
+                        painter.setPen(QPen(color, 1))
+                        painter.drawPolygon(QPolygonF([a, b, c, d]))
+                        edge(b, c, self.means[index + 1] if col + 1 < tiles else 0, 135)
+                        edge(d, c, self.means[index + tiles] if row + 1 < tiles else 0, 165)
+                    painter.setPen(QPen(QColor(255, 255, 255, 165), 1))
+                    painter.drawLines(contours)
 
             panel = QWidget()
             layout = QVBoxLayout(panel)
@@ -978,11 +999,11 @@ register_source_samples(
             line.setModel(series)
             layout.addWidget(line)
 
-            candidates = []
+            presets = {}
+            panel.destroyed.connect(presets.clear)
 
-            def load(index):
-                size = 1000 if index == 1 else 120
-                candidates.clear()
+            def make_preset(size):
+                candidates = []
                 # Equal blocks, with one entire block missing.
                 means = [0.] * (tiles * tiles)
                 span = size // tiles
@@ -1009,15 +1030,25 @@ register_source_samples(
                     start = row // span * tiles
                     for col in range(0, size, span):
                         means[start + col // span] += sum(cells[col:col + span]) / area
-                terrain.means = means
-                model.setValues(size, size, values)
-                chart.resetVisibleRegion()
+                return fluentqt.HeatMapData.fromValues(size, size, values), means, candidates
+
+            def load(index):
+                if index not in (0, 1):
+                    return
+                size = 1000 if index == 1 else 120
+                if size not in presets:
+                    presets[size] = make_preset(size)
+                snapshot, means, _ = presets[size]
+                if not model.setDataSnapshot(snapshot):
+                    return
+                chart.profile_key = None
+                terrain.set_means(means)
                 filter_cells()
-                chart.setCurrentCell(-1, -1)
                 chart.setCurrentCell(size // 20, size // 20)
 
             def filter_cells():
                 low, high = brush.lowerValue(), brush.upperValue()
+                _, _, candidates = presets[model.rowCount()]
                 with QSignalBlocker(hits):
                     hits.clear()
                     chart.matches.clear()
@@ -1034,6 +1065,11 @@ register_source_samples(
                 chart.update()
                 terrain.update()
 
+            def align_profile(r, c):
+                point = c if axis.currentIndex() == 0 else r
+                if line.currentRow() != point:
+                    line.setCurrentPoint(0, point)
+
             def profile():
                 r, c = chart.currentRow(), chart.currentColumn()
                 if r < 0 or c < 0:
@@ -1041,9 +1077,13 @@ register_source_samples(
                 if hits.currentIndex() >= 0 and chart.matches[hits.currentIndex()] != (r, c):
                     hits.setCurrentIndex(-1)
                 row = axis.currentIndex() == 0
-                series.setPoints([QPointF(i, model.valueAt(r, i) if row else model.valueAt(i, c))
-                                  for i in range(model.rowCount())])
-                line.setCurrentPoint(0, c if row else r)
+                key = (row, r if row else c)
+                if chart.profile_key != key:
+                    count = model.columnCount() if row else model.rowCount()
+                    series.setPoints([QPointF(i, model.valueAt(r, i) if row else model.valueAt(i, c))
+                                      for i in range(count)])
+                    chart.profile_key = key
+                align_profile(r, c)
                 value = model.valueAt(r, c)
                 text = f"{value:.1f} C" if math.isfinite(value) else "Missing"
                 reading.setText(f"Row {r} · Column {c} · {text}")
@@ -1057,8 +1097,13 @@ register_source_samples(
                     chart.setVisibleRegion(min(max(r - detail_size // 2, 0), last), detail_size,
                                            min(max(c - detail_size // 2, 0), last), detail_size)
                     chart.setCurrentCell(r, c)
+                    align_profile(r, c)
+
+            def sync_escape():
+                escape.setEnabled(view.currentIndex() == 0 and chart.isZoomed())
 
             def region_changed():
+                sync_escape()
                 if chart.visibleRowCount() != detail_size or chart.visibleColumnCount() != detail_size:
                     hits.setCurrentIndex(-1)
 
@@ -1069,6 +1114,7 @@ register_source_samples(
                     hits.setCurrentIndex(-1)
                 terrain.tilt = tilt.value() if index == 2 else 0
                 views.setCurrentIndex(0 if index == 0 else 1)
+                sync_escape()
                 terrain.update()
 
             def full_matrix():
@@ -1076,6 +1122,12 @@ register_source_samples(
                 hits.setCurrentIndex(-1)
                 view.setCurrentIndex(0)
 
+            escape = QAction(hits)
+            escape.setShortcut(QKeySequence(Qt.Key.Key_Escape))
+            escape.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+            escape.setEnabled(False)
+            hits.addAction(escape)
+            escape.triggered.connect(full_matrix)
             sizes.currentIndexChanged.connect(load)
             view.currentIndexChanged.connect(change_view)
             tilt.valueChanged.connect(change_view)
@@ -1084,6 +1136,7 @@ register_source_samples(
             hits.currentIndexChanged.connect(locate)
             chart.visibleRegionChanged.connect(region_changed)
             chart.currentCellChanged.connect(profile)
+            chart.cellActivated.connect(align_profile)
             axis.currentIndexChanged.connect(profile)
             load(0)
         """)),

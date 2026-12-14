@@ -2,13 +2,17 @@
 
 #include <FluentQt/FluentQt.h>
 #include <compatibility/EventConstructionCompat.h>
+#include <QAction>
+#include <QKeySequence>
 #include <QPainter>
+#include <QPixmap>
 #include <QSignalBlocker>
 #include <QStackedLayout>
 #include <QVBoxLayout>
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 namespace fluent::gallery {
 
@@ -16,6 +20,12 @@ namespace fluent::gallery {
 class HeatMapInspectorSample final : public QWidget {
     static constexpr int Tiles = 40;
     static constexpr int DetailSize = 17;
+
+    struct Preset {
+        charts::HeatMapData data;
+        QVector<double> means;
+        QVector<QPoint> candidates;
+    };
 
     class SensorMap final : public charts::HeatMapChart {
     public:
@@ -100,7 +110,12 @@ class HeatMapInspectorSample final : public QWidget {
             setAccessibleName(QStringLiteral("Block averages and 10 C contours"));
         }
 
-        QVector<double> means;
+        void setMeans(const QVector<double>& values)
+        {
+            means = values;
+            surface = {};
+        }
+
         int tilt = 45;
 
     protected:
@@ -108,12 +123,52 @@ class HeatMapInspectorSample final : public QWidget {
         {
             if (means.isEmpty())
                 return;
+            // Only the marker overlay changes during filtering or cursor movement.
+            const qreal dpr = devicePixelRatioF();
+            const QSize pixels = size() * dpr;
+            if (surface.size() != pixels || surface.devicePixelRatioF() != dpr || renderedTilt != tilt
+                || renderedTheme != chart->effectiveTheme()) {
+                surface = QPixmap(pixels);
+                surface.setDevicePixelRatio(dpr);
+                surface.fill(Qt::transparent);
+                renderedTilt = tilt;
+                renderedTheme = chart->effectiveTheme();
+                QPainter base(&surface);
+                paintSurface(base);
+            }
             QPainter painter(this);
-            const double depth = tilt / 90.0;
-            const auto project = [&](double x, double y, double value) {
-                return QPointF(10 + (width() - 20) * (x + depth * 0.45 * (1 - y - x)),
-                    10 + (height() - 20) * (y * (1 - depth) + depth * (0.32 * x + 0.68 * (1 - value / 100))));
+            painter.drawPixmap(0, 0, surface);
+            const int size = chart->model()->rowCount();
+            const auto mark = [&](int row, int col, int radius) {
+                const double x = (col + 0.5) / size;
+                const double y = (row + 0.5) / size;
+                const double mean = means.at(int(y * Tiles) * Tiles + int(x * Tiles));
+                if (!std::isfinite(mean))
+                    return;
+                const auto pos = project(x, y, mean);
+                painter.setBrush(Qt::NoBrush);
+                painter.setPen(QPen(Qt::black, 3));
+                painter.drawEllipse(pos, radius, radius);
+                painter.setPen(QPen(Qt::white, 1));
+                painter.drawEllipse(pos, radius, radius);
             };
+            painter.setRenderHint(QPainter::Antialiasing);
+            for (const QPoint& cell : chart->matches)
+                mark(cell.y(), cell.x(), 3);
+            if (chart->currentRow() >= 0)
+                mark(chart->currentRow(), chart->currentColumn(), 8);
+        }
+
+    private:
+        QPointF project(double x, double y, double value) const
+        {
+            const double depth = tilt / 90.0;
+            return QPointF(10 + (width() - 20) * (x + depth * 0.45 * (1 - y - x)),
+                10 + (height() - 20) * (y * (1 - depth) + depth * (0.32 * x + 0.68 * (1 - value / 100))));
+        }
+
+        void paintSurface(QPainter& painter) const
+        {
             const auto point = [&](int row, int column, double value) {
                 return project(double(column) / Tiles, double(row) / Tiles, value);
             };
@@ -151,29 +206,13 @@ class HeatMapInspectorSample final : public QWidget {
             }
             painter.setPen(QPen(QColor(255, 255, 255, 165), 1));
             painter.drawLines(contours);
-            const int size = chart->model()->rowCount();
-            const auto mark = [&](int row, int col, int radius) {
-                const double x = (col + 0.5) / size;
-                const double y = (row + 0.5) / size;
-                const double mean = means.at(int(y * Tiles) * Tiles + int(x * Tiles));
-                if (!std::isfinite(mean))
-                    return;
-                const auto pos = project(x, y, mean);
-                painter.setBrush(Qt::NoBrush);
-                painter.setPen(QPen(Qt::black, 3));
-                painter.drawEllipse(pos, radius, radius);
-                painter.setPen(QPen(Qt::white, 1));
-                painter.drawEllipse(pos, radius, radius);
-            };
-            painter.setRenderHint(QPainter::Antialiasing);
-            for (const QPoint& cell : chart->matches)
-                mark(cell.y(), cell.x(), 3);
-            if (chart->currentRow() >= 0)
-                mark(chart->currentRow(), chart->currentColumn(), 8);
         }
 
-    private:
         SensorMap* chart;
+        QVector<double> means;
+        QPixmap surface;
+        int renderedTilt = -1;
+        FluentElement::Theme renderedTheme = FluentElement::Light;
     };
 
 public:
@@ -266,7 +305,19 @@ public:
         root->addWidget(m_line);
 
         const auto changed = qOverload<int>(&basicinput::ComboBox::currentIndexChanged);
-        connect(sizes, changed, this, [this](int index) { load(index == 1 ? 1000 : 120); });
+        // The open popup owns Escape. Once a match is committed, focus returns to the picker.
+        auto* escape = new QAction(m_hits);
+        escape->setShortcut(QKeySequence(Qt::Key_Escape));
+        escape->setShortcutContext(Qt::WidgetShortcut);
+        escape->setEnabled(false);
+        m_hits->addAction(escape);
+        connect(escape, &QAction::triggered, reset, &QAbstractButton::click);
+        const auto syncEscape = [this, escape] {
+            escape->setEnabled(m_view->currentIndex() == 0 && m_chart->isZoomed());
+        };
+        connect(m_view, changed, this, syncEscape);
+        connect(m_chart, &charts::HeatMapChart::visibleRegionChanged, this, syncEscape);
+        connect(sizes, changed, this, &HeatMapInspectorSample::load);
         connect(m_view, changed, this, [this, tilt, views](int index) {
             tilt->setVisible(index == 2);
             if (index != 0)
@@ -298,20 +349,22 @@ public:
             m_chart->setVisibleRegion(std::clamp(cell.y() - DetailSize / 2, 0, last), DetailSize,
                 std::clamp(cell.x() - DetailSize / 2, 0, last), DetailSize);
             m_chart->setCurrentCell(cell.y(), cell.x());
+            alignProfile(cell.y(), cell.x());
         });
         connect(m_chart, &charts::HeatMapChart::currentCellChanged, this, [this] { profile(); });
+        connect(m_chart, &charts::HeatMapChart::cellActivated, this, &HeatMapInspectorSample::alignProfile);
         connect(m_axis, changed, this, [this] { profile(); });
-        load(120);
+        load(0);
     }
 
 private:
-    void load(int size)
+    static Preset makePreset(int size)
     {
         // Keep only the sparse 70–100 C candidates for subsequent slider changes.
+        Preset preset;
         QVector<double> values(size * size);
-        m_candidates.clear();
         // Both square presets consist of 40 x 40 equal blocks, with one entire block missing.
-        m_terrain->means = QVector<double>(Tiles * Tiles);
+        preset.means = QVector<double>(Tiles * Tiles, 0.0);
         const int area = (size / Tiles) * (size / Tiles);
         for (int r = 0; r < size; ++r) {
             for (int c = 0; c < size; ++c) {
@@ -329,14 +382,28 @@ private:
                     value = 97;
                 values[r * size + c] = value;
                 if (value >= 70)
-                    m_candidates.append(QPoint(c, r));
-                m_terrain->means[tile] += value / area;
+                    preset.candidates.append(QPoint(c, r));
+                preset.means[tile] += value / area;
             }
         }
-        m_model->setValues(size, size, values);
-        m_chart->resetVisibleRegion();
+        preset.data = charts::HeatMapData::fromValues(size, size, values);
+        return preset;
+    }
+
+    void load(int index)
+    {
+        if (index < 0 || index > 1)
+            return;
+        auto& preset = m_presets[index];
+        const int size = index == 1 ? 1000 : 120;
+        if (preset.data.isEmpty())
+            preset = makePreset(size);
+        if (!m_model->setDataSnapshot(preset.data))
+            return;
+        m_profileKey = {-1, -1};
+        m_candidates = preset.candidates;
+        m_terrain->setMeans(preset.means);
         filter();
-        m_chart->setCurrentCell(-1, -1);
         m_chart->setCurrentCell(size / 20, size / 20);
     }
 
@@ -345,7 +412,7 @@ private:
         const QSignalBlocker blocker(m_hits);
         m_hits->clear();
         m_chart->matches.clear();
-        for (const QPoint& cell : m_candidates) {
+        for (const QPoint& cell : std::as_const(m_candidates)) {
             const double value = m_model->valueAt(cell.y(), cell.x());
             if (value < m_range->lowerValue() || value > m_range->upperValue())
                 continue;
@@ -363,6 +430,14 @@ private:
         m_terrain->update();
     }
 
+    void alignProfile(int r, int c)
+    {
+        // The line cursor can move independently before the same cell is activated again.
+        const int point = m_axis->currentIndex() == 0 ? c : r;
+        if (m_line->currentRow() != point)
+            m_line->setCurrentPoint(0, point);
+    }
+
     void profile()
     {
         const int r = m_chart->currentRow();
@@ -372,11 +447,16 @@ private:
         if (m_hits->currentIndex() >= 0 && m_chart->matches.value(m_hits->currentIndex()) != QPoint(c, r))
             m_hits->setCurrentIndex(-1);
         const bool row = m_axis->currentIndex() == 0;
-        QVector<QPointF> points(m_model->rowCount());
-        for (int i = 0; i < m_model->rowCount(); ++i)
-            points[i] = QPointF(i, row ? m_model->valueAt(r, i) : m_model->valueAt(i, c));
-        m_series->setPoints(points);
-        m_line->setCurrentPoint(0, row ? c : r);
+        const auto key = qMakePair(m_axis->currentIndex(), row ? r : c);
+        if (m_profileKey != key) {
+            const int count = row ? m_model->columnCount() : m_model->rowCount();
+            QVector<QPointF> points(count);
+            for (int i = 0; i < count; ++i)
+                points[i] = QPointF(i, row ? m_model->valueAt(r, i) : m_model->valueAt(i, c));
+            m_series->setPoints(points);
+            m_profileKey = key;
+        }
+        alignProfile(r, c);
         const double value = m_model->valueAt(r, c);
         m_reading->setText(QStringLiteral("Row %1 · Column %2 · %3")
                 .arg(r)
@@ -396,6 +476,8 @@ private:
     basicinput::RangeSlider* m_range;
     textfields::Label* m_summary;
     textfields::Label* m_reading;
+    Preset m_presets[2];
+    QPair<int, int> m_profileKey{-1, -1};
     QVector<QPoint> m_candidates;
 };
 

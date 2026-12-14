@@ -5620,7 +5620,18 @@ TEST_F(GalleryContentPagesTest, HeatMapInspectorKeepsExactMatchesAndProfilesAcro
     ASSERT_EQ(line->model()->rowCount(), 1000);
     EXPECT_EQ(line->currentRow(), 150);
     EXPECT_EQ(line->model()->pointAt(150).y(), 83);
-    QTest::keyClick(chart, Qt::Key_Escape);
+    const auto original = chart->model()->dataSnapshot();
+    const auto csv = chart->exportCsv(true);
+    ASSERT_FALSE(csv.isEmpty());
+    sizes->setCurrentIndex(0);
+    EXPECT_EQ(chart->visibleRowCount(), 120);
+    EXPECT_EQ(line->model()->rowCount(), 120);
+    sizes->setCurrentIndex(1);
+    EXPECT_EQ(chart->model()->dataSnapshot().rawValues(), original.rawValues());
+    EXPECT_EQ(chart->visibleRowCount(), 1000);
+    hits->setCurrentIndex(1);
+    EXPECT_EQ(chart->exportCsv(true), csv);
+    chart->resetVisibleRegion();
     ASSERT_FALSE(chart->isZoomed());
     EXPECT_EQ(hits->currentIndex(), -1);
     hits->setCurrentIndex(1);
@@ -5642,6 +5653,64 @@ TEST_F(GalleryContentPagesTest, HeatMapInspectorKeepsExactMatchesAndProfilesAcro
     EXPECT_FALSE(chart->isZoomed());
     chart->setCurrentCell(425, 575);
     EXPECT_TRUE(std::isnan(line->model()->pointAt(425).y()));
+}
+
+TEST_F(GalleryContentPagesTest, HeatMapInspectorEscapeHonorsPopupAndPickerFocus)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("heat-map-chart", "heat-map-chart-inspector", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* chart = panel->findChild<fluent::charts::HeatMapChart*>("heatInspectorChart");
+    auto* hits = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorHits");
+    ASSERT_TRUE(chart && hits);
+    panel->resize(820, 840);
+    panel->show();
+    panel->activateWindow();
+    hits->setFocus();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return hits->hasFocus(); }));
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Down);
+    ASSERT_EQ(chart->visibleRowCount(), 17);
+    hits->showPopup();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return QApplication::focusWidget() && !hits->hasFocus(); }));
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return hits->hasFocus(); }));
+    EXPECT_EQ(chart->visibleRowCount(), 17);
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+    EXPECT_EQ(chart->visibleRowCount(), 120);
+    EXPECT_EQ(hits->currentIndex(), -1);
+    QTest::keyClick(QApplication::focusWidget(), Qt::Key_Down);
+    EXPECT_EQ(chart->visibleRowCount(), 17);
+    EXPECT_EQ(hits->currentIndex(), 0);
+}
+
+TEST_F(GalleryContentPagesTest, HeatMapInspectorReusesProfilesAndRealignsTheCursor)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("heat-map-chart", "heat-map-chart-inspector", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* chart = panel->findChild<fluent::charts::HeatMapChart*>("heatInspectorChart");
+    auto* line = panel->findChild<fluent::charts::ChartView*>("heatInspectorProfile");
+    auto* axis = panel->findChild<fluent::basicinput::ComboBox*>("heatInspectorAxis");
+    ASSERT_TRUE(chart && line && axis);
+    panel->resize(860, 920);
+    panel->show();
+    QApplication::processEvents();
+    QSignalSpy resets(line->model(), &QAbstractItemModel::modelReset);
+    chart->setCurrentCell(6, 18);
+    EXPECT_EQ(line->currentRow(), 18);
+    EXPECT_EQ(resets.count(), 0);
+    line->setCurrentPoint(0, 19);
+    QTest::mouseClick(chart, Qt::LeftButton, Qt::NoModifier, chart->cellRect(6, 18).center().toPoint());
+    EXPECT_EQ(line->currentRow(), 18);
+    EXPECT_EQ(resets.count(), 0);
+    axis->setCurrentIndex(1);
+    EXPECT_EQ(resets.count(), 1);
+    chart->setCurrentCell(11, 18);
+    EXPECT_EQ(line->currentRow(), 11);
+    EXPECT_EQ(resets.count(), 1);
+    chart->setCurrentCell(11, 19);
+    EXPECT_EQ(resets.count(), 2);
+    EXPECT_EQ(line->model()->pointAt(11).y(), chart->model()->valueAt(11, 19));
 }
 
 TEST_F(GalleryContentPagesTest, HeatMapInspectorMarksAllCellShapesAndActivatesTheHoveredSource)

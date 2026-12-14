@@ -1163,7 +1163,9 @@ Inline numeric labels choose a light or dark foreground against the
 composited cell background, including custom translucent color scales.
 The Gallery inspector lists matching source coordinates and temperatures in a
 keyboard-accessible ComboBox. Choosing a result opens a 17 × 17 region, while
-the row or column profile retains the entire source slice. The contour and
+the row or column profile retains the entire source slice. Escape closes
+the popup first. With the closed picker or heat map focused, Escape restores
+the full matrix. The contour and
 relief views summarize 40 × 40 blocks. Use the heat map and profile to inspect
 individual values, including missing cells.
 

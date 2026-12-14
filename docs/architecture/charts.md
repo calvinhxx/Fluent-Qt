@@ -169,12 +169,19 @@ The Gallery **Find hot cells and inspect profiles** example indexes the
 original values from 70 to 100 °C before rendering. Rings identify matches
 in dense rows or columns. Hovering or clicking a ring targets the nearest
 matching cell center. Larger cells have inset outlines. Choosing a match calls
-`setVisibleRegion()` and `setCurrentCell()` on the original matrix. Pressing
-Escape restores the full matrix so the same match can be located again. The linked
-`LineChart` uses all values in the selected row or column, including gaps.
+`setVisibleRegion()` and `setCurrentCell()` on the original matrix. Escape
+closes an open match list first. With the closed picker or heat map focused,
+Escape restores the full matrix so the same match can be located again.
+The linked `LineChart` uses all values in the selected row or column, including
+gaps. Moving within the same profile only moves its cursor. Activating the
+same cell again realigns a cursor that was moved independently.
 The example's alternative contour and relief views use a 40 × 40 grid of
 block means. The contours follow discrete 10 °C bands. These summaries are
-separate from the chart's color mapping and raw CSV export.
+separate from the chart's color mapping and raw CSV export. Each inspector
+retains the two fixed presets on demand as shared `HeatMapData` snapshots with
+their means and candidate cells. The terrain retains one rendered surface
+for its current data, size, pixel ratio, theme and tilt. Changing the filter
+redraws the markers without rebuilding that surface.
 
 ## Presentations and aggregation
 
