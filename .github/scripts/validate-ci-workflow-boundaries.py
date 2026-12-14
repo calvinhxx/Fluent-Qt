@@ -2347,7 +2347,8 @@ def validate_boundaries() -> list[str]:
                 f"{required}"
             )
     for required in (
-        "find release-dist -maxdepth 1 -type f -print0 | sort -z",
+        "find release-dist -maxdepth 1 -type f -print0 | LC_ALL=C sort -z",
+        "python3 scripts/release/publish_github.py",
         "mapfile -d '' release_assets",
         '"${release_assets[@]}"',
     ):

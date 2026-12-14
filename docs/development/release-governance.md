@@ -391,6 +391,26 @@ Before creating a stable tag:
 10. Merge the tagged `main` commit back into `release/X.Y.x` before continuing
    patch development on that line.
 
+### GitHub asset verification and retries
+
+Tag pushes and manual publications share one writer group per tag. Validation-only
+runs use a separate group. The [publisher](../../scripts/release/publish_github.py)
+checks the staged files against `SHA256SUMS.txt` before writing. A new release
+starts as a draft. The publisher uploads the packages, verifies their GitHub
+SHA-256 digests, uploads the checksum list last, then verifies the entire remote
+inventory including the checksum file. If GitHub omits an asset digest, the
+publisher streams the asset to compute it. Only a verified inventory can be
+published. A requested draft stays private.
+
+If publication fails, rerun the failed job with the original candidate and
+`release-source` artifacts. Matching assets are reused. A draft can replace
+staged files with the same name. A public release can only receive missing
+files. Unexpected names, duplicate names, or a public asset with a conflicting
+digest or incomplete upload stop publication. Investigate the inventory before
+retrying. Rebuilding ZIPs can change their digests even for the same source.
+Never replace published bytes to force a match. Use a patch release when the
+published content needs to change.
+
 Stable releases publish the supported PySide6 distributions to TestPyPI and
 PyPI; follow the
 [Python publishing runbook](../../bindings/pyside6/PUBLISHING.md). The normal
