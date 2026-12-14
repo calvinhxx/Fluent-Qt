@@ -2,7 +2,7 @@
 
 from textwrap import dedent
 
-from .native_samples import register_source_samples
+from .native_samples import _source, register_source_samples
 from .native_source_files import complete_sample_source_files
 
 
@@ -1048,5 +1048,337 @@ register_source_samples(
                 layout.addWidget(group)
             '''),
         ),
+    },
+)
+
+
+def _accordion_source(sample_id: str) -> str:
+    multiple = sample_id == "accordion-multiple-expansion"
+    mode = "Multiple" if multiple else "Single"
+    source_lines = [
+        "def make_section(title, detail):",
+        "    body = QWidget()",
+        "    body_layout = QVBoxLayout(body)",
+        "    body_layout.setContentsMargins(16, 12, 16, 14)",
+        "    body_layout.setSpacing(4)",
+        '    heading = fluentqt.Label("Additional details", body)',
+        "    heading.setFluentTypography(fluentqt.FontRole.BodyStrong)",
+        "    heading.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
+        "    heading.setWordWrap(True)",
+        "    body_layout.addWidget(heading)",
+        "    detail_label = fluentqt.Label(detail, body)",
+        "    detail_label.setFluentTypography(fluentqt.FontRole.Body)",
+        "    detail_label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
+        "    detail_label.setWordWrap(True)",
+        "    body_layout.addWidget(detail_label)",
+        "    item = fluentqt.Expander()",
+        "    item.setHeaderText(title)",
+        "    item.setOwnedContentWidget(body)",
+        "    return item",
+        "",
+        "root = QWidget()",
+        "layout = QVBoxLayout(root)",
+        "accordion = fluentqt.Accordion(root)",
+        "accordion.setExpansionMode(fluentqt.Accordion.ExpansionMode.{0})".format(mode),
+        "accordion.setFixedWidth(520)",
+    ]
+    values = (
+        (("Network", "Wi-Fi and Ethernet are connected."), ("Proxy", "Use system proxy settings."))
+        if multiple
+        else (
+            ("Account", "Profile, sign-in, and recovery options."),
+            ("Notifications", "Choose which activity can interrupt you."),
+            ("Privacy", "Review diagnostics and personalization settings."),
+        )
+    )
+    for index, (title, detail) in enumerate(values):
+        source_lines.extend(
+            (
+                'item_{0} = make_section({1!r}, {2!r})'.format(index, title, detail),
+                "accordion.addOwnedItem(item_{0})".format(index),
+            )
+        )
+    source_lines.append("item_0.setExpandedAnimated(True, False)")
+    if multiple:
+        source_lines.append("item_1.setExpandedAnimated(True, False)")
+    source_lines.append("layout.addWidget(accordion)")
+    return _source(
+        *source_lines,
+        imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QVBoxLayout, QWidget",
+    )
+
+
+def _card_source(sample_id: str) -> str:
+    if sample_id == "card-surface-appearances":
+        values = (
+            ("Layer", "Default grouped surface", "Layer", True),
+            ("LayerAlt", "Alternate layer tone", "LayerAlt", True),
+            ("Canvas", "Matches the page canvas", "Canvas", True),
+        )
+    else:
+        values = (
+            ("Bordered", "Independent surface", "Layer", True),
+            ("Borderless", "Nested composition", "Layer", False),
+        )
+    source_lines = [
+        "root = QWidget()",
+        "layout = QHBoxLayout(root)",
+    ]
+    for index, (title, detail, appearance, border) in enumerate(values):
+        source_lines.extend(
+            (
+                "card_{0} = fluentqt.Card(root)".format(index),
+                "card_{0}.setAppearance(fluentqt.Card.Appearance.{1})".format(
+                    index, appearance
+                ),
+                "card_{0}.setBorderVisible({1})".format(index, border),
+                "card_{0}.setFixedSize(170, 88)".format(index),
+                "card_{0}_layout = QVBoxLayout(card_{0})".format(index),
+                "card_{0}_layout.setContentsMargins(16, 12, 16, 12)".format(index),
+                "card_{0}_layout.setSpacing(3)".format(index),
+                "card_{0}_title = fluentqt.Label({1!r}, card_{0})".format(index, title),
+                "card_{0}_title.setFluentTypography(fluentqt.FontRole.BodyStrong)".format(index),
+                "card_{0}_title.setTextColorRole(fluentqt.Label.TextColorRole.Primary)".format(index),
+                "card_{0}_title.setWordWrap(True)".format(index),
+                "card_{0}_layout.addWidget(card_{0}_title)".format(index),
+                "card_{0}_detail = fluentqt.Label({1!r}, card_{0})".format(index, detail),
+                "card_{0}_detail.setFluentTypography(fluentqt.FontRole.Caption)".format(index),
+                "card_{0}_detail.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)".format(index),
+                "card_{0}_detail.setWordWrap(True)".format(index),
+                "card_{0}_layout.addWidget(card_{0}_detail)".format(index),
+                "card_{0}_layout.addStretch(1)".format(index),
+                "layout.addWidget(card_{0})".format(index),
+            )
+        )
+    source_lines.append("layout.addStretch()")
+    return _source(
+        *source_lines,
+        imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget",
+    )
+
+
+register_source_samples(
+    "accordion",
+    ("Accordion", "Expander"),
+    {
+        "accordion-single-expansion": ("root", _accordion_source("accordion-single-expansion")),
+        "accordion-multiple-expansion": ("root", _accordion_source("accordion-multiple-expansion")),
+    },
+)
+
+
+register_source_samples(
+    "card",
+    ("Card",),
+    {
+        "card-surface-appearances": ("root", _card_source("card-surface-appearances")),
+        "card-border-visibility": ("root", _card_source("card-border-visibility")),
+    },
+)
+
+
+register_source_samples(
+    "divider",
+    ("Divider",),
+    {
+        "divider-horizontal-insets": ("card", dedent('''\
+            import fluentqt
+            from PySide6.QtWidgets import QVBoxLayout
+
+            card = fluentqt.Card()
+            card.setFixedSize(520, 116)
+            layout = QVBoxLayout(card)
+            layout.setContentsMargins(16, 14, 16, 14)
+            layout.setSpacing(10)
+            full_label = fluentqt.Label("Full-width separator", card)
+            full_label.setFluentTypography(fluentqt.FontRole.BodyStrong)
+            full_label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
+            full_label.setWordWrap(True)
+            layout.addWidget(full_label)
+            full = fluentqt.Divider(card)
+            layout.addWidget(full)
+            inset_label = fluentqt.Label("Inset separator", card)
+            inset_label.setFluentTypography(fluentqt.FontRole.BodyStrong)
+            inset_label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
+            inset_label.setWordWrap(True)
+            layout.addWidget(inset_label)
+            inset = fluentqt.Divider(card)
+            inset.setLeadingInset(24)
+            inset.setTrailingInset(48)
+            layout.addWidget(inset)
+        ''')),
+        "divider-vertical-orientation": ("card", dedent('''\
+            import fluentqt
+            from PySide6.QtCore import Qt
+            from PySide6.QtWidgets import QHBoxLayout
+
+            card = fluentqt.Card()
+            card.setFixedSize(420, 76)
+            layout = QHBoxLayout(card)
+            layout.setContentsMargins(20, 16, 20, 16)
+            layout.setSpacing(16)
+            details = fluentqt.Label("Details", card)
+            details.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
+            details.setWordWrap(True)
+            layout.addWidget(details)
+            first = fluentqt.Divider(Qt.Vertical, card)
+            first.setLeadingInset(4)
+            first.setTrailingInset(4)
+            first.setFixedHeight(44)
+            layout.addWidget(first)
+            activity = fluentqt.Label("Activity", card)
+            activity.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
+            activity.setWordWrap(True)
+            layout.addWidget(activity)
+            second = fluentqt.Divider(Qt.Vertical, card)
+            second.setLeadingInset(4)
+            second.setTrailingInset(4)
+            second.setFixedHeight(44)
+            layout.addWidget(second)
+            history = fluentqt.Label("History", card)
+            history.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
+            history.setWordWrap(True)
+            layout.addWidget(history)
+            layout.addStretch(1)
+        ''')),
+    },
+)
+
+
+register_source_samples(
+    "expander",
+    ("Expander",),
+    {
+        "expander-text-content": ("root", dedent('''\
+            import fluentqt
+            from PySide6.QtCore import Qt
+            from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+            root = QWidget()
+            layout = QVBoxLayout(root)
+            body = QWidget()
+            body_layout = QVBoxLayout(body)
+            body_layout.setContentsMargins(16, 12, 16, 14)
+            body_layout.setSpacing(4)
+            heading = fluentqt.Label("Additional details", body)
+            heading.setFluentTypography(fluentqt.FontRole.BodyStrong)
+            body_layout.addWidget(heading)
+            detail = fluentqt.Label("Server: api.example.com\\nTransport: TLS 1.3", body)
+            detail.setWordWrap(True)
+            body_layout.addWidget(detail)
+            expander = fluentqt.Expander(root)
+            expander.setHeaderText("Connection details")
+            expander.setFixedWidth(520)
+            expander.setOwnedContentWidget(body)
+            expander.setExpandedAnimated(True, False)
+            layout.addWidget(expander)
+        ''')),
+        "expander-state-signal": ("root", dedent('''\
+            import fluentqt
+            from PySide6.QtCore import Qt
+            from PySide6.QtWidgets import QVBoxLayout, QWidget
+
+            root = QWidget()
+            layout = QVBoxLayout(root)
+            body = QWidget()
+            body_layout = QVBoxLayout(body)
+            body_layout.addWidget(fluentqt.Label("Additional details", body))
+            body_layout.addWidget(fluentqt.Label("Diagnostic logging and retry behavior.", body))
+            expander = fluentqt.Expander(root)
+            expander.setHeaderText("Advanced options")
+            expander.setFixedWidth(520)
+            expander.setOwnedContentWidget(body)
+            status = fluentqt.Label("Collapsed", root)
+            status.setFluentTypography(fluentqt.FontRole.Caption)
+            expander.expandedChanged.connect(
+                lambda expanded: status.setText("Expanded" if expanded else "Collapsed")
+            )
+            layout.addWidget(expander)
+            layout.addWidget(status)
+        ''')),
+    },
+)
+
+
+register_source_samples(
+    "field",
+    ("Field",),
+    {
+        "field-helper-text": ("card", dedent('''\
+            import fluentqt
+            from PySide6.QtWidgets import QVBoxLayout
+
+            card = fluentqt.Card()
+            card.setFixedSize(520, 220)
+            layout = QVBoxLayout(card)
+            layout.setContentsMargins(16, 14, 16, 14)
+            layout.setSpacing(12)
+            email_field = fluentqt.Field(card)
+            email_field.setLabelText("Email")
+            email_field.setHelperText("Used only for account recovery.")
+            email_editor = fluentqt.LineEdit()
+            email_editor.setPlaceholderText("name@example.com")
+            email_field.setOwnedEditor(email_editor)
+            layout.addWidget(email_field)
+            role_field = fluentqt.Field(card)
+            role_field.setLabelText("Role")
+            role_editor = fluentqt.ComboBox()
+            role_editor.addItems(["Designer", "Developer", "Researcher"])
+            role_field.setOwnedEditor(role_editor)
+            layout.addWidget(role_field)
+        ''')),
+        "field-required-error": ("card", dedent('''\
+            import fluentqt
+            from PySide6.QtWidgets import QVBoxLayout
+
+            card = fluentqt.Card()
+            card.setFixedSize(520, 148)
+            layout = QVBoxLayout(card)
+            layout.setContentsMargins(16, 14, 16, 14)
+            layout.setSpacing(0)
+            field = fluentqt.Field(card)
+            field.setLabelText("Password")
+            field.setRequired(True)
+            field.setValidationState(
+                fluentqt.Field.ValidationState.Error
+            )
+            field.setValidationMessage(
+                "Password must be at least 8 characters."
+            )
+            editor = fluentqt.LineEdit()
+            editor.setText("1234")
+            field.setOwnedEditor(editor)
+            layout.addWidget(field)
+        ''')),
+        "field-warning-success": ("card", dedent('''\
+            import fluentqt
+            from PySide6.QtWidgets import QVBoxLayout
+
+            card = fluentqt.Card()
+            card.setFixedSize(520, 220)
+            layout = QVBoxLayout(card)
+            layout.setContentsMargins(16, 14, 16, 14)
+            layout.setSpacing(16)
+            warning = fluentqt.Field(card)
+            warning.setLabelText("Username")
+            warning.setValidationState(
+                fluentqt.Field.ValidationState.Warning
+            )
+            warning.setValidationMessage("This name is already taken.")
+            warning_editor = fluentqt.LineEdit()
+            warning_editor.setText("alex")
+            warning.setOwnedEditor(warning_editor)
+            layout.addWidget(warning)
+            success = fluentqt.Field(card)
+            success.setLabelText("Display name")
+            success.setValidationState(
+                fluentqt.Field.ValidationState.Success
+            )
+            success.setValidationMessage("Looks good")
+            success_editor = fluentqt.LineEdit()
+            success_editor.setText("Alex Chen")
+            success.setOwnedEditor(success_editor)
+            layout.addWidget(success)
+        ''')),
     },
 )

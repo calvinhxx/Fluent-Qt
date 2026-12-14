@@ -2934,6 +2934,32 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
         self.assertTrue(expected)
         self.assertEqual(ported_sample_keys(), expected)
 
+    def test_cached_sample_code_keeps_preview_instances_independent(self):
+        from fluentqt_gallery import native_samples
+
+        for route, sample in (
+            ("list-view", "list-view-basic"),
+            ("date-picker", "date-picker-basic"),
+            ("tree-view", "tree-view-indicator-motion"),
+        ):
+            with self.subTest(sample=sample):
+                first = build_sample(route, sample)
+                self.addCleanup(delete_qobject, first.widget)
+                caches = (native_samples._prepare_sample, native_samples._teaching_source)
+                hits = [cache.cache_info().hits for cache in caches]
+                second = build_sample(route, sample)
+                self.addCleanup(delete_qobject, second.widget)
+                self.assertEqual([cache.cache_info().hits for cache in caches], [n + 1 for n in hits])
+                self.assertTrue(first.source_driven and second.source_driven)
+                self.assertEqual(first.source, second.source)
+                self.assertIsNot(first.widget, second.widget)
+                self.assertIsNot(
+                    first.widget._fluentqt_gallery_source_namespace,
+                    second.widget._fluentqt_gallery_source_namespace,
+                )
+                first.widget.setEnabled(False)
+                self.assertTrue(second.widget.isEnabled())
+
     def test_samples_fit_narrow_previews(self):
         cases = (
             ("range-slider", "range-slider-live-values", ("slider", "status")),

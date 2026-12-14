@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from textwrap import dedent
 
-from .native_samples import register_source_samples
+from .native_samples import _source, register_source_samples
 from .native_samples_overlays import overlay_effects_source
 
 
@@ -2621,6 +2621,7 @@ register_source_samples(
                 _PHOTO_MODEL_HELPER
                 + """
                 grid_view = fluentqt.GridView(globals().get("gallery_parent"))
+                grid_view.setAccessibleName("Photo grid")
                 grid_view.setFixedSize(508, 256)
                 grid_view.setCellSize(QSize(150, 112))
                 grid_view.setMaxColumns(3)
@@ -2650,6 +2651,7 @@ register_source_samples(
                 _PHOTO_MODEL_HELPER
                 + """
                 grid_view = fluentqt.GridView(globals().get("gallery_parent"))
+                grid_view.setAccessibleName("Select photos")
                 grid_view.setFixedSize(508, 256)
                 grid_view.setCellSize(QSize(150, 112))
                 grid_view.setMaxColumns(3)
@@ -2686,6 +2688,7 @@ register_source_samples(
                 _PHOTO_MODEL_HELPER
                 + """
                 grid_view = fluentqt.GridView(globals().get("gallery_parent"))
+                grid_view.setAccessibleName("Reorder photos")
                 grid_view.setFixedSize(508, 256)
                 grid_view.setCellSize(QSize(150, 112))
                 grid_view.setMaxColumns(3)
@@ -2723,6 +2726,7 @@ register_source_samples(
                 _PHOTO_MODEL_HELPER
                 + """
                 grid_view = fluentqt.GridView(globals().get("gallery_parent"))
+                grid_view.setAccessibleName("Scrollable grid")
                 grid_view.setFixedSize(410, 238)
                 grid_view.setHeaderText("Contained grid")
                 grid_view.setScrollChainingEnabled(False)
@@ -2762,6 +2766,7 @@ register_source_samples(
             _script(
                 """
                 grid_view = fluentqt.GridView(globals().get("gallery_parent"))
+                grid_view.setAccessibleName("Pinned photos")
                 grid_view.setFixedSize(410, 178)
                 grid_view.setHeaderText("Pinned photos")
                 grid_view.setPlaceholderText("No pinned photos")
@@ -3273,6 +3278,7 @@ register_source_samples(
                 tree.setBorderVisible(False)
                 tree.setScrollChainingEnabled(False)
                 tree.setOverscrollEnabled(True)
+                tree.setAccessibleName("Folders and documents")
                 tree.setStickyParentEnabled(True)
                 row_delegate = TreeRowDelegate(tree, 36)
                 tree.setItemDelegate(row_delegate)
@@ -3350,3 +3356,261 @@ register_source_samples("transfer", ("Transfer",), {
         "from PySide6.QtWidgets import QVBoxLayout, QWidget",
     )),
 })
+
+
+def _list_view_source(sample_id: str) -> str:
+    source_values: tuple[str, ...] = ()
+    source_glyph_rows: tuple[tuple[str, str], ...] = ()
+    source_icon_size = 24
+    source_lines = [
+        "view = fluentqt.ListView(globals().get('gallery_parent'))",
+        "model = QStandardItemModel(view)",
+        "view.setBackgroundVisible(False)",
+        "view.setBorderVisible(False)",
+        "view.setProperty('fluentPreserveParentSurface', True)",
+        "view.viewport().setProperty('fluentPreserveParentSurface', True)",
+    ]
+    if sample_id == "list-view-placeholder":
+        source_lines.extend(
+            (
+                "view.setHeaderText('Downloads')",
+                "view.setFooterText('0 items')",
+                "view.setPlaceholderText('No downloads yet')",
+                "view.setFixedSize(340, 178)",
+            )
+        )
+    else:
+        source_lines.extend(
+            (
+                "delegate = GalleryListRowDelegate(view)",
+                "view.setItemDelegate(delegate)",
+            )
+        )
+        if sample_id == "list-view-basic":
+            source_values = (
+                "Kendall Collins",
+                "Henry Ross",
+                "Nicole Wagner",
+                "Adam Wolfe",
+                "Stephanie Meyer",
+                "Maya Patel",
+                "Alex Chen",
+                "Priya Shah",
+                "Omar Rivera",
+                "Elena Rossi",
+                "Jordan Lee",
+                "Riley Brooks",
+            )
+            source_lines.extend(
+                (
+                    "view.setHeaderText('Contacts')",
+                    "view.setAccessibleName('Contacts')",
+                    "view.setIconSize(QSize(28, 28))",
+                    "view.setFixedSize(320, 234)",
+                )
+            )
+        elif sample_id == "list-view-multi-select":
+            rows = (
+                ("Unread", "\ue715"),
+                ("Flagged", "\ue7c1"),
+                ("Has photos", "\ue722"),
+                ("From contacts", "\ue716"),
+                ("Favorites", "\ue734"),
+                ("With documents", "\ue8a5"),
+                ("Pinned", "\ue718"),
+                ("Scheduled", "\ue787"),
+                ("Archived", "\ue838"),
+            )
+            source_glyph_rows = rows
+            source_lines.extend(
+                (
+                    "view.setFixedSize(320, 234)",
+                    "view.setHeaderText('Filters')",
+                    "view.setAccessibleName('Message filters')",
+                    "view.setIconSize(QSize(24, 24))",
+                    "view.setSelectionMode(fluentqt.SelectionMode.Multiple)",
+                )
+            )
+        elif sample_id == "list-view-horizontal":
+            rows = (
+                ("Home", "\ue80f"),
+                ("Music", "\ue8d6"),
+                ("Videos", "\ue714"),
+                ("Photos", "\ue722"),
+                ("Calendar", "\ue787"),
+                ("Settings", "\ue713"),
+            )
+            source_glyph_rows = rows
+            source_icon_size = 26
+            source_lines.extend(
+                (
+                    "view.setFixedSize(540, 132)",
+                    "view.setHeaderText('Library')",
+                    "view.setFlow(QListView.Flow.LeftToRight)",
+                    "view.setIconSize(QSize(26, 26))",
+                )
+            )
+        elif sample_id == "list-view-reorder":
+            source_values = (
+                "Bloom",
+                "Northern Lights",
+                "Driftwood",
+                "Paper Boats",
+                "Blue Hour",
+                "Signal Fire",
+                "Slow Orbit",
+                "City Lights",
+                "Afterglow",
+                "Quiet Roads",
+            )
+            source_glyph_rows = tuple(
+                (text, "\ue8d6") for text in source_values
+            )
+            source_lines.extend(
+                (
+                    "view.setFixedSize(320, 220)",
+                    "view.setHeaderText('Playlist')",
+                    "view.setIconSize(QSize(24, 24))",
+                    "view.setCanReorderItems(True)",
+                )
+            )
+        elif sample_id == "list-view-sections":
+            rows = (
+                ("Build completed", "\ue73e"),
+                ("New comment", "\ue8bd"),
+                ("Meeting starts soon", "\ue787"),
+                ("Pull request updated", "\ue8a5"),
+                ("File synced", "\ue895"),
+                ("Download ready", "\ue896"),
+                ("Reminder", "\ue917"),
+                ("Settings changed", "\ue713"),
+            )
+            source_glyph_rows = rows
+            source_lines.extend(
+                (
+                    "view.setSectionKeyFunction(",
+                    "    lambda row: 'Today' if row < 3 else ('Yesterday' if row < 6 else 'Earlier')",
+                    ")",
+                    "view.setSectionEnabled(True)",
+                    "view.setFixedSize(340, 252)",
+                    "view.setHeaderText('Notifications')",
+                    "view.setIconSize(QSize(24, 24))",
+                )
+            )
+        elif sample_id == "list-view-scroll-chaining":
+            rows = tuple(
+                (
+                    "Queued item {0}".format(index + 1),
+                    "\ue8a5" if index % 2 == 0 else "\ue896",
+                )
+                for index in range(20)
+            )
+            source_glyph_rows = rows
+            source_lines.extend(
+                (
+                    "view.setFixedSize(340, 238)",
+                    "view.setScrollChainingEnabled(False)",
+                    "view.setHeaderText('Queue')",
+                    "view.setFooterText('Wheel input stays in this ListView')",
+                    "view.setIconSize(QSize(24, 24))",
+                )
+            )
+
+    if sample_id == "list-view-basic":
+        grouped_values = tuple(
+            source_values[index : index + 4]
+            for index in range(0, len(source_values), 4)
+        )
+        source_lines.extend(
+            (
+                "contacts = (",
+                *(
+                    "    {0},".format(
+                        ", ".join(repr(value) for value in values)
+                    )
+                    for values in grouped_values
+                ),
+                ")",
+                "for index, value in enumerate(contacts):",
+                "    item = QStandardItem(value)",
+                "    item.setEditable(False)",
+                "    item.setData(",
+                "        gallery_initials_avatar(",
+                "            value, GALLERY_ACCENT_PALETTE[index % len(GALLERY_ACCENT_PALETTE)]",
+                "        ),",
+                "        Qt.ItemDataRole.DecorationRole,",
+                "    )",
+                "    model.appendRow(item)",
+            )
+        )
+    elif source_glyph_rows:
+        source_lines.extend(
+            (
+                "for index, (text, glyph) in enumerate({0!r}):".format(
+                    source_glyph_rows
+                ),
+                "    item = QStandardItem(text)",
+                "    item.setEditable(False)",
+                "    item.setData(",
+                "        gallery_glyph_pixmap(",
+                "            glyph,",
+                "            GALLERY_ACCENT_PALETTE[index % len(GALLERY_ACCENT_PALETTE)],",
+                "            {0},".format(source_icon_size),
+                "        ),",
+                "        Qt.ItemDataRole.DecorationRole,",
+                "    )",
+                "    model.appendRow(item)",
+            )
+        )
+    source_lines.append("view.setModel(model)")
+    if sample_id == "list-view-basic":
+        source_lines.append("view.setSelectedIndex(0)")
+    elif sample_id == "list-view-multi-select":
+        source_lines.extend(
+            (
+                "selection = view.selectionModel()",
+                "for row in (0, 2):",
+                "    selection.select(",
+                "        model.index(row, 0),",
+                "        QItemSelectionModel.SelectionFlag.Select",
+                "        | QItemSelectionModel.SelectionFlag.Rows,",
+                "    )",
+            )
+        )
+    elif sample_id == "list-view-horizontal":
+        source_lines.append("view.setSelectedIndex(0)")
+    elif sample_id == "list-view-sections":
+        source_lines.append("view.setSelectedIndex(1)")
+    elif sample_id == "list-view-scroll-chaining":
+        source_lines.append("view.setSelectedIndex(0)")
+    return _source(
+        *source_lines,
+        imports=(
+            "from PySide6.QtCore import QItemSelectionModel, QSize, Qt\n"
+            "from PySide6.QtGui import QStandardItem, QStandardItemModel\n"
+            "from PySide6.QtWidgets import QListView\n"
+            "# Gallery-only helpers reproduce the native card's avatars "
+            "and row painting; ListView itself is the public binding API.\n"
+            "from fluentqt_gallery.native_samples import (\n"
+            "    _ACCENT_PALETTE as GALLERY_ACCENT_PALETTE,\n"
+            "    _GalleryListRowDelegate as GalleryListRowDelegate,\n"
+            "    _glyph_pixmap as gallery_glyph_pixmap,\n"
+            "    _initials_avatar as gallery_initials_avatar,\n"
+            ")"
+        ),
+    )
+
+
+register_source_samples(
+    "list-view",
+    ("ListView",),
+    {
+        "list-view-basic": ("view", _list_view_source("list-view-basic")),
+        "list-view-multi-select": ("view", _list_view_source("list-view-multi-select")),
+        "list-view-horizontal": ("view", _list_view_source("list-view-horizontal")),
+        "list-view-reorder": ("view", _list_view_source("list-view-reorder")),
+        "list-view-sections": ("view", _list_view_source("list-view-sections")),
+        "list-view-scroll-chaining": ("view", _list_view_source("list-view-scroll-chaining")),
+        "list-view-placeholder": ("view", _list_view_source("list-view-placeholder")),
+    },
+)

@@ -1649,6 +1649,7 @@ QVector<GallerySample> gridViewSamples()
                 "gridView->setSelectedIndex(0);"),
             [](QWidget* parent) {
                 auto* gridView = new GridView(parent);
+                gridView->setAccessibleName(QStringLiteral("Photo grid"));
                 gridView->setFixedSize(508, 256);
                 gridView->setCellSize(QSize(150, 112));
                 gridView->setMaxColumns(3);
@@ -1669,6 +1670,7 @@ QVector<GallerySample> gridViewSamples()
                 "// each click toggles that cell's selection"),
             [](QWidget* parent) {
                 auto* gridView = new GridView(parent);
+                gridView->setAccessibleName(QStringLiteral("Select photos"));
                 gridView->setFixedSize(508, 256);
                 gridView->setCellSize(QSize(150, 112));
                 gridView->setMaxColumns(3);
@@ -1696,6 +1698,7 @@ QVector<GallerySample> gridViewSamples()
                 "// drag a selected cell to move the selection as a group"),
             [](QWidget* parent) {
                 auto* gridView = new GridView(parent);
+                gridView->setAccessibleName(QStringLiteral("Reorder photos"));
                 gridView->setFixedSize(508, 256);
                 gridView->setCellSize(QSize(150, 112));
                 gridView->setMaxColumns(3);
@@ -1726,6 +1729,7 @@ QVector<GallerySample> gridViewSamples()
                 "gridView->setModel(model);"),
             [](QWidget* parent) {
                 auto* gridView = new GridView(parent);
+                gridView->setAccessibleName(QStringLiteral("Scrollable grid"));
                 gridView->setFixedSize(410, 238);
                 gridView->setHeaderText(QStringLiteral("Contained grid"));
                 gridView->setCellSize(QSize(118, 88));
@@ -1757,6 +1761,7 @@ QVector<GallerySample> gridViewSamples()
                 "gridView->setModel(new QStandardItemModel(gridView));"),
             [](QWidget* parent) {
                 auto* gridView = new GridView(parent);
+                gridView->setAccessibleName(QStringLiteral("Pinned photos"));
                 gridView->setFixedSize(410, 178);
                 gridView->setHeaderText(QStringLiteral("Pinned photos"));
                 gridView->setPlaceholderText(QStringLiteral("No pinned photos"));

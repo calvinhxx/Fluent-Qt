@@ -581,7 +581,7 @@
     {
       "route_id": "grid-view",
       "sample_id": "grid-view-placeholder",
-      "source": "from PySide6.QtGui import QStandardItemModel\n\ngrid_view = fluentqt.GridView()\ngrid_view.setFixedSize(410, 178)\ngrid_view.setHeaderText(\"Pinned photos\")\ngrid_view.setPlaceholderText(\"No pinned photos\")\ngrid_view.setModel(QStandardItemModel(grid_view))\n"
+      "source": "from PySide6.QtGui import QStandardItemModel\n\ngrid_view = fluentqt.GridView()\ngrid_view.setAccessibleName(\"Pinned photos\")\ngrid_view.setFixedSize(410, 178)\ngrid_view.setHeaderText(\"Pinned photos\")\ngrid_view.setPlaceholderText(\"No pinned photos\")\ngrid_view.setModel(QStandardItemModel(grid_view))\n"
     },
     {
       "route_id": "list-view",

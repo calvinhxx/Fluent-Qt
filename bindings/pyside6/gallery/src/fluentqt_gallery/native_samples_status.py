@@ -1207,3 +1207,81 @@ register_source_samples(
         ),
     },
 )
+
+
+def _shimmer_source(sample_id: str) -> str:
+    if sample_id == "shimmer-templates":
+        body = """
+        root, layout = make_status_surface()
+        row, row_layout = horizontal_group(root, 20)
+        values = (
+            (fluentqt.Shimmer.ShimmerTemplate.ImageCard, QSize(136, 84), "ImageCard"),
+            (fluentqt.Shimmer.ShimmerTemplate.AvatarTextRow, QSize(168, 56), "AvatarTextRow"),
+            (fluentqt.Shimmer.ShimmerTemplate.TextBlock, QSize(176, 72), "TextBlock"),
+        )
+        for template, size, caption in values:
+            shimmer = fluentqt.Shimmer(row)
+            shimmer.setShimmerTemplate(template)
+            shimmer.setFixedSize(size)
+            row_layout.addWidget(labeled_column(row, caption, shimmer, 84))
+        layout.addWidget(row)
+        """
+        extra_imports = "from PySide6.QtCore import QSize"
+    elif sample_id == "shimmer-custom-elements":
+        body = """
+        root, layout = make_status_surface()
+        shimmer = fluentqt.Shimmer(root)
+        shimmer.setFixedSize(330, 160)
+        shimmer.setElements([
+            fluentqt.Shimmer.Element(
+                fluentqt.Shimmer.Shape.RoundedRect,
+                QRectF(0, 0, 330, 82),
+                8.0,
+            ),
+            fluentqt.Shimmer.Element(
+                fluentqt.Shimmer.Shape.Circle,
+                QRectF(0, 104, 36, 36),
+            ),
+            fluentqt.Shimmer.Element(
+                fluentqt.Shimmer.Shape.Line,
+                QRectF(50, 106, 180, 12),
+            ),
+            fluentqt.Shimmer.Element(
+                fluentqt.Shimmer.Shape.Line,
+                QRectF(50, 128, 124, 12),
+            ),
+            fluentqt.Shimmer.Element(
+                fluentqt.Shimmer.Shape.RoundedRect,
+                QRectF(250, 106, 72, 30),
+                6.0,
+            ),
+        ])
+        layout.addWidget(shimmer)
+        """
+        extra_imports = ""
+    else:
+        body = """
+        root, layout = make_status_surface()
+        shimmer = fluentqt.Shimmer(root)
+        shimmer.setShimmerTemplate(fluentqt.Shimmer.ShimmerTemplate.TextBlock)
+        shimmer.setFixedSize(260, 72)
+        shimmer.setAnimationEnabled(False)
+        shimmer.setShimmerProgress(0.42)
+        status = make_status_label(root, "Progress phase: 0.42")
+        layout.addWidget(shimmer)
+        layout.addWidget(status)
+        """
+        extra_imports = ""
+
+    return _status_script(body, extra_imports)
+
+
+register_source_samples(
+    "shimmer",
+    ("Shimmer",),
+    {
+        "shimmer-templates": ("root", _shimmer_source("shimmer-templates")),
+        "shimmer-custom-elements": ("root", _shimmer_source("shimmer-custom-elements")),
+        "shimmer-static-phase": ("root", _shimmer_source("shimmer-static-phase")),
+    },
+)
