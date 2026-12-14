@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import copy
 from collections.abc import Callable, Mapping, Sequence
+from functools import lru_cache
 import io
 import json
 import keyword
@@ -21,8 +22,7 @@ from textwrap import dedent
 import tokenize
 
 import fluentqt
-from fluentqt._qt_widgets import enum_name as _enum_name
-from PySide6.QtCore import QDate, QItemSelectionModel, QRect, QRectF, QSize, Qt, QTime
+from PySide6.QtCore import QRect, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -30,16 +30,10 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QPixmap,
-    QStandardItem,
-    QStandardItemModel,
 )
 from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QListView,
-    QSizePolicy,
     QStyle,
     QStyledItemDelegate,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -5456,30 +5450,6 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
     return None
 
 
-def _row(parent: QWidget | None = None, spacing: int = 12) -> tuple[QWidget, QHBoxLayout]:
-    root = QWidget(parent)
-    layout = QHBoxLayout(root)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(spacing)
-    layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
-    return root, layout
-
-
-def _column(
-    parent: QWidget | None = None, spacing: int = 12
-) -> tuple[QWidget, QVBoxLayout]:
-    root = QWidget(parent)
-    layout = QVBoxLayout(root)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(spacing)
-    layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
-    return root, layout
-
-
-def _hold(owner: QWidget, *values: object) -> None:
-    owner._fluentqt_gallery_references = values
-
-
 def _result(
     widget: QWidget,
     source: str,
@@ -5525,25 +5495,37 @@ def _apply_preview_text_contract(widget: QWidget) -> None:
         label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
 
 
+@lru_cache(maxsize=128)
+def _prepare_sample(
+    route_id: str,
+    sample_id: str,
+    widget_name: str,
+    source: str,
+    covered_types: tuple[str, ...],
+):
+    """Cache immutable code and teaching text. Each preview gets a fresh namespace."""
+    source = _apply_root_parent_contract(source, widget_name)
+    source = _apply_root_layout_contract(route_id, sample_id, source, widget_name)
+    code = compile(source, f"<{route_id}/{sample_id}>", "exec")
+    display = _concise_display_source(source, widget_name, route_id, sample_id, covered_types)
+    return source, code, display
+
+
 def register_source_samples(
     route_id: str,
     covered_types: Sequence[str],
     samples: Mapping[str, SourceSpec],
 ) -> None:
-    """Register source-driven cards whose preview executes displayed code.
-
-    Source-driven cards make semantic drift impossible: the exact Python text
-    shown in the Gallery is also what constructs the live preview.
-    """
+    """Compile the full preview once and derive a concise teaching snippet from it."""
 
     sample_specs = dict(samples)
+    covered_types = tuple(covered_types)
 
     @native_samples(route_id, *sample_specs)
     def build(sample_id: str, parent: QWidget | None) -> PreviewResult:
         widget_name, source = sample_specs[sample_id]
-        source = _apply_root_parent_contract(source, widget_name)
-        source = _apply_root_layout_contract(
-            route_id, sample_id, source, widget_name
+        source, code, display = _prepare_sample(
+            route_id, sample_id, widget_name, source, covered_types
         )
         namespace: dict[str, object] = {
             "__name__": "fluentqt_gallery_{0}_{1}".format(
@@ -5555,7 +5537,7 @@ def register_source_samples(
             # back to None via globals().get("gallery_parent").
             "gallery_parent": parent,
         }
-        exec(compile(source, "<{0}/{1}>".format(route_id, sample_id), "exec"), namespace)
+        exec(code, namespace)
         widget = namespace.get(widget_name)
         if not isinstance(widget, QWidget):
             raise TypeError(
@@ -5570,757 +5552,74 @@ def register_source_samples(
             source,
             *covered_types,
             source_driven=True,
-            display_source=_concise_display_source(
-                source,
-                widget_name,
-                route_id,
-                sample_id,
-                covered_types,
-            ),
+            display_source=display,
         )
 
 
-def _materialize_displayed_source(
-    route_id: str,
-    sample_id: str,
-    result: PreviewResult,
-    parent: QWidget | None,
-) -> PreviewResult:
-    """Use the displayed Python text itself as the live preview.
-
-    Legacy hand-authored builders returned a separately constructed widget and
-    an executable snippet.  Even when both were intended to match, that left
-    two implementations able to drift.  Materializing the snippet here makes
-    the user-visible source the single implementation for every SampleCard.
-    """
-
-    namespace: dict[str, object] = {
-        "__name__": "fluentqt_gallery_{0}_{1}".format(
-            route_id.replace("-", "_"), sample_id.replace("-", "_")
-        ),
-        "gallery_parent": parent,
-    }
-    preview_source = result.preview_source
-    exec(
-        compile(
-            preview_source,
-            "<{0}/{1}>".format(route_id, sample_id),
-            "exec",
-        ),
-        namespace,
-    )
-    candidates: dict[int, QWidget] = {}
-    for name, value in namespace.items():
-        if name == "gallery_parent" or value is parent:
-            continue
-        if not isinstance(value, QWidget):
-            continue
-        widget_parent = value.parentWidget()
-        if widget_parent is None or widget_parent is parent:
-            candidates[id(value)] = value
-    if len(candidates) != 1:
-        for candidate in candidates.values():
-            candidate.close()
-            candidate.deleteLater()
-        raise RuntimeError(
-            "Displayed source for {0}/{1} created {2} preview roots; "
-            "expected exactly one".format(
-                route_id, sample_id, len(candidates)
-            )
-        )
-
-    widget = next(iter(candidates.values()))
-    widget_name = next(
-        (
-            name
-            for name, value in namespace.items()
-            if value is widget and name != "gallery_parent"
-        ),
-        "",
-    )
-    if parent is not None and widget.parentWidget() is not parent:
-        widget.setParent(parent)
-    widget._fluentqt_gallery_source_namespace = namespace
-
-    original = result.widget
-    if original is not widget:
-        original.close()
-        original.deleteLater()
-    return PreviewResult(
-        widget=widget,
-        source=(
-            result.source
-            if result.source != preview_source
-            else _concise_display_source(
-                preview_source,
-                widget_name,
-                route_id,
-                sample_id,
-                result.covered_types,
-            )
-        ),
-        covered_types=result.covered_types,
-        preview_source=preview_source,
-        parity_level=result.parity_level,
-        source_driven=True,
-    )
-
-
-def _expander_item(
-    title: str,
-    detail: str,
-    parent: QWidget | None = None,
-) -> fluentqt.Expander:
-    body = QWidget()
-    body_layout = QVBoxLayout(body)
-    body_layout.setContentsMargins(16, 12, 16, 14)
-    body_layout.setSpacing(4)
-    heading = fluentqt.Label("Additional details", body)
-    heading.setFluentTypography(fluentqt.FontRole.BodyStrong)
-    heading.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-    heading.setWordWrap(True)
-    body_layout.addWidget(heading)
-    description = fluentqt.Label(detail, body)
-    description.setFluentTypography(fluentqt.FontRole.Body)
-    description.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-    description.setWordWrap(True)
-    body_layout.addWidget(description)
-    item = fluentqt.Expander(parent)
-    item.setHeaderText(title)
-    item.setOwnedContentWidget(body)
-    return item
-
-
-@native_samples("calendar-date-picker", "calendar-date-picker-basic")
-def _calendar_date_picker(_sample_id: str, parent: QWidget | None) -> PreviewResult:
-    picker = fluentqt.CalendarDatePicker(parent)
-    picker.setPlaceholderText("Pick a date")
-    selected_dates: list[QDate] = []
-    picker.dateChanged.connect(selected_dates.append)
-    _hold(picker, selected_dates)
-    return _result(
-        picker,
-        _source(
-            "picker = fluentqt.CalendarDatePicker()",
-            'picker.setPlaceholderText("Pick a date")',
-            "picker.dateChanged.connect(lambda date: print(date.toString()))",
-        ),
-        "CalendarDatePicker",
-    )
-
-
-@native_samples("calendar-view", "calendar-view-basic")
-def _calendar_view(_sample_id: str, parent: QWidget | None) -> PreviewResult:
-    calendar = fluentqt.CalendarView(parent)
-    calendar.setSelectedDate(QDate.currentDate())
-    return _result(
-        calendar,
-        _source(
-            "calendar = fluentqt.CalendarView()",
-            "calendar.setSelectedDate(QDate.currentDate())",
-            imports="from PySide6.QtCore import QDate",
-        ),
-        "CalendarView",
-    )
-
-
-@native_samples("date-picker", "date-picker-basic")
-def _date_picker(_sample_id: str, parent: QWidget | None) -> PreviewResult:
-    picker = fluentqt.DatePicker(parent)
-    picker.setPlaceholderText(fluentqt.DatePicker.DateField.Month, "month")
-    picker.setPlaceholderText(fluentqt.DatePicker.DateField.Day, "day")
-    picker.setPlaceholderText(fluentqt.DatePicker.DateField.Year, "year")
-    picker.setConfirmButtonAccessibleName("Accept date")
-    picker.setCancelButtonAccessibleName("Cancel date")
-    picker.setDate(QDate.currentDate())
-    return _result(
-        picker,
-        _source(
-            "picker = fluentqt.DatePicker()",
-            'picker.setPlaceholderText(fluentqt.DatePicker.DateField.Month, "month")',
-            'picker.setPlaceholderText(fluentqt.DatePicker.DateField.Day, "day")',
-            'picker.setPlaceholderText(fluentqt.DatePicker.DateField.Year, "year")',
-            'picker.setConfirmButtonAccessibleName("Accept date")',
-            'picker.setCancelButtonAccessibleName("Cancel date")',
-            "picker.setDate(QDate.currentDate())",
-            imports="from PySide6.QtCore import QDate",
-        ),
-        "DatePicker",
-    )
-
-
-@native_samples("time-picker", "time-picker-basic")
-def _time_picker(_sample_id: str, parent: QWidget | None) -> PreviewResult:
-    picker = fluentqt.TimePicker(parent)
-    picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Hour, "hour")
-    picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Minute, "minute")
-    picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Period, "AM/PM")
-    picker.setConfirmButtonAccessibleName("Accept time")
-    picker.setCancelButtonAccessibleName("Cancel time")
-    picker.setTime(QTime(9, 30))
-    picker.setMinuteIncrement(5)
-    return _result(
-        picker,
-        _source(
-            "picker = fluentqt.TimePicker()",
-            'picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Hour, "hour")',
-            'picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Minute, "minute")',
-            'picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Period, "AM/PM")',
-            'picker.setConfirmButtonAccessibleName("Accept time")',
-            'picker.setCancelButtonAccessibleName("Cancel time")',
-            "picker.setTime(QTime(9, 30))",
-            "picker.setMinuteIncrement(5)",
-            imports="from PySide6.QtCore import QTime",
-        ),
-        "TimePicker",
-    )
-
-
-@native_samples("accordion", "accordion-single-expansion", "accordion-multiple-expansion")
-def _accordion(sample_id: str, parent: QWidget | None) -> PreviewResult:
-    multiple = sample_id == "accordion-multiple-expansion"
-    spacing = 8 if multiple else 12
-    root, layout = _column(parent, spacing)
-    accordion = fluentqt.Accordion(root)
-    accordion.setExpansionMode(
-        fluentqt.Accordion.ExpansionMode.Multiple
-        if multiple
-        else fluentqt.Accordion.ExpansionMode.Single
-    )
-    accordion.setFixedWidth(520)
-    accordion.setObjectName(
-        "galleryAccordionMultiple" if multiple else "galleryAccordionSingle"
-    )
-    if multiple:
-        items = (
-            _expander_item("Network", "Wi-Fi and Ethernet are connected.", accordion),
-            _expander_item("Proxy", "Use system proxy settings.", accordion),
-        )
-    else:
-        items = (
-            _expander_item("Account", "Profile, sign-in, and recovery options.", accordion),
-            _expander_item("Notifications", "Choose which activity can interrupt you.", accordion),
-            _expander_item("Privacy", "Review diagnostics and personalization settings.", accordion),
-        )
-    for item in items:
-        accordion.addOwnedItem(item)
-    items[0].setExpandedAnimated(True, False)
-    if multiple:
-        items[1].setExpandedAnimated(True, False)
-    layout.addWidget(accordion)
-    mode = "Multiple" if multiple else "Single"
+def _font_icon_source(sample_id: str) -> str:
+    glyph = "\ue721" if sample_id == "font-icon-optical-sizes" else "\ue72a"
     source_lines = [
-        "def make_section(title, detail):",
-        "    body = QWidget()",
-        "    body_layout = QVBoxLayout(body)",
-        "    body_layout.setContentsMargins(16, 12, 16, 14)",
-        "    body_layout.setSpacing(4)",
-        '    heading = fluentqt.Label("Additional details", body)',
-        "    heading.setFluentTypography(fluentqt.FontRole.BodyStrong)",
-        "    heading.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
-        "    heading.setWordWrap(True)",
-        "    body_layout.addWidget(heading)",
-        "    detail_label = fluentqt.Label(detail, body)",
-        "    detail_label.setFluentTypography(fluentqt.FontRole.Body)",
-        "    detail_label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
-        "    detail_label.setWordWrap(True)",
-        "    body_layout.addWidget(detail_label)",
-        "    item = fluentqt.Expander()",
-        "    item.setHeaderText(title)",
-        "    item.setOwnedContentWidget(body)",
-        "    return item",
+        "def make_icon_cell(parent, glyph, size, caption, color=QColor(), rotation=0.0):",
+        "    cell = QWidget(parent)",
+        "    cell_layout = QVBoxLayout(cell)",
+        "    cell_layout.setContentsMargins(8, 4, 8, 4)",
+        "    cell_layout.setSpacing(8)",
+        "    cell_layout.setAlignment(Qt.AlignHCenter | Qt.AlignTop)",
+        "    icon = fluentqt.FontIcon(glyph, cell)",
+        "    icon.setIconSize(size)",
+        "    icon.setColor(color)",
+        "    icon.setRotation(rotation)",
+        "    icon.setAccessibleName(caption)",
+        "    label = fluentqt.Label(caption, cell)",
+        "    label.setFluentTypography(fluentqt.FontRole.Caption)",
+        "    label.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)",
+        "    label.setAlignment(Qt.AlignCenter)",
+        "    cell_layout.addWidget(icon, 0, Qt.AlignHCenter)",
+        "    cell_layout.addWidget(label)",
+        "    return cell",
         "",
-        "root = QWidget()",
-        "layout = QVBoxLayout(root)",
-        "layout.setContentsMargins(0, 0, 0, 0)",
-        "layout.setSpacing({0})".format(spacing),
-        "layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)",
-        "accordion = fluentqt.Accordion(root)",
-        "accordion.setExpansionMode(fluentqt.Accordion.ExpansionMode.{0})".format(mode),
-        "accordion.setFixedWidth(520)",
-    ]
-    values = (
-        (("Network", "Wi-Fi and Ethernet are connected."), ("Proxy", "Use system proxy settings."))
-        if multiple
-        else (
-            ("Account", "Profile, sign-in, and recovery options."),
-            ("Notifications", "Choose which activity can interrupt you."),
-            ("Privacy", "Review diagnostics and personalization settings."),
-        )
-    )
-    for index, (title, detail) in enumerate(values):
-        source_lines.extend(
-            (
-                'item_{0} = make_section({1!r}, {2!r})'.format(index, title, detail),
-                "accordion.addOwnedItem(item_{0})".format(index),
-            )
-        )
-    source_lines.append("item_0.setExpandedAnimated(True, False)")
-    if multiple:
-        source_lines.append("item_1.setExpandedAnimated(True, False)")
-    source_lines.append("layout.addWidget(accordion)")
-    _hold(root, accordion, *items)
-    return _result(
-        root,
-        _source(
-            *source_lines,
-            imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QVBoxLayout, QWidget",
-        ),
-        "Accordion",
-        "Expander",
-    )
-
-
-def _appearance_card(
-    parent: QWidget,
-    title: str,
-    detail: str,
-    appearance: fluentqt.Card.Appearance,
-    border_visible: bool = True,
-) -> fluentqt.Card:
-    card = fluentqt.Card(parent)
-    card.setAppearance(appearance)
-    card.setBorderVisible(border_visible)
-    card.setFixedSize(170, 88)
-    layout = QVBoxLayout(card)
-    layout.setContentsMargins(16, 12, 16, 12)
-    layout.setSpacing(3)
-    heading = fluentqt.Label(title, card)
-    heading.setFluentTypography(fluentqt.FontRole.BodyStrong)
-    heading.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-    heading.setWordWrap(True)
-    layout.addWidget(heading)
-    description = fluentqt.Label(detail, card)
-    description.setFluentTypography(fluentqt.FontRole.Caption)
-    description.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
-    description.setWordWrap(True)
-    layout.addWidget(description)
-    layout.addStretch(1)
-    return card
-
-
-@native_samples("card", "card-surface-appearances", "card-border-visibility")
-def _card(sample_id: str, parent: QWidget | None) -> PreviewResult:
-    root, layout = _row(parent)
-    if sample_id == "card-surface-appearances":
-        values = (
-            ("Layer", "Default grouped surface", fluentqt.Card.Appearance.Layer, True),
-            ("LayerAlt", "Alternate layer tone", fluentqt.Card.Appearance.LayerAlt, True),
-            ("Canvas", "Matches the page canvas", fluentqt.Card.Appearance.Canvas, True),
-        )
-    else:
-        values = (
-            ("Bordered", "Independent surface", fluentqt.Card.Appearance.Layer, True),
-            ("Borderless", "Nested composition", fluentqt.Card.Appearance.Layer, False),
-        )
-    cards = []
-    source_lines = [
-        "root = QWidget()",
+        "root = fluentqt.Card()" if sample_id == "font-icon-optical-sizes" else "root = QWidget()",
         "layout = QHBoxLayout(root)",
-        "layout.setContentsMargins(0, 0, 0, 0)",
-        "layout.setSpacing(12)",
-        "layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)",
     ]
-    for index, (title, detail, appearance, border) in enumerate(values):
-        card = _appearance_card(root, title, detail, appearance, border)
-        layout.addWidget(card)
-        cards.append(card)
+    if sample_id == "font-icon-optical-sizes":
         source_lines.extend(
             (
-                "card_{0} = fluentqt.Card(root)".format(index),
-                "card_{0}.setAppearance(fluentqt.Card.Appearance.{1})".format(
-                    index, _enum_name(appearance)
-                ),
-                "card_{0}.setBorderVisible({1})".format(index, border),
-                "card_{0}.setFixedSize(170, 88)".format(index),
-                "card_{0}_layout = QVBoxLayout(card_{0})".format(index),
-                "card_{0}_layout.setContentsMargins(16, 12, 16, 12)".format(index),
-                "card_{0}_layout.setSpacing(3)".format(index),
-                "card_{0}_title = fluentqt.Label({1!r}, card_{0})".format(index, title),
-                "card_{0}_title.setFluentTypography(fluentqt.FontRole.BodyStrong)".format(index),
-                "card_{0}_title.setTextColorRole(fluentqt.Label.TextColorRole.Primary)".format(index),
-                "card_{0}_title.setWordWrap(True)".format(index),
-                "card_{0}_layout.addWidget(card_{0}_title)".format(index),
-                "card_{0}_detail = fluentqt.Label({1!r}, card_{0})".format(index, detail),
-                "card_{0}_detail.setFluentTypography(fluentqt.FontRole.Caption)".format(index),
-                "card_{0}_detail.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)".format(index),
-                "card_{0}_detail.setWordWrap(True)".format(index),
-                "card_{0}_layout.addWidget(card_{0}_detail)".format(index),
-                "card_{0}_layout.addStretch(1)".format(index),
-                "layout.addWidget(card_{0})".format(index),
+                "root.setFixedSize(420, 104)",
+                "layout.setContentsMargins(18, 14, 18, 14)",
+                "layout.setSpacing(22)",
             )
         )
-    layout.addStretch()
-    source_lines.append("layout.addStretch()")
-    _hold(root, *cards)
-    return _result(
-        root,
-        _source(
-            *source_lines,
-            imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget",
-        ),
-        "Card",
-    )
-
-
-@native_samples("divider", "divider-horizontal-insets", "divider-vertical-orientation")
-def _divider(sample_id: str, parent: QWidget | None) -> PreviewResult:
-    if sample_id == "divider-horizontal-insets":
-        card = fluentqt.Card(parent)
-        card.setFixedSize(520, 116)
-        layout = QVBoxLayout(card)
-        layout.setContentsMargins(16, 14, 16, 14)
-        layout.setSpacing(10)
-        full = fluentqt.Divider(card)
-        inset = fluentqt.Divider(card)
-        inset.setLeadingInset(24)
-        inset.setTrailingInset(48)
-        full_label = fluentqt.Label("Full-width separator", card)
-        full_label.setFluentTypography(fluentqt.FontRole.BodyStrong)
-        full_label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-        full_label.setWordWrap(True)
-        inset_label = fluentqt.Label("Inset separator", card)
-        inset_label.setFluentTypography(fluentqt.FontRole.BodyStrong)
-        inset_label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-        inset_label.setWordWrap(True)
-        layout.addWidget(full_label)
-        layout.addWidget(full)
-        layout.addWidget(inset_label)
-        layout.addWidget(inset)
-        return _result(
-            card,
-            _source(
-                "card = fluentqt.Card()",
-                "card.setFixedSize(520, 116)",
-                "layout = QVBoxLayout(card)",
-                "layout.setContentsMargins(16, 14, 16, 14)",
-                "layout.setSpacing(10)",
-                'full_label = fluentqt.Label("Full-width separator", card)',
-                "full_label.setFluentTypography(fluentqt.FontRole.BodyStrong)",
-                "full_label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
-                "full_label.setWordWrap(True)",
-                "layout.addWidget(full_label)",
-                "full = fluentqt.Divider(card)",
-                "layout.addWidget(full)",
-                'inset_label = fluentqt.Label("Inset separator", card)',
-                "inset_label.setFluentTypography(fluentqt.FontRole.BodyStrong)",
-                "inset_label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
-                "inset_label.setWordWrap(True)",
-                "layout.addWidget(inset_label)",
-                "inset = fluentqt.Divider(card)",
-                "inset.setLeadingInset(24)",
-                "inset.setTrailingInset(48)",
-                "layout.addWidget(inset)",
-                imports="from PySide6.QtWidgets import QVBoxLayout",
-            ),
-            "Divider",
-        )
-
-    card = fluentqt.Card(parent)
-    card.setFixedSize(420, 76)
-    layout = QHBoxLayout(card)
-    layout.setContentsMargins(20, 16, 20, 16)
-    layout.setSpacing(16)
-    dividers = []
-    for index, text in enumerate(("Details", "Activity", "History")):
-        label = fluentqt.Label(text, card)
-        label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-        label.setWordWrap(True)
-        layout.addWidget(label)
-        if index < 2:
-            divider = fluentqt.Divider(Qt.Vertical, card)
-            divider.setLeadingInset(4)
-            divider.setTrailingInset(4)
-            divider.setFixedHeight(44)
-            layout.addWidget(divider)
-            dividers.append(divider)
-    layout.addStretch(1)
-    _hold(card, *dividers)
-    return _result(
-        card,
-        _source(
-            "card = fluentqt.Card()",
-            "card.setFixedSize(420, 76)",
-            "layout = QHBoxLayout(card)",
-            "layout.setContentsMargins(20, 16, 20, 16)",
-            "layout.setSpacing(16)",
-            'details = fluentqt.Label("Details", card)',
-            "details.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
-            "details.setWordWrap(True)",
-            "layout.addWidget(details)",
-            "first = fluentqt.Divider(Qt.Vertical, card)",
-            "first.setLeadingInset(4)",
-            "first.setTrailingInset(4)",
-            "first.setFixedHeight(44)",
-            "layout.addWidget(first)",
-            'activity = fluentqt.Label("Activity", card)',
-            "activity.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
-            "activity.setWordWrap(True)",
-            "layout.addWidget(activity)",
-            "second = fluentqt.Divider(Qt.Vertical, card)",
-            "second.setLeadingInset(4)",
-            "second.setTrailingInset(4)",
-            "second.setFixedHeight(44)",
-            "layout.addWidget(second)",
-            'history = fluentqt.Label("History", card)',
-            "history.setTextColorRole(fluentqt.Label.TextColorRole.Primary)",
-            "history.setWordWrap(True)",
-            "layout.addWidget(history)",
-            "layout.addStretch(1)",
-            imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QHBoxLayout",
-        ),
-        "Divider",
-    )
-
-
-@native_samples("expander", "expander-text-content", "expander-state-signal")
-def _expander(sample_id: str, parent: QWidget | None) -> PreviewResult:
-    if sample_id == "expander-text-content":
-        root, layout = _column(parent, 12)
-        expander = fluentqt.Expander(root)
-        expander.setObjectName("galleryExpanderTextContent")
-        expander.setFixedWidth(520)
-        expander.setHeaderText("Connection details")
-        body = QWidget()
-        body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(16, 12, 16, 14)
-        body_layout.setSpacing(4)
-        heading = fluentqt.Label("Additional details", body)
-        heading.setFluentTypography(fluentqt.FontRole.BodyStrong)
-        heading.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-        heading.setWordWrap(True)
-        body_layout.addWidget(heading)
-        detail = fluentqt.Label("Server: api.example.com\nTransport: TLS 1.3", body)
-        detail.setFluentTypography(fluentqt.FontRole.Body)
-        detail.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-        detail.setWordWrap(True)
-        body_layout.addWidget(detail)
-        expander.setOwnedContentWidget(body)
-        expander.setExpandedAnimated(True, False)
-        layout.addWidget(expander)
-        _hold(root, expander, body, heading, detail)
-        return _result(
-            root,
-            _source(
-                "root = QWidget()",
-                "layout = QVBoxLayout(root)",
-                "layout.setContentsMargins(0, 0, 0, 0)",
-                "layout.setSpacing(12)",
-                "layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)",
-                "body = QWidget()",
-                "body_layout = QVBoxLayout(body)",
-                "body_layout.setContentsMargins(16, 12, 16, 14)",
-                "body_layout.setSpacing(4)",
-                'heading = fluentqt.Label("Additional details", body)',
-                "heading.setFluentTypography(fluentqt.FontRole.BodyStrong)",
-                "body_layout.addWidget(heading)",
-                'detail = fluentqt.Label("Server: api.example.com\\nTransport: TLS 1.3", body)',
-                "detail.setWordWrap(True)",
-                "body_layout.addWidget(detail)",
-                "expander = fluentqt.Expander(root)",
-                'expander.setHeaderText("Connection details")',
-                "expander.setFixedWidth(520)",
-                "expander.setOwnedContentWidget(body)",
-                "expander.setExpandedAnimated(True, False)",
-                "layout.addWidget(expander)",
-                imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QVBoxLayout, QWidget",
-            ),
-            "Expander",
-        )
-
-    root, layout = _column(parent, 8)
-    status = fluentqt.Label("Collapsed", root)
-    status.setObjectName("galleryExpanderStateLabel")
-    status.setFluentTypography(fluentqt.FontRole.Caption)
-    status.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
-    expander = _expander_item(
-        "Advanced options", "Diagnostic logging and retry behavior.", root
-    )
-    expander.setFixedWidth(520)
-    expander.expandedChanged.connect(
-        lambda expanded: status.setText("Expanded" if expanded else "Collapsed")
-    )
-    layout.addWidget(expander)
-    layout.addWidget(status)
-    _hold(root, expander, status)
-    return _result(
-        root,
-        _source(
-            "root = QWidget()",
-            "layout = QVBoxLayout(root)",
-            "layout.setContentsMargins(0, 0, 0, 0)",
-            "layout.setSpacing(8)",
-            "layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)",
-            "body = QWidget()",
-            "body_layout = QVBoxLayout(body)",
-            'body_layout.addWidget(fluentqt.Label("Additional details", body))',
-            'body_layout.addWidget(fluentqt.Label("Diagnostic logging and retry behavior.", body))',
-            "expander = fluentqt.Expander(root)",
-            'expander.setHeaderText("Advanced options")',
-            "expander.setFixedWidth(520)",
-            "expander.setOwnedContentWidget(body)",
-            'status = fluentqt.Label("Collapsed", root)',
-            "status.setFluentTypography(fluentqt.FontRole.Caption)",
-            "expander.expandedChanged.connect(",
-            '    lambda expanded: status.setText("Expanded" if expanded else "Collapsed")',
-            ")",
-            "layout.addWidget(expander)",
-            "layout.addWidget(status)",
-            imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QVBoxLayout, QWidget",
-        ),
-        "Expander",
-    )
-
-
-@native_samples(
-    "field",
-    "field-helper-text",
-    "field-required-error",
-    "field-warning-success",
-)
-def _field(sample_id: str, parent: QWidget | None) -> PreviewResult:
-    card = fluentqt.Card(parent)
-    layout = QVBoxLayout(card)
-    layout.setContentsMargins(16, 14, 16, 14)
-
-    if sample_id == "field-helper-text":
-        card.setFixedSize(520, 220)
-        layout.setSpacing(12)
-        email_field = fluentqt.Field(card)
-        email_field.setLabelText("Email")
-        email_field.setHelperText("Used only for account recovery.")
-        email_editor = fluentqt.LineEdit()
-        email_editor.setPlaceholderText("name@example.com")
-        email_field.setOwnedEditor(email_editor)
-        layout.addWidget(email_field)
-        role_field = fluentqt.Field(card)
-        role_field.setLabelText("Role")
-        role_editor = fluentqt.ComboBox()
-        role_editor.addItems(["Designer", "Developer", "Researcher"])
-        role_field.setOwnedEditor(role_editor)
-        layout.addWidget(role_field)
-        _hold(
-            card,
-            email_field,
-            email_editor,
-            role_field,
-            role_editor,
-        )
-        return _result(
-            card,
-            _source(
-                "card = fluentqt.Card()",
-                "card.setFixedSize(520, 220)",
-                "layout = QVBoxLayout(card)",
-                "layout.setContentsMargins(16, 14, 16, 14)",
-                "layout.setSpacing(12)",
-                "email_field = fluentqt.Field(card)",
-                'email_field.setLabelText("Email")',
-                'email_field.setHelperText("Used only for account recovery.")',
-                "email_editor = fluentqt.LineEdit()",
-                'email_editor.setPlaceholderText("name@example.com")',
-                "email_field.setOwnedEditor(email_editor)",
-                "layout.addWidget(email_field)",
-                "role_field = fluentqt.Field(card)",
-                'role_field.setLabelText("Role")',
-                "role_editor = fluentqt.ComboBox()",
-                'role_editor.addItems(["Designer", "Developer", "Researcher"])',
-                "role_field.setOwnedEditor(role_editor)",
-                "layout.addWidget(role_field)",
-                imports="from PySide6.QtWidgets import QVBoxLayout",
-            ),
-            "Field",
-        )
-
-    if sample_id == "field-required-error":
-        card.setFixedSize(520, 148)
-        layout.setSpacing(0)
-        field = fluentqt.Field(card)
-        field.setLabelText("Password")
-        field.setRequired(True)
-        field.setValidationState(fluentqt.Field.ValidationState.Error)
-        field.setValidationMessage("Password must be at least 8 characters.")
-        editor = fluentqt.LineEdit()
-        editor.setText("1234")
-        field.setOwnedEditor(editor)
-        layout.addWidget(field)
-        _hold(card, field, editor)
-        return _result(
-            card,
-            _source(
-                "card = fluentqt.Card()",
-                "card.setFixedSize(520, 148)",
-                "layout = QVBoxLayout(card)",
-                "layout.setContentsMargins(16, 14, 16, 14)",
-                "layout.setSpacing(0)",
-                "field = fluentqt.Field(card)",
-                'field.setLabelText("Password")',
-                "field.setRequired(True)",
-                "field.setValidationState(",
-                "    fluentqt.Field.ValidationState.Error",
+        source_lines.extend(
+            (
+                "values = (",
+                "    (fluentqt.Typography.IconSize.Compact, '12 px', QColor(), 0.0),",
+                "    (fluentqt.Typography.IconSize.Standard, '16 px', QColor(), 0.0),",
+                "    (24, '24 px', QColor(), 0.0),",
+                "    (32, '32 px', QColor(), 0.0),",
                 ")",
-                "field.setValidationMessage(",
-                '    "Password must be at least 8 characters."',
-                ")",
-                "editor = fluentqt.LineEdit()",
-                'editor.setText("1234")',
-                "field.setOwnedEditor(editor)",
-                "layout.addWidget(field)",
-                imports="from PySide6.QtWidgets import QVBoxLayout",
-            ),
-            "Field",
+            )
         )
-
-    card.setFixedSize(520, 220)
-    layout.setSpacing(16)
-    warning = fluentqt.Field(card)
-    warning.setLabelText("Username")
-    warning.setValidationState(fluentqt.Field.ValidationState.Warning)
-    warning.setValidationMessage("This name is already taken.")
-    warning_editor = fluentqt.LineEdit()
-    warning_editor.setText("alex")
-    warning.setOwnedEditor(warning_editor)
-    layout.addWidget(warning)
-    success = fluentqt.Field(card)
-    success.setLabelText("Display name")
-    success.setValidationState(fluentqt.Field.ValidationState.Success)
-    success.setValidationMessage("Looks good")
-    success_editor = fluentqt.LineEdit()
-    success_editor.setText("Alex Chen")
-    success.setOwnedEditor(success_editor)
-    layout.addWidget(success)
-    _hold(card, warning, warning_editor, success, success_editor)
-    return _result(
-        card,
-        _source(
-            "card = fluentqt.Card()",
-            "card.setFixedSize(520, 220)",
-            "layout = QVBoxLayout(card)",
-            "layout.setContentsMargins(16, 14, 16, 14)",
-            "layout.setSpacing(16)",
-            "warning = fluentqt.Field(card)",
-            'warning.setLabelText("Username")',
-            "warning.setValidationState(",
-            "    fluentqt.Field.ValidationState.Warning",
-            ")",
-            'warning.setValidationMessage("This name is already taken.")',
-            "warning_editor = fluentqt.LineEdit()",
-            'warning_editor.setText("alex")',
-            "warning.setOwnedEditor(warning_editor)",
-            "layout.addWidget(warning)",
-            "success = fluentqt.Field(card)",
-            'success.setLabelText("Display name")',
-            "success.setValidationState(",
-            "    fluentqt.Field.ValidationState.Success",
-            ")",
-            'success.setValidationMessage("Looks good")',
-            "success_editor = fluentqt.LineEdit()",
-            'success_editor.setText("Alex Chen")',
-            "success.setOwnedEditor(success_editor)",
-            "layout.addWidget(success)",
-            imports="from PySide6.QtWidgets import QVBoxLayout",
-        ),
-        "Field",
+    else:
+        source_lines.extend(
+            (
+                "values = (",
+                "    (24, 'Inherited', QColor(), 0.0),",
+                "    (24, 'Accent \\u00b7 90\\u00b0', QColor('#0F6CBD'), 90.0),",
+                "    (24, 'Warning \\u00b7 180\\u00b0', QColor('#F7630C'), 180.0),",
+                ")",
+            )
+        )
+    source_lines.extend(
+        (
+            "for size, caption, color, rotation in values:",
+            "    layout.addWidget(make_icon_cell(root, {0!r}, size, caption, color, rotation))".format(glyph),
+        )
+    )
+    if sample_id == "font-icon-optical-sizes":
+        source_lines.append("layout.addStretch(1)")
+    return _source(
+        *source_lines,
+        imports="from PySide6.QtCore import Qt\nfrom PySide6.QtGui import QColor\nfrom PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget",
     )
 
 
@@ -6375,237 +5674,10 @@ register_source_samples(
                 ),
             ),
         ),
+        "font-icon-optical-sizes": ("root", _font_icon_source("font-icon-optical-sizes")),
+        "font-icon-color-rotation": ("root", _font_icon_source("font-icon-color-rotation")),
     },
 )
-
-
-@native_samples("font-icon", "font-icon-optical-sizes", "font-icon-color-rotation")
-def _font_icon(sample_id: str, parent: QWidget | None) -> PreviewResult:
-    def icon_cell(
-        owner: QWidget,
-        glyph: str,
-        size: int,
-        caption: str,
-        color: QColor = QColor(),
-        rotation: float = 0.0,
-    ) -> QWidget:
-        cell = QWidget(owner)
-        cell_layout = QVBoxLayout(cell)
-        cell_layout.setContentsMargins(8, 4, 8, 4)
-        cell_layout.setSpacing(8)
-        cell_layout.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
-        icon = fluentqt.FontIcon(glyph, cell)
-        icon.setIconSize(size)
-        icon.setColor(color)
-        icon.setRotation(rotation)
-        icon.setAccessibleName(caption)
-        label = fluentqt.Label(caption, cell)
-        label.setFluentTypography(fluentqt.FontRole.Caption)
-        label.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
-        label.setAlignment(Qt.AlignCenter)
-        cell_layout.addWidget(icon, 0, Qt.AlignHCenter)
-        cell_layout.addWidget(label)
-        _hold(cell, icon, label)
-        return cell
-
-    cells = []
-    if sample_id == "font-icon-optical-sizes":
-        root = fluentqt.Card(parent)
-        root.setFixedSize(420, 104)
-        layout = QHBoxLayout(root)
-        layout.setContentsMargins(18, 14, 18, 14)
-        layout.setSpacing(22)
-        values = (
-            (fluentqt.Typography.IconSize.Compact, "12 px", QColor(), 0.0),
-            (fluentqt.Typography.IconSize.Standard, "16 px", QColor(), 0.0),
-            (24, "24 px", QColor(), 0.0),
-            (32, "32 px", QColor(), 0.0),
-        )
-        glyph = "\ue721"
-    else:
-        root, layout = _row(parent, 20)
-        values = (
-            (24, "Inherited", QColor(), 0.0),
-            (24, "Accent · 90°", QColor("#0F6CBD"), 90.0),
-            (24, "Warning · 180°", QColor("#F7630C"), 180.0),
-        )
-        glyph = "\ue72a"
-    for size, caption, color, rotation in values:
-        cell = icon_cell(root, glyph, size, caption, color, rotation)
-        layout.addWidget(cell)
-        cells.append(cell)
-    if sample_id == "font-icon-optical-sizes":
-        layout.addStretch(1)
-    source_lines = [
-        "def make_icon_cell(parent, glyph, size, caption, color=QColor(), rotation=0.0):",
-        "    cell = QWidget(parent)",
-        "    cell_layout = QVBoxLayout(cell)",
-        "    cell_layout.setContentsMargins(8, 4, 8, 4)",
-        "    cell_layout.setSpacing(8)",
-        "    cell_layout.setAlignment(Qt.AlignHCenter | Qt.AlignTop)",
-        "    icon = fluentqt.FontIcon(glyph, cell)",
-        "    icon.setIconSize(size)",
-        "    icon.setColor(color)",
-        "    icon.setRotation(rotation)",
-        "    icon.setAccessibleName(caption)",
-        "    label = fluentqt.Label(caption, cell)",
-        "    label.setFluentTypography(fluentqt.FontRole.Caption)",
-        "    label.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)",
-        "    label.setAlignment(Qt.AlignCenter)",
-        "    cell_layout.addWidget(icon, 0, Qt.AlignHCenter)",
-        "    cell_layout.addWidget(label)",
-        "    return cell",
-        "",
-        "root = fluentqt.Card()" if sample_id == "font-icon-optical-sizes" else "root = QWidget()",
-        "layout = QHBoxLayout(root)",
-    ]
-    if sample_id == "font-icon-optical-sizes":
-        source_lines.extend(
-            (
-                "root.setFixedSize(420, 104)",
-                "layout.setContentsMargins(18, 14, 18, 14)",
-                "layout.setSpacing(22)",
-            )
-        )
-    else:
-        source_lines.extend(
-            (
-                "layout.setContentsMargins(0, 0, 0, 0)",
-                "layout.setSpacing(20)",
-                "layout.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)",
-            )
-        )
-    if sample_id == "font-icon-optical-sizes":
-        source_lines.extend(
-            (
-                "values = (",
-                "    (fluentqt.Typography.IconSize.Compact, '12 px', QColor(), 0.0),",
-                "    (fluentqt.Typography.IconSize.Standard, '16 px', QColor(), 0.0),",
-                "    (24, '24 px', QColor(), 0.0),",
-                "    (32, '32 px', QColor(), 0.0),",
-                ")",
-            )
-        )
-    else:
-        source_lines.extend(
-            (
-                "values = (",
-                "    (24, 'Inherited', QColor(), 0.0),",
-                "    (24, 'Accent \\u00b7 90\\u00b0', QColor('#0F6CBD'), 90.0),",
-                "    (24, 'Warning \\u00b7 180\\u00b0', QColor('#F7630C'), 180.0),",
-                ")",
-            )
-        )
-    source_lines.extend(
-        (
-            "for size, caption, color, rotation in values:",
-            "    layout.addWidget(make_icon_cell(root, {0!r}, size, caption, color, rotation))".format(glyph),
-        )
-    )
-    if sample_id == "font-icon-optical-sizes":
-        source_lines.append("layout.addStretch(1)")
-    _hold(root, *cells)
-    return _result(
-        root,
-        _source(
-            *source_lines,
-            imports="from PySide6.QtCore import Qt\nfrom PySide6.QtGui import QColor\nfrom PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget",
-        ),
-        "FontIcon",
-    )
-
-
-@native_samples("shimmer", "shimmer-templates", "shimmer-custom-elements", "shimmer-static-phase")
-def _shimmer(sample_id: str, parent: QWidget | None) -> PreviewResult:
-    # Reuse the same painted sample surface and caption helpers as every other
-    # Status & info route.  The executed source is also the displayed source,
-    # so the preview cannot silently diverge from the Python example.
-    from .native_samples_status import _status_script
-
-    if sample_id == "shimmer-templates":
-        body = """
-        root, layout = make_status_surface()
-        row, row_layout = horizontal_group(root, 20)
-        values = (
-            (fluentqt.Shimmer.ShimmerTemplate.ImageCard, QSize(136, 84), "ImageCard"),
-            (fluentqt.Shimmer.ShimmerTemplate.AvatarTextRow, QSize(168, 56), "AvatarTextRow"),
-            (fluentqt.Shimmer.ShimmerTemplate.TextBlock, QSize(176, 72), "TextBlock"),
-        )
-        for template, size, caption in values:
-            shimmer = fluentqt.Shimmer(row)
-            shimmer.setShimmerTemplate(template)
-            shimmer.setFixedSize(size)
-            row_layout.addWidget(labeled_column(row, caption, shimmer, 84))
-        layout.addWidget(row)
-        """
-        extra_imports = "from PySide6.QtCore import QSize"
-    elif sample_id == "shimmer-custom-elements":
-        body = """
-        root, layout = make_status_surface()
-        shimmer = fluentqt.Shimmer(root)
-        shimmer.setFixedSize(330, 160)
-        shimmer.setElements([
-            fluentqt.Shimmer.Element(
-                fluentqt.Shimmer.Shape.RoundedRect,
-                QRectF(0, 0, 330, 82),
-                8.0,
-            ),
-            fluentqt.Shimmer.Element(
-                fluentqt.Shimmer.Shape.Circle,
-                QRectF(0, 104, 36, 36),
-            ),
-            fluentqt.Shimmer.Element(
-                fluentqt.Shimmer.Shape.Line,
-                QRectF(50, 106, 180, 12),
-            ),
-            fluentqt.Shimmer.Element(
-                fluentqt.Shimmer.Shape.Line,
-                QRectF(50, 128, 124, 12),
-            ),
-            fluentqt.Shimmer.Element(
-                fluentqt.Shimmer.Shape.RoundedRect,
-                QRectF(250, 106, 72, 30),
-                6.0,
-            ),
-        ])
-        layout.addWidget(shimmer)
-        """
-        extra_imports = ""
-    else:
-        body = """
-        root, layout = make_status_surface()
-        shimmer = fluentqt.Shimmer(root)
-        shimmer.setShimmerTemplate(fluentqt.Shimmer.ShimmerTemplate.TextBlock)
-        shimmer.setFixedSize(260, 72)
-        shimmer.setAnimationEnabled(False)
-        shimmer.setShimmerProgress(0.42)
-        status = make_status_label(root, "Progress phase: 0.42")
-        layout.addWidget(shimmer)
-        layout.addWidget(status)
-        """
-        extra_imports = ""
-
-    source = _status_script(body, extra_imports)
-    namespace: dict[str, object] = {
-        "__name__": "fluentqt_gallery_shimmer_{0}".format(
-            sample_id.replace("-", "_")
-        ),
-        "gallery_parent": parent,
-    }
-    exec(compile(source, "<shimmer/{0}>".format(sample_id), "exec"), namespace)
-    root = namespace["root"]
-    if not isinstance(root, QWidget):
-        raise TypeError("Shimmer Gallery source did not construct a QWidget root")
-    root._fluentqt_gallery_source_namespace = namespace
-    return _result(root, source, "Shimmer")
-
-
-def _list_model(view: fluentqt.ListView, values: tuple[str, ...]) -> QStandardItemModel:
-    model = QStandardItemModel(view)
-    for value in values:
-        model.appendRow(QStandardItem(value))
-    view.setModel(model)
-    return model
 
 
 _ACCENT_PALETTE = (
@@ -6756,356 +5828,11 @@ class _GalleryListRowDelegate(QStyledItemDelegate):
         return hint
 
 
-@native_samples(
-    "list-view",
-    "list-view-basic",
-    "list-view-multi-select",
-    "list-view-horizontal",
-    "list-view-reorder",
-    "list-view-sections",
-    "list-view-scroll-chaining",
-    "list-view-placeholder",
-)
-def _list_view(sample_id: str, parent: QWidget | None) -> PreviewResult:
-    view = fluentqt.ListView(parent)
-    view.setBackgroundVisible(False)
-    view.setBorderVisible(False)
-    view.setProperty("fluentPreserveParentSurface", True)
-    if view.viewport() is not None:
-        view.viewport().setProperty("fluentPreserveParentSurface", True)
-    model = QStandardItemModel(view)
-    delegate: _GalleryListRowDelegate | None = None
-
-    def populate_glyph_rows(rows: Sequence[tuple[str, str]], icon_size: int) -> None:
-        for index, (text, glyph) in enumerate(rows):
-            item = QStandardItem(text)
-            item.setEditable(False)
-            item.setData(
-                _glyph_pixmap(
-                    glyph,
-                    _ACCENT_PALETTE[index % len(_ACCENT_PALETTE)],
-                    icon_size,
-                ),
-                Qt.ItemDataRole.DecorationRole,
-            )
-            model.appendRow(item)
-
-    source_values: tuple[str, ...] = ()
-    source_glyph_rows: tuple[tuple[str, str], ...] = ()
-    source_icon_size = 24
-    source_lines = [
-        "view = fluentqt.ListView(globals().get('gallery_parent'))",
-        "model = QStandardItemModel(view)",
-        "view.setBackgroundVisible(False)",
-        "view.setBorderVisible(False)",
-        "view.setProperty('fluentPreserveParentSurface', True)",
-        "view.viewport().setProperty('fluentPreserveParentSurface', True)",
-    ]
-    if sample_id == "list-view-placeholder":
-        view.setHeaderText("Downloads")
-        view.setFooterText("0 items")
-        view.setPlaceholderText("No downloads yet")
-        view.setFixedSize(340, 178)
-        source_lines.extend(
-            (
-                "view.setHeaderText('Downloads')",
-                "view.setFooterText('0 items')",
-                "view.setPlaceholderText('No downloads yet')",
-                "view.setFixedSize(340, 178)",
-            )
-        )
-    else:
-        delegate = _GalleryListRowDelegate(view)
-        view.setItemDelegate(delegate)
-        source_lines.extend(
-            (
-                "delegate = GalleryListRowDelegate(view)",
-                "view.setItemDelegate(delegate)",
-            )
-        )
-        if sample_id == "list-view-basic":
-            source_values = (
-                "Kendall Collins",
-                "Henry Ross",
-                "Nicole Wagner",
-                "Adam Wolfe",
-                "Stephanie Meyer",
-                "Maya Patel",
-                "Alex Chen",
-                "Priya Shah",
-                "Omar Rivera",
-                "Elena Rossi",
-                "Jordan Lee",
-                "Riley Brooks",
-            )
-            for index, value in enumerate(source_values):
-                item = QStandardItem(value)
-                item.setEditable(False)
-                item.setData(
-                    _initials_avatar(
-                        value,
-                        _ACCENT_PALETTE[index % len(_ACCENT_PALETTE)],
-                    ),
-                    Qt.ItemDataRole.DecorationRole,
-                )
-                model.appendRow(item)
-            view.setHeaderText("Contacts")
-            view.setAccessibleName("Contacts")
-            view.setIconSize(QSize(28, 28))
-            view.setFixedSize(320, 234)
-            source_lines.extend(
-                (
-                    "view.setHeaderText('Contacts')",
-                    "view.setAccessibleName('Contacts')",
-                    "view.setIconSize(QSize(28, 28))",
-                    "view.setFixedSize(320, 234)",
-                )
-            )
-        elif sample_id == "list-view-multi-select":
-            rows = (
-                ("Unread", "\ue715"),
-                ("Flagged", "\ue7c1"),
-                ("Has photos", "\ue722"),
-                ("From contacts", "\ue716"),
-                ("Favorites", "\ue734"),
-                ("With documents", "\ue8a5"),
-                ("Pinned", "\ue718"),
-                ("Scheduled", "\ue787"),
-                ("Archived", "\ue838"),
-            )
-            source_glyph_rows = rows
-            source_icon_size = 24
-            source_values = tuple(text for text, _glyph in rows)
-            populate_glyph_rows(rows, 24)
-            view.setFixedSize(320, 234)
-            view.setHeaderText("Filters")
-            view.setAccessibleName("Message filters")
-            view.setIconSize(QSize(24, 24))
-            view.setSelectionMode(fluentqt.SelectionMode.Multiple)
-            source_lines.extend(
-                (
-                    "view.setFixedSize(320, 234)",
-                    "view.setHeaderText('Filters')",
-                    "view.setAccessibleName('Message filters')",
-                    "view.setIconSize(QSize(24, 24))",
-                    "view.setSelectionMode(fluentqt.SelectionMode.Multiple)",
-                )
-            )
-        elif sample_id == "list-view-horizontal":
-            rows = (
-                ("Home", "\ue80f"),
-                ("Music", "\ue8d6"),
-                ("Videos", "\ue714"),
-                ("Photos", "\ue722"),
-                ("Calendar", "\ue787"),
-                ("Settings", "\ue713"),
-            )
-            source_glyph_rows = rows
-            source_icon_size = 26
-            source_values = tuple(text for text, _glyph in rows)
-            populate_glyph_rows(rows, 26)
-            view.setFixedSize(540, 132)
-            view.setHeaderText("Library")
-            view.setFlow(QListView.Flow.LeftToRight)
-            view.setIconSize(QSize(26, 26))
-            source_lines.extend(
-                (
-                    "view.setFixedSize(540, 132)",
-                    "view.setHeaderText('Library')",
-                    "view.setFlow(QListView.Flow.LeftToRight)",
-                    "view.setIconSize(QSize(26, 26))",
-                )
-            )
-        elif sample_id == "list-view-reorder":
-            source_values = (
-                "Bloom",
-                "Northern Lights",
-                "Driftwood",
-                "Paper Boats",
-                "Blue Hour",
-                "Signal Fire",
-                "Slow Orbit",
-                "City Lights",
-                "Afterglow",
-                "Quiet Roads",
-            )
-            source_glyph_rows = tuple(
-                (text, "\ue8d6") for text in source_values
-            )
-            source_icon_size = 24
-            populate_glyph_rows(source_glyph_rows, source_icon_size)
-            view.setFixedSize(320, 220)
-            view.setHeaderText("Playlist")
-            view.setIconSize(QSize(24, 24))
-            view.setCanReorderItems(True)
-            source_lines.extend(
-                (
-                    "view.setFixedSize(320, 220)",
-                    "view.setHeaderText('Playlist')",
-                    "view.setIconSize(QSize(24, 24))",
-                    "view.setCanReorderItems(True)",
-                )
-            )
-        elif sample_id == "list-view-sections":
-            rows = (
-                ("Build completed", "\ue73e"),
-                ("New comment", "\ue8bd"),
-                ("Meeting starts soon", "\ue787"),
-                ("Pull request updated", "\ue8a5"),
-                ("File synced", "\ue895"),
-                ("Download ready", "\ue896"),
-                ("Reminder", "\ue917"),
-                ("Settings changed", "\ue713"),
-            )
-            source_glyph_rows = rows
-            source_icon_size = 24
-            source_values = tuple(text for text, _glyph in rows)
-            populate_glyph_rows(rows, 24)
-            view.setFixedSize(340, 252)
-            view.setHeaderText("Notifications")
-            view.setIconSize(QSize(24, 24))
-            view.setSectionKeyFunction(
-                lambda row: "Today" if row < 3 else ("Yesterday" if row < 6 else "Earlier")
-            )
-            view.setSectionEnabled(True)
-            source_lines.extend(
-                (
-                    "view.setSectionKeyFunction(",
-                    "    lambda row: 'Today' if row < 3 else ('Yesterday' if row < 6 else 'Earlier')",
-                    ")",
-                    "view.setSectionEnabled(True)",
-                    "view.setFixedSize(340, 252)",
-                    "view.setHeaderText('Notifications')",
-                    "view.setIconSize(QSize(24, 24))",
-                )
-            )
-        elif sample_id == "list-view-scroll-chaining":
-            rows = tuple(
-                (
-                    "Queued item {0}".format(index + 1),
-                    "\ue8a5" if index % 2 == 0 else "\ue896",
-                )
-                for index in range(20)
-            )
-            source_glyph_rows = rows
-            source_icon_size = 24
-            source_values = tuple(text for text, _glyph in rows)
-            populate_glyph_rows(rows, 24)
-            view.setFixedSize(340, 238)
-            view.setScrollChainingEnabled(False)
-            view.setHeaderText("Queue")
-            view.setFooterText("Wheel input stays in this ListView")
-            view.setIconSize(QSize(24, 24))
-            source_lines.extend(
-                (
-                    "view.setFixedSize(340, 238)",
-                    "view.setScrollChainingEnabled(False)",
-                    "view.setHeaderText('Queue')",
-                    "view.setFooterText('Wheel input stays in this ListView')",
-                    "view.setIconSize(QSize(24, 24))",
-                )
-            )
-
-    if sample_id == "list-view-basic":
-        grouped_values = tuple(
-            source_values[index : index + 4]
-            for index in range(0, len(source_values), 4)
-        )
-        source_lines.extend(
-            (
-                "contacts = (",
-                *(
-                    "    {0},".format(
-                        ", ".join(repr(value) for value in values)
-                    )
-                    for values in grouped_values
-                ),
-                ")",
-                "for index, value in enumerate(contacts):",
-                "    item = QStandardItem(value)",
-                "    item.setEditable(False)",
-                "    item.setData(",
-                "        gallery_initials_avatar(",
-                "            value, GALLERY_ACCENT_PALETTE[index % len(GALLERY_ACCENT_PALETTE)]",
-                "        ),",
-                "        Qt.ItemDataRole.DecorationRole,",
-                "    )",
-                "    model.appendRow(item)",
-            )
-        )
-    elif source_glyph_rows:
-        source_lines.extend(
-            (
-                "for index, (text, glyph) in enumerate({0!r}):".format(
-                    source_glyph_rows
-                ),
-                "    item = QStandardItem(text)",
-                "    item.setEditable(False)",
-                "    item.setData(",
-                "        gallery_glyph_pixmap(",
-                "            glyph,",
-                "            GALLERY_ACCENT_PALETTE[index % len(GALLERY_ACCENT_PALETTE)],",
-                "            {0},".format(source_icon_size),
-                "        ),",
-                "        Qt.ItemDataRole.DecorationRole,",
-                "    )",
-                "    model.appendRow(item)",
-            )
-        )
-    view.setModel(model)
-    source_lines.append("view.setModel(model)")
-    if sample_id == "list-view-basic":
-        view.setSelectedIndex(0)
-        source_lines.append("view.setSelectedIndex(0)")
-    elif sample_id == "list-view-multi-select":
-        selection = view.selectionModel()
-        for row in (0, 2):
-            selection.select(
-                model.index(row, 0),
-                QItemSelectionModel.SelectionFlag.Select
-                | QItemSelectionModel.SelectionFlag.Rows,
-            )
-        source_lines.extend(
-            (
-                "selection = view.selectionModel()",
-                "for row in (0, 2):",
-                "    selection.select(",
-                "        model.index(row, 0),",
-                "        QItemSelectionModel.SelectionFlag.Select",
-                "        | QItemSelectionModel.SelectionFlag.Rows,",
-                "    )",
-            )
-        )
-    elif sample_id == "list-view-horizontal":
-        view.setSelectedIndex(0)
-        source_lines.append("view.setSelectedIndex(0)")
-    elif sample_id == "list-view-sections":
-        view.setSelectedIndex(1)
-        source_lines.append("view.setSelectedIndex(1)")
-    elif sample_id == "list-view-scroll-chaining":
-        view.setSelectedIndex(0)
-        source_lines.append("view.setSelectedIndex(0)")
-    _hold(view, model, delegate)
-    return _result(
-        view,
-        _source(
-            *source_lines,
-            imports=(
-                "from PySide6.QtCore import QItemSelectionModel, QSize, Qt\n"
-                "from PySide6.QtGui import QStandardItem, QStandardItemModel\n"
-                "from PySide6.QtWidgets import QListView\n"
-                "# Gallery-only helpers reproduce the native card's avatars "
-                "and row painting; ListView itself is the public binding API.\n"
-                "from fluentqt_gallery.native_samples import (\n"
-                "    _ACCENT_PALETTE as GALLERY_ACCENT_PALETTE,\n"
-                "    _GalleryListRowDelegate as GalleryListRowDelegate,\n"
-                "    _glyph_pixmap as gallery_glyph_pixmap,\n"
-                "    _initials_avatar as gallery_initials_avatar,\n"
-                ")"
-            ),
-        ),
-        "ListView",
-    )
+@lru_cache(maxsize=128)
+def _teaching_source(route_id: str, sample_id: str, source: str) -> str:
+    source = _explicit_display_source(route_id, sample_id, source)
+    source = _align_cpp_icon_names(route_id, sample_id, _semantic_icon_source(source))
+    return _format_display_source(source, SAMPLE_BY_KEY[(route_id, sample_id)].cpp_snippet)
 
 
 def build_native_sample(
@@ -7117,28 +5844,8 @@ def build_native_sample(
     if builder is None:
         return None
     result = builder(sample_id, parent)
-    if not result.source_driven:
-        result = _materialize_displayed_source(
-            route_id,
-            sample_id,
-            result,
-            parent,
-        )
     _apply_preview_text_contract(result.widget)
-    result.source = _format_display_source(
-        _align_cpp_icon_names(
-            route_id,
-            sample_id,
-            _semantic_icon_source(
-                _explicit_display_source(
-                    route_id,
-                    sample_id,
-                    result.source,
-                )
-            )
-        ),
-        SAMPLE_BY_KEY[(route_id, sample_id)].cpp_snippet,
-    )
+    result.source = _teaching_source(route_id, sample_id, result.source)
     result.route_id = route_id
     result.sample_id = sample_id
     result.parity_level = "native-equivalent"

@@ -364,6 +364,7 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 tree->setFixedHeight(258);
                 tree->setScrollChainingEnabled(false);
                 tree->setOverscrollEnabled(true);
+                tree->setAccessibleName(QStringLiteral("Folders and documents"));
                 tree->setStickyParentEnabled(true);
                 tree->setItemDelegate(
                     new TreeRowDelegate(static_cast<fluent::FluentElement*>(tree), rowHeight, tree, tree));

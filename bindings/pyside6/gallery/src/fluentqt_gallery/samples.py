@@ -8,7 +8,7 @@ from PySide6.QtCore import QDate, QSize, Qt, QTime, QUrl
 from PySide6.QtGui import QAction, QColor, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
-from .catalog import ENTRY_BY_NAME, ENTRY_BY_ROUTE_ID
+from .catalog import ENTRY_BY_NAME, ENTRY_BY_ROUTE_ID, SAMPLE_BY_KEY
 
 
 @dataclass
@@ -1500,7 +1500,7 @@ def build_sample(
     entry = ENTRY_BY_ROUTE_ID.get(route_id)
     if entry is None:
         raise KeyError("Unknown native Gallery component route: {0}".format(route_id))
-    if sample_id not in {sample.id for sample in entry.samples}:
+    if (route_id, sample_id) not in SAMPLE_BY_KEY:
         raise KeyError(
             "Unknown native Gallery sample: {0}/{1}".format(route_id, sample_id)
         )

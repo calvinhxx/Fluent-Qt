@@ -1,5 +1,7 @@
 """Source-driven date/time range cards matching the native Gallery."""
 
+from textwrap import dedent
+
 from .native_samples import register_source_samples
 
 
@@ -151,5 +153,76 @@ for q, btn in enumerate((q1, q2, q3, q4), 1):
 apply_mode(0)
 ''',
         ),
+    },
+)
+
+
+register_source_samples(
+    "calendar-date-picker",
+    ("CalendarDatePicker",),
+    {
+        "calendar-date-picker-basic": ("picker", dedent('''\
+            import fluentqt
+
+            picker = fluentqt.CalendarDatePicker()
+            picker.setPlaceholderText("Pick a date")
+            picker.dateChanged.connect(lambda date: print(date.toString()))
+        ''')),
+    },
+)
+
+
+register_source_samples(
+    "calendar-view",
+    ("CalendarView",),
+    {
+        "calendar-view-basic": ("calendar", dedent('''\
+            import fluentqt
+            from PySide6.QtCore import QDate
+
+            calendar = fluentqt.CalendarView()
+            calendar.setSelectedDate(QDate.currentDate())
+        ''')),
+    },
+)
+
+
+register_source_samples(
+    "date-picker",
+    ("DatePicker",),
+    {
+        "date-picker-basic": ("picker", dedent('''\
+            import fluentqt
+            from PySide6.QtCore import QDate
+
+            picker = fluentqt.DatePicker()
+            picker.setPlaceholderText(fluentqt.DatePicker.DateField.Month, "month")
+            picker.setPlaceholderText(fluentqt.DatePicker.DateField.Day, "day")
+            picker.setPlaceholderText(fluentqt.DatePicker.DateField.Year, "year")
+            picker.setConfirmButtonAccessibleName("Accept date")
+            picker.setCancelButtonAccessibleName("Cancel date")
+            picker.setDate(QDate.currentDate())
+        ''')),
+    },
+)
+
+
+register_source_samples(
+    "time-picker",
+    ("TimePicker",),
+    {
+        "time-picker-basic": ("picker", dedent('''\
+            import fluentqt
+            from PySide6.QtCore import QTime
+
+            picker = fluentqt.TimePicker()
+            picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Hour, "hour")
+            picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Minute, "minute")
+            picker.setPlaceholderText(fluentqt.TimePicker.TimeField.Period, "AM/PM")
+            picker.setConfirmButtonAccessibleName("Accept time")
+            picker.setCancelButtonAccessibleName("Cancel time")
+            picker.setTime(QTime(9, 30))
+            picker.setMinuteIncrement(5)
+        ''')),
     },
 )
