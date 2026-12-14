@@ -1638,6 +1638,7 @@ register_source_samples(
                 layout = QVBoxLayout(root)
                 layout.setContentsMargins(0, 0, 0, 0)
                 layout.setSpacing(8)
+                layout.setAlignment(Qt.AlignTop | Qt.AlignLeft)
                 report = fluentqt.MarkdownView(root)
                 report.setObjectName("citationReport")
                 report.setCitation("cfg.fan", "Fan speed")
@@ -1658,7 +1659,7 @@ register_source_samples(
                 report.citationActivated.connect(lambda key: diff.jumpToHunk(0 if key == "cfg.fan" else 1))
                 layout.addWidget(report)
                 layout.addWidget(diff)
-                """, _WIDGETS
+                """, "from PySide6.QtCore import Qt\n" + _WIDGETS
             ),
         ),
         "markdown-view-basic": (

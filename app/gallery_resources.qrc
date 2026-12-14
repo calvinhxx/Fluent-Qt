@@ -5,6 +5,8 @@
         <file alias="playgrounds/button.json">assets/playgrounds/button.json</file>
         <file alias="samples/AsyncSearchSample.h">view/widgets/samples/AsyncSearchSample.h</file>
         <file alias="samples/CaretCompletionSample.h">view/widgets/samples/CaretCompletionSample.h</file>
+        <file alias="samples/TimelineReplaySample.h">view/widgets/samples/TimelineReplaySample.h</file>
+        <file alias="samples/MarkdownCitationSample.h">view/widgets/samples/MarkdownCitationSample.h</file>
         <file alias="samples/TransferSample.h">view/widgets/samples/TransferSample.h</file>
         <file alias="samples/InputSampleColumns.h">view/widgets/samples/InputSampleColumns.h</file>
         <file alias="samples/MemberSelectionSample.h">view/widgets/samples/MemberSelectionSample.h</file>
