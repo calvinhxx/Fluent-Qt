@@ -29,6 +29,7 @@
 #include "components/foundation/overlay/OverlayPresentation_p.h"
 #include "components/foundation/FontIcon.h"
 #include "components/menus_toolbars/private/CommandActionModel_p.h"
+#include "components/menus_toolbars/private/CommandText_p.h"
 #include "components/textfields/LineEdit.h"
 #include "design/Spacing.h"
 
@@ -37,14 +38,8 @@ namespace {
 
 QString commandLabel(const QAction* action)
 {
-    QString text = action->text().section(QLatin1Char('\t'), 0, 0);
-    if (text.isEmpty())
-        text = action->iconText();
-    // Preserve escaped "&&" while stripping mnemonic markers.
-    text.replace(QStringLiteral("&&"), QString(QChar(0x1f)));
-    text.remove(QLatin1Char('&'));
-    text.replace(QChar(0x1f), QLatin1Char('&'));
-    return text.trimmed();
+    const QString text = detail::textBeforeShortcut(action->text());
+    return detail::decodeMnemonics(text.isEmpty() ? action->iconText() : text).trimmed();
 }
 
 bool isLeaf(const QAction* action)

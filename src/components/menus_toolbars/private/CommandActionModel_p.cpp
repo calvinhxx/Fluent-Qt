@@ -1,4 +1,5 @@
 #include "CommandActionModel_p.h"
+#include "CommandText_p.h"
 
 #include <QAction>
 #include <QActionEvent>
@@ -15,27 +16,6 @@ namespace fluent::menus_toolbars::detail {
 namespace {
 
 constexpr const char* kEditingCommandScopeProperty = "_fluentqt_editingCommandScope";
-
-QString stripAccessMarkers(QString text)
-{
-    const int tabIndex = text.indexOf(QLatin1Char('\t'));
-    if (tabIndex >= 0)
-        text.truncate(tabIndex);
-
-    QString result;
-    result.reserve(text.size());
-    for (int index = 0; index < text.size(); ++index) {
-        if (text.at(index) != QLatin1Char('&')) {
-            result.append(text.at(index));
-            continue;
-        }
-        if (index + 1 < text.size() && text.at(index + 1) == QLatin1Char('&')) {
-            result.append(QLatin1Char('&'));
-            ++index;
-        }
-    }
-    return result.trimmed();
-}
 
 bool hasSemanticCaption(const QAction* action)
 {

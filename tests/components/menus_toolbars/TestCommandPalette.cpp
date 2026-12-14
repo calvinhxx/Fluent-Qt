@@ -172,6 +172,21 @@ TEST(CommandPaletteTest, Contract_SearchGroupsKeywordsAndLiveActionState)
         save.shortcut().toString(QKeySequence::NativeText));
 }
 
+TEST(CommandPaletteTest, CaptionsStripShortcutsBeforeFallingBackToIconText)
+{
+    QAction primary(QStringLiteral("  &Save && close  \tCtrl+S"));
+    QAction fallback(QStringLiteral("\tCtrl+K"));
+    fallback.setIconText(QStringLiteral("  Open && &edit\tfile  "));
+    CommandPalette palette;
+    ASSERT_EQ(palette.addCommands({&primary, &fallback}), 2);
+    auto* view = palette.findChild<ListView*>();
+    ASSERT_NE(view, nullptr);
+    EXPECT_EQ(view->model()->index(0, 0).data().toString(), QStringLiteral("Save & close"));
+    EXPECT_EQ(view->model()->index(1, 0).data().toString(), QStringLiteral("Open & edit\tfile"));
+    palette.setQuery(QStringLiteral("file"));
+    EXPECT_EQ(palette.filteredCommands(), QList<QAction*>({&fallback}));
+}
+
 TEST(CommandPaletteTest, Contract_BorrowingRemovalAndDestroyedActions)
 {
     QWidget host;
