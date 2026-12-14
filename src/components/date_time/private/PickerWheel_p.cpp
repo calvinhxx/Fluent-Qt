@@ -8,7 +8,6 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
-#include <QPainterPath>
 #include <QResizeEvent>
 #include <QVariantAnimation>
 #include <QWheelEvent>
@@ -18,6 +17,7 @@
 
 #include "components/basicinput/Button.h"
 #include "components/foundation/private/MotionPolicy_p.h"
+#include "components/foundation/private/SurfacePainter_p.h"
 #include "design/Typography.h"
 
 namespace fluent::date_time::detail {
@@ -30,51 +30,9 @@ constexpr int kColumnVisibleRows = 7;
 constexpr int kPopupTopInset = 8;
 constexpr int kCommandBarHeight = 41;
 constexpr int kDividerWidth = 1;
+constexpr int kSelectionInset = 4;
 constexpr qreal kColumnWheelThreshold = 120.0;
 constexpr int kColumnWheelClusterGapMs = 120;
-
-void drawSelectionSegment(QPainter& painter,
-    const QRect& rect,
-    const QColor& fill,
-    qreal radius,
-    bool roundLeft,
-    bool roundRight)
-{
-    const QRectF bounds(rect);
-    const qreal leftRadius = roundLeft ? radius : 0.0;
-    const qreal rightRadius = roundRight ? radius : 0.0;
-    QPainterPath path;
-    path.moveTo(bounds.left() + leftRadius, bounds.top());
-    path.lineTo(bounds.right() - rightRadius, bounds.top());
-    if (roundRight) {
-        path.quadTo(bounds.right(), bounds.top(), bounds.right(), bounds.top() + rightRadius);
-    } else {
-        path.lineTo(bounds.right(), bounds.top());
-    }
-    path.lineTo(bounds.right(), bounds.bottom() - rightRadius);
-    if (roundRight) {
-        path.quadTo(bounds.right(), bounds.bottom(), bounds.right() - rightRadius, bounds.bottom());
-    } else {
-        path.lineTo(bounds.right(), bounds.bottom());
-    }
-    path.lineTo(bounds.left() + leftRadius, bounds.bottom());
-    if (roundLeft) {
-        path.quadTo(bounds.left(), bounds.bottom(), bounds.left(), bounds.bottom() - leftRadius);
-    } else {
-        path.lineTo(bounds.left(), bounds.bottom());
-    }
-    path.lineTo(bounds.left(), bounds.top() + leftRadius);
-    if (roundLeft) {
-        path.quadTo(bounds.left(), bounds.top(), bounds.left() + leftRadius, bounds.top());
-    } else {
-        path.lineTo(bounds.left(), bounds.top());
-    }
-    path.closeSubpath();
-
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(fill);
-    painter.drawPath(path);
-}
 
 const QString& pickerChevronUpGlyph()
 {
@@ -251,8 +209,6 @@ void PickerWheelColumn::paintEvent(QPaintEvent*)
     const auto& colors = themeColorsRef();
     const auto radius = themeRadius();
 
-    painter.fillRect(rect(), colors.bgLayer);
-
     const bool canPrevious = canShiftBy(-1);
     const bool canNext = canShiftBy(1);
     if (m_navButtonOpacity > 0.01) {
@@ -287,23 +243,13 @@ void PickerWheelColumn::paintEvent(QPaintEvent*)
         const bool selected = offset == 0;
         const bool hovered = m_hoverHit.kind == HitKind::Row && m_hoverHit.offset == offset;
         const QRect rowBounds = selected
-            ? rowRect(row).adjusted(firstVisible ? 4 : 0, 0, lastVisible ? -4 : 0, 0)
+            ? rowRect(row).adjusted(firstVisible ? kSelectionInset : 0, 0, lastVisible ? -kSelectionInset : 0, 0)
             : rowRect(row).adjusted(4, 2, -4, -2);
 
-        QColor highlightFill = Qt::transparent;
-        if (selected)
-            highlightFill = colors.accentDefault;
-        else if (hovered && selectable)
-            highlightFill = colors.subtleSecondary;
-
-        if (highlightFill.isValid() && highlightFill.alpha() > 0) {
-            if (selected) {
-                drawSelectionSegment(painter, rowBounds, highlightFill, radius.control, firstVisible, lastVisible);
-            } else {
-                painter.setPen(Qt::NoPen);
-                painter.setBrush(highlightFill);
-                painter.drawRoundedRect(rowBounds, radius.control, radius.control);
-            }
+        if (!selected && hovered && selectable) {
+            painter.setPen(Qt::NoPen);
+            painter.setBrush(colors.subtleSecondary);
+            painter.drawRoundedRect(rowBounds, radius.control, radius.control);
         }
 
         QColor textColor = isRowTextEnabled(offset) ? colors.textPrimary : colors.textDisabled;
@@ -485,8 +431,8 @@ void PickerWheelColumn::refreshProperties()
     setProperty("focusFrameVisible", false);
     setProperty("selectedRowHasBackground", true);
     setProperty("selectedRowContinuous", true);
-    setProperty("selectedRowLeftInset", firstVisible ? 4 : 0);
-    setProperty("selectedRowRightInset", lastVisible ? 4 : 0);
+    setProperty("selectedRowLeftInset", firstVisible ? kSelectionInset : 0);
+    setProperty("selectedRowRightInset", lastVisible ? kSelectionInset : 0);
     setProperty("selectedRowHeight", pickerRowHeight(font()));
 }
 
@@ -614,21 +560,28 @@ void PickerWheelPanel::refreshTheme()
 
 void PickerWheelPanel::paintEvent(QPaintEvent*)
 {
+    // Popup owns the rounded background and frame. One shared band spans the transparent columns.
+    // zh_CN: 弹层负责圆角底色和边框，面板在透明滚轮列下方绘制整条选中背景。
     QPainter painter(this);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(themeColorsRef().strokeDivider);
-
-    int x = 0;
-    const auto columns = visibleColumns();
-    const auto widths = columnWidths();
-    for (int i = 0; i < columns.size() - 1; ++i) {
-        x += widths.value(i);
-        painter.drawLine(x, kPopupTopInset, x, kPopupTopInset + pickerColumnHeight(font()));
-        x += kDividerWidth;
-    }
-
+    const auto& colors = themeColorsRef();
+    const int rowHeight = pickerRowHeight(font());
+    const int rowTop = selectedRowCenterY() - rowHeight / 2;
+    const int rowBottom = rowTop + rowHeight;
     const int dividerY = kPopupTopInset + pickerColumnHeight(font());
-    painter.drawLine(0, dividerY, width(), dividerY);
+    for (const auto* column : m_columns) {
+        if (!column || column->isHidden() || column->x() == 0)
+            continue;
+        const int x = column->x() - kDividerWidth;
+        painter.fillRect(x, kPopupTopInset, kDividerWidth, rowTop - kPopupTopInset, colors.strokeDivider);
+        painter.fillRect(x, rowBottom, kDividerWidth, dividerY - rowBottom, colors.strokeDivider);
+    }
+    painter.fillRect(1, dividerY, width() - 2, kDividerWidth, colors.strokeDivider);
+
+    fluent::painting::RoundedSurfacePaint band;
+    band.fill = colors.accentDefault;
+    band.radius = themeRadius().control;
+    fluent::painting::paintRoundedSurface(painter,
+        QRectF(kSelectionInset, rowTop, width() - 2 * kSelectionInset, rowHeight), band);
 }
 
 void PickerWheelPanel::resizeEvent(QResizeEvent* event)
