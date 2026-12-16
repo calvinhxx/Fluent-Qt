@@ -1,4 +1,10 @@
 {
+"32a3de40":"Mit `TimeScrubber` lassen sich Ereignisse in C++ und PySide6 wiedergeben und mit `TreeView` übergeordnete Zeilen oben anheften.",
+"bf58e72e":"Es erscheint nur ein automatischer Tooltip zurzeit. Öffnet sich über einem modalen Dialog ein nicht modales Popup, bleiben Tastenkürzel im Hintergrund gesperrt.",
+"726c1472":"`Slider` und `RangeSlider` zeigen beim Ziehen die Position des Griffs auch bei deaktivierter Nachverfolgung an.",
+"dab43d7d":"Auf dem Desktop kodiert `ChartView::copyData()` große CSV-Kopien im Hintergrund. Warten Sie auf `dataCopied(bool)`, um den Erfolg zu bestätigen.",
+"12ebe94d":"`CommandPalette::addCommands()` registriert mehrere Aktionen mit einer Aktualisierung. Das Spatial-Modul unterstützt verankerte Beschriftungen und Strahlauswahl.",
+"d4b14465":"Spielen Sie in der Gallery ein Sensorprotokoll ab und prüfen Sie heiße Zellen. In Page Studio wählen Sie per Rechtsklick auf überlappende Steuerelemente eine Ebene aus.",
 "a5907775":"Erfassen Sie Prompts mit Anhängen, zeigen Sie gestreamtes Markdown an und verfolgen Sie den Aufgabenfortschritt in C++ und PySide6.",
 "dbd2fd94":"`PromptComposer` erfasst Eingaben, `MarkdownView` zeigt eintreffenden Text an und `ThoughtChain` stellt ausklappbare Schritte dar.",
 "fece96ee":"Leiten Sie Akzentfarben für helle und dunkle Oberflächen aus einer Markenfarbe ab und tauschen Sie Design-Tokens als DTCG-JSON aus.",

@@ -1,4 +1,10 @@
 {
+"32a3de40":"在 C++ 和 PySide6 中以 `TimeScrubber` 回放事件，也可在 `TreeView` 頂端固定父節點。",
+"bf58e72e":"自動提示一次只顯示一個。在強制回應對話方塊上方開啟非強制回應快顯視窗時，背景快捷鍵仍會停用。",
+"726c1472":"即使關閉追蹤，拖曳 `Slider` 和 `RangeSlider` 時仍會顯示滑塊目前位置對應的值。",
+"dab43d7d":"桌面版 `ChartView::copyData()` 會在背景編碼大量 CSV 資料。請透過 `dataCopied(bool)` 確認複製成功。",
+"12ebe94d":"使用 `CommandPalette::addCommands()` 批次註冊動作只需重新整理一次。Spatial 模組新增錨點標註與射線拾取。",
+"d4b14465":"在 Gallery 中回放感測器記錄並檢視熱圖中的高溫儲存格。在 Page Studio 中以滑鼠右鍵按一下重疊的控制項即可選取圖層。",
 "a5907775":"在 C++ 與 PySide6 中撰寫帶有附件的提示詞、顯示串流 Markdown，並呈現任務進度。",
 "dbd2fd94":"以 `PromptComposer` 收集輸入、以 `MarkdownView` 顯示陸續收到的文字，再以 `ThoughtChain` 呈現可展開的步驟。",
 "fece96ee":"從單一品牌色產生淺色與深色主題的強調色，並以 DTCG JSON 交換設計權杖。",

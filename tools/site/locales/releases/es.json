@@ -1,4 +1,10 @@
 {
+"32a3de40":"Reproduce eventos con `TimeScrubber` y fija las filas superiores de la jerarquía en `TreeView` desde C++ o PySide6.",
+"bf58e72e":"Solo se muestra una ayuda automática a la vez. Si se abre una ventana no modal sobre un diálogo modal, los atajos de fondo siguen bloqueados.",
+"726c1472":"`Slider` y `RangeSlider` muestran la posición del control al arrastrarlo incluso con el seguimiento desactivado.",
+"dab43d7d":"En el escritorio, `ChartView::copyData()` codifica en segundo plano las copias grandes de CSV. Espera a `dataCopied(bool)` para confirmar el resultado.",
+"12ebe94d":"`CommandPalette::addCommands()` registra varias acciones con una sola actualización. El módulo Spatial incorpora etiquetas ancladas y selección por rayos.",
+"d4b14465":"Reproduce un registro de sensores e inspecciona las celdas calientes en la Gallery. En Page Studio, haz clic derecho en los controles superpuestos para elegir una capa.",
 "a5907775":"Redacta instrucciones con archivos adjuntos, muestra Markdown a medida que llega y sigue el progreso de las tareas en C++ y PySide6.",
 "dbd2fd94":"`PromptComposer` recoge la entrada, `MarkdownView` muestra el texto que llega y `ThoughtChain` presenta pasos desplegables.",
 "fece96ee":"Genera colores de acento para temas claros y oscuros a partir de un color de marca e intercambia tokens de diseño en formato JSON de DTCG.",

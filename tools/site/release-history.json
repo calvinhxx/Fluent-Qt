@@ -2,6 +2,78 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.13.4",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "ff595f516001694f33d3f81b1f99c44971a861fc9eca636a7de6a208deaa220d",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "Replay events with `TimeScrubber` and pin parent rows in `TreeView` from C++ or PySide6.",
+            "zh": "在 C++ 和 PySide6 中用 `TimeScrubber` 回放事件，也可让 `TreeView` 的父节点吸顶。"
+          },
+          "changes": [
+            {
+              "en": "Automatic tooltips appear one at a time. A modeless popup above a modal dialog keeps background shortcuts blocked.",
+              "zh": "自动提示一次只显示一个。模态对话框上方打开非模态弹窗后，后台快捷键仍被禁用。"
+            },
+            {
+              "en": "`Slider` and `RangeSlider` show the thumb position during a drag even when tracking is off.",
+              "zh": "即使关闭跟踪，拖动 `Slider` 和 `RangeSlider` 时也能看到滑块当前位置对应的值。"
+            },
+            {
+              "en": "`ChartView::copyData()` encodes large desktop CSV copies in the background. Wait for `dataCopied(bool)` to confirm success.",
+              "zh": "桌面端的 `ChartView::copyData()` 在后台编码大批量 CSV 数据。请通过 `dataCopied(bool)` 确认复制成功。"
+            },
+            {
+              "en": "`CommandPalette::addCommands()` registers several actions with one refresh. The Spatial module adds anchored labels and ray picking.",
+              "zh": "用 `CommandPalette::addCommands()` 批量注册操作只需刷新一次。Spatial 模块新增锚点标注和射线拾取。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "timeline",
+            "tree-view",
+            "tooltip",
+            "popup",
+            "slider",
+            "range-slider",
+            "date-picker",
+            "time-picker",
+            "chart-view",
+            "command-palette",
+            "spatial-view"
+          ],
+          "headers": [
+            "src/components/collections/TimeScrubber.h",
+            "src/components/collections/TreeView.h",
+            "src/components/status_info/ToolTip.h",
+            "src/components/charts/ChartView.h",
+            "src/components/menus_toolbars/CommandPalette.h",
+            "src/components/spatial/SpatialItem.h",
+            "src/components/spatial/SpatialView.h"
+          ]
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "Replay a sensor log and inspect hot cells in the Gallery. In Page Studio, right-click overlapping controls to select a layer.",
+            "zh": "在 Gallery 中回放传感器日志、查看热力图中的高温单元格。在 Page Studio 中右键单击重叠的控件即可选择图层。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [
+            "timeline",
+            "tree-view",
+            "heat-map-chart",
+            "tooltip"
+          ],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.13.3",
       "status": "published",
       "published_at": "2026-12-11T15:07:12Z",
