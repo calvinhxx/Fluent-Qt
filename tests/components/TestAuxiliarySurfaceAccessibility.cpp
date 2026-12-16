@@ -62,8 +62,7 @@ void captureAccessibilityEvent(QAccessibleEvent* event)
 
 class ScopedAccessibilityEventCapture {
 public:
-    ScopedAccessibilityEventCapture()
-        : m_previous(QAccessible::installUpdateHandler(captureAccessibilityEvent))
+    ScopedAccessibilityEventCapture() : m_previous(QAccessible::installUpdateHandler(captureAccessibilityEvent))
     {
         g_accessibilityEvents.clear();
     }
@@ -88,8 +87,8 @@ public:
     {
         int result = 0;
         for (const AccessibleEventRecord& event : g_accessibilityEvents) {
-            if (event.object == object && event.type == QAccessible::StateChanged &&
-                (event.changedState.hasPopup || event.changedState.expandable)) {
+            if (event.object == object && event.type == QAccessible::StateChanged
+                && (event.changedState.hasPopup || event.changedState.expandable)) {
                 ++result;
             }
         }
@@ -100,8 +99,8 @@ public:
     {
         int result = 0;
         for (const AccessibleEventRecord& event : g_accessibilityEvents) {
-            if (event.object == object && event.type == QAccessible::StateChanged &&
-                (event.changedState.expanded || event.changedState.collapsed)) {
+            if (event.object == object && event.type == QAccessible::StateChanged
+                && (event.changedState.expanded || event.changedState.collapsed)) {
                 ++result;
             }
         }
@@ -112,8 +111,7 @@ public:
     {
         int result = 0;
         for (const AccessibleEventRecord& event : g_accessibilityEvents) {
-            if (event.object == object && event.type == QAccessible::StateChanged &&
-                event.changedState.modal) {
+            if (event.object == object && event.type == QAccessible::StateChanged && event.changedState.modal) {
                 ++result;
             }
         }
@@ -185,8 +183,7 @@ TEST(AuxiliarySurfaceAccessibilityTest, Contract_AccessibilityDropDownButtonExpo
     EXPECT_EQ(root->text(QAccessible::Name), QStringLiteral("Options"));
     EXPECT_FALSE(root->state().hasPopup);
     ASSERT_NE(root->actionInterface(), nullptr);
-    EXPECT_TRUE(
-        root->actionInterface()->actionNames().contains(QAccessibleActionInterface::pressAction()));
+    EXPECT_TRUE(root->actionInterface()->actionNames().contains(QAccessibleActionInterface::pressAction()));
 
     QSignalSpy clicked(&button, &QPushButton::clicked);
     QTest::keyClick(&button, Qt::Key_Space);
@@ -211,8 +208,8 @@ TEST(AuxiliarySurfaceAccessibilityTest, Contract_AccessibilityDropDownButtonExpo
     EXPECT_FALSE(actions->actionNames().contains(QAccessibleActionInterface::pressAction()));
     EXPECT_TRUE(actions->actionNames().contains(QAccessibleActionInterface::showMenuAction()));
     EXPECT_EQ(actions->keyBindingsForAction(QAccessibleActionInterface::showMenuAction()),
-              (QStringList{QStringLiteral("Space"), QStringLiteral("Enter"),
-                           QStringLiteral("Alt+Down"), QStringLiteral("F4")}));
+        (QStringList{QStringLiteral("Space"), QStringLiteral("Enter"), QStringLiteral("Alt+Down"),
+            QStringLiteral("F4")}));
 
     actions->doAction(QAccessibleActionInterface::showMenuAction());
     ASSERT_TRUE(QTest::qWaitFor([&] { return button.isOpen(); }, 1000));
@@ -313,8 +310,7 @@ TEST(AuxiliarySurfaceAccessibilityTest, Contract_AccessibilityDrawerExposesPaneS
     EXPECT_TRUE(hasAccessibleAncestor(heading, &drawer));
     EXPECT_TRUE(hasAccessibleAncestor(apply, &drawer));
     EXPECT_TRUE(root->actionInterface()->actionNames().contains(dismissAction()));
-    EXPECT_EQ(root->actionInterface()->keyBindingsForAction(dismissAction()),
-              QStringList{QStringLiteral("Escape")});
+    EXPECT_EQ(root->actionInterface()->keyBindingsForAction(dismissAction()), QStringList{QStringLiteral("Escape")});
     EXPECT_EQ(events.countExpandedState(&drawer), 1);
 
     events.clear();
@@ -398,5 +394,21 @@ TEST(AuxiliarySurfaceAccessibilityTest, Contract_AccessibilityToolTipExposesText
     EXPECT_TRUE(hasRelation(root, &target, QAccessible::DescriptionFor));
 #endif
     EXPECT_EQ(events.count(tip, QAccessible::ObjectReorder), 0);
+
+    Button next(QStringLiteral("Close"), &window);
+    next.setGeometry(150, 24, 100, 36);
+    next.show();
+    auto* replacement = ToolTip::attach(&next, QStringLiteral("Close document"));
+    target.setFocus();
+    QWidget* before = QApplication::focusWidget();
+    tip->show();
+    events.clear();
+    replacement->show();
+    EXPECT_TRUE(root->state().invisible);
+    EXPECT_FALSE(root->state().active);
+    EXPECT_EQ(events.count(tip, QAccessible::StateChanged), 1);
+    ASSERT_NE(accessible(replacement), nullptr);
+    EXPECT_TRUE(accessible(replacement)->state().active);
+    EXPECT_EQ(QApplication::focusWidget(), before);
 #endif
 }

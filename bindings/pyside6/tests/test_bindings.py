@@ -3127,6 +3127,25 @@ class FluentQtBindingTest(unittest.TestCase):
         host.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.DeferredDelete)
 
+    def test_tool_tip_rebind_after_targeted_qt_deletion(self):
+        target = QWidget()
+        target.show()
+        try:
+            tip = fluentqt.ToolTip.attach(target, "First")
+            tip.show()
+            self.assertTrue(tip.isVisible())
+            delete_qobject(tip)
+            self.assertFalse(Shiboken.isValid(tip))
+            self.assertEqual(target.toolTip(), "")
+            replacement = fluentqt.ToolTip.attach(target, "Second")
+            replacement.show()
+            self.assertIsNot(replacement, tip)
+            self.assertTrue(replacement.isVisible())
+            self.assertEqual(replacement.text(), "Second")
+        finally:
+            delete_qobject(target)
+        self.assertFalse(Shiboken.isValid(replacement))
+
     def test_status_overlay_python_virtual_dispatch(self):
         class PythonToast(fluentqt.Toast):
             def __init__(self):

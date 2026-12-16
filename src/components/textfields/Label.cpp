@@ -14,8 +14,10 @@
 #include <QScreen>
 #include <QTextDocument>
 
+#include "components/foundation/overlay/OverlayPresentation_p.h"
 #include "components/menus_toolbars/private/TextEditingMenu_p.h"
 #include "components/status_info/ToolTip.h"
+#include "components/status_info/private/ToolTipService_p.h"
 
 namespace fluent::textfields {
 
@@ -307,14 +309,13 @@ void Label::ensureElideToolTip()
 
 void Label::showElideToolTip()
 {
-    if (!m_isTextElided || m_fullText.isEmpty())
+    if (!m_isTextElided || m_fullText.isEmpty() || !toolTip().isEmpty())
         return;
 
     ensureElideToolTip();
     m_elideToolTip->setText(m_fullText);
-    positionElideToolTip();
-    m_elideToolTip->show();
-    m_elideToolTip->raise();
+    using status_info::detail::ToolTipService;
+    ToolTipService::show(m_elideToolTip, this, ToolTipService::Trigger::Elision, [this] { positionElideToolTip(); });
 }
 
 void Label::hideElideToolTip()
@@ -329,14 +330,14 @@ void Label::positionElideToolTip()
     if (!m_elideToolTip)
         return;
 
-    m_elideToolTip->adjustSize();
     const QSize tipSize = m_elideToolTip->sizeHint().expandedTo(m_elideToolTip->size());
-    const QPoint labelTopLeft = mapToGlobal(QPoint(0, 0));
+    const QRect bounds = overlay::presentedRectInTopLevel(this).translated(
+        overlay::presentedTopLevel(this)->mapToGlobal(QPoint()));
 
-    QPoint tipPos(labelTopLeft.x() + (width() - tipSize.width()) / 2,
-        labelTopLeft.y() - tipSize.height() - kToolTipGap);
+    QPoint tipPos(bounds.left() + (bounds.width() - tipSize.width()) / 2,
+        bounds.top() - tipSize.height() - kToolTipGap);
 
-    QScreen* screen = QGuiApplication::screenAt(mapToGlobal(rect().center()));
+    QScreen* screen = QGuiApplication::screenAt(bounds.center());
     if (!screen) {
         screen = QGuiApplication::primaryScreen();
     }
@@ -345,7 +346,7 @@ void Label::positionElideToolTip()
         const int maxX = available.right() - tipSize.width() + 1;
         tipPos.setX(qBound(available.left(), tipPos.x(), qMax(available.left(), maxX)));
         if (tipPos.y() < available.top()) {
-            tipPos.setY(labelTopLeft.y() + height() + kToolTipGap);
+            tipPos.setY(bounds.bottom() + 1 + kToolTipGap);
         }
         const int maxY = available.bottom() - tipSize.height() + 1;
         tipPos.setY(qBound(available.top(), tipPos.y(), qMax(available.top(), maxY)));

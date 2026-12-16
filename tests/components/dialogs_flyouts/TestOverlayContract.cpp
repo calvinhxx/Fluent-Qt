@@ -3,6 +3,8 @@
 #include "components/textfields/LineEdit.h"
 #include "components/textfields/Label.h"
 #include <QKeyEvent>
+#include <QHelpEvent>
+#include "components/status_info/ToolTip.h"
 #include <QMouseEvent>
 #include <QMenu>
 #include "components/basicinput/Button.h"
@@ -799,6 +801,51 @@ TYPED_TEST(OverlayContractTest, BlurRefreshesAndHighContrastKeepsInputPolicy)
     surface.setClosePolicy(TypeParam::NoAutoClose);
     QTest::mouseClick(this->host.windowHandle(), Qt::LeftButton, Qt::NoModifier, QPoint(40, 40));
     EXPECT_EQ(this->background.presses, 0);
+    this->close();
+}
+
+TYPED_TEST(OverlayContractTest, ModalBoundaryFollowsNestedHelpAndRuntimeChanges)
+{
+    using fluent::status_info::ToolTip;
+    const auto help = [](QWidget* target) {
+        const auto point = target->rect().center();
+        QHelpEvent event(QEvent::ToolTip, point, target->mapToGlobal(point));
+        QApplication::sendEvent(target, &event);
+    };
+    auto* backgroundTip = ToolTip::attach(&this->outside, "Background");
+    auto* insideTip = ToolTip::attach(this->last, "Inside");
+    backgroundTip->setAnimationEnabled(false);
+    insideTip->setAnimationEnabled(false);
+    help(&this->outside);
+    ASSERT_TRUE(backgroundTip->isVisible());
+    this->surface.setModal(true);
+    this->surface.open();
+    EXPECT_FALSE(backgroundTip->isVisible());
+    help(this->last);
+    ASSERT_TRUE(insideTip->isVisible());
+    help(&this->outside);
+    EXPECT_FALSE(backgroundTip->isVisible());
+    EXPECT_TRUE(insideTip->isVisible());
+
+    Popup child(&this->surface);
+    child.setAnimationEnabled(false);
+    child.setFixedSize(180, 90);
+    Button command("More", &child);
+    auto* childTip = ToolTip::attach(&command, "More commands");
+    child.open();
+    help(&command);
+    EXPECT_TRUE(childTip->isVisible());
+    child.setModal(true);
+    help(this->last);
+    EXPECT_FALSE(insideTip->isVisible());
+    EXPECT_TRUE(childTip->isVisible());
+    child.close();
+    EXPECT_FALSE(childTip->isVisible());
+    this->surface.setModal(false);
+    help(&this->outside);
+    EXPECT_TRUE(backgroundTip->isVisible());
+    this->surface.setModal(true);
+    EXPECT_FALSE(backgroundTip->isVisible());
     this->close();
 }
 

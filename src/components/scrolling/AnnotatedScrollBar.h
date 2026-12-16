@@ -219,8 +219,8 @@ public:
      */
     QVector<AnnotatedScrollBarLabel> visibleLabels() const;
     int visibleLabelCount() const;
-    bool isDetailLabelVisible() const { return m_detailLabelVisible; }
-    QString detailLabelText() const { return m_detailLabelText; }
+    bool isDetailLabelVisible() const;
+    QString detailLabelText() const;
     QPointF indicatorCenter() const;
     int offsetAtPosition(const QPoint& position) const;
 
@@ -312,8 +312,6 @@ private:
 
     DetailLabelProvider m_detailLabelProvider;
     fluent::status_info::ToolTip* m_detailPopup = nullptr;
-    bool m_detailLabelVisible = false;
-    QString m_detailLabelText;
 
     bool m_hovered = false;
     bool m_pressed = false;

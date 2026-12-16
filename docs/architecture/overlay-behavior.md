@@ -24,6 +24,16 @@ input containment, and outside/Escape dismissal to this coordinator. Each
 component retains its placement, animation, ownership, and close-result API.
 The coordinator is not an installed header or an application-facing API.
 
+Automatic Fluent tooltips use a separate, application-owned `ToolTipService`.
+The service tracks the active bubble and owner through weak references. The
+owner keeps its widget and appearance settings. Components supply the anchor
+for elided text, drag values and scroll bar details. The service positions
+each hint before showing it, then follows actual moves and presentation
+transforms. Wheel input alone does not trigger layout. During fade-out the
+service retains the slot for immediate replacement and stops repositioning
+the bubble. See [Tooltip usage](../development/tooltip-usage.md) for precedence
+and cancellation rules.
+
 ## Startup content cover
 
 `fluent::status_info::SplashScreen` covers a parent widget's content during

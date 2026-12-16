@@ -16,7 +16,8 @@ namespace fluent::status_info {
 
 namespace detail {
 class ToolTipAccessible;
-}
+class ToolTipService;
+} // namespace detail
 
 /**
  * @brief Fluent tooltip bubble with margin and animation controls.
@@ -47,10 +48,15 @@ public:
     Q_ENUM(Placement)
 
     explicit ToolTip(QWidget* parent = nullptr);
+    ~ToolTip() override;
 
     /**
      * @brief Attaches a Fluent tooltip to a widget and reuses an existing attachment.
      * zh_CN: 将 Fluent 工具提示附加到控件，并复用该控件已有的附加提示。
+     *
+     * Automatic hints share one visible slot. Nonempty help takes precedence
+     * over a Label's automatic full-text hint. Clear the text to disable it.
+     * zh_CN: 自动提示同时只显示一个。非空提示优先于 Label 的省略全文提示，清空文本可停用附加提示。
      */
     static ToolTip* attach(QWidget* target, const QString& text, Placement placement = Above);
 
@@ -93,8 +99,11 @@ protected:
 
 private:
     friend class detail::ToolTipAccessible;
+    friend class detail::ToolTipService;
 
+    void applyVisibility(bool visible, bool immediate = false);
     void setTarget(QWidget* target, Placement placement);
+    void refreshGeometry();
     void positionForTarget();
     bool syncThemeOverrideFromSource();
     void applyLayoutMargins();
