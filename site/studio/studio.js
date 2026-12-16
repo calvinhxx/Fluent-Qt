@@ -2072,6 +2072,17 @@ function renderBatchInspector(doc) {
   els.inspectorBody.appendChild(groupBox);
 }
 
+// A late Qt schema can add tabs. Rebuilding during an edit would remove the
+// focused field between focus and input, or interrupt an IME composition.
+els.inspectorBody.addEventListener('focusout', (event) => {
+  const controller = state.inspectorController;
+  if (!controller?.rebuildOnBlur || els.inspectorBody.contains(event.relatedTarget)) return;
+  requestAnimationFrame(() => {
+    if (state.inspectorController === controller && !els.inspectorBody.contains(document.activeElement))
+      renderInspector();
+  });
+});
+
 function renderInspector() {
   const doc = currentDoc();
   if (getSelectedNonRootIds(doc).length > 1) {
@@ -5808,11 +5819,13 @@ window.addEventListener('message', (event) => {
       const meta = node ? STUDIO_CATALOG[node.type] : null;
       if (node && meta) {
         const model = buildInspectorModel(node, doc, meta);
-        if (state.inspectorController && state.inspectorController.nodeId === node.id
-            && state.inspectorController.schemaKey === model.schemaKey) {
-          state.inspectorController.values = { ...model.values };
-          state.inspectorController.effective = { ...model.effective };
-          state.inspectorController.sync(model.values, model.effective, model.inspected);
+        const controller = state.inspectorController;
+        if (controller?.nodeId === node.id && controller.schemaKey === model.schemaKey) {
+          controller.values = { ...model.values };
+          controller.effective = { ...model.effective };
+          controller.sync(model.values, model.effective, model.inspected);
+        } else if (controller?.nodeId === node.id && els.inspectorBody.contains(document.activeElement)) {
+          controller.rebuildOnBlur = true;
         } else {
           renderInspector();
         }
