@@ -30,13 +30,6 @@ const QString& dismissAction()
     return action;
 }
 
-void showAndProcess(QWidget& widget, const QSize& size)
-{
-    widget.resize(size);
-    widget.show();
-    QApplication::processEvents();
-}
-
 #if QT_CONFIG(accessibility)
 
 struct AccessibleEventRecord {
@@ -166,11 +159,10 @@ TEST(AuxiliarySurfaceAccessibilityTest, Contract_AccessibilityDropDownButtonExpo
     GTEST_SKIP() << "Qt accessibility support is disabled";
 #else
     QWidget window;
-    showAndProcess(window, QSize(420, 240));
+    window.resize(420, 240);
     DropDownButton button(QStringLiteral("&Options"), &window);
     button.setGeometry(24, 24, 140, 36);
-    button.show();
-    button.setFocus(Qt::OtherFocusReason);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&button));
 
     QMenu first(QStringLiteral("Options"), &button);
     first.addAction(QStringLiteral("Open"));
@@ -267,11 +259,10 @@ TEST(AuxiliarySurfaceAccessibilityTest, Contract_AccessibilityDrawerExposesPaneS
     GTEST_SKIP() << "Qt accessibility support is disabled";
 #else
     QWidget window;
-    showAndProcess(window, QSize(720, 520));
+    window.resize(720, 520);
     Button invoker(QStringLiteral("Open settings"), &window);
     invoker.setGeometry(24, 24, 140, 36);
-    invoker.show();
-    invoker.setFocus(Qt::OtherFocusReason);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&invoker));
     ASSERT_EQ(QApplication::focusWidget(), &invoker);
 
     DrawerView drawer(&window);
@@ -343,10 +334,10 @@ TEST(AuxiliarySurfaceAccessibilityTest, Contract_AccessibilityToolTipExposesText
     GTEST_SKIP() << "Qt accessibility support is disabled";
 #else
     QWidget window;
-    showAndProcess(window, QSize(420, 240));
+    window.resize(420, 240);
     Button target(QStringLiteral("Save"), &window);
     target.setGeometry(24, 24, 100, 36);
-    target.show();
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&target));
 
     ToolTip* tip = ToolTip::attach(&target, QStringLiteral("Save current document"));
     ASSERT_NE(tip, nullptr);
