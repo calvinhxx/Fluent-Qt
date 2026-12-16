@@ -5,6 +5,7 @@
 #include "components/status_info/ToolTip.h"
 #include "design/Spacing.h"
 #include "ControlSurfaceTestUtils.h"
+#include "QtTestEnvironment.h"
 #include <QApplication>
 #include <QImage>
 #include <QMouseEvent>
@@ -30,13 +31,14 @@ TEST(SliderContractTest, Contract_FocusAndResizedHandlesStayInsideTheSurface)
             slider.setRange(0, 100);
             layout.addWidget(&before);
             layout.addWidget(&slider);
-            host.show();
-            QApplication::setActiveWindow(&host);
+            ASSERT_TRUE(tests::support::showAndFocusWidget(&before));
             for (const int size : {20, 36}) {
                 slider.setHandleSize(size);
-                QApplication::processEvents();
                 const QSize minimum = slider.minimumSizeHint();
                 EXPECT_GE(orientation == Qt::Horizontal ? minimum.height() : minimum.width(), size + 4);
+                ASSERT_TRUE(QTest::qWaitFor([&] {
+                    return slider.width() >= minimum.width() && slider.height() >= minimum.height();
+                }));
                 for (const int value : {0, 100}) {
                     slider.setValue(value);
                     for (const auto theme : {FluentElement::Light, FluentElement::Dark, FluentElement::HighContrast}) {

@@ -28,6 +28,7 @@
 #include "components/foundation/overlay/OverlayCoordinator.h"
 #include "components/foundation/overlay/OverlayGeometry.h"
 #include "components/foundation/MotionPolicy.h"
+#include "QtTestEnvironment.h"
 
 namespace {
 using fluent::collections::DrawerView;
@@ -122,10 +123,7 @@ protected:
         last = new Button(QStringLiteral("Inside"), body);
         layout->addWidget(first);
         layout->addWidget(last);
-        host.show();
-        ASSERT_TRUE(QTest::qWaitForWindowExposed(&host));
-        host.activateWindow();
-        ASSERT_TRUE(QTest::qWaitForWindowActive(&host));
+        ASSERT_TRUE(tests::support::showAndFocusWidget(&outside));
     }
     void TearDown() override { fluent::FluentElement::setTheme(previousTheme); }
     void close()
@@ -709,6 +707,7 @@ TYPED_TEST(OverlayContractTest, StickyModalContainsFocusAndBlocksOnlyItsOwnWindo
     this->surface.setClosePolicy(TypeParam::NoAutoClose);
     this->surface.open();
     this->last->setFocus();
+    ASSERT_TRUE(this->last->hasFocus());
     QTest::keyClick(this->last, Qt::Key_Tab);
     EXPECT_TRUE(
         this->surface.isAncestorOf(QApplication::focusWidget()) || QApplication::focusWidget() == &this->surface);
