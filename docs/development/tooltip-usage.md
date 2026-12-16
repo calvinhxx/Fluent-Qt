@@ -43,7 +43,8 @@ pointer exit still uses the configured hide animation.
   font or margins updates placement while the hint is visible. A fully clipped
   target dismisses its hint.
 - Slider and RangeSlider show the live thumb position even with tracking off.
-  In this mode the value is committed on release. Elided text and scroll bar
+  In this mode the value is committed on release. Hiding or disabling a slider
+  also ends the drag and commits its last position. Elided text and scroll bar
   details also follow their owners.
 - Clearing the text, disabling or hiding the owner, losing the host window,
   or covering the owner with a modal surface dismisses the hint. Hover help

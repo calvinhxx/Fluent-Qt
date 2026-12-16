@@ -34,6 +34,8 @@ Slider::Slider(Qt::Orientation orientation, QWidget* parent) : QSlider(orientati
     m_pressAnim = new QPropertyAnimation(this, "pressRatio", this);
     m_pressAnim->setDuration(anim.normal);
     m_pressAnim->setEasingCurve(anim.decelerate);
+    // Qt can end a drag on disable or when a caller clears sliderDown.
+    connect(this, &QAbstractSlider::sliderReleased, this, &Slider::finishDrag);
 }
 
 Slider::Slider(QWidget* parent) : Slider(Qt::Horizontal, parent) {}
@@ -122,7 +124,7 @@ void Slider::leaveEvent(QEvent* event)
 
 void Slider::mousePressEvent(QMouseEvent* event)
 {
-    if (event->button() != Qt::LeftButton) {
+    if (event->button() != Qt::LeftButton || m_isPressed) {
         event->ignore();
         return;
     }
@@ -130,6 +132,8 @@ void Slider::mousePressEvent(QMouseEvent* event)
     m_keyboardFocusVisible = false;
     m_isPressed = true;
     setSliderDown(true);
+    if (!m_isPressed)
+        return;
 
     m_pressAnim->stop();
     m_pressAnim->setEndValue(1.0);
@@ -138,7 +142,8 @@ void Slider::mousePressEvent(QMouseEvent* event)
     int val = pixelPosToRangeValue(
         orientation() == Qt::Horizontal ? fluentMousePos(event).x() : fluentMousePos(event).y());
     setSliderPosition(val);
-    showToolTip();
+    if (m_isPressed)
+        showToolTip();
     update();
 }
 
@@ -152,7 +157,7 @@ void Slider::mouseMoveEvent(QMouseEvent* event)
     int val = pixelPosToRangeValue(
         orientation() == Qt::Horizontal ? fluentMousePos(event).x() : fluentMousePos(event).y());
     setSliderPosition(val);
-    if (m_toolTip && m_toolTip->isVisible()) {
+    if (m_isPressed && m_toolTip && m_toolTip->isVisible()) {
         m_toolTip->setText(QString::number(sliderPosition()));
         updateToolTipPos();
     }
@@ -161,28 +166,40 @@ void Slider::mouseMoveEvent(QMouseEvent* event)
 
 void Slider::mouseReleaseEvent(QMouseEvent* event)
 {
-    if (event->button() != Qt::LeftButton) {
+    if (event->button() != Qt::LeftButton || !m_isPressed) {
         event->ignore();
         return;
     }
     event->accept();
+    finishDrag();
+}
+
+void Slider::hideEvent(QHideEvent* event)
+{
+    QSlider::hideEvent(event);
+    finishDrag();
+}
+
+void Slider::finishDrag()
+{
+    if (!m_isPressed)
+        return;
     m_isPressed = false;
-    // QAbstractSlider emits sliderReleased() when sliderDown transitions to false.
-    setSliderDown(false);
 
     m_pressAnim->stop();
     m_pressAnim->setEndValue(0.0);
     ::fluent::detail::startMotionTransition(m_pressAnim, themeAnimation().normal);
 
-    if (!rect().contains(mapFromGlobal(QCursor::pos()))) {
+    if (!isVisible() || !isEnabled() || !rect().contains(mapFromGlobal(QCursor::pos()))) {
         m_hoverAnim->stop();
         m_hoverAnim->setEndValue(0.0);
         ::fluent::detail::startMotionTransition(m_hoverAnim, themeAnimation().normal);
     }
 
     hideToolTip();
-
     update();
+    if (isSliderDown())
+        setSliderDown(false);
 }
 
 void Slider::showToolTip()

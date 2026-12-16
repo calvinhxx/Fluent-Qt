@@ -662,7 +662,8 @@ The preview keeps the same disabled, theme and opacity rules as a focused Button
 ordinary buttons and Expander headers continue to use their actual focus state.
 `Slider` and `RangeSlider` show the current thumb position throughout a drag.
 With tracking off, the hint changes during the drag and the committed value
-changes on release. Moving or scrolling a visible owner repositions the hint
+changes on release. Hiding or disabling the slider ends the drag and releases
+the automatic hint. Moving or scrolling a visible owner repositions the hint
 without a second visibility announcement.
 `Slider` uses a single thumb outline for keyboard focus and updates its layout
 hints when handle or track dimensions change. Its minimum size accommodates

@@ -21,8 +21,9 @@ namespace fluent::basicinput {
  * @brief Fluent slider with custom track, thumb, and drag value tooltip.
  * zh_CN: 自定义轨道、滑块及拖动数值提示的 Fluent 滑块。
  *
- * With tracking disabled, the hint follows the thumb and valueChanged fires on release.
- * zh_CN: 关闭跟踪后，提示跟随滑块，松开时才提交数值并在值变化时发出 valueChanged。
+ * With tracking disabled, the hint follows the thumb and the value is committed when the drag
+ * ends, including when the slider is hidden or disabled.
+ * zh_CN: 关闭跟踪后，提示跟随滑块，拖动结束时才提交数值。隐藏或禁用滑块也会结束拖动。
  */
 class Slider : public QSlider, public FluentElement, public QMLPlus {
     Q_OBJECT
@@ -92,6 +93,7 @@ protected:
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void enterEvent(FluentEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void focusInEvent(QFocusEvent* event) override;
@@ -106,6 +108,7 @@ private:
     void drawVertical(QPainter& p, const QStyleOptionSlider& opt);
 
     int pixelPosToRangeValue(int pos) const;
+    void finishDrag();
     void showToolTip();
     void updateToolTipPos();
     void hideToolTip();
