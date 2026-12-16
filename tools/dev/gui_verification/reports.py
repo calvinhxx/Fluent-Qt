@@ -302,10 +302,23 @@ def capture_report_errors(value: object) -> list[str]:
         "geometry_report",
         "quality_report",
     }
-    if not object_fields_are(value, fields, fields):
+    # Earlier schema-2 captures predate the Gallery's component route inventory.
+    if not object_fields_are(value, fields, fields | {"component_routes"}):
         return ["capture report has missing or unsupported top-level fields"]
     assert isinstance(value, dict)
     errors: list[str] = []
+    if "component_routes" in value:
+        routes = value["component_routes"]
+        if (
+            not isinstance(routes, list)
+            or not routes
+            or not all(
+                isinstance(route, str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", route)
+                for route in routes
+            )
+            or len(set(routes)) != len(routes)
+        ):
+            errors.append("component_routes must list unique Gallery component IDs")
     if value.get("schema_version") != 2:
         errors.append("capture report schema_version must be 2")
     if value.get("tool") != "FluentQt Gallery Preview":
