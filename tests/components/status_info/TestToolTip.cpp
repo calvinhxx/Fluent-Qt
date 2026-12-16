@@ -3,10 +3,14 @@
 #include <QGraphicsOpacityEffect>
 #include <QHelpEvent>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
+#include <QWheelEvent>
+#include "QtTestEnvironment.h"
 #include "components/status_info/ToolTip.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/basicinput/Button.h"
 #include "components/textfields/Label.h"
 #include "components/foundation/FluentElement.h"
@@ -23,6 +27,13 @@ namespace {
 QGraphicsOpacityEffect* opacityEffectFor(ToolTip& tooltip)
 {
     return qobject_cast<QGraphicsOpacityEffect*>(tooltip.graphicsEffect());
+}
+
+void requestHelp(QWidget* target)
+{
+    const QPoint point = target->rect().center();
+    QHelpEvent help(QEvent::ToolTip, point, target->mapToGlobal(point));
+    QApplication::sendEvent(target, &help);
 }
 
 } // namespace
@@ -67,34 +78,6 @@ protected:
     QScrollArea* scrollArea;
     ToolTipTestWindow* container;
     AnchorLayout* layout;
-};
-
-// Helper for "Move & Show" behavior in test
-class ToolTipBehavior : public QObject {
-public:
-    ToolTipBehavior(QWidget* target, ToolTip* tip) : m_target(target), m_tip(tip) { target->installEventFilter(this); }
-
-protected:
-    bool eventFilter(QObject* obj, QEvent* event) override
-    {
-        if (obj == m_target) {
-            if (event->type() == QEvent::Enter) {
-                // Manual positioning logic (as requested by user)
-                QPoint globalPos = m_target->mapToGlobal(QPoint(0, 0));
-                int x = globalPos.x() + (m_target->width() - m_tip->width()) / 2;
-                int y = globalPos.y() - m_tip->height() - 8; // generic spacing
-                m_tip->move(x, y);
-                m_tip->show();
-            } else if (event->type() == QEvent::Leave) {
-                m_tip->hide();
-            }
-        }
-        return QObject::eventFilter(obj, event);
-    }
-
-private:
-    QWidget* m_target;
-    ToolTip* m_tip;
 };
 
 TEST_F(ToolTipTest, InitialState)
@@ -144,6 +127,193 @@ TEST_F(ToolTipTest, AttachedToolTipUsesFluentBubbleAboveTarget)
     QEvent leave(QEvent::Leave);
     QApplication::sendEvent(target, &leave);
     ASSERT_TRUE(QTest::qWaitFor([&] { return !tip->isVisible(); }, 1000));
+}
+
+TEST_F(ToolTipTest, DeferredHelpSurvivesMatchingTextAndYieldsToExplicitAttachment)
+{
+    using fluent::status_info::detail::ToolTipService;
+    ToolTipService::setHelp(nullptr, "No target");
+    EXPECT_EQ(ToolTipService::attachment(nullptr), nullptr);
+    Button target("Target", container);
+    scrollArea->show();
+    target.setToolTip("Existing");
+    ToolTipService::setHelp(&target, "Existing");
+    EXPECT_EQ(target.findChild<ToolTip*>(), nullptr);
+    requestHelp(&target);
+    auto* tip = target.findChild<ToolTip*>();
+    ASSERT_NE(tip, nullptr);
+    EXPECT_TRUE(tip->isVisible());
+    EXPECT_EQ(tip->text(), "Existing");
+    delete tip;
+
+    ToolTipService::setHelp(&target, "Deferred");
+    auto* explicitTip = ToolTip::attach(&target, "Explicit", ToolTip::Below);
+    requestHelp(&target);
+    ASSERT_TRUE(explicitTip->isVisible());
+    delete explicitTip;
+    EXPECT_TRUE(target.toolTip().isEmpty());
+    requestHelp(&target);
+    EXPECT_EQ(target.findChild<ToolTip*>(), nullptr);
+    auto* old = ToolTip::attach(&target, "Old");
+    target.setToolTip("Caller replacement");
+    delete old;
+    EXPECT_EQ(target.toolTip(), "Caller replacement");
+}
+
+TEST_F(ToolTipTest, WheelTrafficAndFadeOutDoNotRelayoutActiveHints)
+{
+    using fluent::status_info::detail::ToolTipService;
+    Button target("Target", container);
+    QWidget other;
+    ToolTip tip(&target);
+    tip.setText("Current value");
+    tip.setAnimationEnabled(false);
+    scrollArea->show();
+    int positions = 0;
+    ToolTipService::show(&tip, &target, ToolTipService::Trigger::Hover, [&] { ++positions; });
+    ASSERT_TRUE(tip.isVisible());
+    const int start = positions;
+    for (int i = 0; i < 120; ++i) {
+        QWheelEvent wheel(QPointF(), QPointF(), QPoint(0, -1), QPoint(), Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate,
+            false);
+        QApplication::sendEvent(&other, &wheel);
+    }
+    EXPECT_TRUE(tip.isVisible());
+    EXPECT_EQ(positions, start);
+    target.move(20, 10);
+    EXPECT_GT(positions, start);
+    tip.setAnimationEnabled(true);
+    tip.hide();
+    const int fading = positions;
+    target.move(20, 25);
+    EXPECT_EQ(positions, fading);
+    EXPECT_TRUE(tip.isVisible());
+    target.move(-target.width(), 25);
+    EXPECT_FALSE(tip.isVisible());
+    EXPECT_EQ(positions, fading);
+}
+
+TEST_F(ToolTipTest, VisibleHelpRecentersWhenItsContentChangesAndFollowsScrolling)
+{
+    Button target("Target", container);
+    target.setGeometry(230, 152, 100, 32);
+    auto* tip = ToolTip::attach(&target, "A");
+    scrollArea->show();
+    QApplication::processEvents();
+    requestHelp(&target);
+    ASSERT_TRUE(tip->isVisible());
+    const auto centerX = target.mapToGlobal(target.rect().center()).x();
+    tip->setText("A wider description of this command");
+    EXPECT_NEAR(tip->geometry().center().x(), centerX, 1);
+    tip->setMargins(QMargins(22, 6, 22, 6));
+    EXPECT_NEAR(tip->geometry().center().x(), centerX, 1);
+    const auto top = tip->y();
+    scrollArea->verticalScrollBar()->setValue(32);
+    EXPECT_EQ(tip->y(), top - 32);
+    scrollArea->verticalScrollBar()->setValue(scrollArea->verticalScrollBar()->maximum());
+    EXPECT_FALSE(tip->isVisible());
+}
+
+TEST_F(ToolTipTest, SwitchingTargetsRetiresEvenAFadingBubble)
+{
+    Button a("First", container);
+    Button b("Second", container);
+    a.move(12, 12);
+    b.move(12, 86);
+    auto* first = ToolTip::attach(&a, "First");
+    auto* second = ToolTip::attach(&b, "Second");
+    first->setObjectName("customName");
+    EXPECT_EQ(ToolTip::attach(&a, "Updated"), first);
+    first->setAnimationEnabled(false);
+    scrollArea->show();
+    requestHelp(&a);
+    ASSERT_TRUE(first->isVisible());
+    first->setAnimationEnabled(true);
+    QEvent leave(QEvent::Leave);
+    QApplication::sendEvent(&a, &leave);
+    EXPECT_TRUE(first->isVisible());
+    requestHelp(&b);
+    EXPECT_FALSE(first->isVisible());
+    EXPECT_DOUBLE_EQ(opacityEffectFor(*first)->opacity(), 0.0);
+    EXPECT_TRUE(second->isVisible());
+
+    // No intervening Leave, then an out-of-order Leave on the old target.
+    requestHelp(&a);
+    QApplication::sendEvent(&b, &leave);
+    EXPECT_FALSE(second->isVisible());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return opacityEffectFor(*first)->opacity() == 1.0; }, 1000));
+    EXPECT_TRUE(first->isVisible());
+    EXPECT_TRUE(first->isAnimationEnabled());
+}
+
+TEST_F(ToolTipTest, InvalidatingTheOwnerClearsOnlyItsOwnHint)
+{
+    Button a("First", container);
+    auto* b = new Button("Second", container);
+    auto* first = ToolTip::attach(&a, "Help");
+    QPointer<ToolTip> second = ToolTip::attach(b, "Help");
+    scrollArea->show();
+    requestHelp(&a);
+    ASSERT_TRUE(first->isVisible());
+    first->setText({});
+    EXPECT_FALSE(first->isVisible());
+    first->setText("New help");
+    requestHelp(&a);
+    a.setDisabled(true);
+    EXPECT_FALSE(first->isVisible());
+    requestHelp(&a);
+    EXPECT_FALSE(first->isVisible());
+    a.setEnabled(true);
+    requestHelp(b);
+    ASSERT_TRUE(second->isVisible());
+    a.hide();
+    EXPECT_TRUE(second->isVisible());
+    delete b;
+    EXPECT_TRUE(second.isNull());
+    requestHelp(&a);
+    EXPECT_FALSE(first->isVisible());
+    a.show();
+    requestHelp(&a);
+    ASSERT_TRUE(first->isVisible());
+    QEvent deactivate(QEvent::WindowDeactivate);
+    QApplication::sendEvent(scrollArea, &deactivate);
+    EXPECT_FALSE(first->isVisible());
+}
+
+TEST_F(ToolTipTest, ExplicitlyPresentedIndependentBubblesStayCallerOwned)
+{
+    ToolTip manual;
+    manual.setText("Pinned");
+    manual.setAnimationEnabled(false);
+    Button button("Target", container);
+    auto* tip = ToolTip::attach(&button, "Automatic");
+    scrollArea->show();
+    manual.show();
+    requestHelp(&button);
+    EXPECT_TRUE(manual.isVisible());
+    EXPECT_TRUE(tip->isVisible());
+    button.hide();
+    EXPECT_FALSE(tip->isVisible());
+    EXPECT_TRUE(manual.isVisible());
+}
+
+TEST_F(ToolTipTest, SwitchingHostsDoesNotLetOldOwnerDismissNewHint)
+{
+    Button other("Other");
+    Button button("Target", container);
+    auto* first = ToolTip::attach(&button, "First");
+    auto* second = ToolTip::attach(&other, "Second");
+    scrollArea->show();
+    other.show();
+    requestHelp(&button);
+    ASSERT_TRUE(first->isVisible());
+    requestHelp(&other);
+    EXPECT_FALSE(first->isVisible());
+    ASSERT_TRUE(second->isVisible());
+    scrollArea->hide();
+    EXPECT_TRUE(second->isVisible());
+    other.hide();
+    EXPECT_FALSE(second->isVisible());
 }
 
 TEST_F(ToolTipTest, StylingPropertiesRemainStable)
@@ -308,11 +478,7 @@ TEST_F(ToolTipTest, VisualGallery)
     btn1->anchors()->left = {container, Edge::Left, 40};
     layout->addWidget(btn1);
 
-    // Create ToolTip and attach behavior helper
-    ToolTip* tip1 = new ToolTip(container);
-    tip1->setText("Button with a simple ToolTip");
-    // Attach behavior without modifying ToolTip class
-    new ToolTipBehavior(btn1, tip1);
+    ToolTip::attach(btn1, "Button with a simple ToolTip");
 
     // --- 2. Custom Config ToolTip ---
     Label* section2 = new Label("2. Custom Config (Margins, Font)", container);
@@ -325,17 +491,24 @@ TEST_F(ToolTipTest, VisualGallery)
     btn2->anchors()->left = {container, Edge::Left, 40};
     layout->addWidget(btn2);
 
-    ToolTip* tip2 = new ToolTip(container);
-    tip2->setText("Custom Font & Large Margins");
+    ToolTip* tip2 = ToolTip::attach(btn2, "Custom Font & Large Margins");
     QFont customFont;
     customFont.setItalic(true);
     customFont.setPixelSize(16);
     tip2->setFont(customFont);
     tip2->setMargins(QMargins(20, 10, 20, 10));
-    // Attach behavior
-    new ToolTipBehavior(btn2, tip2);
 
     scrollArea->show();
+    if (tests::support::shouldCaptureVisualSnapshot()) {
+        ASSERT_TRUE(tests::support::captureVisualSnapshot(scrollArea));
+        tip2->setAnimationEnabled(false);
+        requestHelp(btn2);
+        ASSERT_TRUE(tip2->isVisible());
+        tests::support::VisualSnapshotOptions options;
+        options.variant = QStringLiteral("custom");
+        ASSERT_TRUE(tests::support::captureVisualSnapshot(tip2, options));
+        return;
+    }
 
     QApplication::exec();
 }

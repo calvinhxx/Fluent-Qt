@@ -4,6 +4,7 @@
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "components/foundation/private/SurfacePainter_p.h"
 #include "components/status_info/private/ToolTipAccessibility_p.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/textfields/Label.h"
 #include "design/Elevation.h"
 #include "design/Typography.h"
@@ -84,12 +85,25 @@ ToolTip::ToolTip(QWidget* parent) : QWidget(parent)
     onThemeUpdated();
 }
 
+ToolTip::~ToolTip()
+{
+    // Qt would otherwise present the mirrored text as native help after detach.
+    // Leave a later application-supplied replacement alone.
+    if (m_target && !m_target->toolTip().isEmpty() && m_target->toolTip() == text()) {
+        auto* target = m_target.data();
+        m_target.clear();
+        target->removeEventFilter(this);
+        target->setToolTip({});
+    }
+}
+
 ToolTip* ToolTip::attach(QWidget* target, const QString& text, Placement placement)
 {
     if (!target)
         return nullptr;
 
-    auto* toolTip = target->findChild<ToolTip*>(QString::fromLatin1(kAttachedToolTipName), Qt::FindDirectChildrenOnly);
+    detail::ToolTipService::cancelDeferredHelp(target);
+    ToolTip* toolTip = detail::ToolTipService::attachment(target);
     if (!toolTip) {
         toolTip = new ToolTip(target);
         toolTip->setObjectName(QString::fromLatin1(kAttachedToolTipName));
@@ -102,10 +116,12 @@ ToolTip* ToolTip::attach(QWidget* target, const QString& text, Placement placeme
 void ToolTip::setText(const QString& text)
 {
     const bool changed = m_textBlock->text() != text;
+    if (!changed && (!m_target || m_target->toolTip() == text))
+        return;
     m_textBlock->setText(text);
     if (m_target)
         m_target->setToolTip(text);
-    adjustSize();
+    refreshGeometry();
     if (changed)
         detail::notifyToolTipAccessibilityTextChanged(this);
 }
@@ -120,7 +136,7 @@ void ToolTip::setMargins(const QMargins& margins)
     if (m_margins != margins) {
         m_margins = margins;
         applyLayoutMargins();
-        adjustSize();
+        refreshGeometry();
         emit marginsChanged();
     }
 }
@@ -145,7 +161,7 @@ void ToolTip::setFont(const QFont& font)
     if (m_textBlock) {
         m_textBlock->setFont(font);
     }
-    adjustSize();
+    refreshGeometry();
 }
 
 void ToolTip::setThemeSource(QWidget* source)
@@ -179,12 +195,15 @@ void ToolTip::setAnimationEnabled(bool enabled)
 
 void ToolTip::setVisible(bool visible)
 {
-    if (qApp) {
-        if (visible && m_target)
-            qApp->installEventFilter(this);
-        else
-            qApp->removeEventFilter(this);
+    if (visible && m_target) {
+        detail::ToolTipService::show(this, m_target);
+        return;
     }
+    applyVisibility(visible);
+}
+
+void ToolTip::applyVisibility(bool visible, bool immediate)
+{
     if (m_accessibilityVisible != visible) {
         m_accessibilityVisible = visible;
         detail::notifyToolTipAccessibilityVisibilityChanged(this);
@@ -192,7 +211,7 @@ void ToolTip::setVisible(bool visible)
     if (visible && syncThemeOverrideFromSource())
         onThemeUpdated();
 
-    if (!m_animationEnabled) {
+    if (immediate || !m_animationEnabled) {
         if (m_opacityAnimation) {
             m_opacityAnimation->stop();
         }
@@ -226,29 +245,16 @@ void ToolTip::onThemeUpdated()
 
 bool ToolTip::eventFilter(QObject* watched, QEvent* event)
 {
-    if (isVisible() && ::fluent::overlay::anchorGeometryMayChange(watched, event, m_target)) {
-        if (::fluent::overlay::isAnchorVisibleInTopLevel(m_target))
-            positionForTarget();
-        else
-            hide();
-    }
     if (watched != m_target || !event)
         return QWidget::eventFilter(watched, event);
 
     switch (event->type()) {
     case QEvent::ToolTip:
-        if (!text().isEmpty() && m_target && m_target->isEnabled()) {
-            if (syncThemeOverrideFromSource())
-                onThemeUpdated();
-            positionForTarget();
+        if (!text().isEmpty() && m_target && m_target->isEnabled())
             show();
-            raise();
-        }
         return true;
     case QEvent::Leave:
-    case QEvent::Hide:
     case QEvent::MouseButtonPress:
-    case QEvent::WindowDeactivate:
         hide();
         break;
     default:
@@ -297,6 +303,8 @@ void ToolTip::setTarget(QWidget* target, Placement placement)
     if (m_target) {
         m_target->setToolTip(text());
         m_target->installEventFilter(this);
+        if (m_accessibilityVisible)
+            positionForTarget();
     }
     if (previousTarget != m_target.data())
         detail::notifyToolTipAccessibilityTargetChanged(this);
@@ -308,12 +316,18 @@ bool ToolTip::syncThemeOverrideFromSource()
     return ::fluent::overlay::syncInheritedThemeOverride(this, source);
 }
 
+void ToolTip::refreshGeometry()
+{
+    adjustSize();
+    if (m_target && m_accessibilityVisible)
+        positionForTarget();
+}
+
 void ToolTip::positionForTarget()
 {
     if (!m_target)
         return;
 
-    adjustSize();
     const QSize outerSize = sizeHint().expandedTo(size());
     const QSize cardSize(qMax(0, outerSize.width() - 2 * kShadowMargin),
         qMax(0, outerSize.height() - 2 * kShadowMargin));

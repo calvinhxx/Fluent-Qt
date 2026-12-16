@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include <QApplication>
 #include <QHBoxLayout>
+#include <QHelpEvent>
 #include <QImage>
 #include <QKeyEvent>
 #include <QPainter>
@@ -13,6 +14,7 @@
 
 #include <algorithm>
 
+#include "QtTestEnvironment.h"
 #include "compatibility/QtCompat.h"
 #include "components/basicinput/Button.h"
 #include "components/basicinput/Slider.h"
@@ -20,6 +22,7 @@
 #include "components/foundation/ThemeRegistry.h"
 #include "components/scrolling/AnnotatedScrollBar.h"
 #include "components/scrolling/ScrollView.h"
+#include "components/status_info/ToolTip.h"
 #include "components/textfields/Label.h"
 
 using fluent::AnchorLayout;
@@ -306,6 +309,33 @@ TEST_F(AnnotatedScrollBarTest, DetailProviderAndFallbackDrivePopupState)
 
     EXPECT_TRUE(bar.isDetailLabelVisible());
     EXPECT_EQ(bar.detailLabelText(), QStringLiteral("Start detail"));
+}
+
+TEST_F(AnnotatedScrollBarTest, ReplacingDetailClearsItsPublicState)
+{
+    QWidget host;
+    AnnotatedScrollBar bar(&host);
+    bar.resize(120, 240);
+    bar.setRange(0, 1000);
+    bar.setDetailLabelProvider([](int) { return QStringLiteral("Details"); });
+    Button other("Other", &host);
+    other.move(140, 10);
+    auto* help = fluent::status_info::ToolTip::attach(&other, "Help");
+    host.resize(300, 250);
+    showAndProcess(host);
+    simulateMouseMove(&bar, QPoint(110, 120));
+    ASSERT_TRUE(bar.isDetailLabelVisible());
+    auto* detail = bar.findChild<fluent::status_info::ToolTip*>();
+    ASSERT_NE(detail, nullptr);
+    const auto before = detail->pos();
+    bar.move(0, 8);
+    EXPECT_EQ(detail->pos(), before + QPoint(0, 8));
+    const auto point = other.rect().center();
+    QHelpEvent event(QEvent::ToolTip, point, other.mapToGlobal(point));
+    QApplication::sendEvent(&other, &event);
+    EXPECT_TRUE(help->isVisible());
+    EXPECT_FALSE(bar.isDetailLabelVisible());
+    EXPECT_TRUE(bar.detailLabelText().isEmpty());
 }
 
 TEST_F(AnnotatedScrollBarTest, MouseInputRequestsScrollingAndActivatesLabels)
@@ -655,5 +685,10 @@ TEST_F(AnnotatedScrollBarTest, VisualCheck)
     });
 
     window->show();
+    if (tests::support::shouldCaptureVisualSnapshot()) {
+        EXPECT_TRUE(tests::support::captureVisualSnapshot(window));
+        window->close();
+        return;
+    }
     qApp->exec();
 }

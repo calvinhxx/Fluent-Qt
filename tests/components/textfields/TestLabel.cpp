@@ -5,6 +5,7 @@
 #include <QContextMenuEvent>
 #include <QFontMetrics>
 #include <QFrame>
+#include <QHelpEvent>
 #include <QKeySequence>
 #include <QTimer>
 #include <QTest>
@@ -295,6 +296,7 @@ TEST_F(LabelTest, HoverShowsFullTextToolTipOnlyWhenActuallyElided)
     label->setTextElideMode(Qt::ElideRight);
     ASSERT_TRUE(label->isTextElided());
 
+    window->show();
     sendEnter(label);
 
     auto* tip = elideToolTip(label);
@@ -308,10 +310,54 @@ TEST_F(LabelTest, HoverShowsFullTextToolTipOnlyWhenActuallyElided)
     Label* wideLabel = new Label(fullText, window);
     wideLabel->setGeometry(12, 48, 800, 24);
     wideLabel->setTextElideMode(Qt::ElideRight);
+    wideLabel->show();
     ASSERT_FALSE(wideLabel->isTextElided());
 
     sendEnter(wideLabel);
     EXPECT_EQ(elideToolTip(wideLabel), nullptr);
+}
+
+TEST_F(LabelTest, ElidedHelpFollowsTheVisibleAncestor)
+{
+    QWidget panel(window);
+    panel.setGeometry(20, 110, 240, 60);
+    Label label("The complete title of this document", &panel);
+    label.setGeometry(60, 8, 96, 26);
+    label.setTextElideMode(Qt::ElideRight);
+    window->show();
+    sendEnter(&label);
+    auto* tip = elideToolTip(&label);
+    ASSERT_NE(tip, nullptr);
+    ASSERT_TRUE(tip->isVisible());
+    const auto position = tip->pos();
+    panel.move(panel.pos() + QPoint(0, 30));
+    EXPECT_EQ(tip->pos(), position + QPoint(0, 30));
+    panel.move(0, -panel.height());
+    EXPECT_FALSE(tip->isVisible());
+}
+
+TEST_F(LabelTest, ExplicitHelpTakesPrecedenceOverElidedText)
+{
+    Label label("A long Label value that needs a tooltip when clipped", window);
+    label.setGeometry(12, 12, 90, 24);
+    label.setTextElideMode(Qt::ElideRight);
+    window->show();
+    ASSERT_TRUE(label.isTextElided());
+    auto* help = fluent::status_info::ToolTip::attach(&label, "Open document");
+    sendEnter(&label);
+    EXPECT_TRUE(!elideToolTip(&label) || !elideToolTip(&label)->isVisible());
+    const QPoint point = label.rect().center();
+    QHelpEvent event(QEvent::ToolTip, point, label.mapToGlobal(point));
+    QApplication::sendEvent(&label, &event);
+    EXPECT_TRUE(help->isVisible());
+    EXPECT_TRUE(!elideToolTip(&label) || !elideToolTip(&label)->isVisible());
+    help->setText({});
+    sendLeave(&label);
+    sendEnter(&label);
+    ASSERT_NE(elideToolTip(&label), nullptr);
+    EXPECT_TRUE(elideToolTip(&label)->isVisible());
+    help->setText("New help");
+    EXPECT_FALSE(elideToolTip(&label)->isVisible());
 }
 
 TEST_F(LabelTest, ElideStateRecomputesWhenInputsChange)

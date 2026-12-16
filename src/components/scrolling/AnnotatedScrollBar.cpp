@@ -1,6 +1,5 @@
 #include "compatibility/InputEventCompat.h"
 #include "AnnotatedScrollBar.h"
-#include "compatibility/private/WidgetPlatformCompat_p.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,7 +21,9 @@
 
 #include "ScrollView.h"
 #include "design/Typography.h"
+#include "components/foundation/overlay/OverlayPresentation_p.h"
 #include "components/status_info/ToolTip.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/scrolling/private/AnnotatedScrollBarAccessibility_p.h"
 
 namespace fluent::scrolling {
@@ -418,7 +419,7 @@ void AnnotatedScrollBar::resizeEvent(QResizeEvent* event)
 {
     QWidget::resizeEvent(event);
     invalidateLabelLayout();
-    if (m_detailLabelVisible)
+    if (isDetailLabelVisible())
         hideDetail();
 }
 
@@ -728,13 +729,25 @@ void AnnotatedScrollBar::updateDetailForPosition(const QPoint& position)
     showDetail(text, QPoint(width(), qRound(yForOffset(offset))));
 }
 
+bool AnnotatedScrollBar::isDetailLabelVisible() const
+{
+    return m_detailPopup && m_detailPopup->isVisible();
+}
+
+QString AnnotatedScrollBar::detailLabelText() const
+{
+    return isDetailLabelVisible() ? m_detailPopup->text() : QString();
+}
+
 void AnnotatedScrollBar::showDetail(const QString& text, const QPoint& localAnchor)
 {
-    m_detailLabelVisible = true;
-    m_detailLabelText = text;
-    if (m_detailPopup) {
-        m_detailPopup->setText(text);
-        const QPoint globalAnchor = mapToGlobal(localAnchor);
+    if (!m_detailPopup)
+        return;
+    m_detailPopup->setText(text);
+    using status_info::detail::ToolTipService;
+    const auto trigger = m_dragging ? ToolTipService::Trigger::Drag : ToolTipService::Trigger::Hover;
+    ToolTipService::show(m_detailPopup, this, trigger, [this, localAnchor] {
+        const QPoint globalAnchor = overlay::presentedPointToGlobal(this, localAnchor);
         const QSize popupSize = m_detailPopup->sizeHint();
         QRect available;
         if (QScreen* screen = QGuiApplication::screenAt(globalAnchor)) {
@@ -753,16 +766,11 @@ void AnnotatedScrollBar::showDetail(const QString& text, const QPoint& localAnch
 
         m_detailPopup->resize(popupSize);
         m_detailPopup->move(x, y);
-        m_detailPopup->setVisible(true);
-        if (compatibility::detail::widgetWindowRaiseSupported())
-            m_detailPopup->raise();
-    }
+    });
 }
 
 void AnnotatedScrollBar::hideDetail()
 {
-    m_detailLabelVisible = false;
-    m_detailLabelText.clear();
     if (m_detailPopup)
         m_detailPopup->hide();
 }
