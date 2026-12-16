@@ -80,8 +80,8 @@
     "description": "通过两个滑块分别选择下限与上限数值。",
     "description_en": "Drag two thumbs along a track to select a lower and upper bound.",
     "example": "实时显示区间",
-    "usage": "用 setRange() 设定总范围，setValues() 同时设置上下限；拖动期间 valuesChanged 实时报告当前区间（最小间距设为 0 时允许两滑块重叠）。刻度线默认在悬停时显示。",
-    "usage_en": "Set bounds with setRange() and both endpoints with setValues(); valuesChanged emits the active interval while dragging (a 0 minimum separation lets thumbs meet). Ticks appear on hover along the track side."
+    "usage": "用 setRange() 设定范围，setValues() 同时设置上下限。默认拖动时 valuesChanged 实时报告区间。调用 setTracking(false) 后，提示仍跟随手柄，松开时才提交数值。最小间距为 0 时两个手柄可以重叠。悬停时可显示刻度。",
+    "usage_en": "Set bounds with setRange() and both endpoints with setValues(). By default, valuesChanged reports the interval as you drag. With tracking off, the hint follows the active thumb and the values update on release. A zero minimum gap lets the thumbs meet. Ticks appear on hover."
   },
   "rating-control": {
     "name": "评分控件",
@@ -101,8 +101,8 @@
     "description": "拖动滑块在范围内选择数值。",
     "description_en": "Drag the thumb to pick a value within a range.",
     "example": "实时显示数值",
-    "usage": "用 setRange() 设置范围，拖动时通过 valueChanged 获取当前值。悬停时可在轨道上方、下方或双侧显示刻度。",
-    "usage_en": "Set bounds with setRange(); valueChanged reports updates while dragging. Ticks appear on hover along either or both sides of the track."
+    "usage": "用 setRange() 设置范围。默认拖动时 valueChanged 实时报告当前值。关闭跟踪后，提示仍跟随滑块，松开时才提交数值。悬停时可在轨道单侧或双侧显示刻度。",
+    "usage_en": "Set bounds with setRange(). By default, valueChanged reports changes as you drag. With tracking off, the hint follows the thumb and the value updates on release. Ticks appear on hover along either or both sides of the track."
   },
   "split-button": {
     "name": "分裂按钮",
@@ -668,7 +668,8 @@
     "name": "工具提示",
     "description": "鼠标悬停时在控件旁显示的简短说明气泡。",
     "example": "悬停显示说明",
-    "usage": "用 setText() 设置提示文本，在鼠标移入/移出目标控件时显示或隐藏。"
+    "usage": "用 ToolTip::attach() 绑定悬停提示，Python 使用 ToolTip.attach()。提示由目标控件持有，随目标移动，目标完全移出可见区域时收起。每次只显示一个自动提示，切换目标时旧提示立即消失。拖动滑块时优先显示数值。清空文本可停用提示。",
+    "usage_en": "Use ToolTip::attach() in C++ or ToolTip.attach() in Python. The target owns the hint. It follows the target and closes when the target scrolls out of view. Only one automatic hint appears at a time. Switching targets replaces the previous hint immediately. Drag values take priority over hover help. Clear the text to disable the hint."
   },
   "auto-suggest-box": {
     "name": "建议输入框",
@@ -724,7 +725,8 @@
     "name": "文本标签",
     "description": "支持 Fluent 预设字号的文本标签。",
     "example": "字号样式",
-    "usage": "用 setFluentTypography() 指定 Caption、Body、Subtitle 等预设字号，切换主题后保持一致。"
+    "usage": "用 setFluentTypography() 指定预设字号。启用 setTextElideMode() 后，悬停在被截断的文字上可查看全文。绑定了非空 ToolTip 时，优先显示自定义提示。",
+    "usage_en": "Choose a text style with setFluentTypography(). When setTextElideMode() clips text, hover to read the full value. A nonempty attached ToolTip takes precedence."
   },
   "line-edit": {
     "name": "单行输入框",

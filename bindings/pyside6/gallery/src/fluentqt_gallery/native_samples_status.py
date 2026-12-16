@@ -915,13 +915,30 @@ register_source_samples(
             _status_script(
                 """
                 root, layout = make_status_surface()
-                button = fluentqt.Button("Archive", root)
-                tooltip = fluentqt.ToolTip.attach(
-                    button,
-                    "Move the selected message to Archive",
-                    fluentqt.ToolTip.Placement.Above,
+                subject = fluentqt.Label("Quarterly report and staffing forecast", root)
+                subject.setObjectName("tooltipSubject")
+                subject.setFixedWidth(208)
+                subject.setTextElideMode(Qt.TextElideMode.ElideRight)
+                fluentqt.ToolTip.attach(
+                    subject, "Finance · Quarterly report and staffing forecast"
                 )
-                layout.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
+                layout.addWidget(subject)
+                row, buttons = horizontal_group(root, 8)
+                archive = fluentqt.Button("Archive", row)
+                archive.setObjectName("tooltipArchive")
+                fluentqt.ToolTip.attach(
+                    archive, "Move the selected message to Archive",
+                    fluentqt.ToolTip.Placement.Below,
+                )
+                flag = fluentqt.Button("Flag", row)
+                flag.setObjectName("tooltipFlag")
+                fluentqt.ToolTip.attach(
+                    flag, "Mark the message for follow-up",
+                    fluentqt.ToolTip.Placement.Below,
+                )
+                buttons.addWidget(archive)
+                buttons.addWidget(flag)
+                layout.addWidget(row, 0, Qt.AlignmentFlag.AlignLeft)
                 """
             ),
         ),

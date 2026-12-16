@@ -1,7 +1,6 @@
 #include "StatusInfoSamples.h"
 
 #include <cmath>
-#include <functional>
 
 #include <QAction>
 #include <QApplication>
@@ -409,57 +408,6 @@ QVector<GallerySample> avatarSamples()
                 return surface;
             })};
 }
-
-enum class ToolTipPlacement { Above, Right };
-
-class HoverToolTipController : public QObject {
-public:
-    HoverToolTipController(QWidget* target, ToolTip* toolTip, ToolTipPlacement placement = ToolTipPlacement::Above)
-        : QObject(target), m_target(target), m_toolTip(toolTip), m_placement(placement)
-    {
-        m_toolTip->setThemeSource(target);
-        m_toolTip->hide();
-        target->installEventFilter(this);
-    }
-
-    HoverToolTipController(QWidget* target,
-        const QString& text,
-        ToolTipPlacement placement = ToolTipPlacement::Above,
-        std::function<void(ToolTip*)> configure = {})
-        : HoverToolTipController(target, new ToolTip(), placement)
-    {
-        m_toolTip->setText(text);
-        if (configure)
-            configure(m_toolTip);
-    }
-
-    ~HoverToolTipController() override { delete m_toolTip; }
-
-protected:
-    bool eventFilter(QObject* watched, QEvent* event) override
-    {
-        if (watched == m_target) {
-            if (event->type() == QEvent::Enter) {
-                m_toolTip->setThemeSource(m_target);
-                m_toolTip->adjustSize();
-                const QSize tipSize = m_toolTip->sizeHint();
-                const QPoint localAnchor = m_placement == ToolTipPlacement::Right
-                    ? QPoint(m_target->width() + 8, m_target->height() / 2 - tipSize.height() / 2)
-                    : QPoint(m_target->width() / 2 - tipSize.width() / 2, -tipSize.height() - 4);
-                m_toolTip->move(m_target->mapToGlobal(localAnchor));
-                m_toolTip->show();
-            } else if (event->type() == QEvent::Leave || event->type() == QEvent::Hide) {
-                m_toolTip->hide();
-            }
-        }
-        return QObject::eventFilter(watched, event);
-    }
-
-private:
-    QWidget* m_target = nullptr;
-    ToolTip* m_toolTip = nullptr;
-    ToolTipPlacement m_placement = ToolTipPlacement::Above;
-};
 
 QVector<GallerySample> infoBadgeSamples()
 {
@@ -1801,49 +1749,59 @@ QVector<GallerySample> toastSamples()
 QVector<GallerySample> toolTipSamples()
 {
     return {
-        makeSample(QStringLiteral("tooltip-hover"), QStringLiteral("Hover target"),
-            QStringLiteral("ToolTip shows a lightweight message while the target is hovered."),
+        makeSample(QStringLiteral("tooltip-hover"), QStringLiteral("Switch between targets"),
             QStringLiteral(
-                "auto* button = new Button(\"Archive\", this);\n"
-                "auto* toolTip = new ToolTip();\n"
-                "toolTip->setText(\"Move the selected message to Archive\");\n"
-                "\n"
-                "// Show the tooltip from the button Enter event and hide it on Leave.\n"
-                "new HoverToolTipController(button, toolTip);"),
+                "Hover over the subject, Archive, and Flag. The subject uses its attached help even when the text is clipped."),
+            QStringLiteral(
+                "auto* subject = new Label(\"Quarterly report and staffing forecast\", this);\n"
+                "subject->setFixedWidth(208);\n"
+                "subject->setTextElideMode(Qt::ElideRight);\n"
+                "ToolTip::attach(subject, \"Finance · Quarterly report and staffing forecast\");\n"
+                "auto* archive = new Button(\"Archive\", this);\n"
+                "ToolTip::attach(archive, \"Move the selected message to Archive\", ToolTip::Below);\n"
+                "auto* flag = new Button(\"Flag\", this);\n"
+                "ToolTip::attach(flag, \"Mark the message for follow-up\", ToolTip::Below);"),
             [](QWidget* parent) {
                 QWidget* surface = sampleSurface(parent);
-                auto* button = new Button(QStringLiteral("Archive"), surface);
-                auto* toolTip = new ToolTip();
-                toolTip->setText(QStringLiteral("Move the selected message to Archive"));
-                new HoverToolTipController(button, toolTip);
-                boxLayout(surface)->addWidget(button, 0, Qt::AlignLeft);
+                auto* subject = new Label(QStringLiteral("Quarterly report and staffing forecast"), surface);
+                subject->setObjectName(QStringLiteral("tooltipSubject"));
+                subject->setFixedWidth(208);
+                subject->setTextElideMode(Qt::ElideRight);
+                ToolTip::attach(subject, QStringLiteral("Finance · Quarterly report and staffing forecast"));
+                boxLayout(surface)->addWidget(subject);
+
+                auto* row = horizontalGroup(surface, 8);
+                auto* archive = new Button(QStringLiteral("Archive"), row);
+                archive->setObjectName(QStringLiteral("tooltipArchive"));
+                ToolTip::attach(archive, QStringLiteral("Move the selected message to Archive"), ToolTip::Below);
+                auto* flag = new Button(QStringLiteral("Flag"), row);
+                flag->setObjectName(QStringLiteral("tooltipFlag"));
+                ToolTip::attach(flag, QStringLiteral("Mark the message for follow-up"), ToolTip::Below);
+                boxLayout(row)->addWidget(archive);
+                boxLayout(row)->addWidget(flag);
+                boxLayout(surface)->addWidget(row, 0, Qt::AlignLeft);
                 return surface;
             }),
         makeSample(QStringLiteral("tooltip-margins-font"), QStringLiteral("Margins and font"),
             QStringLiteral("Margins and font styling are part of the ToolTip visual contract."),
             QStringLiteral(
                 "auto* button = new Button(\"Custom tip\", this);\n"
-                "auto* toolTip = new ToolTip();\n"
-                "toolTip->setText(\"Larger content margins\");\n"
+                "auto* toolTip = ToolTip::attach(button, \"Larger content margins\", ToolTip::Right);\n"
                 "toolTip->setMargins(QMargins(20, 10, 20, 10));\n"
                 "\n"
                 "QFont font;\n"
                 "font.setPixelSize(15);\n"
                 "font.setItalic(true);\n"
-                "toolTip->setFont(font);\n"
-                "\n"
-                "new HoverToolTipController(button, toolTip, ToolTipPlacement::Right);"),
+                "toolTip->setFont(font);"),
             [](QWidget* parent) {
                 QWidget* surface = sampleSurface(parent);
                 auto* button = new Button(QStringLiteral("Custom tip"), surface);
-                auto* toolTip = new ToolTip();
-                toolTip->setText(QStringLiteral("Larger content margins"));
+                auto* toolTip = ToolTip::attach(button, QStringLiteral("Larger content margins"), ToolTip::Right);
                 toolTip->setMargins(QMargins(20, 10, 20, 10));
                 QFont font;
                 font.setPixelSize(15);
                 font.setItalic(true);
                 toolTip->setFont(font);
-                new HoverToolTipController(button, toolTip, ToolTipPlacement::Right);
                 boxLayout(surface)->addWidget(button, 0, Qt::AlignLeft);
                 return surface;
             }),
@@ -1851,18 +1809,13 @@ QVector<GallerySample> toolTipSamples()
             QStringLiteral("Animation can be disabled for deterministic or instant tooltip behavior."),
             QStringLiteral(
                 "auto* button = new Button(\"Instant tip\", this);\n"
-                "auto* toolTip = new ToolTip();\n"
-                "toolTip->setText(\"Animation disabled\");\n"
-                "toolTip->setAnimationEnabled(false);\n"
-                "\n"
-                "new HoverToolTipController(button, toolTip);"),
+                "auto* toolTip = ToolTip::attach(button, \"Animation disabled\");\n"
+                "toolTip->setAnimationEnabled(false);"),
             [](QWidget* parent) {
                 QWidget* surface = sampleSurface(parent);
                 auto* button = new Button(QStringLiteral("Instant tip"), surface);
-                auto* toolTip = new ToolTip();
-                toolTip->setText(QStringLiteral("Animation disabled"));
+                auto* toolTip = ToolTip::attach(button, QStringLiteral("Animation disabled"));
                 toolTip->setAnimationEnabled(false);
-                new HoverToolTipController(button, toolTip);
                 boxLayout(surface)->addWidget(button, 0, Qt::AlignLeft);
                 return surface;
             })};

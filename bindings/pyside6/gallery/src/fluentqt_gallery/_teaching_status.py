@@ -468,13 +468,26 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             "error.setBackgroundVisible(True)",
         )
     if key == ("tooltip", "tooltip-hover"):
-        return _source(
-            'button = fluentqt.Button("Archive")',
-            "tooltip = fluentqt.ToolTip.attach(",
-            "    button,",
-            '    "Move the selected message to Archive",',
-            "    fluentqt.ToolTip.Placement.Above,",
-            ")",
+        return focused(
+            """
+            subject = fluentqt.Label("Quarterly report and staffing forecast")
+            subject.setFixedWidth(208)
+            subject.setTextElideMode(Qt.TextElideMode.ElideRight)
+            fluentqt.ToolTip.attach(
+                subject, "Finance · Quarterly report and staffing forecast"
+            )
+            archive = fluentqt.Button("Archive")
+            fluentqt.ToolTip.attach(
+                archive, "Move the selected message to Archive",
+                fluentqt.ToolTip.Placement.Below,
+            )
+            flag = fluentqt.Button("Flag")
+            fluentqt.ToolTip.attach(
+                flag, "Mark the message for follow-up",
+                fluentqt.ToolTip.Placement.Below,
+            )
+            """,
+            imports="from PySide6.QtCore import Qt",
         )
     if key == ("tooltip", "tooltip-animation"):
         return _source(

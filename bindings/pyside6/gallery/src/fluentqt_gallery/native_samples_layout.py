@@ -128,7 +128,7 @@ register_source_samples(
                         self.more = self.button("", "fileBrowserMore", fluentqt.Button.Subtle)
                         self.more.setIconGlyph(fluentqt.Typography.Icons.More)
                         self.more.setAccessibleName("File options")
-                        self.more.setToolTip(self.more.accessibleName())
+                        fluentqt.ToolTip.attach(self.more, self.more.accessibleName())
                         toolbar.addWidget(self.more)
                         self.compact_save = self.button("Save", "fileBrowserCompactSave", fluentqt.Button.Accent)
                         toolbar.addWidget(self.compact_save)
