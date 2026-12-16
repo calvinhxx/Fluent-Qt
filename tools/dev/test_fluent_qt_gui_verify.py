@@ -1350,6 +1350,19 @@ class FluentQtGuiVerifyTest(unittest.TestCase):
             }
             self.assertEqual(statuses["capture.snapshot"], "incomplete")
 
+    def test_capture_accepts_optional_gallery_route_inventory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            image = Path(temporary) / "actual.png"
+            image.write_bytes(PNG_FIXTURE)
+            report = capture_report(image)
+            self.assertEqual(REPORTS.capture_report_errors(report), [])
+            report["component_routes"] = ["button", "range-slider", "tooltip"]
+            self.assertEqual(REPORTS.capture_report_errors(report), [])
+            for routes in (None, "button", [], [{}], [""], ["a/b"], ["button", "button"]):
+                with self.subTest(routes=routes):
+                    report["component_routes"] = routes
+                    self.assertTrue(REPORTS.capture_report_errors(report))
+
     def test_capture_report_is_closed_schema_and_sanitized_projection(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
