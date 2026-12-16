@@ -1,3 +1,4 @@
+#include "components/status_info/private/ToolTipService_p.h"
 #include "TimeScrubber.h"
 #include <algorithm>
 #include <cmath>
@@ -167,7 +168,7 @@ TimeScrubber::TimeScrubber(QWidget* parent) : QWidget(parent), d(std::make_uniqu
     auto button = [this, controls](const QString& text, const QString& name, const QString& glyph = {}) {
         auto* b = new basicinput::Button(text, this);
         b->setAccessibleName(name);
-        b->setToolTip(name);
+        status_info::detail::ToolTipService::setHelp(b, name);
         b->setFluentStyle(basicinput::Button::Subtle);
         b->setFocusVisual(true);
         if (!glyph.isEmpty()) {
@@ -351,7 +352,7 @@ void TimeScrubber::setPlaying(bool playing)
     d->play->setIconGlyph(playing ? Typography::Icons::Pause : Typography::Icons::Play);
     d->play->setText(name);
     d->play->setAccessibleName(name);
-    d->play->setToolTip(name);
+    status_info::detail::ToolTipService::setHelp(d->play, name);
     emit playingChanged(playing);
 }
 

@@ -16,6 +16,7 @@
 #include "compatibility/private/VariantCompat_p.h"
 #include "Field.h"
 #include "Card.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/basicinput/Button.h"
 #include "components/basicinput/ColorPicker.h"
 #include "components/basicinput/ComboBox.h"
@@ -614,7 +615,7 @@ QWidget* PropertyPanelPrivate::ensureEditor(int index, bool orderNow)
     entry.reset = new basicinput::Button(row);
     entry.reset->setObjectName(QStringLiteral("propertyReset_") + key);
     entry.reset->setAccessibleName(PropertyPanel::tr("Reset %1").arg(p.label));
-    entry.reset->setToolTip(PropertyPanel::tr("Reset %1").arg(p.label));
+    status_info::detail::ToolTipService::setHelp(entry.reset, PropertyPanel::tr("Reset %1").arg(p.label));
     entry.reset->setIconGlyph(Typography::Icons::Undo);
     entry.reset->setFluentLayout(basicinput::Button::IconOnly);
     entry.reset->setFluentStyle(basicinput::Button::Subtle);

@@ -1,6 +1,7 @@
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "MenuBar.h"
 #include "Menu.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/basicinput/DropDownButton.h"
 #include "components/foundation/overlay/OverlayPresentation_p.h"
 #include "components/menus_toolbars/private/CommandText_p.h"
@@ -62,7 +63,7 @@ FluentMenuBar::FluentMenuBar(QWidget* parent) : QMenuBar(parent)
     m_overflowButton = new basicinput::DropDownButton(this);
     m_overflowButton->setObjectName(QStringLiteral("FluentMenuBar.MoreButton"));
     m_overflowButton->setAccessibleName(tr("More menus"));
-    m_overflowButton->setToolTip(tr("More menus"));
+    status_info::detail::ToolTipService::setHelp(m_overflowButton, tr("More menus"));
     m_overflowButton->setFluentStyle(basicinput::Button::Subtle);
     m_overflowButton->setFocusVisual(true);
     m_overflowButton->setChevronGlyph(Typography::Icons::More);

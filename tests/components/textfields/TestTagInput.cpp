@@ -3,6 +3,7 @@
 #include <QAccessible>
 #include <QApplication>
 #include <QClipboard>
+#include <QHelpEvent>
 #include <QInputMethodEvent>
 #include <QMimeData>
 #include <QPointer>
@@ -11,6 +12,7 @@
 #include <QtTest/QSignalSpy>
 #include <QtTest/QTest>
 #include "components/basicinput/Button.h"
+#include "components/status_info/ToolTip.h"
 #include "components/textfields/TagInput.h"
 #include "components/textfields/Label.h"
 #include <memory>
@@ -75,6 +77,36 @@ TEST(TagInputTest, ValueSnapshotsNormalizeAndKeepStableIdentity)
     input.clearSelection();
     input.clearSelection();
     EXPECT_EQ(changes.count(), 3);
+}
+
+TEST(TagInputTest, HoverCreatesOnlyRequestedBubblesAndReusesUpdatedHelp)
+{
+    using fluent::status_info::ToolTip;
+    TagInput input;
+    input.resize(420, 48);
+    input.setSelectedItems({member("a", "Alice"), member("b", "Bob")});
+    input.show();
+    QApplication::processEvents();
+    auto* a = input.findChild<QWidget*>(QStringLiteral("TagInputTag"));
+    ASSERT_NE(a, nullptr);
+    const auto request = [](QWidget* widget) {
+        const QPoint point = widget->rect().center();
+        QHelpEvent help(QEvent::ToolTip, point, widget->mapToGlobal(point));
+        QApplication::sendEvent(widget, &help);
+    };
+    const auto bubbles = [&] { return input.findChildren<ToolTip*>(QStringLiteral("FluentAttachedToolTip")); };
+    EXPECT_TRUE(bubbles().isEmpty());
+    request(a);
+    ASSERT_EQ(bubbles().size(), 1);
+    auto* tip = bubbles().first();
+    EXPECT_TRUE(tip->isVisible());
+    EXPECT_EQ(tip->text(), a->toolTip());
+    const auto key = a->property("tagKey").toString();
+    input.setSelectedItems({member("a", "Ana"), member("b", "Ben")});
+    ASSERT_EQ(input.findChild<QWidget*>(QStringLiteral("TagInputTag")), a);
+    request(a);
+    EXPECT_EQ(bubbles().size(), 1);
+    EXPECT_EQ(tip->text(), key == "a" ? "Ana" : "Ben");
 }
 
 TEST(TagInputTest, RtlTagsMirrorWithoutLosingQueryAndUseVisualArrowDirection)

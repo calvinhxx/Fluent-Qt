@@ -1,6 +1,7 @@
 #include <QStyle>
 #include "TagInput.h"
 #include "compatibility/private/InputMethodQueryCompat_p.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/basicinput/Button.h"
 #include "components/layout/Card.h"
 #include "Label.h"
@@ -235,7 +236,6 @@ QWidget* TagInput::createTag(const QVariantMap& item)
     }
     tag->setObjectName(QStringLiteral("TagInputTag"));
     tag->setProperty("tagKey", key);
-    tag->setToolTip(label);
     updateTag(tag, item);
     return tag;
 }
@@ -246,7 +246,7 @@ void TagInput::updateTag(QWidget* tag, const QVariantMap& item)
     auto* label = tag->findChild<Label*>();
     if (label->text() != text)
         label->setText(text);
-    tag->setToolTip(text);
+    status_info::detail::ToolTipService::setHelp(tag, text);
     auto* close = tag->findChild<basicinput::Button*>(QStringLiteral("TagInputRemoveButton"));
     close->setAccessibleName(tr("Remove %1").arg(text));
     tag->setFocusProxy(isReadOnly() ? nullptr : close);

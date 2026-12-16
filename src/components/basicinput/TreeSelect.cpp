@@ -1,4 +1,5 @@
 #include "TreeSelect.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/collections/TreeView.h"
 #include "components/collections/private/CollectionItemState_p.h"
 #include "components/foundation/overlay/OverlayPresentation_p.h"
@@ -807,7 +808,7 @@ void TreeSelect::syncInputs()
             m_multiple->setText(m_search);
         for (auto* tag : m_multiple->findChildren<QWidget*>(QStringLiteral("TagInputTag"))) {
             const auto key = tag->property("tagKey").toString();
-            tag->setToolTip(pathForIndex(m_indexes.value(key)));
+            status_info::detail::ToolTipService::setHelp(tag, pathForIndex(m_indexes.value(key)));
             tag->setAccessibleDescription(tag->toolTip());
             if (auto* close = tag->focusProxy())
                 close->setAccessibleDescription(tag->toolTip());

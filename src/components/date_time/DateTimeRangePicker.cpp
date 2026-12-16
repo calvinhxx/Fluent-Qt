@@ -17,6 +17,7 @@
 #include "CalendarDatePicker.h"
 #include "TimePicker.h"
 #include "CalendarView.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/textfields/LineEdit.h"
 #include "components/dialogs_flyouts/Flyout.h"
 #include "components/scrolling/ScrollView.h"
@@ -152,7 +153,8 @@ public:
         m_edit = new textfields::LineEdit(this);
         m_edit->setClearButtonEnabled(false);
         m_edit->setAlignment(Qt::AlignCenter);
-        m_edit->setToolTip(DateTimeRangePicker::tr("Type a time, or use Up and Down to adjust it"));
+        status_info::detail::ToolTipService::setHelp(m_edit,
+            DateTimeRangePicker::tr("Type a time, or use Up and Down to adjust it"));
         m_edit->installEventFilter(this);
         setFocusProxy(m_edit);
         ensureRangeTimeAccessibility();
@@ -621,7 +623,7 @@ DateTimeRangePicker::DateTimeRangePicker(QWidget* parent) : QWidget(parent), m_o
         auto* clearButton = datePicker->clearButton();
         clearButton->setObjectName(prefix + QStringLiteral("Clear"));
         clearButton->setAccessibleName(start ? tr("Clear start") : tr("Clear end"));
-        clearButton->setToolTip(clearButton->accessibleName());
+        status_info::detail::ToolTipService::setHelp(clearButton, clearButton->accessibleName());
         const char* dateLabel = start ? "Start date" : "End date";
         m_popup->addLocalizedText(datePicker, "accessibleName", dateLabel);
         m_popup->addLocalizedText(datePicker, "placeholderText", dateLabel);
@@ -1019,7 +1021,7 @@ QString DateTimeRangePicker::displayText() const
 void DateTimeRangePicker::refreshEntry()
 {
     m_entryButton->setText(displayText());
-    m_entryButton->setToolTip(displayText());
+    status_info::detail::ToolTipService::setHelp(m_entryButton, displayText());
     updateGeometry();
 }
 

@@ -31,6 +31,7 @@
 #include <algorithm>
 
 #include "compatibility/AccessibilityCompat.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/basicinput/Button.h"
 #include "components/basicinput/ComboBox.h"
 #include "components/foundation/FontIcon.h"
@@ -166,7 +167,8 @@ public:
         m_removeButton->setIconGlyph(Typography::Icons::Dismiss, Typography::IconSize::Compact);
         m_removeButton->setFixedSize(20, 20);
         m_removeButton->setFocusPolicy(Qt::TabFocus);
-        m_removeButton->setToolTip(QCoreApplication::translate("AttachmentChip", "Remove attachment"));
+        status_info::detail::ToolTipService::setHelp(m_removeButton,
+            QCoreApplication::translate("AttachmentChip", "Remove attachment"));
         row->addWidget(m_removeButton, 0, Qt::AlignVCenter);
         connect(m_removeButton, &basicinput::Button::clicked, this, [this]() {
             if (m_owner)
@@ -189,7 +191,7 @@ public:
         setAccessibleName(attachment.label);
         const QString description = attachment.detail.isEmpty() ? attachment.sourceUrl.toString() : attachment.detail;
         setAccessibleDescription(description);
-        setToolTip(description.isEmpty() ? attachment.label : description);
+        status_info::detail::ToolTipService::setHelp(this, description.isEmpty() ? attachment.label : description);
         m_removeButton->setAccessibleName(
             QCoreApplication::translate("AttachmentChip", "Remove %1").arg(attachment.label));
         auto* row = static_cast<QHBoxLayout*>(layout());
@@ -628,7 +630,7 @@ struct PromptComposer::Private {
         actionButton->setText(label);
         actionButton->setMinimumSize(label.isEmpty() ? kActionButtonHeight : 0, kActionButtonHeight);
         actionButton->setMaximumSize(label.isEmpty() ? kActionButtonHeight : QWIDGETSIZE_MAX, kActionButtonHeight);
-        actionButton->setToolTip(name);
+        status_info::detail::ToolTipService::setHelp(actionButton, name);
         actionButton->setAccessibleName(name);
     }
 
@@ -784,7 +786,7 @@ PromptComposer::PromptComposer(QWidget* parent) : QWidget(parent), d(std::make_u
     d->attachButton->setIconGlyph(Typography::Icons::Add, Typography::IconSize::Standard);
     d->attachButton->setFixedSize(kActionButtonHeight, kActionButtonHeight);
     d->attachButton->setFocusPolicy(Qt::TabFocus);
-    d->attachButton->setToolTip(tr("Attach files"));
+    status_info::detail::ToolTipService::setHelp(d->attachButton, tr("Attach files"));
     d->attachButton->setAccessibleName(tr("Attach files"));
     connect(d->attachButton, &basicinput::Button::clicked, this, [this]() {
         if (isEnabled() && !m_readOnly && !m_generating)
