@@ -3,8 +3,8 @@
   "versions": [
     {
       "version": "1.13.4",
-      "status": "candidate",
-      "published_at": null,
+      "status": "published",
+      "published_at": "2026-12-16T13:44:40Z",
       "source_sha256": "ff595f516001694f33d3f81b1f99c44971a861fc9eca636a7de6a208deaa220d",
       "groups": [
         {
@@ -2057,7 +2057,7 @@
     }
   ],
   "unreleased": {
-    "after": "1.13.3",
+    "after": "1.13.4",
     "groups": []
   }
 }
