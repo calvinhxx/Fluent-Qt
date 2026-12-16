@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QModelIndex>
 #include <QPersistentModelIndex>
+#include <QPointer>
 #include <QVector>
 #include <QWidget>
 
@@ -86,7 +87,7 @@ private:
     void showCompactFlyoutForIndex(const QModelIndex& index);
     void closeCompactFlyout(bool animated = true);
     void showCompactToolTip(const QModelIndex& index);
-    void hideCompactToolTip();
+    void hideCompactToolTip(bool animated = false);
     bool isFooterOnly() const;
     QStandardItem* createItem(const GalleryNavigationItem& item);
     void appendNavigationItem(QStandardItemModel* model,
@@ -100,7 +101,7 @@ private:
     GallerySpatialSupportBadge* m_spatialBadge = nullptr;
     fluent::layout::Divider* m_footerDivider = nullptr;
     fluent::dialogs_flyouts::Popup* m_compactFlyout = nullptr;
-    fluent::status_info::ToolTip* m_compactToolTip = nullptr;
+    QPointer<fluent::status_info::ToolTip> m_compactToolTip;
     QPersistentModelIndex m_compactToolTipIndex;
     QWidget* m_compactFlyoutPanel = nullptr;
     QWidget* m_compactFlyoutAnchor = nullptr;

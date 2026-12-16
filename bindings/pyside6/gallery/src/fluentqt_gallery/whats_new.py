@@ -274,7 +274,7 @@ class GalleryWhatsNew(fluentqt.Dialog):
         close = fluentqt.Button("", self)
         close.setObjectName("GalleryWhatsNew.Close")
         close.setAccessibleName("Close release history")
-        close.setToolTip(close.accessibleName())
+        fluentqt.ToolTip.attach(close, close.accessibleName())
         close.setFluentStyle(fluentqt.Button.ButtonStyle.Subtle)
         close.setFluentLayout(fluentqt.Button.ButtonLayout.IconOnly)
         close.setIconGlyph(fluentqt.Icons.ChromeClose, 16)

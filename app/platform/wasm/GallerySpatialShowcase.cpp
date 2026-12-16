@@ -81,7 +81,7 @@ QWidget* createSpatialPreviewControls(QWidget* preview, QWidget* parent, const s
         status->setText(!view->isSpatialEnabled() ? QStringLiteral("2D · Qt Widgets")
                 : gpu                             ? QStringLiteral("3D · WebGL")
                                                   : QStringLiteral("3D · Raster fallback"));
-        status->setToolTip(view->fallbackReason());
+        status_info::ToolTip::attach(status, view->fallbackReason());
         if (stateChanged)
             stateChanged();
     };

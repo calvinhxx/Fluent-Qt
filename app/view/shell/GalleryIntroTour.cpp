@@ -20,6 +20,7 @@
 #include "view/support/GalleryMotion.h"
 #include "components/foundation/overlay/OverlayGeometry.h"
 #include "components/foundation/overlay/OverlayScrim.h"
+#include "components/status_info/ToolTip.h"
 #include "components/textfields/Label.h"
 #include "components/windowing/Window.h"
 #include "compatibility/QtCompat.h"
@@ -92,7 +93,7 @@ void GalleryIntroTour::build()
     m_close->setIconGlyph(Typography::Icons::Cancel, Typography::IconSize::Standard);
     m_close->setFixedSize(28, 28);
     m_close->setFocusPolicy(Qt::StrongFocus);
-    m_close->setToolTip(QStringLiteral("Skip tour"));
+    status_info::ToolTip::attach(m_close, QStringLiteral("Skip tour"));
     m_close->setAccessibleName(QStringLiteral("Skip tour"));
     header->addWidget(m_close, 0, Qt::AlignTop);
     root->addLayout(header);

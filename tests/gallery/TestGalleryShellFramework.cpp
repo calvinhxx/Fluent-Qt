@@ -1701,6 +1701,7 @@ TEST_F(GalleryShellFrameworkTest, LeftCompactNavigationShowsFluentToolTips)
 
     QEvent leaveEvent(QEvent::Leave);
     QApplication::sendEvent(tree->viewport(), &leaveEvent);
+    EXPECT_TRUE(toolTip->parentWidget()->isVisible());
     ASSERT_TRUE(QTest::qWaitFor([&] { return !toolTip->isVisible(); }, 1000));
 }
 

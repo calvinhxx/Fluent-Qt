@@ -94,8 +94,9 @@ protected:
 TEST_F(GallerySpatialFallbackTest, GraphicsBackendConflictPreservesWidgetsAndPreference)
 {
     const auto previous = qApp->property("fluentqtGalleryGraphicsBackendFailure");
-    const auto restore = qScopeGuard(
-        [previous] { qApp->setProperty("fluentqtGalleryGraphicsBackendFailure", previous); });
+    const auto restore = qScopeGuard([previous] {
+        qApp->setProperty("fluentqtGalleryGraphicsBackendFailure", previous);
+    });
     const QString reason = QStringLiteral("The selected graphics APIs are incompatible.");
     qApp->setProperty("fluentqtGalleryGraphicsBackendFailure", reason);
     qputenv("FLUENT_QT_GALLERY_DISABLE_3D", "0");
@@ -124,8 +125,8 @@ TEST(GallerySpatialPreferenceTest, ColdLoadProbe)
     QLockFile lock(QDir(dataPath).filePath("settings-cold-load.lock"));
     ASSERT_TRUE(lock.tryLock(10000));
     QSettings storage = platform::createSettings();
-    const QStringList keys = {"settings/spatialModeEnabled", "settings/themeMode",
-                              "settings/motionMode", "intro/completed", "home/particlesEnabled"};
+    const QStringList keys = {"settings/spatialModeEnabled", "settings/themeMode", "settings/motionMode",
+        "intro/completed", "home/particlesEnabled"};
     QMap<QString, QVariant> previous;
     for (const auto& key : keys) {
         if (storage.contains(key))
@@ -166,14 +167,12 @@ TEST(GallerySpatialPreferenceTest, ColdLoadProbe)
         presenter->prewarmFinished();
         window.resize(1200, 820);
         window.show();
-        ASSERT_TRUE(QTest::qWaitFor(
-            [&] { return !window.findChild<QWidget*>("gallerySplashScreen"); }, 60000));
+        ASSERT_TRUE(QTest::qWaitFor([&] { return !window.findChild<QWidget*>("gallerySplashScreen"); }, 60000));
         ASSERT_TRUE(QTest::qWaitFor([&] { return !settings.spatialAvailabilityPending(); }, 6000));
         auto* surface = window.findChild<QWidget*>("gallerySpatialSurface");
         if (settings.spatialAvailable()) {
             ASSERT_NE(surface, nullptr);
-            ASSERT_TRUE(
-                QTest::qWaitFor([&] { return surface->property("presenting").toBool(); }, 2000));
+            ASSERT_TRUE(QTest::qWaitFor([&] { return surface->property("presenting").toBool(); }, 2000));
             EXPECT_TRUE(depth::enabled(&window));
         } else {
             EXPECT_FALSE(depth::enabled(&window));
@@ -182,10 +181,7 @@ TEST(GallerySpatialPreferenceTest, ColdLoadProbe)
         EXPECT_FALSE(storage.contains("settings/spatialModeEnabled"));
         ASSERT_TRUE(window.selectRoute("spatial-view"));
         ASSERT_TRUE(QTest::qWaitFor(
-            [&] {
-                return window.currentContentPage() &&
-                       window.currentContentPage()->routeId() == "spatial-view";
-            },
+            [&] { return window.currentContentPage() && window.currentContentPage()->routeId() == "spatial-view"; },
             2000));
         auto* page = window.currentContentPage();
         charts::DonutChart* chart = nullptr;
@@ -193,8 +189,7 @@ TEST(GallerySpatialPreferenceTest, ColdLoadProbe)
         QWidget* card = nullptr;
         for (auto* candidate : page->findChildren<spatial::SpatialView*>()) {
             for (auto* item : candidate->items()) {
-                auto* match =
-                    item->widget()->findChild<charts::DonutChart*>("spatialAllocationChart");
+                auto* match = item->widget()->findChild<charts::DonutChart*>("spatialAllocationChart");
                 if (match) {
                     chart = match;
                     preview = candidate;
@@ -215,15 +210,13 @@ TEST(GallerySpatialPreferenceTest, ColdLoadProbe)
         if (!directory.isEmpty()) {
             auto* scroll = page->findChild<scrolling::ScrollView*>();
             ASSERT_NE(scroll, nullptr);
-            for (auto theme :
-                 {GallerySettings::ThemeMode::Light, GallerySettings::ThemeMode::Dark}) {
+            for (auto theme : {GallerySettings::ThemeMode::Light, GallerySettings::ThemeMode::Dark}) {
                 settings.setThemeMode(theme);
                 scroll->ensureWidgetVisible(preview, 0, 48);
                 QTest::qWait(350);
                 const QString name = theme == GallerySettings::ThemeMode::Light ? "light" : "dark";
-                EXPECT_TRUE(window.screen()
-                                ->grabWindow(window.winId())
-                                .save(directory + "/default-3d-chart-" + name + ".png"));
+                EXPECT_TRUE(
+                    window.screen()->grabWindow(window.winId()).save(directory + "/default-3d-chart-" + name + ".png"));
             }
         }
     }
@@ -237,20 +230,19 @@ TEST(GallerySpatialPreferenceTest, ColdLoadProbe)
 
 TEST(GallerySpatialPreferenceTest, DefaultsAndSavedChoicesLoadInFreshProcesses)
 {
-    for (const QString& scenario :
-         {"default", "saved-2d", "saved-3d", "reduced", "high-contrast"}) {
+    for (const QString& scenario : {"default", "saved-2d", "saved-3d", "reduced", "high-contrast"}) {
         QProcess probe;
         auto environment = QProcessEnvironment::systemEnvironment();
         environment.insert("FLUENTQT_GALLERY_SPATIAL_COLD_LOAD", scenario);
         probe.setProcessEnvironment(environment);
         probe.start(QCoreApplication::applicationFilePath(),
-                    {"--gtest_filter=GallerySpatialPreferenceTest.ColdLoadProbe"});
+            {"--gtest_filter=GallerySpatialPreferenceTest.ColdLoadProbe"});
         ASSERT_TRUE(probe.waitForStarted(10000));
         ASSERT_TRUE(probe.waitForFinished(30000));
         EXPECT_EQ(probe.exitStatus(), QProcess::NormalExit);
-        EXPECT_EQ(probe.exitCode(), 0) << scenario.toStdString() << "\n"
-                                       << probe.readAllStandardOutput().toStdString()
-                                       << probe.readAllStandardError().toStdString();
+        EXPECT_EQ(probe.exitCode(), 0)
+            << scenario.toStdString() << "\n"
+            << probe.readAllStandardOutput().toStdString() << probe.readAllStandardError().toStdString();
     }
 }
 
@@ -259,13 +251,11 @@ TEST_F(GallerySpatialFallbackTest, SupportBadgesTrackCapabilityInsteadOfTheModeP
     GalleryNavigationViewModel model;
     GalleryNavigationPane pane(model.mainPaneItems());
     SettingsPage page(*model.itemById("settings"));
-    auto* settingsBadge =
-        page.findChild<status_info::InfoBadge*>("gallerySettingsSpatialSupportBadge");
+    auto* settingsBadge = page.findChild<status_info::InfoBadge*>("gallerySettingsSpatialSupportBadge");
     ASSERT_NE(settingsBadge, nullptr);
     auto badges = QList<status_info::InfoBadge*>{settingsBadge};
 #ifdef FLUENT_QT_HAS_SPATIAL
-    auto* navigationBadge =
-        pane.findChild<status_info::InfoBadge*>("galleryNavigationSpatialSupportBadge");
+    auto* navigationBadge = pane.findChild<status_info::InfoBadge*>("galleryNavigationSpatialSupportBadge");
     ASSERT_NE(navigationBadge, nullptr);
     badges.append(navigationBadge);
 #endif
@@ -287,20 +277,22 @@ TEST_F(GallerySpatialFallbackTest, SupportBadgesTrackCapabilityInsteadOfTheModeP
     settings.setMotionMode(MotionPolicy::Mode::Reduced);
     expectNeutral();
     EXPECT_FALSE(toggle->isEnabled());
+    ASSERT_NE(toggle->parentWidget(), nullptr);
+    EXPECT_TRUE(toggle->parentWidget()->isEnabled());
+    EXPECT_FALSE(toggle->accessibleDescription().isEmpty());
+    EXPECT_EQ(toggle->parentWidget()->toolTip(), toggle->accessibleDescription());
     settings.setMotionMode(MotionPolicy::Mode::Full);
+    EXPECT_TRUE(toggle->parentWidget()->toolTip().isEmpty());
     settings.setSpatialAvailability(false, "Hardware acceleration is unavailable. Using 2D.");
     EXPECT_FALSE(toggle->isEnabled());
+    EXPECT_EQ(toggle->parentWidget()->toolTip(), settings.spatialUnavailableReason());
     for (auto theme : {GallerySettings::ThemeMode::Light, GallerySettings::ThemeMode::Dark}) {
         settings.setThemeMode(theme);
         for (auto* badge : badges) {
             EXPECT_TRUE(badge->isEnabled());
             EXPECT_EQ(badge->status(), status_info::InfoBadge::InfoBadgeStatus::Critical);
             ASSERT_TRUE(QTest::qWaitFor(
-                [&] {
-                    return (badge->effectiveForegroundColor()) ==
-                           (badge->themeColorsRef().systemCritical);
-                },
-                5000));
+                [&] { return (badge->effectiveForegroundColor()) == (badge->themeColorsRef().systemCritical); }, 5000));
             EXPECT_TRUE(badge->toolTip().contains("unavailable"));
             EXPECT_TRUE(badge->toolTip().contains(settings.spatialUnavailableReason()));
         }
@@ -347,13 +339,11 @@ TEST_F(GallerySpatialFallbackTest, NavigationSupportBadgeFollowsTheRowWithoutAct
     ASSERT_TRUE(QTest::qWaitFor([&] { return badge->isVisible(); }, 5000));
     checkAligned();
     settings.setSpatialAvailability(false, "Hardware acceleration is unavailable. Using 2D.");
-    EXPECT_EQ(spatial.data(Qt::AccessibleDescriptionRole).toString(),
-              badge->accessibleDescription());
+    EXPECT_EQ(spatial.data(Qt::AccessibleDescriptionRole).toString(), badge->accessibleDescription());
     auto* tooltip = badge->findChild<status_info::ToolTip*>();
     ASSERT_NE(tooltip, nullptr);
     tooltip->setAnimationEnabled(false);
-    QHelpEvent help(QEvent::ToolTip, badge->rect().center(),
-                    badge->mapToGlobal(badge->rect().center()));
+    QHelpEvent help(QEvent::ToolTip, badge->rect().center(), badge->mapToGlobal(badge->rect().center()));
     QApplication::sendEvent(badge, &help);
     EXPECT_TRUE(tooltip->isVisible());
     EXPECT_EQ(tooltip->text(), badge->accessibleDescription());
@@ -365,8 +355,7 @@ TEST_F(GallerySpatialFallbackTest, UnavailableAccelerationKeepsNativeWidgetsAndP
     qputenv("FLUENT_QT_GALLERY_DISABLE_3D", "1");
     GalleryWindow window;
     finishStartup(window);
-    ASSERT_TRUE(
-        QTest::qWaitFor([&] { return !window.findChild<QWidget*>("gallerySplashScreen"); }, 60000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !window.findChild<QWidget*>("gallerySplashScreen"); }, 60000));
     auto* navigation = window.findChild<navigation::NavigationView*>();
     auto* controller = window.findChild<GallerySpatialController*>();
     ASSERT_NE(navigation, nullptr);
@@ -378,8 +367,7 @@ TEST_F(GallerySpatialFallbackTest, UnavailableAccelerationKeepsNativeWidgetsAndP
     EXPECT_EQ(navigation->graphicsEffect(), nullptr);
     EXPECT_EQ(navigation->contentHost()->graphicsEffect(), nullptr);
     EXPECT_FALSE(controller->transitionRunning());
-    EXPECT_EQ(controller->projectedPosition(navigation, QPoint(20, 20)),
-              navigation->mapTo(&window, QPoint(20, 20)));
+    EXPECT_EQ(controller->projectedPosition(navigation, QPoint(20, 20)), navigation->mapTo(&window, QPoint(20, 20)));
     ASSERT_TRUE(window.selectRoute("settings"));
     ASSERT_TRUE(QTest::qWaitFor([&] { return window.currentSettingsPage(); }, 2000));
     auto* toggle = window.findChild<basicinput::ToggleSwitch*>("gallerySettingsSpatialModeToggle");
@@ -405,13 +393,11 @@ TEST_F(GallerySpatialFallbackTest, UnavailableAccelerationKeepsNativeWidgetsAndP
         QTest::mouseMove(&window, badge->mapTo(&window, badge->rect().center()));
         ASSERT_TRUE(QTest::qWaitFor([&] { return tooltip->isVisible(); }, 3000));
     } else {
-        QHelpEvent help(QEvent::ToolTip, badge->rect().center(),
-                        badge->mapToGlobal(badge->rect().center()));
+        QHelpEvent help(QEvent::ToolTip, badge->rect().center(), badge->mapToGlobal(badge->rect().center()));
         QApplication::sendEvent(badge, &help);
         EXPECT_TRUE(tooltip->isVisible());
     }
-    EXPECT_LT(qAbs(tooltip->geometry().bottom() - badge->mapToGlobal(badge->rect().center()).y()),
-              60);
+    EXPECT_LT(qAbs(tooltip->geometry().bottom() - badge->mapToGlobal(badge->rect().center()).y()), 60);
     capture(window, QStringLiteral("fallback-light"));
     tooltip->hide();
     settings.setThemeMode(GallerySettings::ThemeMode::Dark);
@@ -439,8 +425,7 @@ TEST_F(GallerySpatialFallbackTest, RendererFailureRestoresTheSamePageAndStopsMot
     qunsetenv("FLUENT_QT_GALLERY_DISABLE_3D");
     GalleryWindow window;
     finishStartup(window);
-    ASSERT_TRUE(
-        QTest::qWaitFor([&] { return !window.findChild<QWidget*>("gallerySplashScreen"); }, 60000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !window.findChild<QWidget*>("gallerySplashScreen"); }, 60000));
     ASSERT_TRUE(settings.spatialAvailable());
     auto* controller = window.findChild<GallerySpatialController*>();
     auto* navigation = window.findChild<navigation::NavigationView*>();
@@ -455,9 +440,8 @@ TEST_F(GallerySpatialFallbackTest, RendererFailureRestoresTheSamePageAndStopsMot
     marker->hide();
     settings.setSpatialModeEnabled(false);
     EXPECT_TRUE(controller->transitionRunning());
-    ASSERT_TRUE(
-        QMetaObject::invokeMethod(controller, "disableSpatial", Qt::QueuedConnection,
-                                  Q_ARG(QString, QStringLiteral("Simulated context loss"))));
+    ASSERT_TRUE(QMetaObject::invokeMethod(controller, "disableSpatial", Qt::QueuedConnection,
+        Q_ARG(QString, QStringLiteral("Simulated context loss"))));
     ASSERT_TRUE(QTest::qWaitFor([&] { return !settings.spatialAvailable(); }, 1000));
     EXPECT_FALSE(controller->transitionRunning());
     EXPECT_EQ(navigation->graphicsEffect(), nullptr);
@@ -465,8 +449,7 @@ TEST_F(GallerySpatialFallbackTest, RendererFailureRestoresTheSamePageAndStopsMot
     EXPECT_FALSE(depth::enabled(page));
     EXPECT_EQ(window.currentContentPage(), page);
     EXPECT_TRUE(marker->isOn());
-    ASSERT_TRUE(QTest::qWaitFor(
-        [&] { return !window.findChild<QWidget*>("gallerySpatialSurface"); }, 1000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !window.findChild<QWidget*>("gallerySpatialSurface"); }, 1000));
     settings.setSpatialModeEnabled(true);
     EXPECT_FALSE(depth::enabled(page));
     EXPECT_FALSE(controller->transitionRunning());

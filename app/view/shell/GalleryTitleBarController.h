@@ -95,7 +95,6 @@ private:
     void applyBackButtonReveal(qreal reveal);
     void applyChromeOpacity();
     void setChromeRevealOpacity(qreal opacity);
-    void showToolTip(fluent::basicinput::Button* button);
     void hideToolTip();
     void refreshAppIcon();
 
@@ -116,7 +115,8 @@ private:
     QStandardItemModel* m_searchModel = nullptr;
     quint64 m_submittedRequest = 0;
     bool m_submitNextRequest = false;
-    QPointer<fluent::status_info::ToolTip> m_toolTip;
+    QPointer<fluent::status_info::ToolTip> m_backTip;
+    QPointer<fluent::status_info::ToolTip> m_menuTip;
 
     QVariantAnimation* m_backRevealAnimation = nullptr;
     QVariantAnimation* m_chromeRevealAnimation = nullptr;

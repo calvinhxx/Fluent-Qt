@@ -180,7 +180,7 @@ class GalleryIntroTour(QObject):
         close.setIconGlyph("\ue8bb", 16)
         close.setFixedSize(28, 28)
         close.setFocusPolicy(Qt.NoFocus)
-        close.setToolTip("Skip tour")
+        fluentqt.ToolTip.attach(close, "Skip tour")
         header.addWidget(close, 0, Qt.AlignTop)
         root.addLayout(header)
 

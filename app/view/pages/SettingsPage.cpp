@@ -21,6 +21,7 @@
 #include "components/foundation/FontIcon.h"
 #include "components/layout/Card.h"
 #include "components/scrolling/ScrollView.h"
+#include "components/status_info/ToolTip.h"
 #include "components/textfields/Label.h"
 #include "design/Typography.h"
 #include "platform/GalleryPlatform.h"
@@ -229,7 +230,7 @@ SettingsPage::SettingsPage(const GalleryNavigationItem& item, QWidget* parent) :
         static_cast<int>(settings->themeMode()));
     if (runtime.hostControlsTheme) {
         m_themeChoice->setEnabled(false);
-        m_themeChoice->setToolTip(QStringLiteral("The embedded Gallery follows the website theme"));
+        m_themeChoice->setAccessibleDescription(QStringLiteral("The embedded Gallery follows the website theme"));
     }
     m_motionChoice = createChoiceBox(QStringLiteral("gallerySettingsMotionChoice"),
         {QStringLiteral("Full"), QStringLiteral("Reduced"), QStringLiteral("Disabled")},
@@ -244,14 +245,13 @@ SettingsPage::SettingsPage(const GalleryNavigationItem& item, QWidget* parent) :
         &GallerySettings::setHomeParticlesEnabled);
     connect(settings, &GallerySettings::homeParticlesEnabledChanged, homeParticles,
         &fluent::basicinput::ToggleSwitch::setIsOn);
-    auto* spatialMode = new fluent::basicinput::ToggleSwitch(this);
+    auto* spatialControl = new QWidget(this);
+    auto* spatialMode = new fluent::basicinput::ToggleSwitch(spatialControl);
     spatialMode->setObjectName(QStringLiteral("gallerySettingsSpatialModeToggle"));
     spatialMode->setAccessibleName(QStringLiteral("3D Gallery"));
-    spatialMode->setAccessibleDescription(
-        QStringLiteral("Switch the Gallery and all Spatial examples between 2D and 3D."));
     spatialMode->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(spatialMode, &fluent::basicinput::ToggleSwitch::toggled, settings, &GallerySettings::setSpatialModeEnabled);
-    const auto updateSpatialAvailability = [spatialMode, settings]() {
+    const auto updateSpatialAvailability = [spatialMode, spatialControl, settings]() {
         const bool policyAllows = fluent::MotionPolicy::instance().mode() == fluent::MotionPolicy::Mode::Full
             && fluent::FluentElement::currentTheme() != fluent::FluentElement::HighContrast;
         const bool canTry = settings->spatialAvailable() || settings->spatialAvailabilityPending();
@@ -261,13 +261,16 @@ SettingsPage::SettingsPage(const GalleryNavigationItem& item, QWidget* parent) :
         const QSignalBlocker blocker(spatialMode);
         spatialMode->setIsOn(available && settings->spatialModeEnabled());
         spatialMode->setEnabled(available);
-        spatialMode->setToolTip(!canTry ? settings->spatialUnavailableReason()
-                : !policyAllows
-                ? QStringLiteral("Use Full motion and a Light or Dark theme to enable 3D")
-                : QString());
-        spatialMode->setAccessibleDescription(available
-                ? QStringLiteral("Switch the Gallery and all Spatial examples between 2D and 3D.")
-                : spatialMode->toolTip());
+        // The disabled switch cannot show hover help. Its enabled container
+        // exposes the same reason that assistive technology reads on the switch.
+        const QString reason = !canTry ? settings->spatialUnavailableReason()
+            : !policyAllows
+            ? QStringLiteral("Use Full motion and a Light or Dark theme to enable 3D")
+            : QString();
+        if (reason != spatialControl->toolTip())
+            status_info::ToolTip::attach(spatialControl, reason);
+        spatialMode->setAccessibleDescription(
+            available ? QStringLiteral("Switch the Gallery and all Spatial examples between 2D and 3D.") : reason);
     };
     connect(settings, &GallerySettings::spatialModeEnabledChanged, spatialMode, updateSpatialAvailability);
     connect(settings, &GallerySettings::spatialAvailabilityChanged, spatialMode, updateSpatialAvailability);
@@ -275,7 +278,6 @@ SettingsPage::SettingsPage(const GalleryNavigationItem& item, QWidget* parent) :
         updateSpatialAvailability);
     connect(settings, &GallerySettings::themeModeChanged, spatialMode, updateSpatialAvailability);
     updateSpatialAvailability();
-    auto* spatialControl = new QWidget(this);
     spatialControl->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     auto* spatialControlLayout = new QHBoxLayout(spatialControl);
     spatialControlLayout->setContentsMargins(0, 0, 0, 0);
@@ -344,11 +346,14 @@ SettingsPage::SettingsPage(const GalleryNavigationItem& item, QWidget* parent) :
     m_accentControl = new AccentColorControl(this);
 
     m_contentLayout->addWidget(createSectionTitle(QStringLiteral("Appearance & behavior")));
-    m_contentLayout->addWidget(createSettingsRow(Typography::Icons::Brightness, QStringLiteral("App theme"),
+    auto* themeRow = createSettingsRow(Typography::Icons::Brightness, QStringLiteral("App theme"),
         runtime.hostControlsTheme
             ? QStringLiteral("Follows the website theme while embedded")
             : QStringLiteral("Select which app theme to display"),
-        m_themeChoice));
+        m_themeChoice);
+    if (runtime.hostControlsTheme)
+        status_info::ToolTip::attach(themeRow, m_themeChoice->accessibleDescription());
+    m_contentLayout->addWidget(themeRow);
     m_contentLayout->addWidget(createSettingsRow(Typography::Icons::Brush, QStringLiteral("Accent color"),
         QStringLiteral("Choose the accent used by the Fluent interface"), m_accentControl));
     m_contentLayout->addWidget(createSettingsRow(Typography::Icons::Play, QStringLiteral("Motion"),
@@ -477,7 +482,7 @@ QWidget* SettingsPage::createUpdateCheckControl()
                 m_updateChecker ? m_updateChecker->platformLabel() : runtime.runtimeLabel),
         this);
     m_updateStatusLabel->setObjectName(QStringLiteral("gallerySettingsUpdateStatus"));
-    m_updateStatusLabel->setToolTip(runtime.distributionDescription);
+    status_info::ToolTip::attach(m_updateStatusLabel, runtime.distributionDescription);
     if (!runtime.checksForUpdates) {
         m_updateActionUrl = runtime.distributionActionUrl;
 
@@ -525,7 +530,7 @@ void SettingsPage::handleUpdateCheckFinished(const UpdateChecker::Result& result
         return;
 
     m_updateButton->setEnabled(true);
-    m_updateButton->setToolTip(QString());
+    QString help;
 
     switch (result.status) {
     case UpdateChecker::Result::Status::UpdateAvailable:
@@ -540,7 +545,7 @@ void SettingsPage::handleUpdateCheckFinished(const UpdateChecker::Result& result
         m_updateButton->setIconGlyph(result.assetUrl.isValid() ? Typography::Icons::Download : Typography::Icons::Link,
             Typography::IconSize::Standard);
         if (m_updateActionUrl.isValid())
-            m_updateButton->setToolTip(m_updateActionUrl.toString());
+            help = m_updateActionUrl.toString();
         break;
     case UpdateChecker::Result::Status::UpToDate:
         m_updateActionUrl = QUrl();
@@ -552,12 +557,14 @@ void SettingsPage::handleUpdateCheckFinished(const UpdateChecker::Result& result
     case UpdateChecker::Result::Status::Error:
         m_updateActionUrl = QUrl();
         m_updateStatusLabel->setText(QStringLiteral("Update check failed"));
-        m_updateButton->setToolTip(result.message);
+        help = result.message;
         m_updateButton->setFluentStyle(fluent::basicinput::Button::Standard);
         m_updateButton->setText(QStringLiteral("Try again"));
         m_updateButton->setIconGlyph(Typography::Icons::Refresh, Typography::IconSize::Standard);
         break;
     }
+    if (help != m_updateButton->toolTip())
+        status_info::ToolTip::attach(m_updateButton, help);
 }
 
 void SettingsPage::openUpdateTarget()

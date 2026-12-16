@@ -1,4 +1,5 @@
 #include "view/widgets/AccentColorControl.h"
+#include "components/status_info/ToolTip.h"
 
 #include <functional>
 #include <utility>
@@ -80,7 +81,7 @@ public:
         setFixedSize(30, 30);
         setCursor(Qt::PointingHandCursor);
         setFocusPolicy(Qt::TabFocus);
-        setToolTip(color.name(QColor::HexRgb).toUpper());
+        fluent::status_info::ToolTip::attach(this, color.name(QColor::HexRgb).toUpper());
     }
 
     void setSelected(bool selected)
@@ -236,7 +237,7 @@ AccentColorControl::AccentColorControl(QWidget* parent) : QWidget(parent)
     setCursor(Qt::PointingHandCursor);
     setFocusPolicy(Qt::TabFocus);
     setMinimumSize(64, 32);
-    setToolTip(QStringLiteral("Accent color"));
+    fluent::status_info::ToolTip::attach(this, QStringLiteral("Accent color"));
 
     auto* settings = &GallerySettings::instance();
     m_accent = settings->accentColor();

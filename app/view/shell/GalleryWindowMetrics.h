@@ -57,7 +57,6 @@ struct TitleBar {
     static constexpr int CompactSearchMinWidth = 160;
     static constexpr int SearchHeight = 28;
     static constexpr int SearchEdgeGap = 12;
-    static constexpr int ToolTipGap = 4;
 
     static int leadingOffset(int systemReservedLeadingWidth)
     {
