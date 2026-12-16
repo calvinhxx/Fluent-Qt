@@ -66,7 +66,6 @@ Popup::Popup(QWidget* parent) : QWidget(parent)
             return;
         onHostGeometryChanged();
         move(resolvedPosition());
-        m_overlayCoordinator->raiseStack();
     });
     setAttribute(Qt::WA_NoSystemBackground);
     setAttribute(Qt::WA_TranslucentBackground);

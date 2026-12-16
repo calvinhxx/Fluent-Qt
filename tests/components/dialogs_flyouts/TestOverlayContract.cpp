@@ -802,6 +802,61 @@ TYPED_TEST(OverlayContractTest, BlurRefreshesAndHighContrastKeepsInputPolicy)
     this->close();
 }
 
+TYPED_TEST(OverlayContractTest, NonModalChildKeepsParentModalBoundary)
+{
+    this->surface.setModal(true);
+    this->surface.setClosePolicy(TypeParam::NoAutoClose);
+    this->surface.open();
+    Popup child(&this->surface);
+    child.setAnimationEnabled(false);
+    child.setFixedSize(180, 90);
+    child.setClosePolicy(Popup::CloseOnEscape);
+    Button command("More", &child);
+    child.open();
+    command.setFocus();
+    ASSERT_EQ(QApplication::focusWidget(), &command);
+    QShortcut shortcut(QKeySequence(QStringLiteral("Ctrl+K")), &this->host);
+    QSignalSpy activated(&shortcut, &QShortcut::activated);
+    QTest::keyClick(&command, Qt::Key_K, Qt::ControlModifier);
+    EXPECT_EQ(activated.count(), 0);
+    this->outside.setFocus();
+    EXPECT_NE(QApplication::focusWidget(), &this->outside);
+    this->first->setFocus();
+    EXPECT_EQ(QApplication::focusWidget(), this->first);
+    QTest::mouseClick(&this->background, Qt::LeftButton);
+    EXPECT_EQ(this->background.presses, 0);
+    EXPECT_EQ(this->background.releases, 0);
+    EXPECT_TRUE(child.isOpen());
+    QSignalSpy clicked(&command, &Button::clicked);
+    QTest::mouseClick(&command, Qt::LeftButton);
+    EXPECT_EQ(clicked.count(), 1);
+    QTest::keyClick(&child, Qt::Key_Escape);
+    EXPECT_FALSE(child.isOpen());
+    EXPECT_TRUE(this->surface.isOpen());
+    this->close();
+}
+
+TYPED_TEST(OverlayContractTest, ResizingHostPreservesNestedDismissalOrder)
+{
+    this->surface.setModal(true);
+    this->surface.setClosePolicy(TypeParam::CloseOnEscape);
+    this->surface.open();
+    Popup child(&this->surface);
+    child.setAnimationEnabled(false);
+    child.setFixedSize(180, 90);
+    child.open();
+    this->host.resize(860, 640);
+    QApplication::processEvents();
+    const auto& siblings = this->host.children();
+    EXPECT_GT(siblings.indexOf(&child), siblings.indexOf(&this->surface));
+    this->surface.setDim(!this->surface.isDim());
+    EXPECT_GT(siblings.indexOf(&child), siblings.indexOf(&this->surface));
+    QTest::keyClick(&this->host, Qt::Key_Escape);
+    EXPECT_FALSE(child.isOpen());
+    EXPECT_TRUE(this->surface.isOpen());
+    this->close();
+}
+
 TYPED_TEST(OverlayContractTest, HigherPopupReceivesInputWithoutDismissingUnderlyingSurface)
 {
     this->surface.setModal(true);

@@ -20,6 +20,30 @@
 namespace fluent::overlay {
 namespace {
 constexpr const char* inputActiveProperty = "_fluent_overlay_input_active";
+enum InputLayer { Inactive, Modeless, Modal };
+
+// A popup opened inside a modal surface is reparented to the same host.
+// Sibling order, not QObject ancestry or filter installation order, determines
+// which surfaces can still receive input.
+QWidget* firstInputLayer(QWidget* host, QWidget* receiver, bool modalOnly)
+{
+    if (!host)
+        return nullptr;
+    const auto& children = host->children();
+    for (auto it = children.crbegin(); it != children.crend(); ++it) {
+        auto* layer = qobject_cast<QWidget*>(*it);
+        if (!layer || !layer->isVisible())
+            continue;
+        const int state = layer->property(inputActiveProperty).toInt();
+        if (state == Inactive)
+            continue;
+        if (receiver && (layer == receiver || layer->isAncestorOf(receiver)))
+            return nullptr;
+        if (!modalOnly || state == Modal)
+            return layer;
+    }
+    return nullptr;
+}
 
 // Swallow the matching release even when dismissal deletes the overlay synchronously;
 // a new press or window deactivation ends an orphaned gesture.
@@ -72,9 +96,8 @@ public:
         QTimer::singleShot(0, this, [this] {
             auto* focus = QApplication::focusWidget();
             if (m_owner && m_owner->m_inputActive && m_owner->m_modal && m_owner->m_overlay
-                && !m_owner->hasInputOverlayAbove()
                 && ::compatibility::detail::eventReceiverBelongsToWindow(focus, m_owner->m_topLevel)
-                && focus != m_owner->m_overlay && !m_owner->m_overlay->isAncestorOf(focus))
+                && OverlayCoordinator::blockingModal(m_owner->m_topLevel, focus) == m_owner->m_overlay)
                 m_owner->focusInside(false);
         });
     }
@@ -173,6 +196,13 @@ void OverlayCoordinator::syncScrimGeometry()
 
 void OverlayCoordinator::raiseStack()
 {
+    // Resize and backdrop refresh callbacks run in filter order. Keep a lower
+    // surface below its open children, including when it acquires a new scrim.
+    if (m_inputActive && m_overlay && hasInputOverlayAbove()) {
+        if (m_scrim)
+            m_scrim->stackUnder(m_overlay);
+        return;
+    }
     raiseOverlayStack(m_scrim.data(), m_overlay.data());
 }
 
@@ -185,8 +215,11 @@ bool OverlayCoordinator::setModal(bool modal)
         m_blurRadius = modal ? overlay_tokens::modalBlurRadius : 0.0;
         ++m_blurRevision;
     }
-    if (m_modal && m_inputActive)
-        m_inputFilter->queueFocusContainment();
+    if (m_inputActive) {
+        if (m_modal)
+            m_inputFilter->queueFocusContainment();
+        publishInputLayer();
+    }
     return true;
 }
 
@@ -252,29 +285,39 @@ void OverlayCoordinator::setInputActive(bool active)
 {
     if (active == m_inputActive || !qApp)
         return;
+    if (active)
+        raiseStack();
     m_inputActive = active;
-    if (m_overlay)
-        m_overlay->setProperty(inputActiveProperty, active);
     if (active) {
         qApp->installEventFilter(m_inputFilter);
         if (m_modal)
             m_inputFilter->queueFocusContainment();
     } else
         qApp->removeEventFilter(m_inputFilter);
+    publishInputLayer();
+}
+
+void OverlayCoordinator::publishInputLayer()
+{
+    if (m_overlay)
+        m_overlay->setProperty(inputActiveProperty, !m_inputActive ? Inactive : m_modal ? Modal : Modeless);
+}
+
+bool OverlayCoordinator::isInputLayerChange(const QEvent* event)
+{
+    return event->type() == QEvent::DynamicPropertyChange
+        && static_cast<const QDynamicPropertyChangeEvent*>(event)->propertyName() == inputActiveProperty;
+}
+
+QWidget* OverlayCoordinator::blockingModal(QWidget* host, QWidget* receiver)
+{
+    return firstInputLayer(host, receiver, true);
 }
 
 bool OverlayCoordinator::hasInputOverlayAbove() const
 {
-    if (!m_topLevel)
-        return false;
-    const auto children = m_topLevel->children();
-    for (auto it = children.crbegin(); it != children.crend(); ++it) {
-        auto* widget = qobject_cast<QWidget*>(*it);
-        if (!widget || !widget->isVisible() || !widget->property(inputActiveProperty).toBool())
-            continue;
-        return widget != m_overlay;
-    }
-    return false;
+    const auto* top = firstInputLayer(m_topLevel, nullptr, false);
+    return top && top != m_overlay;
 }
 
 bool OverlayCoordinator::containsGlobalPoint(const QPoint& point) const
@@ -301,32 +344,8 @@ void OverlayCoordinator::focusInside(bool backwards)
 
 bool OverlayCoordinator::filterInput(QObject* watched, QEvent* event)
 {
-    if (!m_overlay || !m_overlay->isVisible() || hasInputOverlayAbove()
-        || (!::compatibility::detail::eventReceiverBelongsToWindow(watched, m_topLevel)
-            && !::compatibility::detail::popupGrabPressBelongsToWindow(watched, event, m_topLevel)))
-        return false;
-    if (event->type() == QEvent::FocusIn || event->type() == QEvent::Shortcut) {
-        auto* widget = ::compatibility::detail::widgetForEventReceiver(watched);
-        if (m_modal && widget && widget != m_overlay && !m_overlay->isAncestorOf(widget)) {
-            if (event->type() == QEvent::FocusIn)
-                focusInside(static_cast<QFocusEvent*>(event)->reason() == Qt::BacktabFocusReason);
-            event->accept();
-            return true;
-        }
-        return false;
-    }
-    if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
-        auto* widget = ::compatibility::detail::widgetForKeyEventReceiver(watched);
-        // Let inner widgets handle Escape (e.g. cancel editing) before dismissing the overlay.
-        if (widget && widget != m_overlay && m_overlay->isAncestorOf(widget))
-            return false;
-        if (!m_closeOnEscape && !m_modal)
-            return false;
-        event->accept();
-        if (m_closeOnEscape)
-            emit dismissRequested(DismissReason::Escape);
-        return true;
-    }
+    // Avoid window resolution and walking the host's children on every paint,
+    // timer and layout event while a popup is open.
     QPoint global;
     bool press = false;
     switch (event->type()) {
@@ -344,27 +363,71 @@ bool OverlayCoordinator::filterInput(QObject* watched, QEvent* event)
     case QEvent::ContextMenu:
         global = static_cast<QContextMenuEvent*>(event)->globalPos();
         break;
+    case QEvent::FocusIn:
+    case QEvent::Shortcut:
+        break;
+    case QEvent::KeyPress:
+        if (static_cast<QKeyEvent*>(event)->key() != Qt::Key_Escape)
+            return false;
+        break;
     default:
         return false;
     }
+    if (!m_overlay || !m_overlay->isVisible()
+        || (!::compatibility::detail::eventReceiverBelongsToWindow(watched, m_topLevel)
+            && !::compatibility::detail::popupGrabPressBelongsToWindow(watched, event, m_topLevel)))
+        return false;
+    if (event->type() == QEvent::FocusIn || event->type() == QEvent::Shortcut) {
+        auto* widget = ::compatibility::detail::widgetForEventReceiver(watched);
+        if (m_modal && widget && blockingModal(m_topLevel, widget) == m_overlay) {
+            if (event->type() == QEvent::FocusIn)
+                focusInside(static_cast<QFocusEvent*>(event)->reason() == Qt::BacktabFocusReason);
+            event->accept();
+            return true;
+        }
+        return false;
+    }
+    if (hasInputOverlayAbove())
+        return false;
+    if (event->type() == QEvent::KeyPress) {
+        auto* widget = ::compatibility::detail::widgetForKeyEventReceiver(watched);
+        // Let inner widgets handle Escape (e.g. cancel editing) before dismissing the overlay.
+        if (widget && widget != m_overlay && m_overlay->isAncestorOf(widget))
+            return false;
+        if (!m_closeOnEscape && !m_modal)
+            return false;
+        event->accept();
+        if (m_closeOnEscape)
+            emit dismissRequested(DismissReason::Escape);
+        return true;
+    }
     if (containsGlobalPoint(global))
         return false;
-    if (press && m_modal)
+
+    // Only the upper layer may dismiss. An outside event may pass through to
+    // a control in the parent modal, but never to the background underneath.
+    bool blocked = m_modal;
+    if (!blocked && m_topLevel) {
+        auto* target = ::compatibility::detail::widgetForEventReceiver(watched);
+        if (!target || target == m_topLevel)
+            target = m_topLevel->childAt(m_topLevel->mapFromGlobal(global));
+        blocked = blockingModal(m_topLevel, target) != nullptr;
+    }
+    if (press && blocked)
         new DismissedPressGuard(m_topLevel, static_cast<QMouseEvent*>(event)->button());
     bool dismiss = press && m_closeOnOutsidePress;
     if (dismiss && m_dismiss) {
-        const bool wasModal = m_modal;
         const QPointer<OverlayCoordinator> guard(this);
         const QPointer<QObject> receiver(watched);
         const auto predicate = m_dismiss;
         dismiss = predicate(global);
         if (!guard || !receiver)
-            return wasModal || !receiver;
+            return blocked || !receiver;
         if (!m_inputActive || !m_overlay || !m_overlay->isVisible())
-            return wasModal;
+            return blocked;
     }
     // Allow trigger widgets to toggle without closing on press, while still blocking modal backgrounds.
-    const bool consume = m_modal || (dismiss && m_consumes && m_consumes(global));
+    const bool consume = blocked || (dismiss && m_consumes && m_consumes(global));
     if (consume)
         event->accept();
     if (press && m_scrim && (m_modal || watched == m_scrim)
@@ -383,7 +446,7 @@ bool OverlayCoordinator::filterInput(QObject* watched, QEvent* event)
         // Dismiss handlers may destroy both the event receiver and the overlay.
         return consume || !receiver;
     }
-    return m_modal;
+    return blocked;
 }
 
 bool OverlayCoordinator::eventFilter(QObject* watched, QEvent* event)

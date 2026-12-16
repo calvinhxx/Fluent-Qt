@@ -43,7 +43,6 @@ Dialog::Dialog(QWidget* parent) : QDialog(parent), m_originalParent(parent)
             smoke->setSurfaceRadius(
                 qRound(::fluent::overlay::overlaySurfaceRadius(m_overlayCoordinator->topLevelWidget())));
         }
-        m_overlayCoordinator->raiseStack();
     });
 
     // Keep Dialog as a child widget of the owning top-level window rather than a native top-level window.
