@@ -70,7 +70,7 @@ public:
         m_more = button(QString(), "fileBrowserMore", Button::Subtle);
         m_more->setIconGlyph(Typography::Icons::More);
         m_more->setAccessibleName(QStringLiteral("File options"));
-        m_more->setToolTip(m_more->accessibleName());
+        status_info::ToolTip::attach(m_more, m_more->accessibleName());
         toolbar->addWidget(m_more);
         m_compactSave = button(QStringLiteral("Save"), "fileBrowserCompactSave", Button::Accent);
         toolbar->addWidget(m_compactSave);

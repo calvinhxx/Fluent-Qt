@@ -49,6 +49,7 @@
 #include <QSizePolicy>
 #include <QStringList>
 #include <QTest>
+#include <QHelpEvent>
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QTimer>
@@ -4245,6 +4246,36 @@ TEST_F(GalleryContentPagesTest, InputExamplesWrapWithoutLosingFieldWidthOrOrder)
                 }
             }
         }
+    }
+}
+
+TEST_F(GalleryContentPagesTest, ToolTipSampleSwitchesBetweenSubjectAndActions)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("tooltip", "tooltip-hover", &sample));
+    fluent::gallery::GallerySampleCard card("tooltip", sample);
+    card.resize(640, card.sizeHint().height());
+    card.show();
+    QApplication::processEvents();
+    const auto* subject = card.findChild<fluent::textfields::Label*>("tooltipSubject");
+    ASSERT_NE(subject, nullptr);
+    EXPECT_TRUE(subject->isTextElided());
+    for (const auto* name : {"tooltipSubject", "tooltipArchive", "tooltipFlag", "tooltipSubject"}) {
+        SCOPED_TRACE(name);
+        auto* target = card.findChild<QWidget*>(QString::fromLatin1(name));
+        ASSERT_NE(target, nullptr);
+        const auto center = target->rect().center();
+        QHelpEvent help(QEvent::ToolTip, center, target->mapToGlobal(center));
+        QApplication::sendEvent(target, &help);
+        int count = 0;
+        for (auto* tip : card.findChildren<fluent::status_info::ToolTip*>()) {
+            if (!tip->isVisible())
+                continue;
+            ++count;
+            EXPECT_EQ(tip->parentWidget(), target);
+            EXPECT_EQ(tip->text(), target->toolTip());
+        }
+        EXPECT_EQ(count, 1);
     }
 }
 

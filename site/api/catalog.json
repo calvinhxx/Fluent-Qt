@@ -5959,7 +5959,7 @@
         },
         "preview": {
           "alt": {
-            "en": "ToolTip: Hover target",
+            "en": "ToolTip: Switch between targets",
             "zh": "工具提示的真实 Gallery 示例"
           },
           "light": {

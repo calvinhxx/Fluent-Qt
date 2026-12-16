@@ -248,7 +248,6 @@ _TEXT_HELPER = dedent(
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
             )
             label.setFixedWidth(label_width)
-            label.setToolTip(text)
             layout.addWidget(label, 0, Qt.AlignmentFlag.AlignVCenter)
 
         def paintEvent(self, event):

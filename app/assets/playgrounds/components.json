@@ -4227,7 +4227,7 @@
           "zh": "代码"
         },
         "category": "basic",
-        "default": "auto* button = new Button(\"Continue\", this);\nbutton->setFluentStyle(Button::Accent);\nbutton->setIconGlyph(Icons::Checkmark);\nbutton->setToolTip(QStringLiteral(\"Confirm current workflow changes\"));\nconnect(button, &Button::clicked, this, [this] { handlePrimaryAction(); });\nlayout->addWidget(button);\nbutton->setEnabled(true);",
+        "default": "auto* button = new Button(\"Continue\", this);\nbutton->setFluentStyle(Button::Accent);\nbutton->setIconGlyph(Icons::Checkmark);\nfluent::status_info::ToolTip::attach(button, QStringLiteral(\"Confirm current workflow changes\"));\nconnect(button, &Button::clicked, this, [this] { handlePrimaryAction(); });\nlayout->addWidget(button);\nbutton->setEnabled(true);",
         "maximumLength": 2000,
         "control": "textarea"
       },
