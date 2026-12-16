@@ -8130,6 +8130,13 @@ with (
             self.assertIsNotNone(pane._compact_tooltip)
             self.assertEqual(pane._compact_tooltip.text(), "Basic input")
             self.assertTrue(pane._compact_tooltip.isVisible())
+            old_tip = pane._compact_tooltip
+            delete_qobject(old_tip.parentWidget())
+            self.assertFalse(shiboken6.isValid(old_tip))
+            QApplication.sendEvent(pane._tree.viewport(), QEvent(QEvent.Type.Leave))
+            QApplication.sendEvent(pane._tree.viewport(), help_event)
+            self.assertIsNot(pane._compact_tooltip, old_tip)
+            self.assertTrue(pane._compact_tooltip.isVisible())
             QApplication.sendEvent(
                 pane._tree.viewport(), QEvent(QEvent.Type.Leave)
             )
@@ -8756,6 +8763,25 @@ with (
             self.assertIsNotNone(particles)
             self.assertEqual(particles.accessibleName(), "Home particle effects")
             settings = window._settings
+            spatial = page.findChild(fluentqt.ToggleSwitch, "gallerySettingsSpatialModeToggle")
+            self.assertIsNotNone(spatial)
+            previous = (settings.spatial_available, settings.spatial_unavailable_reason)
+            pending = settings.spatial_availability_pending
+            try:
+                reason = "Hardware acceleration is unavailable. Using 2D."
+                settings.set_spatial_availability(False, reason)
+                self.assertFalse(spatial.isEnabled())
+                self.assertEqual(spatial.accessibleDescription(), reason)
+                self.assertEqual(spatial.parentWidget().toolTip(), reason)
+                settings.set_spatial_availability(True)
+                if spatial.isEnabled():
+                    self.assertEqual(spatial.parentWidget().toolTip(), "")
+                else:
+                    self.assertIn("Full motion", spatial.parentWidget().toolTip())
+            finally:
+                settings.set_spatial_availability(*previous)
+                settings.spatial_availability_pending = pending
+                settings.spatialAvailabilityChanged.emit()
             original_particles = settings.home_particles_enabled
             self.addCleanup(settings.set_home_particles_enabled, original_particles)
             settings.set_home_particles_enabled(True)

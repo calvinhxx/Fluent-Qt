@@ -261,13 +261,15 @@ bool GalleryNavigationPane::eventFilter(QObject* watched, QEvent* event)
             return true;
         }
         case QEvent::MouseMove:
-            if (m_compactToolTip && m_compactToolTip->isVisible()) {
+            if (m_compactToolTipIndex.isValid() && m_compactToolTip && m_compactToolTip->isVisible()) {
                 const auto* mouseEvent = static_cast<QMouseEvent*>(event);
                 if (m_treeView->indexAt(mouseEvent->pos()) != m_compactToolTipIndex)
-                    hideCompactToolTip();
+                    hideCompactToolTip(true);
             }
             break;
         case QEvent::Leave:
+            hideCompactToolTip(true);
+            break;
         case QEvent::Hide:
         case QEvent::MouseButtonPress:
         case QEvent::Wheel:
@@ -703,30 +705,36 @@ void GalleryNavigationPane::showCompactToolTip(const QModelIndex& index)
         return;
     }
 
+    // A virtual row has no widget. Keep a single transparent anchor and
+    // retire the previous row before changing its bounds and text.
     if (!m_compactToolTip) {
-        m_compactToolTip = new fluent::status_info::ToolTip(this);
+        auto* anchor = new QWidget(m_treeView->viewport());
+        anchor->setAttribute(Qt::WA_TransparentForMouseEvents);
+        anchor->setAttribute(Qt::WA_NoSystemBackground);
+        m_compactToolTip = fluent::status_info::ToolTip::attach(anchor, text);
         m_compactToolTip->setObjectName(QStringLiteral("galleryCompactNavigationToolTip"));
-        m_compactToolTip->setAnimationEnabled(true);
     }
-    m_compactToolTip->setText(text);
+    auto* anchor = m_compactToolTip->parentWidget();
+    if (anchor->geometry() != rowRect)
+        anchor->hide();
     m_compactToolTipIndex = index;
-
-    // Center the visible bubble above the compact row. ToolTip reserves a transparent shadow
-    // band, so offset that band out of the measured gap.
-    const int shadow = m_compactToolTip->shadowMargin();
-    const QPoint anchor = m_treeView->viewport()->mapToGlobal(QPoint(rowRect.center().x(), rowRect.top()));
-    const int x = anchor.x() - m_compactToolTip->width() / 2;
-    const int y = anchor.y() - kCompactToolTipGap - m_compactToolTip->height() + shadow;
-    m_compactToolTip->move(x, y);
+    m_compactToolTip->setText(text);
+    anchor->setGeometry(rowRect);
+    anchor->show();
     m_compactToolTip->show();
-    m_compactToolTip->raise();
 }
 
-void GalleryNavigationPane::hideCompactToolTip()
+void GalleryNavigationPane::hideCompactToolTip(bool animated)
 {
+    if (animated && !m_compactToolTipIndex.isValid())
+        return;
     m_compactToolTipIndex = QPersistentModelIndex();
-    if (m_compactToolTip)
+    if (!m_compactToolTip)
+        return;
+    if (animated)
         m_compactToolTip->hide();
+    else
+        m_compactToolTip->parentWidget()->hide();
 }
 
 void GalleryNavigationPane::closeCompactFlyout(bool animated)

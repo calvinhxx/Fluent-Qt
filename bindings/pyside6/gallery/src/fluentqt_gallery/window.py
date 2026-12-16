@@ -1249,7 +1249,7 @@ class _AccentSwatch(QWidget):
         self.setFixedSize(30, 30)
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.TabFocus)
-        self.setToolTip(self._color.name(QColor.HexRgb).upper())
+        fluentqt.ToolTip.attach(self, self._color.name(QColor.HexRgb).upper())
 
     def paintEvent(self, event) -> None:
         del event
@@ -1332,7 +1332,7 @@ class _AccentColorControl(QWidget):
         self.setCursor(Qt.PointingHandCursor)
         self.setFocusPolicy(Qt.TabFocus)
         self.setMinimumSize(64, 32)
-        self.setToolTip("Accent color")
+        fluentqt.ToolTip.attach(self, "Accent color")
         self._hovered = False
 
     def sizeHint(self) -> QSize:
@@ -1602,15 +1602,27 @@ def build_settings_page(
     spatial.toggled.connect(settings.set_spatial_mode_enabled)
 
     def refresh_spatial():
-        if not isValid(spatial):
+        if not isValid(spatial) or not isValid(spatial_panel):
             return
         blocked = spatial.blockSignals(True)
         can_try = settings.spatial_available or settings.spatial_availability_pending
-        spatial.setIsOn(can_try and settings.spatial_mode_enabled)
+        policy_allows = (fluentqt.current_motion_mode() == fluentqt.MotionMode.Full
+                         and fluentqt.current_theme() != fluentqt.Theme.HighContrast)
+        available = can_try and policy_allows
+        spatial.setIsOn(available and settings.spatial_mode_enabled)
         spatial.blockSignals(blocked)
-        spatial.setEnabled(can_try
-                           and fluentqt.current_motion_mode() == fluentqt.MotionMode.Full
-                           and fluentqt.current_theme() != fluentqt.Theme.HighContrast)
+        spatial.setEnabled(available)
+        reason = ""
+        if not can_try:
+            reason = settings.spatial_unavailable_reason
+        elif not policy_allows:
+            reason = "Use Full motion and a Light or Dark theme to enable 3D"
+        if reason != spatial_panel.toolTip():
+            fluentqt.ToolTip.attach(spatial_panel, reason)
+        spatial.setAccessibleDescription(
+            "Switch the Gallery and all Spatial examples between 2D and 3D."
+            if available else reason
+        )
 
     settings.spatialAvailabilityChanged.connect(refresh_spatial)
     settings.spatialModeEnabledChanged.connect(refresh_spatial)
@@ -1701,7 +1713,7 @@ def build_settings_page(
     def update_check_finished(result: UpdateResult) -> None:
         nonlocal update_action_url
         update.setEnabled(True)
-        update.setToolTip("")
+        help_text = ""
         if result.status == UpdateStatus.UpdateAvailable:
             asset_url = result.asset_url or QUrl()
             release_url = result.release_url or QUrl()
@@ -1722,7 +1734,7 @@ def build_settings_page(
                 update.setIconGlyph("\ue71b", 16)
             update.setFluentStyle(fluentqt.Button.ButtonStyle.Accent)
             if update_action_url.isValid():
-                update.setToolTip(update_action_url.toString())
+                help_text = update_action_url.toString()
         elif result.status == UpdateStatus.UpToDate:
             update_action_url = QUrl()
             update_status.setText(
@@ -1734,10 +1746,12 @@ def build_settings_page(
         else:
             update_action_url = QUrl()
             update_status.setText("Update check failed")
-            update.setToolTip(result.message)
+            help_text = result.message
             update.setFluentStyle(fluentqt.Button.ButtonStyle.Standard)
             update.setText("Try again")
             update.setIconGlyph("\ue72c", 16)
+        if help_text != update.toolTip():
+            fluentqt.ToolTip.attach(update, help_text)
 
     def open_update_target() -> None:
         if not update_action_url.isValid():
@@ -1871,7 +1885,7 @@ class _GalleryTitleContent(QWidget):
         back.setContentOpacity(0.0)
         back.setFocusPolicy(Qt.NoFocus)
         back.clicked.connect(on_back)
-        fluentqt.ToolTip.attach(back, "Back")
+        fluentqt.ToolTip.attach(back, "Back", fluentqt.ToolTip.Placement.Below)
         back.setEnabled(False)
         back.installEventFilter(self)
 
@@ -1884,7 +1898,7 @@ class _GalleryTitleContent(QWidget):
         menu.setFixedSize(24, 24)
         menu.setFocusPolicy(Qt.NoFocus)
         menu.clicked.connect(on_menu)
-        fluentqt.ToolTip.attach(menu, "Toggle navigation pane")
+        fluentqt.ToolTip.attach(menu, "Toggle navigation pane", fluentqt.ToolTip.Placement.Below)
         menu.installEventFilter(self)
 
         icon = QLabel(self)

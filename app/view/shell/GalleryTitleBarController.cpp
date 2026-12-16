@@ -104,11 +104,7 @@ GalleryTitleBarController::~GalleryTitleBarController()
     if (m_menuButton)
         m_menuButton->removeEventFilter(this);
 
-    if (m_toolTip) {
-        m_toolTip->hide();
-        delete m_toolTip.data();
-        m_toolTip = nullptr;
-    }
+    hideToolTip();
 }
 
 fluent::windowing::TitleBar* GalleryTitleBarController::titleBar() const
@@ -149,7 +145,8 @@ void GalleryTitleBarController::build()
     // ButtonSize once back navigation is available). zh_CN: 高度固定，宽度由展开动画驱动。
     backButton->setFixedHeight(TitleBarMetrics::ButtonSize);
     backButton->setFocusPolicy(Qt::NoFocus);
-    fluent::status_info::ToolTip::attach(backButton, QStringLiteral("Back"));
+    m_backTip = fluent::status_info::ToolTip::attach(backButton, QStringLiteral("Back"),
+        fluent::status_info::ToolTip::Below);
     backButton->setEnabled(false);
     backButton->installEventFilter(this);
     // Start faded out; the reveal animation drives contentOpacity alongside the width collapse so
@@ -169,7 +166,8 @@ void GalleryTitleBarController::build()
     menuButton->setIconGlyph(Typography::Icons::GlobalNav, TitleBarMetrics::ButtonIconSize);
     menuButton->setFixedSize(TitleBarMetrics::ButtonSize, TitleBarMetrics::ButtonSize);
     menuButton->setFocusPolicy(Qt::NoFocus);
-    fluent::status_info::ToolTip::attach(menuButton, QStringLiteral("Toggle navigation pane"));
+    m_menuTip = fluent::status_info::ToolTip::attach(menuButton, QStringLiteral("Toggle navigation pane"),
+        fluent::status_info::ToolTip::Below);
     menuButton->setEnabled(false);
     menuButton->installEventFilter(this);
     connect(menuButton, &fluent::basicinput::Button::clicked, this, [this]() {
@@ -380,24 +378,8 @@ bool GalleryTitleBarController::eventFilter(QObject* watched, QEvent* event)
         return QObject::eventFilter(watched, event);
 
     if (watched == m_backButton || watched == m_menuButton) {
-        auto* button = qobject_cast<fluent::basicinput::Button*>(watched);
-        switch (event->type()) {
-        case QEvent::ToolTip:
-            // Replace Qt's native tooltip with the Fluent ToolTip (reusing Qt's hover delay);
-            // returning true suppresses the platform bubble. zh_CN: 用 Fluent ToolTip 替换原生提示，返回 true 抑制平台气泡。
-            showToolTip(button);
-            return true;
-        case QEvent::Leave:
-        case QEvent::Hide:
-            hideToolTip();
-            break;
-        case QEvent::MouseButtonPress:
-            startButtonPress(button);
-            hideToolTip();
-            break;
-        default:
-            break;
-        }
+        if (event->type() == QEvent::MouseButtonPress)
+            startButtonPress(qobject_cast<fluent::basicinput::Button*>(watched));
     } else if (watched == m_bar && event->type() == QEvent::Resize) {
         hideToolTip(); // a width change can orphan a bubble that got no Leave event
         updateLayout();
@@ -647,35 +629,12 @@ void GalleryTitleBarController::setBackAvailable(bool available)
     ::fluent::gallery::motion::startFiniteTransition(m_backRevealAnimation, motion.normal);
 }
 
-void GalleryTitleBarController::showToolTip(fluent::basicinput::Button* button)
-{
-    if (!button)
-        return;
-    const QString text = button->toolTip();
-    if (text.isEmpty())
-        return;
-
-    if (!m_toolTip) {
-        m_toolTip = new fluent::status_info::ToolTip(nullptr);
-        m_toolTip->setAnimationEnabled(true);
-    }
-    m_toolTip->setText(text); // adjustSize() runs inside
-
-    // Center the bubble under the button. The widget carries a transparent shadow band, so offset
-    // by shadowMargin to land the visible bubble (not the band) at the gap below. zh_CN: 气泡居中于按钮下方。
-    const int shadow = m_toolTip->shadowMargin();
-    const QPoint anchor = button->mapToGlobal(QPoint(button->width() / 2, button->height()));
-    const int x = anchor.x() - m_toolTip->width() / 2;
-    const int y = anchor.y() + TitleBarMetrics::ToolTipGap - shadow;
-    m_toolTip->move(x, y);
-    m_toolTip->show();
-    m_toolTip->raise();
-}
-
 void GalleryTitleBarController::hideToolTip()
 {
-    if (m_toolTip)
-        m_toolTip->hide();
+    if (m_backTip && m_backTip->isVisible())
+        m_backTip->hide();
+    if (m_menuTip && m_menuTip->isVisible())
+        m_menuTip->hide();
 }
 
 } // namespace fluent::gallery

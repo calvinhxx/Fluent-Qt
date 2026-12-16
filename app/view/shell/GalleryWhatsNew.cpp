@@ -11,6 +11,7 @@
 #include "components/foundation/overlay/OverlayGeometry.h"
 #include "components/layout/Card.h"
 #include "components/layout/Divider.h"
+#include "components/status_info/ToolTip.h"
 #include "components/textfields/Label.h"
 #include "components/windowing/TitleBar.h"
 #include "design/IconCatalog.h"
@@ -61,7 +62,7 @@ GalleryWhatsNew::GalleryWhatsNew(QWidget* trigger) : Dialog(trigger->window()), 
     auto* close = new Button(this);
     close->setObjectName(QStringLiteral("GalleryWhatsNew.Close"));
     close->setAccessibleName(QStringLiteral("Close release history"));
-    close->setToolTip(close->accessibleName());
+    status_info::ToolTip::attach(close, close->accessibleName());
     close->setFluentStyle(Button::Subtle);
     close->setFluentLayout(Button::IconOnly);
     close->setIconGlyph(Typography::Icons::ChromeClose, 16);

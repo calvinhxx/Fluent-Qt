@@ -2663,31 +2663,36 @@ def _show_compact_navigation_tooltip(
     ):
         _hide_compact_navigation_tooltip(owner)
         return
-    if owner._compact_tooltip is None:
-        owner._compact_tooltip = fluentqt.ToolTip(owner)
-        owner._compact_tooltip.setObjectName(
-            "galleryCompactNavigationToolTip"
-        )
-        owner._compact_tooltip.setAnimationEnabled(True)
     tooltip = owner._compact_tooltip
-    tooltip.setText(text)
+    anchor = tooltip.parentWidget() if tooltip is not None and shiboken6.isValid(tooltip) else None
+    if anchor is None:
+        anchor = QWidget(tree.viewport())
+        anchor.setAttribute(Qt.WA_TransparentForMouseEvents)
+        anchor.setAttribute(Qt.WA_NoSystemBackground)
+        tooltip = fluentqt.ToolTip.attach(anchor, text)
+        tooltip.setObjectName("galleryCompactNavigationToolTip")
+        owner._compact_tooltip = tooltip
+    if anchor.geometry() != row_rect:
+        anchor.hide()
     owner._compact_tooltip_index = QPersistentModelIndex(index)
-    shadow = tooltip.shadowMargin()
-    anchor = tree.viewport().mapToGlobal(
-        QPoint(row_rect.center().x(), row_rect.top())
-    )
-    tooltip.move(
-        anchor.x() - tooltip.width() // 2,
-        anchor.y() - 4 - tooltip.height() + shadow,
-    )
+    tooltip.setText(text)
+    anchor.setGeometry(row_rect)
+    anchor.show()
     tooltip.show()
-    tooltip.raise_()
 
 
-def _hide_compact_navigation_tooltip(owner: QWidget) -> None:
+def _hide_compact_navigation_tooltip(owner: QWidget, *, animated: bool = False) -> None:
+    if animated and not owner._compact_tooltip_index.isValid():
+        return
     owner._compact_tooltip_index = QPersistentModelIndex()
-    if owner._compact_tooltip is not None:
-        owner._compact_tooltip.hide()
+    tooltip = owner._compact_tooltip
+    if tooltip is None or not shiboken6.isValid(tooltip):
+        owner._compact_tooltip = None
+        return
+    if animated:
+        tooltip.hide()
+    elif (anchor := tooltip.parentWidget()) is not None:
+        anchor.hide()
 
 
 def _filter_compact_navigation_tooltip(
@@ -2712,14 +2717,14 @@ def _filter_compact_navigation_tooltip(
         return True
     if (
         event_type == QEvent.Type.MouseMove
-        and owner._compact_tooltip is not None
-        and owner._compact_tooltip.isVisible()
+        and owner._compact_tooltip_index.isValid()
         and tree.indexAt(event.position().toPoint())
         != owner._compact_tooltip_index
     ):
-        _hide_compact_navigation_tooltip(owner)
+        _hide_compact_navigation_tooltip(owner, animated=True)
+    elif event_type == QEvent.Type.Leave:
+        _hide_compact_navigation_tooltip(owner, animated=True)
     elif event_type in (
-        QEvent.Type.Leave,
         QEvent.Type.Hide,
         QEvent.Type.MouseButtonPress,
         QEvent.Type.Wheel,
