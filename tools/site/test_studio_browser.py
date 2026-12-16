@@ -1354,6 +1354,21 @@ def verify_heat_map_editor(page, base_url: str, output_dir: Path, wasm: bool) ->
     if wasm:
         wait_wasm_settled(page)
         page.locator('#canvas-shell.is-wasm-ready [data-canvas-node="heat"]').wait_for(state="visible")
+        # Start editing as soon as the catalog field appears, before Qt returns its schema.
+        page.evaluate("""() => {
+            const observer = new MutationObserver(() => {
+                const field = document.querySelector('textarea[data-prop-key="matrixRows"]');
+                if (!field) return;
+                observer.disconnect();
+                field.focus();
+            });
+            observer.observe(document.querySelector('#inspector-body'), {childList: true});
+            window.addEventListener('message', ({source, data}) => {
+                if (source === document.querySelector('#wasm-stage').contentWindow &&
+                    data?.state === 'studio-inspected' && data.detail?.nodeId === 'heat')
+                    window.heatInspected = true;
+            });
+        }""")
     selector = '#schematic-stage [data-sch-id="heat"]'
     chart = page.locator(selector)
     if not wasm:
@@ -1362,6 +1377,9 @@ def verify_heat_map_editor(page, base_url: str, output_dir: Path, wasm: bool) ->
     page.locator('[data-canvas-node="heat"]').click()
     field = page.locator('textarea[data-prop-key="matrixRows"]')
     errors = page.locator('#studio-matrix-error')
+    if wasm:
+        page.wait_for_function("() => window.heatInspected")
+        expect(field).to_be_focused()
     raw = " 61,62,63\n71,72 "
     field.fill(raw)
     errors.wait_for(state="visible")
@@ -1370,6 +1388,10 @@ def verify_heat_map_editor(page, base_url: str, output_dir: Path, wasm: bool) ->
     if wasm:
         assert page.locator("#wasm-stage").is_hidden()
     page.locator("#btn-code").click()
+    if wasm:
+        # Leaving the editor must still expose Qt's additional property groups.
+        page.locator('#insp-tab-appearance').wait_for(state="attached")
+        assert field.input_value() == raw
     for fmt in ("cpp", "python", "ui"):
         page.locator(f'.drawer-tab[data-format="{fmt}"]').click()
         assert page.locator("#btn-copy-code").is_disabled() and page.locator("#btn-download-code").is_disabled()
