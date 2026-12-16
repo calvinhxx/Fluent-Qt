@@ -8131,6 +8131,15 @@ with (
             self.assertEqual(pane._compact_tooltip.text(), "Basic input")
             self.assertTrue(pane._compact_tooltip.isVisible())
             old_tip = pane._compact_tooltip
+            pane._tree.viewport().repaint()
+            QApplication.processEvents()
+            self.assertTrue(shiboken6.isValid(old_tip))
+            self.assertIs(pane._compact_tooltip, old_tip)
+            anchor = old_tip.parentWidget()
+            self.assertEqual(
+                anchor.mapToGlobal(anchor.rect().center()),
+                pane._tree.viewport().mapToGlobal(category_rect.center()),
+            )
             delete_qobject(old_tip.parentWidget())
             self.assertFalse(shiboken6.isValid(old_tip))
             QApplication.sendEvent(pane._tree.viewport(), QEvent(QEvent.Type.Leave))

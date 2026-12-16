@@ -2654,19 +2654,22 @@ def _show_compact_navigation_tooltip(
         return
     kind = int(index.data(_KIND_ROLE) or 0)
     text = str(index.data(Qt.ToolTipRole) or "")
+    viewport = tree.viewport()
     row_rect = tree.visualRect(index)
     if (
         kind == _SECTION_HEADER
         or not text
         or row_rect.isEmpty()
-        or not tree.viewport().rect().intersects(row_rect)
+        or not viewport.rect().intersects(row_rect)
     ):
         _hide_compact_navigation_tooltip(owner)
         return
+    # The tree owns the anchor across delegate paints. Rows use viewport coordinates.
+    row_rect.moveTopLeft(viewport.mapTo(tree, row_rect.topLeft()))
     tooltip = owner._compact_tooltip
     anchor = tooltip.parentWidget() if tooltip is not None and shiboken6.isValid(tooltip) else None
     if anchor is None:
-        anchor = QWidget(tree.viewport())
+        anchor = QWidget(tree)
         anchor.setAttribute(Qt.WA_TransparentForMouseEvents)
         anchor.setAttribute(Qt.WA_NoSystemBackground)
         tooltip = fluentqt.ToolTip.attach(anchor, text)
