@@ -1,4 +1,10 @@
 {
+"32a3de40":"Relisez des événements avec `TimeScrubber` et épinglez les lignes parentes dans `TreeView` en C++ ou en PySide6.",
+"bf58e72e":"Une seule infobulle automatique apparaît à la fois. Les raccourcis en arrière-plan restent bloqués si une fenêtre non modale s’ouvre au-dessus d’une boîte de dialogue modale.",
+"726c1472":"`Slider` et `RangeSlider` affichent la position du curseur pendant le glissement, même si le suivi est désactivé.",
+"dab43d7d":"Sur ordinateur, `ChartView::copyData()` encode les copies CSV volumineuses en arrière-plan. Attendez `dataCopied(bool)` pour confirmer la réussite de la copie.",
+"12ebe94d":"`CommandPalette::addCommands()` enregistre plusieurs actions en une seule actualisation. Le module Spatial ajoute les étiquettes ancrées et la sélection par rayon.",
+"d4b14465":"Dans la Gallery, relisez un journal de capteurs et inspectez les cellules chaudes. Dans Page Studio, faites un clic droit sur des contrôles superposés pour choisir un calque.",
 "a5907775":"Rédigez des requêtes avec pièces jointes, affichez du Markdown au fil de sa réception et suivez la progression des tâches en C++ et PySide6.",
 "dbd2fd94":"`PromptComposer` recueille la saisie, `MarkdownView` affiche le texte reçu et `ThoughtChain` présente des étapes dépliables.",
 "fece96ee":"Déclinez une couleur de marque en accents pour thèmes clairs et sombres et échangez les jetons de conception au format JSON DTCG.",
