@@ -74,6 +74,9 @@ public:
     void setOutsidePressConsumption(std::function<bool(const QPoint&)> consumes) { m_consumes = std::move(consumes); }
     void setInputActive(bool active);
     bool hasInputOverlayAbove() const;
+    // Topmost modal boundary above the receiver, in the host's actual stacking order.
+    static QWidget* blockingModal(QWidget* host, QWidget* receiver);
+    static bool isInputLayerChange(const QEvent* event);
 
 signals:
     void hostGeometryChanged();
@@ -86,6 +89,7 @@ protected:
 
 private:
     friend class OverlayInputFilter;
+    void publishInputLayer();
     bool filterInput(QObject* watched, QEvent* event);
     bool containsGlobalPoint(const QPoint& point) const;
     void focusInside(bool backwards);

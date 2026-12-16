@@ -278,7 +278,10 @@ Modal `Popup`, `Dialog`, and `DrawerView` consume outside pointer input before
 Qt selects the background receiver. A dismissing press and its matching release
 are consumed even with animations disabled or synchronous deletion on close.
 Focus stays inside the active modal surface, and background shortcuts in the
-owning window are blocked. The topmost active overlay handles input first.
+owning window are blocked. The topmost active overlay handles dismissal first.
+Opening a modeless child above a modal surface keeps the parent's focus and
+shortcut boundary in force. The child and the modal surface can both receive
+focus. Opening a second modal surface moves this boundary to the upper one.
 Input in another application window remains independent. Popup passthrough
 regions apply only to non-modal dismissal. After a non-modal overlay closes,
 the original outside press continues to the background target. Escape is
