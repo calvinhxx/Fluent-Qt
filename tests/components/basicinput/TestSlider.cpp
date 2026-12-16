@@ -174,6 +174,58 @@ TEST(SliderContractTest, Contract_TrackingOffShowsLivePositionAndCommitsOnlyOnRe
     EXPECT_EQ(changed.count(), 1);
 }
 
+TEST(SliderContractTest, Contract_InterruptedDragReleasesPositionAndAutomaticHelp)
+{
+    enum class End { Hide, Disable, Release };
+    for (const auto end : {End::Hide, End::Disable, End::Release}) {
+        SCOPED_TRACE(static_cast<int>(end));
+        QWidget host;
+        host.resize(360, 180);
+        Slider slider(&host);
+        slider.setGeometry(20, 100, 300, 40);
+        slider.setRange(0, 100);
+        slider.setTracking(false);
+        slider.setMouseTracking(true);
+        Button next("Next", &host);
+        auto* help = status_info::ToolTip::attach(&next, "Next action");
+        host.show();
+        QSignalSpy changed(&slider, &QAbstractSlider::valueChanged);
+        QSignalSpy released(&slider, &QAbstractSlider::sliderReleased);
+        const QPoint press(210, 20);
+        QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, press);
+        const int position = slider.sliderPosition();
+        ASSERT_GT(position, 0);
+        ASSERT_TRUE(slider.isSliderDown());
+        ASSERT_TRUE(changed.isEmpty());
+        auto* valueTip = slider.findChild<status_info::ToolTip*>();
+        ASSERT_TRUE(valueTip && valueTip->isVisible());
+        if (end == End::Hide) {
+            host.hide();
+            host.show();
+        } else if (end == End::Disable) {
+            slider.setEnabled(false);
+            slider.setEnabled(true);
+        } else {
+            slider.setSliderDown(false);
+        }
+        EXPECT_FALSE(slider.isSliderDown());
+        EXPECT_EQ(slider.value(), position);
+        EXPECT_EQ(released.count(), 1);
+        help->show();
+        EXPECT_TRUE(help->isVisible());
+        EXPECT_FALSE(valueTip->isVisible());
+        const QPoint hover(70, 20);
+        QMouseEvent move(QEvent::MouseMove, QPointF(hover), QPointF(slider.mapToGlobal(hover)), Qt::NoButton,
+            Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(&slider, &move);
+        EXPECT_EQ(slider.sliderPosition(), position);
+        QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, hover);
+        EXPECT_EQ(released.count(), 1);
+        EXPECT_EQ(changed.count(), 1);
+        EXPECT_EQ(slider.value(), position);
+    }
+}
+
 TEST(SliderContractTest, Contract_PointerAndFilledTrackRespectQtDirectionSemantics)
 {
     struct DirectionCase {

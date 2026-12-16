@@ -101,8 +101,8 @@
     "description": "拖动滑块在范围内选择数值。",
     "description_en": "Drag the thumb to pick a value within a range.",
     "example": "实时显示数值",
-    "usage": "用 setRange() 设置范围。默认拖动时 valueChanged 实时报告当前值。关闭跟踪后，提示仍跟随滑块，松开时才提交数值。悬停时可在轨道单侧或双侧显示刻度。",
-    "usage_en": "Set bounds with setRange(). By default, valueChanged reports changes as you drag. With tracking off, the hint follows the thumb and the value updates on release. Ticks appear on hover along either or both sides of the track."
+    "usage": "用 setRange() 设置范围。默认拖动时 valueChanged 实时报告当前值。关闭跟踪后，提示仍跟随滑块，松开时才提交数值。拖动中隐藏或禁用控件也会结束拖动并提交当前位置。悬停时可在轨道单侧或双侧显示刻度。",
+    "usage_en": "Set bounds with setRange(). By default, valueChanged reports changes as you drag. With tracking off, the hint follows the thumb and the value updates on release. Hiding or disabling the slider during a drag also commits the current position. Ticks appear on hover along either or both sides of the track."
   },
   "split-button": {
     "name": "分裂按钮",
