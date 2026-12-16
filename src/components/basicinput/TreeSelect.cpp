@@ -1016,7 +1016,6 @@ bool TreeSelect::eventFilter(QObject* watched, QEvent* event)
     if (event->type() == QEvent::InputMethod) {
         const auto* input = static_cast<QInputMethodEvent*>(event);
         const bool wasComposing = m_composing;
-        QPointer<TreeSelect> guard(this);
         if (!isOpen() && (!input->preeditString().isEmpty() || !input->commitString().isEmpty()))
             open();
         if (!guard)

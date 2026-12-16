@@ -344,12 +344,12 @@ struct PromptComposer::Private {
     bool hasPromptText = false;
     QString lastNotifiedMode;
 
-    QString newAttachmentId(const QSet<QString>& reserved)
+    QString newAttachmentId(const QSet<QString>& reservedIds)
     {
         QString candidate;
         do {
             candidate = QStringLiteral("attachment-%1").arg(nextGeneratedId++);
-        } while (reserved.contains(candidate));
+        } while (reservedIds.contains(candidate));
         return candidate;
     }
 
@@ -1138,11 +1138,11 @@ void PromptComposer::setAttachments(const QVector<PromptAttachment>& attachments
 
     // An unnamed item follows its URL (or label) and its occurrence among identical keys.
     // Explicit IDs always take precedence, regardless of their position in the input.
-    QSet<QString> reserved;
+    QSet<QString> reservedIds;
     for (const auto& item : attachments) {
         const QString id = item.id.trimmed();
         if (!id.isEmpty())
-            reserved.insert(id);
+            reservedIds.insert(id);
     }
 
     using MatchKey = QPair<QUrl, QString>;
@@ -1152,7 +1152,7 @@ void PromptComposer::setAttachments(const QVector<PromptAttachment>& attachments
     QHash<MatchKey, QVector<QString>> available;
     for (int i = d->attachments.size() - 1; i >= 0; --i) {
         const auto& item = d->attachments.at(i);
-        if (d->automaticIds.contains(item.id) && !reserved.contains(item.id))
+        if (d->automaticIds.contains(item.id) && !reservedIds.contains(item.id))
             available[matchKey(item)].append(item.id);
     }
 
@@ -1164,7 +1164,7 @@ void PromptComposer::setAttachments(const QVector<PromptAttachment>& attachments
         item.id = item.id.trimmed();
         if (item.id.isEmpty()) {
             auto& matches = available[matchKey(item)];
-            item.id = matches.isEmpty() ? d->newAttachmentId(reserved) : matches.takeLast();
+            item.id = matches.isEmpty() ? d->newAttachmentId(reservedIds) : matches.takeLast();
             automatic.insert(item.id);
         } else if (seen.contains(item.id)) {
             continue;
