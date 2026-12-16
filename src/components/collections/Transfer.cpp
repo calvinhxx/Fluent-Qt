@@ -130,7 +130,7 @@ public:
 
     explicit Private(Transfer* owner) : q(owner) {}
 
-    void makePane(Pane& pane, const QString& name, bool target)
+    void makePane(Pane& pane, const QString& name, bool isTarget)
     {
         pane.card = new layout::Card(q);
         auto* box = new QVBoxLayout(pane.card);
@@ -165,11 +165,11 @@ public:
         pane.title->setBuddy(pane.view);
         box->addWidget(pane.view, 1);
         pane.proxy = new TransferFilter(q);
-        pane.proxy->accepts = [this, target](const QModelIndex& index) {
+        pane.proxy->accepts = [this, isTarget](const QModelIndex& index) {
             const QString key = index.data(keyRole).toString();
-            if (!knownKeys.contains(key) || selectedSet.contains(key) != target)
+            if (!knownKeys.contains(key) || selectedSet.contains(key) != isTarget)
                 return false;
-            const auto& words = target ? this->target.words : source.words;
+            const auto& words = isTarget ? target.words : source.words;
             if (words.isEmpty())
                 return true;
             const QString haystack = index.data(Qt::DisplayRole).toString() + QLatin1Char(' ')
@@ -184,8 +184,8 @@ public:
         QObject::connect(pane.view->selectionModel(), &QItemSelectionModel::selectionChanged, q, [this]() {
             updateActions();
         });
-        QObject::connect(pane.search, &QLineEdit::textChanged, q, [this, target](const QString& value) {
-            if (target)
+        QObject::connect(pane.search, &QLineEdit::textChanged, q, [this, isTarget](const QString& value) {
+            if (isTarget)
                 q->setTargetFilter(value);
             else
                 q->setSourceFilter(value);
