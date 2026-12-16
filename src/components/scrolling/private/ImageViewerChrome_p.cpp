@@ -10,6 +10,7 @@
 #include <QTimer>
 #include <QVariantAnimation>
 
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/basicinput/Button.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "components/textfields/Label.h"
@@ -155,7 +156,7 @@ basicinput::Button* ImageViewerZoomBar::makeButton(const QString& iconName,
     button->setIconGlyph(Typography::Icons::glyph(iconName), Typography::IconSize::Standard);
     button->setFixedSize(kButtonSize, kButtonSize);
     button->setFocusPolicy(Qt::NoFocus);
-    button->setToolTip(toolTip);
+    status_info::detail::ToolTipService::setHelp(button, toolTip);
     button->setAccessibleName(accessibleName);
     connect(button, &QAbstractButton::clicked, this, [this, command]() {
         if (m_handler)

@@ -1,6 +1,7 @@
 #include "Transfer.h"
 #include "ListView.h"
 #include "private/CollectionItemState_p.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/basicinput/Button.h"
 #include "components/foundation/private/SelectionCheckIndicator_p.h"
 #include "components/layout/Card.h"
@@ -298,7 +299,7 @@ public:
                 text = q->tr("Move %1 selected items to %2").arg(count).arg(destination);
             else
                 text = q->tr("Move selected items to %1").arg(destination);
-            button->setToolTip(text);
+            status_info::detail::ToolTipService::setHelp(button, text);
             button->setAccessibleName(text);
         };
         describe(add, sourceCount, targetHeader);

@@ -16,6 +16,7 @@
 
 #include <utility>
 
+#include "components/status_info/private/ToolTipService_p.h"
 #include "components/menus_toolbars/private/CommandAccessibility_p.h"
 #include "design/Spacing.h"
 #include "design/Typography.h"
@@ -146,7 +147,8 @@ void CommandPresenter::synchronize()
     setEnabled(command->isEnabled());
     setCheckable(command->isCheckable());
     setChecked(command->isChecked());
-    setToolTip(command->toolTip().isEmpty()
+    status_info::detail::ToolTipService::setHelp(this,
+        command->toolTip().isEmpty()
             ? (m_mode == Mode::Primary && m_primaryLabelCollapsed && !m_displayIcon.isNull()
                       ? m_displayText
                       : QString())
@@ -359,7 +361,7 @@ CommandMoreButton::CommandMoreButton(QWidget* parent) : basicinput::Button(paren
     setFocusPolicy(Qt::ClickFocus);
     setMinimumSize(::Spacing::ControlHeight::Large, ::Spacing::ControlHeight::Large);
     const QString moreCommands = QCoreApplication::translate("fluent::menus_toolbars::CommandBar", "More commands");
-    setToolTip(moreCommands);
+    status_info::detail::ToolTipService::setHelp(this, moreCommands);
     setAccessibleName(moreCommands);
     setProperty("commandText", moreCommands);
     setExpandedState(false, false);
