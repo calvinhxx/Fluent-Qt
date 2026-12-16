@@ -159,9 +159,11 @@ bool ToolTipService::eventFilter(QObject* watched, QEvent* event)
     }
     if (!m_active || !m_owner)
         return false;
+    // Creating the first bubble can deliver a pending host deactivation before Show.
+    // Forgetting it then would leave the newly shown window outside the handoff.
     if (event->type() == QEvent::ApplicationDeactivate
         || ((watched == m_host || watched == m_owner)
-            && (event->type() == QEvent::WindowDeactivate || event->type() == QEvent::Hide))
+            && ((event->type() == QEvent::WindowDeactivate && m_active->isVisible()) || event->type() == QEvent::Hide))
         || (watched == m_owner && event->type() == QEvent::EnabledChange && !m_owner->isEnabled())
         || (watched == m_owner && event->type() == QEvent::ToolTipChange
             && (m_active->text().isEmpty() || (m_trigger == Trigger::Elision && !m_owner->toolTip().isEmpty())))
