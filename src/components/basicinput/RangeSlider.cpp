@@ -14,8 +14,10 @@
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "components/basicinput/private/RangeSliderAccessibility_p.h"
 #include "components/basicinput/private/SliderPainter_p.h"
+#include "components/basicinput/private/SliderToolTip_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "components/status_info/ToolTip.h"
+#include "components/status_info/private/ToolTipService_p.h"
 
 namespace fluent::basicinput {
 
@@ -63,10 +65,7 @@ RangeSlider::RangeSlider(Qt::Orientation orientation, QWidget* parent) : QWidget
 
 RangeSlider::RangeSlider(QWidget* parent) : RangeSlider(Qt::Horizontal, parent) {}
 
-RangeSlider::~RangeSlider()
-{
-    delete m_toolTip;
-}
+RangeSlider::~RangeSlider() = default;
 
 QSize RangeSlider::sizeHint() const
 {
@@ -521,9 +520,10 @@ void RangeSlider::mousePressEvent(QMouseEvent* event)
     animate(pressed.pressAnim, pressed.pressRatio, 1.0);
 
     emit sliderPressed();
-    showToolTip();
     if (!grabbed)
         moveThumbTo(thumb, pixelToValue(pointerAxis(point)));
+    if (m_dragging)
+        showToolTip();
     update();
 }
 
@@ -719,11 +719,10 @@ void RangeSlider::hideEvent(QHideEvent* event)
 void RangeSlider::showToolTip()
 {
     if (!m_toolTip)
-        m_toolTip = new fluent::status_info::ToolTip(nullptr); // Top-level window. zh_CN: 顶层窗口。
+        m_toolTip = new fluent::status_info::ToolTip(this);
     m_toolTip->setText(QString::number(position(m_activeThumb)));
-    m_toolTip->show();
-    m_toolTip->raise();
-    updateToolTip();
+    using status_info::detail::ToolTipService;
+    ToolTipService::show(m_toolTip, this, ToolTipService::Trigger::Drag, [this] { updateToolTip(); });
 }
 
 void RangeSlider::hideToolTip()
@@ -734,19 +733,11 @@ void RangeSlider::hideToolTip()
 
 void RangeSlider::updateToolTip()
 {
-    if (!m_toolTip || !m_toolTip->isVisible())
+    if (!m_dragging || !m_toolTip)
         return;
     m_toolTip->setText(QString::number(position(m_activeThumb)));
-
-    const QPoint handle = mapToGlobal(thumbCenter(m_activeThumb));
-    const int spacing = themeSpacing().medium;
-    const QSize tip = m_toolTip->size();
-    // Above the thumb when horizontal, beside it when vertical, as in Slider.
-    // zh_CN: 与 Slider 一致：水平时位于手柄上方，竖向时位于手柄侧边。
-    const QPoint topLeft = m_orientation == Qt::Horizontal
-        ? QPoint(handle.x() - tip.width() / 2, handle.y() - tip.height() - spacing - m_handleSize / 2)
-        : QPoint(handle.x() + m_handleSize / 2 + spacing, handle.y() - tip.height() / 2);
-    m_toolTip->move(topLeft);
+    detail::positionSliderToolTip(m_toolTip, this, m_orientation, thumbCenter(m_activeThumb),
+        themeSpacing().medium + m_handleSize / 2);
 }
 
 } // namespace fluent::basicinput

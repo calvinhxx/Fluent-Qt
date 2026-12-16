@@ -2,9 +2,10 @@
 #include "Slider.h"
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "components/basicinput/private/SliderPainter_p.h"
+#include "components/basicinput/private/SliderToolTip_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "components/status_info/ToolTip.h"
-#include "components/textfields/Label.h"
+#include "components/status_info/private/ToolTipService_p.h"
 #include <QMouseEvent>
 #include <QFocusEvent>
 #include <QKeyEvent>
@@ -18,8 +19,6 @@
 #include "design/Typography.h"
 
 namespace fluent::basicinput {
-
-using namespace fluent::textfields;
 
 Slider::Slider(Qt::Orientation orientation, QWidget* parent) : QSlider(orientation, parent)
 {
@@ -39,12 +38,7 @@ Slider::Slider(Qt::Orientation orientation, QWidget* parent) : QSlider(orientati
 
 Slider::Slider(QWidget* parent) : Slider(Qt::Horizontal, parent) {}
 
-Slider::~Slider()
-{
-    if (m_toolTip) {
-        delete m_toolTip;
-    }
-}
+Slider::~Slider() = default;
 
 QSize Slider::sizeHint() const
 {
@@ -141,14 +135,10 @@ void Slider::mousePressEvent(QMouseEvent* event)
     m_pressAnim->setEndValue(1.0);
     ::fluent::detail::startMotionTransition(m_pressAnim, themeAnimation().normal);
 
-    showToolTip();
-
     int val = pixelPosToRangeValue(
         orientation() == Qt::Horizontal ? fluentMousePos(event).x() : fluentMousePos(event).y());
     setSliderPosition(val);
-    updateToolTipPos();
-
-    triggerAction(SliderMove);
+    showToolTip();
     update();
 }
 
@@ -162,9 +152,10 @@ void Slider::mouseMoveEvent(QMouseEvent* event)
     int val = pixelPosToRangeValue(
         orientation() == Qt::Horizontal ? fluentMousePos(event).x() : fluentMousePos(event).y());
     setSliderPosition(val);
-    updateToolTipPos();
-
-    triggerAction(SliderMove);
+    if (m_toolTip && m_toolTip->isVisible()) {
+        m_toolTip->setText(QString::number(sliderPosition()));
+        updateToolTipPos();
+    }
     update();
 }
 
@@ -191,19 +182,16 @@ void Slider::mouseReleaseEvent(QMouseEvent* event)
 
     hideToolTip();
 
-    triggerAction(SliderMove);
     update();
 }
 
 void Slider::showToolTip()
 {
-    if (!m_toolTip) {
-        m_toolTip = new fluent::status_info::ToolTip(nullptr);
-    }
-    m_toolTip->setText(QString::number(value()));
-    updateToolTipPos();
-    m_toolTip->show();
-    m_toolTip->raise();
+    if (!m_toolTip)
+        m_toolTip = new fluent::status_info::ToolTip(this);
+    m_toolTip->setText(QString::number(sliderPosition()));
+    using status_info::detail::ToolTipService;
+    ToolTipService::show(m_toolTip, this, ToolTipService::Trigger::Drag, [this] { updateToolTipPos(); });
 }
 
 void Slider::hideToolTip()
@@ -215,36 +203,9 @@ void Slider::hideToolTip()
 
 void Slider::updateToolTipPos()
 {
-    if (!m_toolTip || !m_toolTip->isVisible())
-        return;
-
-    m_toolTip->setText(QString::number(value()));
-
-    QPoint handlePos;
-    int pos = valueToPixelPos(value());
-    const int cy = height() / 2;
-    const int cx = width() / 2;
-
-    if (orientation() == Qt::Horizontal) {
-        handlePos = QPoint(pos, cy);
-    } else {
-        handlePos = QPoint(cx, pos);
-    }
-
-    QPoint globalHandle = mapToGlobal(handlePos);
-
-    int tipW = m_toolTip->width();
-    int tipH = m_toolTip->height();
-    int spacing = themeSpacing().medium;
-
-    QPoint tipPos;
-    if (orientation() == Qt::Horizontal) {
-        tipPos = QPoint(globalHandle.x() - tipW / 2, globalHandle.y() - tipH - spacing - m_handleSize / 2);
-    } else {
-        tipPos = QPoint(globalHandle.x() + m_handleSize / 2 + spacing, globalHandle.y() - tipH / 2);
-    }
-
-    m_toolTip->move(tipPos);
+    const int pixel = valueToPixelPos(sliderPosition());
+    const QPoint thumb = orientation() == Qt::Horizontal ? QPoint(pixel, height() / 2) : QPoint(width() / 2, pixel);
+    detail::positionSliderToolTip(m_toolTip, this, orientation(), thumb, themeSpacing().medium + m_handleSize / 2);
 }
 
 int Slider::valueToPixelPos(int val) const

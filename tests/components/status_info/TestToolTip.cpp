@@ -12,6 +12,8 @@
 #include "components/status_info/ToolTip.h"
 #include "components/status_info/private/ToolTipService_p.h"
 #include "components/basicinput/Button.h"
+#include "components/basicinput/RangeSlider.h"
+#include "components/basicinput/Slider.h"
 #include "components/textfields/Label.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/MotionPolicy.h"
@@ -35,6 +37,23 @@ void requestHelp(QWidget* target)
     QHelpEvent help(QEvent::ToolTip, point, target->mapToGlobal(point));
     QApplication::sendEvent(target, &help);
 }
+
+class FirstTipShow final : public QObject {
+public:
+    QPoint position;
+    QString text;
+
+    bool eventFilter(QObject* object, QEvent* event) override
+    {
+        if (event->type() == QEvent::Show && text.isEmpty()) {
+            if (auto* tip = qobject_cast<ToolTip*>(object)) {
+                text = tip->text();
+                position = tip->pos();
+            }
+        }
+        return false;
+    }
+};
 
 } // namespace
 
@@ -214,6 +233,37 @@ TEST_F(ToolTipTest, VisibleHelpRecentersWhenItsContentChangesAndFollowsScrolling
     EXPECT_FALSE(tip->isVisible());
 }
 
+TEST_F(ToolTipTest, ValueBubblesHaveFinalGeometryAtShowAndFollowTheirOwner)
+{
+    QWidget panel(container);
+    panel.setGeometry(40, 140, 400, 160);
+    Slider slider(&panel);
+    RangeSlider range(&panel);
+    slider.setGeometry(10, 10, 360, 36);
+    range.setGeometry(10, 70, 360, 36);
+    slider.setRange(0, 100);
+    range.setRange(0, 100);
+    range.setValues(10, 90);
+    scrollArea->show();
+    QApplication::processEvents();
+    for (QWidget* control : {static_cast<QWidget*>(&slider), static_cast<QWidget*>(&range)}) {
+        FirstTipShow first;
+        qApp->installEventFilter(&first);
+        const QPoint point(112, 18);
+        QTest::mousePress(control, Qt::LeftButton, Qt::NoModifier, point);
+        auto* tip = control->findChild<ToolTip*>();
+        ASSERT_NE(tip, nullptr);
+        ASSERT_TRUE(tip->isVisible());
+        EXPECT_EQ(first.text, QString::number(control == &slider ? slider.sliderPosition() : range.lowerPosition()));
+        EXPECT_EQ(first.position, tip->pos());
+        EXPECT_NEAR(tip->geometry().center().x(), control->mapToGlobal(point).x(), 3);
+        const auto before = tip->pos();
+        panel.move(panel.pos() + QPoint(15, 20));
+        EXPECT_EQ(tip->pos(), before + QPoint(15, 20));
+        QTest::mouseRelease(control, Qt::LeftButton, Qt::NoModifier, point);
+    }
+}
+
 TEST_F(ToolTipTest, SwitchingTargetsRetiresEvenAFadingBubble)
 {
     Button a("First", container);
@@ -278,6 +328,28 @@ TEST_F(ToolTipTest, InvalidatingTheOwnerClearsOnlyItsOwnHint)
     QEvent deactivate(QEvent::WindowDeactivate);
     QApplication::sendEvent(scrollArea, &deactivate);
     EXPECT_FALSE(first->isVisible());
+}
+
+TEST_F(ToolTipTest, DragValueWinsOverDelayedHoverUntilRelease)
+{
+    Slider slider(container);
+    slider.setGeometry(20, 40, 200, 36);
+    auto* attached = ToolTip::attach(&slider, "Drag to change");
+    scrollArea->show();
+    const auto center = slider.rect().center();
+    QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, center);
+    const auto tips = slider.findChildren<ToolTip*>(QString(), Qt::FindDirectChildrenOnly);
+    ASSERT_EQ(tips.size(), 2);
+    auto* value = tips.first() == attached ? tips.last() : tips.first();
+    ASSERT_TRUE(value->isVisible());
+    EXPECT_EQ(value->text(), QString::number(slider.value()));
+    requestHelp(&slider);
+    EXPECT_FALSE(attached->isVisible());
+    EXPECT_TRUE(value->isVisible());
+    QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, center);
+    requestHelp(&slider);
+    EXPECT_TRUE(attached->isVisible());
+    EXPECT_FALSE(value->isVisible());
 }
 
 TEST_F(ToolTipTest, ExplicitlyPresentedIndependentBubblesStayCallerOwned)

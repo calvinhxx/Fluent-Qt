@@ -11,9 +11,6 @@
 class QPainter;
 class QStyleOptionSlider;
 
-namespace fluent::textfields {
-class Label;
-}
 namespace fluent::status_info {
 class ToolTip;
 }
@@ -23,6 +20,9 @@ namespace fluent::basicinput {
 /**
  * @brief Fluent slider with custom track, thumb, and drag value tooltip.
  * zh_CN: 自定义轨道、滑块及拖动数值提示的 Fluent 滑块。
+ *
+ * With tracking disabled, the hint follows the thumb and valueChanged fires on release.
+ * zh_CN: 关闭跟踪后，提示跟随滑块，松开时才提交数值并在值变化时发出 valueChanged。
  */
 class Slider : public QSlider, public FluentElement, public QMLPlus {
     Q_OBJECT

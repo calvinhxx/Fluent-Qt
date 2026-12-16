@@ -2,6 +2,7 @@
 #include "components/basicinput/Button.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/ThemeRegistry.h"
+#include "components/status_info/ToolTip.h"
 #include "design/Spacing.h"
 #include "ControlSurfaceTestUtils.h"
 #include <QApplication>
@@ -143,6 +144,34 @@ TEST(SliderContractTest, Contract_PointerInteractionPreservesInheritedSignalsExa
     QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, center);
     EXPECT_EQ(pressedSpy.count(), 1);
     EXPECT_EQ(releasedSpy.count(), 1);
+}
+
+TEST(SliderContractTest, Contract_TrackingOffShowsLivePositionAndCommitsOnlyOnRelease)
+{
+    Slider slider(Qt::Horizontal);
+    slider.setRange(0, 100);
+    slider.setTracking(false);
+    slider.resize(300, 40);
+    slider.show();
+    QSignalSpy changed(&slider, &QAbstractSlider::valueChanged);
+    QTest::mousePress(&slider, Qt::LeftButton, Qt::NoModifier, QPoint(80, 20));
+    auto* tip = slider.findChild<fluent::status_info::ToolTip*>();
+    ASSERT_NE(tip, nullptr);
+    ASSERT_TRUE(tip->isVisible());
+    EXPECT_EQ(tip->text(), QString::number(slider.sliderPosition()));
+    const QPoint end(210, 20);
+    QMouseEvent move(QEvent::MouseMove, QPointF(end), QPointF(slider.mapToGlobal(end)), Qt::NoButton, Qt::LeftButton,
+        Qt::NoModifier);
+    QApplication::sendEvent(&slider, &move);
+    EXPECT_GT(slider.sliderPosition(), 60);
+    EXPECT_EQ(tip->text(), QString::number(slider.sliderPosition()));
+    EXPECT_NEAR(tip->geometry().center().x(), slider.mapToGlobal(end).x(), 3);
+    EXPECT_EQ(slider.value(), 0);
+    EXPECT_EQ(changed.count(), 0);
+    const auto position = slider.sliderPosition();
+    QTest::mouseRelease(&slider, Qt::LeftButton, Qt::NoModifier, end);
+    EXPECT_EQ(slider.value(), position);
+    EXPECT_EQ(changed.count(), 1);
 }
 
 TEST(SliderContractTest, Contract_PointerAndFilledTrackRespectQtDirectionSemantics)
