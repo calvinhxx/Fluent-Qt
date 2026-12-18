@@ -1,6 +1,6 @@
 # Charts API proposal
 
-> **Status:** Frozen C++ presentation contract and opt-in data and interaction protocols. Widget integration and rendering are deferred.
+> **Status:** Frozen C++ presentation contract and opt-in data, interaction and scene protocols. Widget integration and rendering are deferred.
 
 <!-- docs-nav:top:start -->
 [Documentation](../README.md) › [Development](README.md) › API, policy, and writing
@@ -221,7 +221,7 @@ fail with WrongSource at `/baseVersion/sourceId` or StaleRevision at
 
 1. Reject unknown or repeated binding IDs. For each candidate, check its
    snapshot against the bound source and last accepted revision (initially
-   zero). Reject null snapshots, wrong sources and older revisions. The same
+   zero). Reject null snapshots, wrong sources and older revisions. In the standalone series protocol the same
    version may be reused to validate a different mapping; identical replay
    is a no-op. Never compare revision numbers across publishers.
 2. Validate dimensions and ordering. For shared X buckets compare **all
@@ -289,10 +289,226 @@ payload. A pointer hit need not have an action.
 signatures and value semantics only. Thread checks, rejection, dispatch,
 geometry and signal delivery require future implementations.
 
-## Discussion #177: remaining design requirements
+## Gate 1: scene contract freeze
 
-Beyond the value types above, the following items are design targets, not
-implemented APIs.
+Frozen 2026-12-18 against the six interface packages in szx_ui dev_charts
+(1c2d1aa). This is an opt-in C++17 **type and behavior contract**, not a new
+widget, renderer, Qt Quick dependency or claim of ECharts runtime parity.
+[ChartScene.h](../../src/components/charts/ChartScene.h) reuses the option,
+series acceptance and interaction interfaces above. Include
+`<FluentQt/ChartProtocol.h>`. Recompile consumers of the extended opt-in
+encode, brush, zoom and event aggregates. The existing widget enum, simple
+presentation and model ownership do not change.
+
+### Series, coordinates and components
+
+The active variant is the discriminator. Never persist its numeric index.
+The following table defines the data roles for each series. A role is a
+channel in `ChartEncode` unless it names an existing topology.
+
+| Series | Input and behavior |
+| --- | --- |
+| Line, bar, scatter, effectScatter, pictorialBar | Table X/Y. Area and sparkline are line flags; horizontal bars retain source order. Stack by nonempty stack name and matching buckets; hit each segment separately. |
+| Pie, funnel, gauge | Named values. Radii are fractions of available radius; positive pie inner radius means doughnut. Zero total gives equal sectors. Gauge thresholds ascend within the range; value updates retain interaction. |
+| Radar, parallel | One channel entry per indicator or axis, in declaration order. Radar axis hits report dimensionIndex. |
+| Heatmap | Use HeatMapOption directly. Grid cells use X/Y/value, calendar cells date/value; half-open cell bounds. The dedicated matrix widget keeps its model. |
+| Candlestick, boxplot | X plus ordered Y: open/close/low/high or min/Q1/median/Q3/max. |
+| Tree, treemap, sunburst | Hierarchy with parent references and optional value weights. |
+| Graph (ChartNetwork), sankey | Graph topology. Fixed network uses X/Y; Sankey uses nonnegative edge weights. |
+| Lines, map, themeRiver, custom | Ordered paths; keyed geographic regions with values; single-axis time and named values; or an application renderer ID with an agreed schema. |
+
+Coordinate and component IDs are nonempty and unique within their respective
+lists. A series references its coordinate by ID; empty is for self-positioned
+series such as gauge and pie. Grid takes X/Y, polar radius/angle, geo
+longitude/latitude, calendar a date, singleAxis one scalar. Radar and
+parallel require a zero-based axis for individual projections. For other
+projections -1 means the complete tuple. Layout uses logical pixels, not
+device pixels. Unknown IDs, invalid domains and ambiguous inverses yield
+no result. Axis ranges must be finite and increasing, log minima positive.
+Absent ranges are automatic. Calendar dates are inclusive.
+
+Absent components are off. An inserted component uses its header defaults:
+title top left, horizontal multi-select legend, item tooltip, line pointer,
+inside zoom, rectangular single brush, export/restore tools and paused
+timeline. Empty visual pieces select continuous interpolation; otherwise
+pieces are ordered nonoverlapping half-open intervals (last upper bound
+included). Invalid colors inherit Fluent tokens. A graphic parent must
+identify a group and cannot form a cycle. Marks target a live series in
+data coordinates. Component series ID zero means no series target.
+Animations default off and respect reduced motion. No option carries a
+widget, callback or graphics handle.
+
+### Binding, editing and recovery
+
+The application assigns a nonzero binding ID and supplies the mapping in
+the scene together with the non-null publisher UUID. Validate the scene
+before accepting data. Even the first candidate must match the live mapping
+and bound source (checkVersion with revision zero before first acceptance).
+Removing a binding retires its ID. A new source needs a fresh ID.
+The application bridges publisher lifetime to the GUI thread. Capture the
+bound UUID **by value** at registration, never read the dying model. Use a
+GUI context whose lifetime is contained in the host lifetime; a non-QObject
+publisher must explicitly report teardown through the same entry point.
+
+```cpp
+void watchSource(QObject& model, QObject& guiContext, ChartSceneContract& host,
+                 QUuid sourceId)
+{
+    QObject::connect(&model, &QObject::destroyed, &guiContext,
+                     [&host, sourceId] { host.retireSource(sourceId); });
+}
+```
+
+The host serializes retireSource after any active notification, removes all
+bindings of that UUID and dependent components (including nested graphics)
+via removeSource on a copy, then atomically drops their accepted entries,
+selection, legend overrides, brush hits and tooltip. Advance the option
+revision once and notify only on change. Unknown or repeated teardown is a
+no-op. Pass the UUID by value, including when it comes from the first
+binding being removed. Index graphics by parent and visit each discarded
+subtree once, independent of list order. Reject later candidates for retired
+IDs. Held frames stay valid.
+For a failed publish the application forwards the attempted base version
+and result to the same weak observer's modelUpdateRejected on the GUI thread,
+not through acceptBatch. Do not forward successes or notify expired observers.
+
+The application forwards publications through accept or acceptBatch, never
+through setOption. A pending binding has no accepted entry.
+
+```cpp
+ChartOptionResult configureLoad(ChartSceneContract& scene, ChartSeriesId id, const QUuid& source)
+{
+    ChartSceneSeries load;
+    load.mapping.seriesId = id;
+    load.sourceId = source;
+    load.mapping.encode.value = {QStringLiteral("load")};
+    load.spec = ChartGauge{{0, 100}, {75, 90}, true};
+    ChartSceneOption next;
+    next.series.append(load);
+    return scene.setOption(next);
+}
+
+ChartOptionResult stopMotion(ChartSceneContract& scene)
+{
+    ChartOptionPatch patch;
+    patch.baseRevision = scene.optionRevision();
+    patch.animation = ChartAnimationOption{};
+    return scene.updateOption(patch);
+}
+```
+
+Revision starts at zero. A full successful set establishes a new restore
+baseline without replacing data. Patches replace only supplied sections;
+edit a single item by copying its section first. Check baseRevision before
+merging (StaleOption at /baseRevision). The appliedTo helper only checks
+revision and merges; validate the whole candidate before committing.
+
+For scenes, setOption, updateOption and full restore are the only mapping
+writers. Ordinary accept/acceptBatch calls must match the committed mapping
+(including ordering); reject a mismatch as InvalidReference at /mapping.
+For an option edit, run retainedBatch on the proposed scene with the current
+accepted snapshots, not the baseline's old data. It skips pending and removed
+bindings, checks source and all named/indexed channels, and returns UnknownData
+on incompatibility. Run the **validation phase** of the shared batch rules
+above on the returned candidates against the proposed bindings, including
+ordering and complete shared buckets. Do not call a mutating acceptBatch
+before option validation succeeds. Map ordering and bucket errors to InvalidAxis
+and BucketMismatch respectively. On any failure keep the previous mapping,
+snapshots, interaction, revision, restore baseline and frame; notify nothing.
+On success install the mappings and option together without republishing data.
+
+Reject invalid references, cycles and incompatible controls with
+InvalidComponent and the indexed field path. No partial commit. Each changed
+presentation advances once. Keep live selections, zoom and tooltip across
+edits, pruning retired targets. Full restore returns to the last full set
+and default interaction, never rewinds data or resurrects retired bindings:
+reject a stale baseline atomically with UnknownSeries. ChartRestoreAction
+only restores interaction and does not touch the option revision.
+
+### Notifications and frame lifetime
+
+Use one GUI-thread weak observer, locking separately for each callback.
+Commit before notification. Notify changed fields once in observer declaration
+order, then chartEvent for a changed action. No event for invalid or redundant
+actions. Reject nested writes during delivery. Report publication failure
+with attempted version and current result; binding rejection reports each
+acceptance result in input order after the atomic batch decision. Rejection
+never emits success notifications. Mode changes use setInteractionMode.
+State priority is disabled, selected, emphasis, blur, normal. A series is
+enabled by default. A disabled series suppresses input without dropping
+selection. Construct one `ChartElementIndex` per frame, outside the draw
+loop. It owns the enabled series and selected/highlighted identity sets,
+not references into the frame. Building the index takes expected linear
+time in series and interaction entries; each lookup takes expected constant
+time. Rebuild after interaction or enablement changes, not per point.
+
+```cpp
+const ChartElementIndex states(frame); // frame is a const ChartRenderSnapshot&
+for (const ChartPointRef& point : visiblePoints) {
+    const auto state = states.elementState(point);
+    // Use state to choose the style for this point.
+}
+```
+
+The index derives blur for non-highlighted peers of a
+highlighted point in the same series only. Match by binding and stable data
+ID, falling back to source row only when both IDs are empty. Do not store
+derived states in interaction history; recompute after restore. Screen positions
+are global logical pixels; -1 means no component or dimension index.
+
+Use either a positive rectangle or nonempty polygon regions (at least three
+distinct vertices each), never both. Union hits by source identity. Zoom
+actions use x/y only with exactly one grid (other coordinate kinds do not
+count). This includes an empty shorthand reset. Otherwise supply explicit
+grid IDs. resolvedZoom normalizes to named windows; reject mixed forms,
+unknown/non-grid targets and nonfinite or unordered ranges as InvalidAction
+before changing state. For each target, a supplied range on a log axis
+must have a strictly positive minimum. Validate both axes independently,
+including linked targets, and reject the entire action on any failure.
+Named updates merge per target; absent axes reset that target to automatic.
+Each zoom control with a nonempty linkGroup connects its grid to the other
+grids in that group. Expand each reachable group once, even across shared
+grids or cycles. Propagate the complete X/Y window, including automatic
+resets. Explicit windows in the same connected group must agree on both
+axes, including which ranges are absent. Reject conflicts and unknown
+targets atomically. Empty groups do not link grids.
+Restore replaces the complete named window map
+after validation; an empty saved map clears all zoom, not a shorthand action. Axis tooltips
+compare shared X, not sampled index; on aligned buckets these coincide.
+
+Publish a complete immutable frame on the GUI thread with no writable
+aliases, following the dataset rules above. Before the first frame return
+null. Layout must permit concurrent reads and destruction on any thread;
+no GUI objects, thread-bound resources or unsynchronized lazy caches.
+Serialize render and idempotent releaseResources on the render owner.
+A scene graph invalidation releases resources there; rebuild from the next
+frame, never read a model or retain node pointers in the frame. Marshal
+results to the GUI thread, discard obsolete frame IDs and results after
+teardown. A failed frame reports renderError and retains the last good
+display. Successful statistics distinguish raw, visible and sampled counts.
+A zero frame limit or point budget requests the host default.
+
+| Gate 1 fixture | Expected result |
+| --- | --- |
+| Destroy one of two publishers | Remove its bindings and dependent graphics only; repeated teardown is harmless. |
+| Remap a retained Y column to a missing name or index | UnknownData; no peer commits. |
+| Send unnamed zoom to two grids | InvalidAction; both windows stay unchanged. |
+| First candidate has another publisher UUID | WrongSource, no accepted snapshot. |
+| Omit series, explicitly clear components | Gauge thresholds survive; original option unchanged. |
+| Submit revision 3 after 4 | No candidate, frame change or notification. |
+| Select and hover a disabled item | Disabled style wins without losing selection. |
+| Restore two independent grids | Each keeps its own X range. |
+| Repaint after revision 4 and 7 from different sources | Held frame keeps both publications even after eviction. |
+| Resize, lose graphics resources, then show | Recompute layout and rebuild resources without republishing data. |
+
+The protocol tests cover values and signatures. Notification delivery,
+hit geometry, resource loss and actual rendering remain Gate 2 fixtures.
+Python uses the existing widget path in the [Charts guide](../architecture/charts.md);
+there is deliberately no Python scene example until a concrete host exists.
+
+## Discussion #177: implementation requirements
+
+The following rationale describes runtime targets, not shipped widget APIs.
 
 The numbers and priorities below follow the linked comment. They guide API
 review, not release dates. Keep the existing `QPointF`, `setModel()` and
@@ -366,7 +582,7 @@ through linked views so they do not echo the same action.
 | Valid, changed | Updated before notification | Return the event and emit it once |
 
 **6. Data topology.** Separate protocol support from drawable chart types.
-Review these shapes before adding type-specific public APIs:
+Use these shapes independently of renderer availability:
 
 | Shape | Required relationships | Example use |
 | --- | --- | --- |

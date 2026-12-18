@@ -31,7 +31,9 @@ struct ChartOptionResult {
         InvalidStyle = 11,
         InvalidCoordinateMode = 12,
         InvalidAction = 13,
-        UnknownData = 14
+        UnknownData = 14,
+        StaleOption = 15,
+        InvalidComponent = 16
     };
     Code code = Ok;
     QString path;

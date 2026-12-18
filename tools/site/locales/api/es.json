@@ -1818,5 +1818,20 @@
 "34f02b01":"Solo define el protocolo de interacción, sin conectar widgets ni renderizadores.",
 "d6df30f0":"Devuelve por valor el estado actual de interacción.",
 "57426b81":"Devuelve un evento solo si el estado cambia correctamente.",
-"c249f7ce":"Busca el registro de origen en una posición local del widget sin modificar el estado."
+"c249f7ce":"Busca el registro de origen en una posición local del widget sin modificar el estado.",
+"f966cd8d":"La variante activa indica el tipo de serie, no su compatibilidad con el widget.",
+"ad2f2768":"Diseño inmutable en píxeles lógicos locales del widget. Sin resultado si la inversa es ambigua.",
+"f852d22f":"Presentación independiente del motor con referencias a vínculos prestados.",
+"f36adde0":"Sustituye solo las secciones presentes, incluidas las listas explícitamente vacías.",
+"9f08e889":"Un fotograma aceptado con una publicación inmutable por vínculo.",
+"12b03383":"Límite del hilo de renderizado. Reconstruye los recursos liberados a partir del siguiente fotograma.",
+"e91c4e3a":"Notificaciones del hilo de la interfaz, no señales QObject de los widgets existentes.",
+"59aedc70":"Control de escena en el hilo de la interfaz. El rechazo conserva el último fotograma aceptado.",
+"7be83a32":"Resuelve estados simultáneos sin cambiar la selección.",
+"98c65c36":"Elimina el origen y los gráficos dependientes de una copia independiente de la configuración.",
+"b63b73c6":"Prepara un grupo para las mismas comprobaciones atómicas que en la publicación.",
+"5aac5908":"Normaliza una acción, no un estado guardado. Nullopt indica InvalidAction.",
+"a02d4599":"Los identificadores estables se conservan al reordenar. Solo se comparan por fila los registros sin identificador.",
+"3610482e":"Entrada del hilo de interfaz para el ciclo de vida de la aplicación. Nunca acceda a un modelo en proceso de destrucción.",
+"da24c094":"Se crea una vez por fotograma para consultar repetidamente el estado de los elementos."
 }

@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QPointF>
 #include <QRectF>
+#include <QPolygonF>
 #include <QVariant>
 #include <variant>
 
@@ -32,9 +33,15 @@ struct ChartAxisRange {
     double maximum = 1;
 };
 
+struct ChartZoomRange {
+    std::optional<ChartAxisRange> x = std::nullopt;
+    std::optional<ChartAxisRange> y = std::nullopt;
+};
+
 struct ChartDataZoom {
-    std::optional<ChartAxisRange> x;
-    std::optional<ChartAxisRange> y;
+    std::optional<ChartAxisRange> x = std::nullopt;
+    std::optional<ChartAxisRange> y = std::nullopt;
+    QHash<QString, ChartZoomRange> coordinates;
 };
 
 struct ChartTooltipState {
@@ -81,6 +88,8 @@ struct ChartTooltipAction {
 
 struct ChartBrushAction {
     QRectF dataRect;
+    QVector<QPolygonF> regions;
+    QString coordinateId;
 };
 
 struct ChartRestoreAction {
@@ -116,6 +125,10 @@ struct ChartEvent {
     std::optional<QPointF> dataPosition;
     QVector<ChartPointRef> affected;
     std::optional<ChartActionPayload> action;
+    QString componentType;
+    int componentIndex = -1;
+    std::optional<QPointF> screenPosition = std::nullopt;
+    int dimensionIndex = -1;
 };
 
 struct ChartActionResult {

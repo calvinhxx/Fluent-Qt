@@ -66,6 +66,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/charts/ChartTypes.h
     src/components/charts/ChartDatas.h
     src/components/charts/ChartInteractions.h
+    src/components/charts/ChartScene.h
     src/components/charts/ChartView.h
     src/components/charts/LineChart.h
     src/components/charts/AreaChart.h

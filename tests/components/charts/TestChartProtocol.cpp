@@ -295,3 +295,374 @@ TEST(ChartProtocolTest, Contract_BatchRejectionCanReportBothRetainedVersions)
     EXPECT_NE(rejected.first().attemptedVersion, rejected.first().acceptedVersion);
     EXPECT_NE(rejected.last().attemptedVersion, rejected.last().acceptedVersion);
 }
+
+namespace {
+static_assert(std::is_abstract_v<ChartSceneContract> && std::is_abstract_v<ChartLayoutSnapshot>);
+static_assert(std::is_same_v<ChartFrame, std::shared_ptr<const ChartRenderSnapshot>>);
+static_assert(
+    std::is_same_v<decltype(&ChartRendererContract::render), ChartRenderResult (ChartRendererContract::*)(ChartFrame)>);
+static_assert(!std::is_base_of_v<ChartSceneContract, ChartView>);
+static_assert(std::is_base_of_v<ChartOptionInterface<ChartSceneOption>, ChartSceneContract>);
+
+TEST(ChartProtocolTest, Contract_SceneCatalogKeepsKindsIndependentOfWidgetSupport)
+{
+    const ChartSeriesSpec kinds[] = {ChartLine{}, ChartBar{}, ChartPie{}, ChartScatter{}, ChartEffectScatter{},
+        ChartGauge{}, ChartRadar{}, HeatMapOption{}, ChartCandlestick{}, ChartBoxplot{}, ChartFunnel{}, ChartTreemap{},
+        ChartSunburst{}, ChartNetwork{}, ChartSankey{}, ChartTree{}, ChartParallel{}, ChartLines{}, ChartMap{},
+        ChartThemeRiver{}, ChartPictorialBar{}, ChartCustom{}};
+    static_assert(std::size(kinds) == std::variant_size_v<ChartSeriesSpec>);
+    for (std::size_t i = 0; i < std::size(kinds); ++i)
+        EXPECT_EQ(kinds[i].index(), i);
+    static_assert(std::variant_size_v<ChartCoordinateSystem> == 7);
+    static_assert(std::variant_size_v<ChartComponentSpec> == 13);
+    const ChartSceneSeries initial;
+    EXPECT_NE(std::get_if<ChartLine>(&initial.spec), nullptr);
+    EXPECT_FALSE(ChartSceneOption{}.animation.enabled);
+    EXPECT_EQ(ChartSceneOption{}.sampling, ChartSampling::Extrema);
+}
+
+TEST(ChartProtocolTest, Contract_PatchRejectsStaleAndDistinguishesOmittedFromEmpty)
+{
+    ChartSceneOption base;
+    ChartSceneSeries gauge;
+    gauge.mapping.seriesId = 5;
+    gauge.sourceId = sourceA;
+    gauge.mapping.encode.value = {QStringLiteral("load")};
+    gauge.spec = ChartGauge{{0, 100}, {75, 90}, true};
+    base.series.append(gauge);
+    ChartComponent title;
+    title.id = QStringLiteral("usage");
+    base.components.append(title);
+    ChartOptionPatch patch;
+    patch.baseRevision = 3;
+    patch.components.emplace();
+    EXPECT_FALSE(patch.appliedTo(base, 4));
+    const auto next = patch.appliedTo(base, 3);
+    ASSERT_TRUE(next);
+    EXPECT_TRUE(next->components.isEmpty());
+    ASSERT_EQ(next->series.size(), 1);
+    EXPECT_EQ(std::get<ChartGauge>(next->series.first().spec).thresholds.last(), 90);
+    EXPECT_EQ(base.components.size(), 1);
+}
+
+TEST(ChartProtocolTest, Contract_StatePriorityAndMultiRegionEvents)
+{
+    EXPECT_EQ(chartElementState(true, true, true, true), ChartElementState::Disabled);
+    EXPECT_EQ(chartElementState(false, true, true, true), ChartElementState::Selected);
+    EXPECT_EQ(chartElementState(false, false, true, true), ChartElementState::Emphasis);
+    EXPECT_EQ(chartElementState(false, false, false, true), ChartElementState::Blur);
+    EXPECT_EQ(chartElementState(false, false, false, false), ChartElementState::Normal);
+    ChartBrushAction brush;
+    brush.coordinateId = QStringLiteral("grid");
+    brush.regions = {QPolygonF(QRectF(0, 0, 1, 1)), QPolygonF(QRectF(3, 3, 1, 1))};
+    ChartEvent event;
+    EXPECT_EQ(event.componentIndex, -1);
+    EXPECT_FALSE(event.screenPosition);
+    event.action = brush;
+    brush.regions.clear();
+    EXPECT_EQ(std::get<ChartBrushAction>(*event.action).regions.size(), 2);
+}
+
+TEST(ChartProtocolTest, Contract_RestoreKeepsIndependentCoordinateWindows)
+{
+    ChartInteractionState state;
+    state.zoom.coordinates.insert(QStringLiteral("top"), ChartZoomRange{ChartAxisRange{1, 2}, std::nullopt});
+    state.zoom.coordinates.insert(QStringLiteral("bottom"), ChartZoomRange{ChartAxisRange{3, 4}, std::nullopt});
+    const ChartRestoreAction restore = {state};
+    state.zoom.coordinates.clear();
+    const auto& windows = restore.state->zoom.coordinates;
+    ASSERT_EQ(windows.size(), 2);
+    EXPECT_EQ(windows.value(QStringLiteral("top")).x.value().minimum, 1);
+    EXPECT_EQ(windows.value(QStringLiteral("bottom")).x.value().minimum, 3);
+}
+
+TEST(ChartProtocolTest, Contract_ScenePinsSourceBeforeFirstAcceptance)
+{
+    const auto foreign = candidate(1, {sourceB, 1}, {1, 2});
+    ChartSceneSeries series;
+    series.mapping = foreign.mapping;
+    series.sourceId = sourceA;
+    const ChartVersion initial = {series.sourceId, 0};
+    EXPECT_EQ(foreign.checkVersion(initial), ChartPublicationResult::Code::WrongSource);
+    EXPECT_EQ(candidate(1, {sourceA, 1}, {1, 2}).checkVersion(initial), ChartPublicationResult::Code::Ok);
+}
+
+TEST(ChartProtocolTest, Contract_FrameKeepsIndependentAcceptedRevisions)
+{
+    ChartRenderSnapshot frame;
+    frame.optionRevision = 9;
+    frame.accepted.insert(1, candidate(1, {sourceA, 4}, {1, 2}).snapshot);
+    frame.accepted.insert(2, candidate(2, {sourceB, 7}, {1, 2}).snapshot);
+    const ChartFrame held = std::make_shared<const ChartRenderSnapshot>(frame);
+    frame.accepted.clear();
+    EXPECT_EQ(held->optionRevision, 9u);
+    EXPECT_EQ(held->accepted.value(1)->version.revision, 4u);
+    EXPECT_EQ(held->accepted.value(2)->version.revision, 7u);
+}
+
+TEST(ChartProtocolTest, Contract_DestroyedSourceRetiresOnlyItsBindingsAndDependentGraphics)
+{
+    ChartSceneOption scene;
+    ChartSceneSeries a;
+    a.mapping.seriesId = 1;
+    a.sourceId = sourceA;
+    auto b = a;
+    b.mapping.seriesId = 2;
+    b.sourceId = sourceB;
+    scene.series = {a, b};
+    ChartGraphic child;
+    child.parentId = QStringLiteral("group");
+    ChartGraphic group;
+    group.kind = ChartGraphic::Kind::Group;
+    scene.components = {{QStringLiteral("child"), child, {}, 0}, {child.parentId, group, {}, 1},
+        {QStringLiteral("legend"), ChartLegend{}, {}, 0}};
+    const auto previous = scene;
+    QObject context;
+    {
+        QObject model;
+        QObject::connect(&model, &QObject::destroyed, &context, [&scene, id = a.sourceId] {
+            EXPECT_TRUE(scene.removeSource(id));
+        });
+    }
+    ASSERT_EQ(scene.series.size(), 1);
+    EXPECT_EQ(scene.series.first().sourceId, sourceB);
+    ASSERT_EQ(scene.components.size(), 1);
+    EXPECT_EQ(scene.components.first().id, QStringLiteral("legend"));
+    EXPECT_FALSE(scene.removeSource(sourceA));
+    EXPECT_EQ(previous.series.size(), 2);
+}
+
+TEST(ChartProtocolTest, Contract_RemappingChecksAllRetainedSnapshotsBeforeCommit)
+{
+    const auto first = candidate(1, {sourceA, 4}, {1, 2});
+    const auto second = candidate(2, {sourceB, 5}, {1, 2});
+    ChartSceneOption scene;
+    for (const auto& input : {first, second}) {
+        ChartSceneSeries binding;
+        binding.mapping = input.mapping;
+        binding.sourceId = input.snapshot->version.sourceId;
+        scene.series.append(binding);
+    }
+    const QHash<ChartSeriesId, ChartSnapshotPtr> accepted = {{1, first.snapshot}, {2, second.snapshot}};
+    auto edits = scene.series;
+    edits[0].mapping.encode.y = {QStringLiteral("y")};
+    edits[1].mapping.encode.y = {QStringLiteral("pressure")};
+    ChartOptionPatch patch;
+    patch.series = edits;
+    const auto proposed = patch.appliedTo(scene, 0);
+    ASSERT_TRUE(proposed);
+    const auto rejected = proposed->retainedBatch(accepted);
+    const auto* error = std::get_if<ChartOptionResult>(&rejected);
+    ASSERT_NE(error, nullptr);
+    EXPECT_EQ(error->code, ChartOptionResult::UnknownData);
+    EXPECT_EQ(error->seriesId, 2u);
+    EXPECT_EQ(std::get<int>(scene.series.first().mapping.encode.y.first()), 1);
+    edits[1].mapping.encode.y = {2};
+    patch.series = edits;
+    auto next = patch.appliedTo(scene, 0).value();
+    const auto invalid = next.retainedBatch(accepted);
+    EXPECT_NE(std::get_if<ChartOptionResult>(&invalid), nullptr);
+    next.series[1].mapping.encode.y = {1};
+    const auto ready = next.retainedBatch(accepted);
+    const auto* batch = std::get_if<QVector<ChartSeriesCandidate>>(&ready);
+    ASSERT_NE(batch, nullptr);
+    ASSERT_EQ(batch->size(), 2);
+    EXPECT_EQ(batch->first().snapshot, first.snapshot);
+    EXPECT_EQ(batch->last().snapshot, second.snapshot);
+}
+
+TEST(ChartProtocolTest, Contract_ZoomRequiresAnUnambiguousGrid)
+{
+    ChartSceneOption scene;
+    ChartDataZoom action;
+    action.x = ChartAxisRange{1, 2};
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    scene.coordinates = {{QStringLiteral("top"), ChartGrid{}, {}}, {QStringLiteral("radar"), ChartRadarAxes{}, {}}};
+    const auto single = scene.resolvedZoom(action);
+    ASSERT_TRUE(single);
+    EXPECT_FALSE(single->x);
+    EXPECT_TRUE(single->coordinates.contains(QStringLiteral("top")));
+    scene.coordinates.append(ChartCoordinate{QStringLiteral("bottom"), ChartGrid{}, {}});
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    EXPECT_TRUE(scene.resolvedZoom(*single));
+    action.coordinates = single->coordinates;
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    action.x.reset();
+    action.coordinates.insert(QStringLiteral("missing"), {});
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    action.coordinates.remove(QStringLiteral("missing"));
+    action.coordinates[QStringLiteral("top")].x = ChartAxisRange{2, 1};
+    EXPECT_FALSE(scene.resolvedZoom(action));
+}
+
+TEST(ChartProtocolTest, Contract_SourceMayAliasTheFirstBinding)
+{
+    ChartSceneOption scene;
+    for (const auto& source : {sourceA, sourceB, sourceA, sourceB}) {
+        ChartSceneSeries item;
+        item.mapping.seriesId = scene.series.size() + 1;
+        item.sourceId = source;
+        scene.series.append(item);
+    }
+    ASSERT_TRUE(scene.removeSource(scene.series.front().sourceId));
+    ASSERT_EQ(scene.series.size(), 2);
+    EXPECT_EQ(scene.series.first().mapping.seriesId, 2u);
+    EXPECT_EQ(scene.series.last().mapping.seriesId, 4u);
+}
+
+TEST(ChartProtocolTest, Contract_RemovalTraversesReverseOrderedGraphicGroups)
+{
+    ChartSceneOption scene;
+    ChartSceneSeries series;
+    series.mapping.seriesId = 1;
+    series.sourceId = sourceA;
+    scene.series.append(series);
+    for (int i = 4096; i >= 0; --i) {
+        ChartGraphic group;
+        group.kind = ChartGraphic::Kind::Group;
+        if (i > 0)
+            group.parentId = QString::number(i - 1);
+        scene.components.append(ChartComponent{QString::number(i), group, {}, i == 0 ? 1u : 0u});
+    }
+    ASSERT_TRUE(scene.removeSource(sourceA));
+    EXPECT_TRUE(scene.components.isEmpty());
+}
+
+TEST(ChartProtocolTest, Contract_LogZoomChecksEachTargetAndAxis)
+{
+    ChartSceneOption scene;
+    ChartGrid grid;
+    grid.x.axis.type = ChartAxisOption::Type::Log;
+    scene.coordinates.append(ChartCoordinate{QStringLiteral("xLog"), grid, {}});
+    ChartDataZoom action;
+    action.x = ChartAxisRange{-1, 1};
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    action.x = ChartAxisRange{0, 1};
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    action.x = ChartAxisRange{0.01, 1};
+    action.y = ChartAxisRange{-1, 1};
+    ASSERT_TRUE(scene.resolvedZoom(action));
+    std::swap(grid.x, grid.y);
+    scene.coordinates.append(ChartCoordinate{QStringLiteral("yLog"), grid, {}});
+    ChartDataZoom named;
+    named.coordinates.insert(QStringLiteral("xLog"), {action.x, action.y});
+    named.coordinates.insert(QStringLiteral("yLog"), {action.y, action.x});
+    EXPECT_TRUE(scene.resolvedZoom(named));
+    named.coordinates[QStringLiteral("yLog")].y = ChartAxisRange{0, 5};
+    EXPECT_FALSE(scene.resolvedZoom(named));
+    named.coordinates[QStringLiteral("yLog")].y.reset();
+    EXPECT_TRUE(scene.resolvedZoom(named));
+}
+
+TEST(ChartProtocolTest, Contract_LinkedZoomValidatesTheWholeGroupBeforeReturning)
+{
+    ChartSceneOption scene;
+    const auto a = QStringLiteral("linear");
+    const auto b = QStringLiteral("log");
+    ChartGrid logGrid;
+    logGrid.x.axis.type = ChartAxisOption::Type::Log;
+    scene.coordinates = {{a, ChartGrid{}, {}}, {b, logGrid, {}}};
+    ChartZoomControl zoom;
+    zoom.linkGroup = QStringLiteral("pair");
+    scene.components = {{QStringLiteral("first"), zoom, a, 0}, {QStringLiteral("second"), zoom, b, 0}};
+    ChartDataZoom action;
+    action.coordinates[a].x = ChartAxisRange{-1, 1};
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    EXPECT_EQ(action.coordinates.size(), 1);
+    action.coordinates[a].x = ChartAxisRange{1, 2};
+    const auto linked = scene.resolvedZoom(action);
+    ASSERT_TRUE(linked);
+    ASSERT_EQ(linked->coordinates.size(), 2);
+    ASSERT_TRUE(linked->coordinates.value(b).x);
+    EXPECT_EQ(linked->coordinates.value(b).x->minimum, 1);
+    EXPECT_EQ(linked->coordinates.value(b).x->maximum, 2);
+    EXPECT_TRUE(scene.resolvedZoom(*linked));
+    action.coordinates[b].x = ChartAxisRange{3, 4};
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    action.coordinates[b].x = ChartAxisRange{1, 2};
+    action.coordinates[b].y = ChartAxisRange{0, 1};
+    EXPECT_FALSE(scene.resolvedZoom(action));
+    action.coordinates.remove(a);
+    action.coordinates[b] = {};
+    const auto reset = scene.resolvedZoom(action);
+    ASSERT_TRUE(reset);
+    ASSERT_TRUE(reset->coordinates.contains(a));
+    EXPECT_FALSE(reset->coordinates.value(a).x);
+    EXPECT_FALSE(reset->coordinates.value(a).y);
+}
+
+TEST(ChartProtocolTest, Contract_ZoomVisitsOverlappingGroupsOnceAndIgnoresUnlinkedControls)
+{
+    ChartSceneOption scene;
+    const auto a = QStringLiteral("a");
+    const auto b = QStringLiteral("b");
+    const auto c = QStringLiteral("c");
+    const auto d = QStringLiteral("d");
+    scene.coordinates = {{a, ChartGrid{}, {}}, {b, ChartGrid{}, {}}, {c, ChartGrid{}, {}}, {d, ChartGrid{}, {}}};
+    const auto link = [&](const QString& id, const QString& group) {
+        ChartZoomControl zoom;
+        zoom.linkGroup = group;
+        scene.components.append(ChartComponent{QString::number(scene.components.size()), zoom, id, 0});
+    };
+    link(b, QStringLiteral("bc"));
+    link(c, QStringLiteral("bc"));
+    link(a, QStringLiteral("ab"));
+    link(b, QStringLiteral("ab"));
+    link(c, {});
+    link(d, {});
+    ChartDataZoom action;
+    action.coordinates[a].y = ChartAxisRange{-2, 3};
+    const auto chain = scene.resolvedZoom(action);
+    ASSERT_TRUE(chain);
+    ASSERT_EQ(chain->coordinates.size(), 3);
+    ASSERT_TRUE(chain->coordinates.value(c).y);
+    EXPECT_EQ(chain->coordinates.value(c).y->minimum, -2);
+    EXPECT_FALSE(chain->coordinates.contains(d));
+    link(c, QStringLiteral("ca"));
+    link(a, QStringLiteral("ca"));
+    EXPECT_TRUE(scene.resolvedZoom(action));
+    link(QStringLiteral("missing"), QStringLiteral("bc"));
+    EXPECT_FALSE(scene.resolvedZoom(action));
+}
+
+TEST(ChartProtocolTest, Contract_ElementIndexIsDetachedAndReusedAcrossPoints)
+{
+    ChartRenderSnapshot frame;
+    ChartSceneSeries item;
+    item.mapping.seriesId = 1;
+    frame.option.series.append(item);
+    for (int i = 0; i < 100000; ++i)
+        frame.interaction.selected.append(ChartPointRef{1, {}, 0, i});
+    frame.interaction.highlighted = {{1, QStringLiteral("target"), 0, 0}};
+    const ChartElementIndex index(frame);
+    frame.interaction = {};
+    for (int i = 0; i < 2000; ++i)
+        EXPECT_EQ(index.elementState({1, {}, 0, i * 50}), ChartElementState::Selected);
+    EXPECT_EQ(index.elementState({1, QStringLiteral("target"), 0, 100}), ChartElementState::Emphasis);
+    EXPECT_EQ(index.elementState({1, QStringLiteral("other"), 0, 0}), ChartElementState::Blur);
+    EXPECT_EQ(index.elementState({2, {}, 1, 0}), ChartElementState::Disabled);
+    EXPECT_EQ(ChartElementIndex(frame).elementState({1, {}, 0, 0}), ChartElementState::Normal);
+}
+
+TEST(ChartProtocolTest, Contract_FrameDerivesDisabledAndBlurWithoutLosingSelection)
+{
+    ChartRenderSnapshot frame;
+    ChartSceneSeries series;
+    series.mapping.seriesId = 1;
+    frame.option.series.append(series);
+    const ChartPointRef point = {1, QStringLiteral("record"), 0, 4};
+    frame.interaction.highlighted = {{2, QStringLiteral("record"), 1, 4}};
+    EXPECT_EQ(ChartElementIndex(frame).elementState(point), ChartElementState::Normal);
+    frame.interaction.highlighted = {{1, QStringLiteral("other"), 0, 4}};
+    EXPECT_EQ(ChartElementIndex(frame).elementState(point), ChartElementState::Blur);
+    frame.interaction.selected = {{1, point.dataId, 0, 10}};
+    EXPECT_EQ(ChartElementIndex(frame).elementState(point), ChartElementState::Selected);
+    frame.option.series[0].enabled = false;
+    EXPECT_EQ(ChartElementIndex(frame).elementState(point), ChartElementState::Disabled);
+    frame.option.series[0].enabled = true;
+    EXPECT_EQ(ChartElementIndex(frame).elementState(point), ChartElementState::Selected);
+    frame.interaction.selected.clear();
+    frame.interaction.highlighted = {{1, {}, 0, 4}};
+    EXPECT_EQ(ChartElementIndex(frame).elementState({1, {}, 0, 4}), ChartElementState::Emphasis);
+}
+} // namespace

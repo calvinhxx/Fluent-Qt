@@ -1818,5 +1818,20 @@
 "34f02b01":"Nur das Interaktionsprotokoll, ohne Anbindung an Widgets oder Renderer.",
 "d6df30f0":"Gibt den aktuellen Interaktionszustand als Wert zurück.",
 "57426b81":"Gibt nur bei erfolgreicher Zustandsänderung ein Ereignis zurück.",
-"c249f7ce":"Sucht den Quelldatensatz an einer lokalen Widgetposition, ohne den Zustand zu ändern."
+"c249f7ce":"Sucht den Quelldatensatz an einer lokalen Widgetposition, ohne den Zustand zu ändern.",
+"f966cd8d":"Die aktive Variante bestimmt den Serientyp, nicht die Unterstützung durch das Widget.",
+"ad2f2768":"Unveränderliches Layout in lokalen logischen Widget-Pixeln. Kein Ergebnis bei mehrdeutiger Umkehrung.",
+"f852d22f":"Backend-unabhängige Darstellung mit Verweisen auf geliehene Bindungen.",
+"f36adde0":"Nur angegebene Abschnitte ersetzen, auch explizit leere Listen.",
+"9f08e889":"Ein akzeptiertes Bild mit einer unveränderlichen Veröffentlichung pro Bindung.",
+"12b03383":"Grenze des Render-Threads. Freigegebene Ressourcen aus dem nächsten Bild neu erstellen.",
+"e91c4e3a":"Benachrichtigungen im GUI-Thread, keine QObject-Signale vorhandener Widgets.",
+"59aedc70":"Szenensteuerung im GUI-Thread. Bei Ablehnung bleibt das zuletzt akzeptierte Bild erhalten.",
+"7be83a32":"Gleichzeitige Zustände ohne Änderung der Auswahl auflösen.",
+"98c65c36":"Die Quelle und abhängige Grafiken aus einer unabhängigen Konfigurationskopie entfernen.",
+"b63b73c6":"Eine Gruppe für dieselben atomaren Prüfungen wie bei einer Veröffentlichung vorbereiten.",
+"5aac5908":"Die Aktion normalisieren, nicht den gespeicherten Zustand. Nullopt bedeutet InvalidAction.",
+"a02d4599":"Stabile IDs bleiben beim Umsortieren erhalten. Nur Datensätze ohne ID werden nach Zeile verglichen.",
+"3610482e":"Eingang im GUI-Thread für Lebenszyklusmeldungen der Anwendung. Niemals auf ein Modell in der Zerstörung zugreifen.",
+"da24c094":"Einmal pro Bild für wiederholte Abfragen des Elementzustands erstellen."
 }

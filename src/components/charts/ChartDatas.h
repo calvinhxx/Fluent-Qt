@@ -41,6 +41,10 @@ struct ChartEncode {
     ChartChannel radius;
     ChartChannel angle;
     ChartChannel radar;
+    ChartChannel geo;
+    ChartChannel parallel;
+    ChartChannel calendar;
+    ChartChannel singleAxis;
 };
 
 struct ChartSeriesMapping {

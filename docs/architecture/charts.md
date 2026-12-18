@@ -20,7 +20,9 @@ The separate [data and interaction protocols](../development/charts-api-proposal
 require `<FluentQt/ChartProtocol.h>`. Read-only versioned snapshots, atomic
 series batches and legend overrides are protocol definitions only. They do
 not change how existing charts bind models, ingest points, handle input or
-export data.
+export data. The [scene contract](../development/charts-api-proposal.md#gate-1-scene-contract-freeze)
+uses the same opt-in header. Its series catalog is not a list of drawable
+widget types.
 
 ## Model and view
 

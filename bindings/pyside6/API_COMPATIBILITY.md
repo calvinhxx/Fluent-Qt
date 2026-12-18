@@ -228,6 +228,9 @@ native, metadata, and typing versions to agree.
 
 ## Charts
 
+The opt-in C++ scene, dataset and interaction contracts in `ChartProtocol.h`
+are intentionally not bound. They have no concrete widget host yet.
+
 `ChartData`, `ChartModel`, and `ChartView` are exported by `fluentqt` and
 `fluentqt.charts`. The native model remains caller-owned; the Python view
 retains model wrappers for borrowed series. Snapshot, batch append, all eight
