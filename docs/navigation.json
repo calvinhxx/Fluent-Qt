@@ -68,6 +68,7 @@
           "title": "API, policy, and writing",
           "pages": [
             "development/component-api-conventions.md",
+            "development/charts-api-proposal.md",
             "development/technical-debt-roadmap.md",
             "development/compatibility-policy.md",
             "development/comment-style.md",

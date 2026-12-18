@@ -41,6 +41,7 @@ standalone reading tasks.
 - [Development](development/README.md)
   - **API, policy, and writing**
     - [Component API Conventions](development/component-api-conventions.md)
+    - [Charts API proposal](development/charts-api-proposal.md)
     - [Technical debt roadmap](development/technical-debt-roadmap.md)
     - [Compatibility Policy](development/compatibility-policy.md)
     - [Source Comment Style](development/comment-style.md)

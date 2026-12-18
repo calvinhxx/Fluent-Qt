@@ -5,7 +5,7 @@
 <!-- docs-nav:top:start -->
 [Documentation](../README.md) › [Development](README.md) › API, policy, and writing
 
-[← Component API Conventions](component-api-conventions.md) · [Contents](../SUMMARY.md) · [Development index](README.md) · [Compatibility Policy →](compatibility-policy.md)
+[← Charts API proposal](charts-api-proposal.md) · [Contents](../SUMMARY.md) · [Development index](README.md) · [Compatibility Policy →](compatibility-policy.md)
 <!-- docs-nav:top:end -->
 
 This is the active queue for cross-cutting maintenance work that is too broad
@@ -153,5 +153,5 @@ cross-cutting maintenance debt only.
 
 <!-- docs-nav:bottom:start -->
 ---
-[← Component API Conventions](component-api-conventions.md) · [Contents](../SUMMARY.md) · [Development index](README.md) · [Compatibility Policy →](compatibility-policy.md)
+[← Charts API proposal](charts-api-proposal.md) · [Contents](../SUMMARY.md) · [Development index](README.md) · [Compatibility Policy →](compatibility-policy.md)
 <!-- docs-nav:bottom:end -->

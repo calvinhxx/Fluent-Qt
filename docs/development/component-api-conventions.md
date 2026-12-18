@@ -5,7 +5,7 @@
 <!-- docs-nav:top:start -->
 [Documentation](../README.md) › [Development](README.md) › API, policy, and writing
 
-[Contents](../SUMMARY.md) · [Development index](README.md) · [Technical debt roadmap →](technical-debt-roadmap.md)
+[Contents](../SUMMARY.md) · [Development index](README.md) · [Charts API proposal →](charts-api-proposal.md)
 <!-- docs-nav:top:end -->
 
 Use these conventions when adding, reviewing, or auditing public Fluent component
@@ -319,5 +319,5 @@ editing focus and suppresses completion during input-method preedit.
 
 <!-- docs-nav:bottom:start -->
 ---
-[Contents](../SUMMARY.md) · [Development index](README.md) · [Technical debt roadmap →](technical-debt-roadmap.md)
+[Contents](../SUMMARY.md) · [Development index](README.md) · [Charts API proposal →](charts-api-proposal.md)
 <!-- docs-nav:bottom:end -->
