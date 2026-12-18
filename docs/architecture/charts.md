@@ -12,6 +12,18 @@ Charts uses the existing Qt Core, Gui, and Widgets dependencies. It does not
 require Qt Charts, Qt Graphs, a browser, or a third-party plotting engine.
 Include `<FluentQt/Charts.h>` or the main `<FluentQt/FluentQt.h>` header.
 
+The [presentation contract](../development/charts-api-proposal.md#frozen-c-contract)
+is available as C++ value types and abstract interfaces only. The current
+widgets do not implement `option()` or `setOption()`. Use the setters below.
+
+The separate [data and interaction protocols](../development/charts-api-proposal.md#opt-in-data-and-interaction-protocols)
+require `<FluentQt/ChartProtocol.h>`. Read-only versioned snapshots, atomic
+series batches and legend overrides are protocol definitions only. They do
+not change how existing charts bind models, ingest points, handle input or
+export data. The [scene contract](../development/charts-api-proposal.md#gate-1-scene-contract-freeze)
+uses the same opt-in header. Its series catalog is not a list of drawable
+widget types.
+
 ## Model and view
 
 `fluent::charts::ChartModel` is a `QAbstractTableModel`: column 0 is X,
@@ -306,6 +318,8 @@ as an alternative and never reports a denied write as successful.
 
 `test_chart_model` covers validation, batch signals, snapshot independence,
 index updates, extreme values, gaps, and million-point extrema preservation.
+`test_chart_protocol` checks the presentation, data and interaction contracts
+without constructing a chart widget.
 `test_chart_view` covers non-owning model lifetimes, bounded model reads, cached
 repainting, coalesced streaming, hidden views, all eight presentations, themes,
 narrow geometry, and accessible keyboard navigation. `ChartViewTest.VisualCheck`
