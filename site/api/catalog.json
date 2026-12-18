@@ -24,7 +24,7 @@
   ],
   "summary": {
     "components": 107,
-    "public_headers": 191,
+    "public_headers": 192,
     "categories": 16
   },
   "categories": [
@@ -7289,6 +7289,24 @@
         "ChartModel"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartModel.h"
+    },
+    {
+      "include": "<FluentQt/components/charts/ChartContract.h>",
+      "source": "src/components/charts/ChartContract.h",
+      "summary": "Validation outcome. Zero denotes no binding; paths use zero-based input indices.",
+      "declarations": [
+        "ChartOptionResult",
+        "ChartCommonOption",
+        "ChartAxisOption",
+        "ChartSeriesOption",
+        "ChartOption",
+        "HeatMapOption",
+        "ChartPointRef",
+        "Code",
+        "TooltipTrigger",
+        "Type"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartContract.h"
     },
     {
       "include": "<FluentQt/components/charts/ChartView.h>",

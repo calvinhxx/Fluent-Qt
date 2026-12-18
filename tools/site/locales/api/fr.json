@@ -1795,5 +1795,14 @@
 "69c6534d":"Émet stopRequested() lorsque le composant est actif et en cours de génération.",
 "697ea707":"Efface uniquement le texte de l'éditeur tout en conservant les puces de contexte.",
 "b4b7d0e4":"Supprime toutes les puces de pièces jointes du compositeur.",
-"74f8f03e":"Type valeur décrivant une puce de fichier ou de contexte dans PromptComposer."
+"74f8f03e":"Type valeur décrivant une puce de fichier ou de contexte dans PromptComposer.",
+"85182c6b":"Résultat de validation. Zéro indique une absence de liaison ; les indices des chemins commencent à zéro.",
+"cdf14b6b":"Paramètres communs. Les couleurs non valides héritent des couleurs du thème Fluent.",
+"8ea01c60":"Liaison empruntée sans copie des données. Un identifiant nul reste à attribuer.",
+"4dc70754":"Présentation complète du graphique hors données, fenêtre visible et sélection.",
+"fbf9cf47":"Présentation matricielle. Les listes vides reprennent les libellés du modèle.",
+"37b9747a":"Identité source au moment de l’événement. Un dataId vide indique un accès par indice seul.",
+"8adec48b":"Contrat de présentation uniquement. Les widgets actuels ne prennent pas encore en charge cette interface.",
+"594bf948":"Renvoie un instantané indépendant.",
+"a8269bd2":"Remplace toute la présentation de façon atomique ou signale la première erreur."
 }

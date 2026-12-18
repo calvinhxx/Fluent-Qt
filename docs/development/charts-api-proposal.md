@@ -1,6 +1,6 @@
 # Charts API proposal
 
-> **Status:** Living reference — proposed interfaces under review, not shipped.
+> **Status:** Frozen C++ presentation contract; widget integration and rendering are deferred.
 
 <!-- docs-nav:top:start -->
 [Documentation](../README.md) › [Development](README.md) › API, policy, and writing
@@ -13,41 +13,89 @@ implementing a renderer. The [current Charts contract](../architecture/charts.md
 remains the usage guide. This proposal addresses
 [Discussion #177](https://github.com/calvinhxx/Fluent-Qt/discussions/177#discussioncomment-20481224).
 
-## Public surface for review
+## Frozen C++ contract
 
-Keep the generic `ChartView`, its eight fixed presentations and the separate
-`HeatMapChart`. Use the existing `setModel()` and `addSeries()` for data.
-Options describe presentation only. Applications own the models.
+Include `<FluentQt/Charts.h>`. The [contract header](../../src/components/charts/ChartContract.h)
+defines value types and two abstract interfaces in `fluent::charts`.
+Neither widget inherits these interfaces yet. There is no runtime factory,
+Python binding, new signal or graphics dependency. Keep using the
+[current widget API](../architecture/charts.md) in applications.
 
-The following C++ declarations are proposed additions, not a buildable header:
+| Abstract interface | Read by value | Replace atomically |
+| --- | --- | --- |
+| `ChartViewContract` | `ChartOption option() const` | `ChartOptionResult setOption(const ChartOption&)` |
+| `HeatMapChartContract` | `HeatMapOption option() const` | `ChartOptionResult setOption(const HeatMapOption&)` |
+
+Both interfaces have virtual destructors. They describe a GUI-thread
+operation, not ownership of a widget or model. The following code accepts
+a contract reference, **not** a current `ChartView&`:
 
 ```cpp
-// ChartView
-ChartOption option() const;
-ChartOptionResult setOption(const ChartOption& option);
+using namespace fluent::charts;
 
-// HeatMapChart
-HeatMapOption option() const;
-ChartOptionResult setOption(const HeatMapOption& option);
+ChartOptionResult hideLegend(ChartViewContract& presentation)
+{
+    auto next = presentation.option();
+    next.legendVisible = false;
+    return presentation.setOption(next);
+}
 ```
 
-| Value | Proposed contents |
+### Defaults and ownership
+
+- `ChartCommonOption`: empty title, subtitle and value suffix; invalid text
+  and background colors inherit Fluent tokens. Legend on, tooltip trigger
+  Item (None disables it, Axis compares a shared coordinate).
+- `ChartOption`: visible Value axes with empty titles, no series and empty
+  center text/caption. Each `ChartSeriesOption` starts visible with Line,
+  inherited color and no line-width override. An explicit width must be
+  finite and positive. Axis kinds describe requested coordinates, not a
+  promise that every renderer supports them.
+- `HeatMapOption`: Matrix, Thermal, grid and color bar on, cell values off.
+  Empty row/column lists use model labels; overrides must match the respective
+  dimensions. Custom requires at least two valid color stops in nondecreasing
+  order with finite positions in [0, 1]. Presets use theme colors.
+- `ChartSeriesId` is an opaque unsigned 64-bit binding key; zero means
+  unassigned. `ChartPointRef` carries it with a record ID and zero-based
+  source indices. Empty data ID means index-only input; -1 means no index.
+  IDs do not require metadata allocations in the existing XY model.
+- Models, viewport, selection, loading, history capacity, drawing budget and
+  frame rate stay outside the replacement. The interface does not add
+  storage or change the current views' ABI.
+
+### Acceptance rules for future implementations
+
+`ChartOptionResult::success()` means `code == Ok`. On success the path and
+message are empty and seriesId is zero. On failure use the stable code and
+zero-based field path, not translated message text. Supply the offending
+binding ID when available. Validate binding identity first, then types and
+buckets, then presentation fields. Report the first error in input order;
+for missing bindings use binding order.
+
+| Error | Example path |
 | --- | --- |
-| Common options | Title, theme overrides, legend and tooltip settings |
-| `ChartOption` | Common options, axes and ordered series entries |
-| Series entry | Stable view-local ID, `ChartView::ChartType`, visibility and style |
-| `HeatMapOption` | Common options, row and column labels, color scale |
-| `ChartOptionResult` | Validation result and affected series ID |
+| DuplicateSeries, UnknownSeries (including retired IDs) | `/series/1/id` |
+| MissingSeries | `/series` |
+| InvalidType, FixedType, IncompatibleTypes, BucketMismatch | `/series/1/type` |
+| InvalidAxis, InvalidStyle | `/xAxis/type`, `/series/0/lineWidth` |
+| InvalidCoordinateMode, InvalidColorScale | `/coordinateMode`, `/colorScale` or `/colorStops/0` |
+| LabelCountMismatch | `/rowLabels` or `/columnLabels` |
+
+InvalidAction and UnknownData are reserved for future interaction validation.
+No action dispatcher is shipped. The [contract tests](../../tests/components/charts/TestChartView.cpp)
+check signatures, defaults, copy isolation and sentinels without constructing
+a view. They do not establish runtime acceptance or rendering support.
 
 ### Change a presentation during streaming
 
+This is a future acceptance scenario, not runnable widget code.
 Bind two caller-owned models once. Both count events in the same time buckets.
 In this proposed call sequence, changing the request layer to bars leaves
 the error layer as a line. Producers continue appending to the same models.
 
 ```cpp
-view.setModel(requests);
-view.addSeries(errors);
+// The host has already bound requests and errors, in that order.
+// view is a ChartViewContract&.
 auto next = view.option();
 next.series[0].type = ChartView::Bar;
 next.series[1].type = ChartView::Line;
@@ -65,14 +113,17 @@ const auto result = view.setOption(next);
   changes before notifying observers, once per changed property. Reapplying
   the current value emits nothing. Keep viewport and selection outside options.
 - On the generic host, `setChartType()` sets all layers to one type.
-  For mixed layers, propose that `chartType()` report the first binding's
+  For mixed layers, `chartType()` must report the first binding's
   type; use `option().series` to inspect every layer. Fixed widgets reject
   conflicting options. Pie and donut still display only the first series.
 - Initially allow only line and bar layers with shared X buckets and one Y
   scale. Draw bars first. Reject mismatched buckets rather than aligning
   records by row number. Heat maps retain their matrix model.
 
-## Discussion #177: interface requirements
+## Discussion #177: remaining design requirements
+
+Beyond the value types above, the following items are design targets, not
+implemented APIs.
 
 The numbers and priorities below follow the linked comment. They guide API
 review, not release dates. Keep the existing `QPointF`, `setModel()` and
@@ -180,14 +231,14 @@ and `maximumFrameRate` (refresh rate) independent. For example, retaining
   Compare series by X rather than sampled offset. Export raw rows, not
   representative points.
 
-## Interface approval before implementation
+## Integration gates before implementation
 
-1. **Review the API.** Resolve the mixed-type getter, ID lifetime, option
-   defaults, error codes and notification order. Record C++ and Python
+1. **Review widget integration.** Verify the frozen defaults, error codes,
+   mixed-type getter and ID lifetime. Specify notification order. Record C++ and Python
    examples for initial binding, partial edits via read-modify-write, stale
    options and model destruction. Check existing callers against the
    [API conventions](component-api-conventions.md).
-2. **Freeze the contract.** Agree on expected results for each example,
+2. **Define runtime fixtures.** Agree on expected results for each example,
    including rejected updates, selection after eviction and independent
    view failures. Record the accepted signatures and behavior before
    starting backend work. No public option may require a graphics API.
@@ -196,7 +247,7 @@ and `maximumFrameRate` (refresh rate) independent. For example, retaining
    accessibility and export. Keep history capacity, point budget and frame
    rate independent.
 
-## Backend evaluation after approval
+## Deferred backend evaluation (no QRhi work in this phase)
 
 Share layout, sampling, projection and hit testing. Keep image export on
 QPainter. Evaluate QRhi for data layers in an optional Qt 6.6+ plugin with

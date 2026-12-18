@@ -1795,5 +1795,14 @@
 "69c6534d":"Sendet stopRequested(), sofern die Komponente aktiviert ist und gerade generiert.",
 "697ea707":"Leert nur den Editor-Text und behält angehängte Kontext-Chips unverändert bei.",
 "b4b7d0e4":"Entfernt alle Anhangs-Chips aus dem Composer.",
-"74f8f03e":"Wertdatensatz für einen angehängten Datei- oder Kontext-Chip in PromptComposer."
+"74f8f03e":"Wertdatensatz für einen angehängten Datei- oder Kontext-Chip in PromptComposer.",
+"85182c6b":"Prüfergebnis. Null bedeutet keine Bindung; Eingabeindizes in Pfaden beginnen bei null.",
+"cdf14b6b":"Gemeinsame Anzeigevorgaben. Ungültige Farben übernehmen die Fluent-Designfarben.",
+"8ea01c60":"Eine geliehene Bindung ohne Datenkopie. Die ID null ist nicht vergeben.",
+"4dc70754":"Vollständige Diagrammdarstellung ohne Daten, Ansichtsbereich und Auswahl.",
+"fbf9cf47":"Matrixdarstellung. Leere Beschriftungslisten übernehmen die Modellbeschriftungen.",
+"37b9747a":"Quellidentität zum Ereigniszeitpunkt. Eine leere dataId steht für reine Indexdaten.",
+"8adec48b":"Nur ein Darstellungsvertrag. Bestehende Widgets implementieren diese Schnittstelle noch nicht.",
+"594bf948":"Gibt eine unabhängige Momentaufnahme zurück.",
+"a8269bd2":"Ersetzt die gesamte Darstellung atomar oder meldet den ersten Fehler."
 }

@@ -12,6 +12,10 @@ Charts uses the existing Qt Core, Gui, and Widgets dependencies. It does not
 require Qt Charts, Qt Graphs, a browser, or a third-party plotting engine.
 Include `<FluentQt/Charts.h>` or the main `<FluentQt/FluentQt.h>` header.
 
+The [presentation contract](../development/charts-api-proposal.md#frozen-c-contract)
+is available as C++ value types and abstract interfaces only. The current
+widgets do not implement `option()` or `setOption()`. Use the setters below.
+
 ## Model and view
 
 `fluent::charts::ChartModel` is a `QAbstractTableModel`: column 0 is X,

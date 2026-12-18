@@ -62,6 +62,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/basicinput/ToggleSwitch.h
 
     src/components/charts/ChartModel.h
+    src/components/charts/ChartContract.h
     src/components/charts/ChartView.h
     src/components/charts/LineChart.h
     src/components/charts/AreaChart.h
