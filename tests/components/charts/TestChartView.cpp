@@ -2,7 +2,6 @@
 #include <QThread>
 #include <gtest/gtest.h>
 #include <utility>
-#include <type_traits>
 #include <QAccessible>
 #include <QApplication>
 #include <QDialog>
@@ -1223,66 +1222,4 @@ TEST(ChartViewTest, Contract_SlidingWindowUpdatesRangeAndTracksCurrentRow)
     chart.grab();
     EXPECT_DOUBLE_EQ(chart.minimumX(), 3.0);
     EXPECT_DOUBLE_EQ(chart.maximumX(), 6.0);
-}
-
-namespace {
-static_assert(std::is_abstract_v<ChartViewContract>);
-static_assert(std::is_abstract_v<HeatMapChartContract>);
-static_assert(std::is_same_v<decltype(&ChartViewContract::option), ChartOption (ChartViewContract::*)() const>);
-static_assert(std::is_same_v<decltype(&ChartViewContract::setOption),
-    ChartOptionResult (ChartViewContract::*)(const ChartOption&)>);
-static_assert(std::is_same_v<decltype(&HeatMapChartContract::option), HeatMapOption (HeatMapChartContract::*)() const>);
-static_assert(std::is_same_v<decltype(&HeatMapChartContract::setOption),
-    ChartOptionResult (HeatMapChartContract::*)(const HeatMapOption&)>);
-static_assert(std::is_same_v<decltype(ChartSeriesOption::type), ChartView::ChartType>);
-static_assert(std::is_same_v<decltype(ChartPointRef::seriesId), quint64>);
-} // namespace
-
-TEST(ChartViewTest, Contract_PresentationValuesAreDetachedAndDoNotOwnData)
-{
-    ChartOption original;
-    EXPECT_TRUE(original.legendVisible);
-    EXPECT_EQ(original.tooltip, ChartCommonOption::TooltipTrigger::Item);
-    EXPECT_EQ(original.xAxis.type, ChartAxisOption::Type::Value);
-    EXPECT_FALSE(original.backgroundColor.isValid());
-    ASSERT_TRUE(original.series.isEmpty());
-    original.series.append(ChartSeriesOption{});
-    EXPECT_EQ(original.series[0].id, 0u);
-    EXPECT_TRUE(original.series[0].visible);
-    EXPECT_FALSE(original.series[0].lineWidth.has_value());
-    original.series[0].id = 42;
-    auto next = original;
-    next.series[0].type = ChartView::Bar;
-    next.series[0].visible = false;
-    EXPECT_EQ(next.series[0].id, 42u);
-    EXPECT_EQ(original.series[0].type, ChartView::Line);
-    EXPECT_TRUE(original.series[0].visible);
-
-    HeatMapOption matrix;
-    EXPECT_EQ(matrix.coordinateMode, HeatMapChart::Matrix);
-    EXPECT_EQ(matrix.colorScale, HeatMapChart::Thermal);
-    EXPECT_TRUE(matrix.rowLabels.isEmpty());
-    EXPECT_TRUE(matrix.columnLabels.isEmpty());
-    EXPECT_TRUE(matrix.colorStops.isEmpty());
-    EXPECT_TRUE(matrix.colorBarVisible);
-    EXPECT_TRUE(matrix.gridLinesVisible);
-    EXPECT_FALSE(matrix.cellValuesVisible);
-}
-
-TEST(ChartViewTest, Contract_ErrorAndSourceIdentityHaveExplicitSentinels)
-{
-    const ChartPointRef point;
-    EXPECT_EQ(point.seriesId, 0u);
-    EXPECT_TRUE(point.dataId.isEmpty());
-    EXPECT_EQ(point.seriesIndex, -1);
-    EXPECT_EQ(point.dataIndex, -1);
-    const ChartOptionResult ok;
-    EXPECT_TRUE(ok.success());
-    EXPECT_TRUE(ok.path.isEmpty());
-    EXPECT_EQ(ok.seriesId, 0u);
-    const ChartOptionResult error{ChartOptionResult::BucketMismatch, QStringLiteral("/series/1/type"),
-        QStringLiteral("Different X buckets"), 42};
-    EXPECT_FALSE(error.success());
-    EXPECT_EQ(error.seriesId, 42u);
-    EXPECT_EQ(error.path, QStringLiteral("/series/1/type"));
 }

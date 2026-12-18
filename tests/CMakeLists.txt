@@ -21,6 +21,7 @@ endif()
 set(FLUENT_QT_CI_FULL_CONTRACT_TARGETS
     test_typography
     test_chart_model
+    test_chart_protocol
     test_chart_view
     test_field
     test_form_controller

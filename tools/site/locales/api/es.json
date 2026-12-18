@@ -1804,5 +1804,19 @@
 "37b9747a":"Identidad de origen al producirse el evento. Un dataId vacío indica que solo hay índices.",
 "8adec48b":"Solo define el contrato de presentación. Los widgets actuales aún no implementan esta interfaz.",
 "594bf948":"Devuelve una instantánea independiente.",
-"a8269bd2":"Sustituye toda la presentación de forma atómica o informa del primer error."
+"a8269bd2":"Sustituye toda la presentación de forma atómica o informa del primer error.",
+"8f311cc1":"Conjunto de datos con esquema común y una sola topología.",
+"433a0fdb":"Protocolo abstracto de publicación independiente del modelo XY indexado.",
+"92e83ad0":"Devuelve los datos y la revisión de una misma publicación.",
+"61e32978":"Comprueba la revisión y aplica un cambio en el hilo del modelo.",
+"65bbce74":"Solo el publicador puede emitir instantáneas con versión. Edite una copia del conjunto de datos, no la publicación.",
+"54714f6e":"Comprueba el origen y la última revisión aceptada del vínculo (cero inicialmente).",
+"d04178f6":"Acepta un vínculo o un lote completo de forma atómica.",
+"f320f8a4":"Comprueba juntos los intervalos candidatos y devuelve un resultado por entrada en orden.",
+"e26d8e90":"La visibilidad indicada por la leyenda prevalece sobre la configurada.",
+"06ccb126":"Registros de origen y coordenadas de una coincidencia o cambio de interacción.",
+"34f02b01":"Solo define el protocolo de interacción, sin conectar widgets ni renderizadores.",
+"d6df30f0":"Devuelve por valor el estado actual de interacción.",
+"57426b81":"Devuelve un evento solo si el estado cambia correctamente.",
+"c249f7ce":"Busca el registro de origen en una posición local del widget sin modificar el estado."
 }

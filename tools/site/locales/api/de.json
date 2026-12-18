@@ -1804,5 +1804,19 @@
 "37b9747a":"Quellidentität zum Ereigniszeitpunkt. Eine leere dataId steht für reine Indexdaten.",
 "8adec48b":"Nur ein Darstellungsvertrag. Bestehende Widgets implementieren diese Schnittstelle noch nicht.",
 "594bf948":"Gibt eine unabhängige Momentaufnahme zurück.",
-"a8269bd2":"Ersetzt die gesamte Darstellung atomar oder meldet den ersten Fehler."
+"a8269bd2":"Ersetzt die gesamte Darstellung atomar oder meldet den ersten Fehler.",
+"8f311cc1":"Datensatz mit gemeinsamem Schema und genau einer Topologie.",
+"433a0fdb":"Abstraktes Veröffentlichungsprotokoll unabhängig vom indizierten XY-Modell.",
+"92e83ad0":"Gibt Daten und Revision derselben Veröffentlichung zurück.",
+"61e32978":"Prüft die Revision und wendet eine Änderung im Modellthread an.",
+"65bbce74":"Nur Herausgeber können versionierte Momentaufnahmen erstellen. Bearbeiten Sie eine Kopie des Datensatzes, nicht die Veröffentlichung.",
+"54714f6e":"Prüft Quelle und zuletzt akzeptierte Revision der Bindung (anfangs null).",
+"d04178f6":"Übernimmt eine Bindung oder einen ganzen Stapel atomar.",
+"f320f8a4":"Prüft die vorgeschlagenen Intervalle gemeinsam und gibt je Eingabe ein Ergebnis in Eingabereihenfolge zurück.",
+"e26d8e90":"Die Legende hat Vorrang vor der konfigurierten Sichtbarkeit.",
+"06ccb126":"Quelldatensätze und Koordinaten eines Treffers oder einer Interaktionsänderung.",
+"34f02b01":"Nur das Interaktionsprotokoll, ohne Anbindung an Widgets oder Renderer.",
+"d6df30f0":"Gibt den aktuellen Interaktionszustand als Wert zurück.",
+"57426b81":"Gibt nur bei erfolgreicher Zustandsänderung ein Ereignis zurück.",
+"c249f7ce":"Sucht den Quelldatensatz an einer lokalen Widgetposition, ohne den Zustand zu ändern."
 }

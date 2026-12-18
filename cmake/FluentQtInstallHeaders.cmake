@@ -5,6 +5,7 @@
 
 set(FLUENT_QT_INSTALL_HEADERS
     include/FluentQt/BasicInput.h
+    include/FluentQt/ChartProtocol.h
     include/FluentQt/Charts.h
     include/FluentQt/Collections.h
     include/FluentQt/DateTime.h
@@ -62,7 +63,9 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/basicinput/ToggleSwitch.h
 
     src/components/charts/ChartModel.h
-    src/components/charts/ChartContract.h
+    src/components/charts/ChartTypes.h
+    src/components/charts/ChartDatas.h
+    src/components/charts/ChartInteractions.h
     src/components/charts/ChartView.h
     src/components/charts/LineChart.h
     src/components/charts/AreaChart.h

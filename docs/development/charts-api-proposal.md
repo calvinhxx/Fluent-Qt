@@ -1,6 +1,6 @@
 # Charts API proposal
 
-> **Status:** Frozen C++ presentation contract; widget integration and rendering are deferred.
+> **Status:** Frozen C++ presentation contract and opt-in data and interaction protocols. Widget integration and rendering are deferred.
 
 <!-- docs-nav:top:start -->
 [Documentation](../README.md) › [Development](README.md) › API, policy, and writing
@@ -15,7 +15,7 @@ remains the usage guide. This proposal addresses
 
 ## Frozen C++ contract
 
-Include `<FluentQt/Charts.h>`. The [contract header](../../src/components/charts/ChartContract.h)
+Include `<FluentQt/Charts.h>`. The [contract header](../../src/components/charts/ChartTypes.h)
 defines value types and two abstract interfaces in `fluent::charts`.
 Neither widget inherits these interfaces yet. There is no runtime factory,
 Python binding, new signal or graphics dependency. Keep using the
@@ -82,7 +82,7 @@ for missing bindings use binding order.
 | LabelCountMismatch | `/rowLabels` or `/columnLabels` |
 
 InvalidAction and UnknownData are reserved for future interaction validation.
-No action dispatcher is shipped. The [contract tests](../../tests/components/charts/TestChartView.cpp)
+No action dispatcher is shipped. The [contract tests](../../tests/components/charts/TestChartProtocol.cpp)
 check signatures, defaults, copy isolation and sentinels without constructing
 a view. They do not establish runtime acceptance or rendering support.
 
@@ -119,6 +119,175 @@ const auto result = view.setOption(next);
 - Initially allow only line and bar layers with shared X buckets and one Y
   scale. Draw bars first. Reject mismatched buckets rather than aligning
   records by row number. Heat maps retain their matrix model.
+
+## Opt-in data and interaction protocols
+
+Include [ChartProtocol.h](../../include/FluentQt/ChartProtocol.h) explicitly.
+Neither the Charts nor the FluentQt umbrella imports it. The declarations
+reuse `ChartSeriesId`, `ChartPointRef` and the action validation codes from
+the presentation contract. No existing model or widget implements the new
+interfaces. There are no new signals, registered metatypes or Python bindings.
+
+### Data and mappings
+
+[ChartDatas.h](../../src/components/charts/ChartDatas.h)
+keeps the general dataset separate from compact `ChartData`. A producer can
+describe a metric once and map two series to different columns without
+copying the table into the presentation:
+
+```cpp
+#include <FluentQt/ChartProtocol.h>
+using namespace fluent::charts;
+
+ChartDataset metrics;
+metrics.dimensions = {
+    {QStringLiteral("t"), ChartDimensionType::Time, QStringLiteral("Time"), QStringLiteral("ms")},
+    {QStringLiteral("cpu"), ChartDimensionType::Number, QStringLiteral("CPU"), QStringLiteral("%")},
+    {QStringLiteral("gpu"), ChartDimensionType::Number, QStringLiteral("GPU"), QStringLiteral("%")}
+};
+metrics.topology = ChartTable{{
+    {QStringLiteral("sample-1"), QStringLiteral("Host"), {1000, 32.5, QVariant()}, true},
+    {QStringLiteral("sample-2"), QStringLiteral("Host"), {2000, 36.0, 0.0}, true}
+}};
+
+ChartSeriesMapping cpu;
+cpu.seriesId = 1; // illustrative live binding IDs
+cpu.ordering = ChartOrdering::NondecreasingX;
+cpu.encode.x = {QStringLiteral("t")};
+cpu.encode.y = {QStringLiteral("cpu")};
+auto gpu = cpu;
+gpu.seriesId = 2;
+gpu.encode.y = {2}; // zero-based column index
+```
+
+- Dimension names are unique and nonempty. Number is finite, Integer is
+  integral, Time is milliseconds since the Unix epoch, Boolean is a bool,
+  and Text and Category are strings. Labels and units are display metadata.
+  Each row has one value per dimension. Invalid QVariant means missing;
+  a numeric zero is data. An invalid row retains its ID and source index.
+- Record names may repeat. Nonempty IDs are unique within a dataset.
+  Only index-only tables may omit IDs. A hierarchy uses an empty parent ID
+  for roots and must be acyclic. Graph edges have unique IDs and reference
+  existing nodes; absent weight differs from zero. Paths have unique IDs
+  and preserve vertex order. The matrix model remains separate.
+- A channel is an ordered list of names or indices. Empty means unmapped.
+  SourceOrder never sorts; NondecreasingX requires one finite ordered X
+  dimension. Radius, angle and radar describe mappings, not new chart types.
+  Shared axes, time windows and compatible units remain application choices.
+
+### Publication and acceptance
+
+A publisher owns a non-null source UUID for its lifetime. A replacement
+source gets a new UUID even if it restarts at the same revision. Bindings
+record the expected source at bind time, not from the first candidate.
+Changing sources retires the binding; clearing rows does not reset its clock.
+
+| Interface | Contract for an implementation |
+| --- | --- |
+| `ChartDatasetContract::snapshot()` | Return a non-null `ChartSnapshotPtr` for the current publication, initially revision 0. Share the immutable snapshot with workers, never a model pointer. |
+| `publish(mutation)` | Compare both fields of `baseVersion` with the current version on the model thread. Reject a different source, any revision mismatch and reentrant writes. Return the current version on failure; advance once on success. |
+| `ChartSeriesContract::accept(mapping, snapshot)` | Equivalent to a one-entry batch. Return the attempted and retained versions independently. |
+| `acceptBatch(candidates)` | Validate the proposed group before committing any binding. Return one result per input in order. An empty batch is a no-op. |
+| `acceptedSnapshot(seriesId)` | Return the last accepted read-only snapshot, or null before acceptance or after retirement. |
+
+Only a publisher issues snapshots via `makeSnapshot()`. One version identifies
+one dataset. Build a frame privately, finish editing, then share it read-only.
+Before calling `publish()` or `makeSnapshot()`, both caller and publisher must
+release writable pointers, references and iterators into the input, including
+nested rows, values and string buffers. Materialize externally backed data
+in owned storage first. Neither a move nor a shared pointer to const detaches
+Qt storage. Writing through an old element reference can bypass copy-on-write.
+
+To edit after handoff, copy the dataset and obtain fresh writable references
+through the copy. Holding the original snapshot keeps its data and version
+together, even after eviction or model destruction.
+
+```cpp
+ChartMutation prepareReplacement(const ChartSnapshotPtr& current)
+{
+    return {current->version, ChartReplace{current->data}};
+}
+```
+
+Replace supplies a complete dataset. Append adds a batch of table rows;
+RemoveBefore removes the half-open prefix [0, firstRow), including the
+whole table when firstRow equals its size. Clear removes records and keeps
+schema and topology. Non-table append and prefix removal are invalid.
+Publication and acceptance use `ChartPublicationResult::Code`. A write can
+fail with WrongSource at `/baseVersion/sourceId` or StaleRevision at
+`/baseVersion/revision`. A missing accepted version differs from revision zero.
+
+#### Shared buckets and atomic acceptance
+
+1. Reject unknown or repeated binding IDs. For each candidate, check its
+   snapshot against the bound source and last accepted revision (initially
+   zero). Reject null snapshots, wrong sources and older revisions. The same
+   version may be reused to validate a different mapping; identical replay
+   is a no-op. Never compare revision numbers across publishers.
+2. Validate dimensions and ordering. For shared X buckets compare **all
+   candidates together**, using the current snapshots only for omitted
+   bindings. Never compare a candidate to the old version of a peer included
+   in this batch. Compare the complete mapped X sequences in source order,
+   not just row counts, endpoints, record IDs or sampled pixels. Hidden
+   bindings still participate.
+3. On success switch all mappings and snapshots before notifying observers
+   once for the changed group. On failure retain all prior mappings and
+   snapshots, emit no change notification and return the first error in
+   input order. Other entries report BatchRejected. Each result includes
+   its attempted version (absent for null input) and the version actually
+   retained. Independent groups can advance in separate calls.
+
+For example, when A and B both use [1, 2], submit both [1, 2, 3] snapshots
+in one batch. The next batch can slide both to [2, 3]. If B instead supplies
+[2, 4], report BucketMismatch and keep both at [1, 2, 3]. Neither step
+requires a temporary mismatched frame or a retry of individual series.
+
+### Actions, events and hit testing
+
+[ChartInteractions.h](../../src/components/charts/ChartInteractions.h)
+uses a tagged payload instead of string action names. The active alternative
+determines the operation. No separate discriminator can contradict it.
+
+| Payload | Meaning |
+| --- | --- |
+| ChartHighlightAction | Highlight one point or remove emphasis with false. |
+| ChartSelectionAction | Replace, select, unselect or toggle source points. Empty replacement clears selection. |
+| ChartLegendAction | Show, hide or toggle a binding without evicting its selection. |
+| ChartTooltipAction | Show a point readout; absent tooltip hides it. |
+| ChartDataZoom | Supply finite increasing axis ranges; absent axes use automatic ranges. |
+| ChartBrushAction | Select a data-space rectangle; report source hits, not sampled offsets. |
+| ChartRestoreAction | Restore a saved interaction state or reset to defaults when absent. |
+
+```cpp
+ChartActionResult selectRecord(ChartInteractionContract& host, ChartPointRef point)
+{
+    ChartAction action{ChartSelectionAction{{point}, ChartSelectionMode::Replace},
+                       QStringLiteral("inspection-table"), ChartEventSource::Programmatic};
+    return host.dispatchAction(action);
+}
+```
+
+**Visibility precedence.** `option().series[i].visible` is the configured
+baseline. `interactionState().visibilityOverrides` stores explicit booleans
+by live binding ID. `isSeriesVisible(series)` uses the override when present,
+otherwise the baseline. Show and Hide set true and false respectively;
+Toggle inverts the effective value. Repeating an identical override is a
+no-op. Setting an override equal to the baseline still pins that value.
+Reading or replacing options never writes back the effective value or
+clears overrides. A saved Restore replaces the override map; Restore
+without state clears it and reveals the latest baseline. Reject stale IDs
+on restore and discard overrides on retirement, not on temporary hiding.
+
+`interactionState()` returns a value. `hitTest()` takes widget-local logical
+coordinates and returns no event on a miss. Absent coordinates are not the
+origin (0, 0). Events carry stable identity, current indices and an origin
+token for echo suppression. A dispatch error or successful no-op has no
+event. Only a state change returns one; the event carries the triggering
+payload. A pointer hit need not have an action.
+
+[Protocol tests](../../tests/components/charts/TestChartProtocol.cpp) check
+signatures and value semantics only. Thread checks, rejection, dispatch,
+geometry and signal delivery require future implementations.
 
 ## Discussion #177: remaining design requirements
 
@@ -167,7 +336,7 @@ increment the model-assigned revision. Keep held snapshots valid, reject
 reentrant writes during notification and evaluate shared chunks for frequent
 appends and prefix removal.
 
-**7. Structured validation.** Use a common validation result for data,
+**7. Structured validation.** Use common validation fields for data,
 options and actions: success, machine-readable error code, field path and
 diagnostic message. For example, report `InvalidDimension` at
 `/series/0/encode/x`. Include the affected series ID when known. Reject an
@@ -180,7 +349,7 @@ retain revision 11 for the temperature series while pressure can advance to
 `modelUpdateRejected(revision, result)` for a model-wide rejection or
 `seriesModelUpdateRejected(seriesId, revision, result)` for a binding.
 Readouts and CSV use each series' accepted snapshot. For shared buckets,
-check compatibility against the other accepted layers before advancing.
+validate the proposed group as described in [atomic acceptance](#shared-buckets-and-atomic-acceptance).
 
 ### P2: interaction and extensibility
 

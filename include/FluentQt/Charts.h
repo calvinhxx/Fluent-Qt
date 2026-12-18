@@ -12,4 +12,4 @@
 #include "components/charts/Sparkline.h"
 #include "components/charts/HeatMapModel.h"
 #include "components/charts/HeatMapChart.h"
-#include "components/charts/ChartContract.h"
+#include "components/charts/ChartTypes.h"

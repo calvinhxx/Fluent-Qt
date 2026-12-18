@@ -24,7 +24,7 @@
   ],
   "summary": {
     "components": 107,
-    "public_headers": 192,
+    "public_headers": 195,
     "categories": 16
   },
   "categories": [
@@ -6835,6 +6835,13 @@
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/include/FluentQt/BasicInput.h"
     },
     {
+      "include": "<FluentQt/ChartProtocol.h>",
+      "source": "include/FluentQt/ChartProtocol.h",
+      "summary": "Public declarations provided by ChartProtocol.",
+      "declarations": [],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/include/FluentQt/ChartProtocol.h"
+    },
+    {
       "include": "<FluentQt/Charts.h>",
       "source": "include/FluentQt/Charts.h",
       "summary": "Public declarations provided by Charts.",
@@ -7291,8 +7298,8 @@
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartModel.h"
     },
     {
-      "include": "<FluentQt/components/charts/ChartContract.h>",
-      "source": "src/components/charts/ChartContract.h",
+      "include": "<FluentQt/components/charts/ChartTypes.h>",
+      "source": "src/components/charts/ChartTypes.h",
       "summary": "Validation outcome. Zero denotes no binding; paths use zero-based input indices.",
       "declarations": [
         "ChartOptionResult",
@@ -7306,7 +7313,68 @@
         "TooltipTrigger",
         "Type"
       ],
-      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartContract.h"
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartTypes.h"
+    },
+    {
+      "include": "<FluentQt/components/charts/ChartDatas.h>",
+      "source": "src/components/charts/ChartDatas.h",
+      "summary": "One dataset with a shared schema and exactly one topology.",
+      "declarations": [
+        "ChartDimension",
+        "ChartRecord",
+        "ChartEncode",
+        "ChartSeriesMapping",
+        "ChartTable",
+        "ChartTreeNode",
+        "ChartHierarchy",
+        "ChartEdge",
+        "ChartGraph",
+        "ChartPath",
+        "ChartDataset",
+        "ChartVersion",
+        "ChartSnapshot",
+        "ChartReplace",
+        "ChartAppend",
+        "ChartRemoveBefore",
+        "ChartClear",
+        "ChartMutation",
+        "ChartPublicationResult",
+        "ChartDatasetContract",
+        "ChartSeriesCandidate",
+        "ChartSeriesAcceptance",
+        "ChartSeriesContract",
+        "ChartDimensionType",
+        "ChartOrdering",
+        "Code"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartDatas.h"
+    },
+    {
+      "include": "<FluentQt/components/charts/ChartInteractions.h>",
+      "source": "src/components/charts/ChartInteractions.h",
+      "summary": "Legend overrides take precedence over the configured visibility.",
+      "declarations": [
+        "ChartAxisRange",
+        "ChartDataZoom",
+        "ChartTooltipState",
+        "ChartInteractionState",
+        "ChartHighlightAction",
+        "ChartSelectionAction",
+        "ChartLegendAction",
+        "ChartTooltipAction",
+        "ChartBrushAction",
+        "ChartRestoreAction",
+        "ChartAction",
+        "ChartEvent",
+        "ChartActionResult",
+        "ChartInteractionContract",
+        "ChartInteractionMode",
+        "ChartEventSource",
+        "ChartEventType",
+        "ChartSelectionMode",
+        "ChartLegendMode"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartInteractions.h"
     },
     {
       "include": "<FluentQt/components/charts/ChartView.h>",
