@@ -45,6 +45,11 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <limits>
+#if defined(FLUENT_QT_HAS_CHART_TOOLS)
+#include <FluentQt/ChartTools.h>
+#include <QPointF>
+#include <QVector>
+#endif
 #if defined(FLUENT_QT_HAS_PARTICLES)
 #include <FluentQt/Particles.h>
 #endif
@@ -177,6 +182,12 @@ QStringList playgroundRoutes()
 #endif
 #if defined(FLUENT_QT_HAS_QML_BRIDGE)
         QStringLiteral("qml-view"),
+#endif
+#if defined(FLUENT_QT_HAS_CHART_TOOLS)
+        QStringLiteral("chart-tools-session"),
+#endif
+#if defined(FLUENT_QT_HAS_CHART_TOOLS)
+        QStringLiteral("chart-dataset"),
 #endif
     };
 }
@@ -2431,6 +2442,66 @@ PlaygroundControl createPlaygroundControl(const QString& route, QWidget* parent)
         progress->setValue(40);
         progress->hide();
         control->setContextObject(QStringLiteral("widgetProgress"), progress);
+        return {panel, control};
+    }
+#endif
+#if defined(FLUENT_QT_HAS_CHART_TOOLS)
+    if (route == QStringLiteral("chart-tools-session")) {
+        auto* panel = new QWidget(parent);
+        auto* body = new QVBoxLayout(panel);
+        body->setContentsMargins(0, 0, 0, 0);
+        auto* control = new fluent::basicinput::ToggleSwitch(panel);
+        control->setAccessibleName(QStringLiteral("ChartTools marks"));
+        control->setOnContent(QStringLiteral("ChartTools on"));
+        control->setOffContent(QStringLiteral("ChartTools off"));
+        body->addWidget(control);
+        auto* chart = new fluent::charts::ScatterChart(panel);
+        auto* model = new fluent::charts::ChartModel(chart);
+        model->setPoints({{0, 24}, {1, 42}, {2, 38}, {3, 61}, {4, 52}, {5, 57}});
+        chart->setModel(model);
+        chart->setLegendVisible(false);
+        chart->setYRange(0, 80);
+        body->addWidget(chart);
+        auto* tools = new fluent::charttools::ChartToolsSession(panel);
+        QObject::connect(control, &fluent::basicinput::ToggleSwitch::toggled, tools, [tools, chart](bool on) {
+            if (!on) {
+                tools->deactivate();
+            } else if (tools->activate()) {
+                tools->addThreshold(chart, 50, QStringLiteral("Limit 50"));
+                tools->addAnnotation(chart, QPointF(3, 61), QStringLiteral("Peak 61"));
+                tools->addTrendLine(chart);
+            }
+        });
+        control->setIsOn(true);
+        return {panel, control};
+    }
+#endif
+#if defined(FLUENT_QT_HAS_CHART_TOOLS)
+    if (route == QStringLiteral("chart-dataset")) {
+        auto* panel = new QWidget(parent);
+        auto* body = new QVBoxLayout(panel);
+        body->setContentsMargins(0, 0, 0, 0);
+        auto* control = new fluent::basicinput::Slider(Qt::Horizontal, panel);
+        control->setAccessibleName(QStringLiteral("Point limit"));
+        control->setRange(3, 12);
+        body->addWidget(control);
+        auto* chart = new fluent::charts::LineChart(panel);
+        auto* model = new fluent::charts::ChartModel(chart);
+        chart->setModel(model);
+        chart->setLegendVisible(false);
+        body->addWidget(chart);
+        const QVector<int> values{24, 39, 30, 52, 48, 71, 38, 41, 35, 50, 45, 53};
+        QStandardItemModel rows(values.size(), 2);
+        for (int i = 0; i < values.size(); ++i) {
+            rows.setData(rows.index(i, 0), i);
+            rows.setData(rows.index(i, 1), values.at(i));
+        }
+        const auto data = fluent::charttools::ChartDataset::fromModel(&rows, {});
+        QObject::connect(control, &QSlider::valueChanged, chart, [data, model, chart](int limit) {
+            data.downsample(limit).publish(model, model->revision(), fluent::charts::ChartData::SortedX);
+            chart->setTitle(QStringLiteral("%1 of 12 readings").arg(model->rowCount()));
+        });
+        control->setValue(6);
         return {panel, control};
     }
 #endif

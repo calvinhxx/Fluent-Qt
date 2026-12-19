@@ -242,6 +242,7 @@ def check_directory_hierarchy(page: object, site_url: str, *, language: str = "e
         ('releases', ['project']),
         ('foundation', ['foundation']),
         ('foundation-iconography', ['foundation', 'category-foundation']),
+        ('module-charttools', ['modules', 'category-chart-tools']),
         ('module-particles', ['modules', 'category-particles']),
         ('module-spatial', ['modules', 'category-spatial']),
         ('module-qmlbridge', ['modules', 'category-qml-bridge']),

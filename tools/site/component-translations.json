@@ -139,7 +139,8 @@
     "description_en": "Draws a chart from ChartModel data and copies it as an image or CSV.",
     "capture_size": "1060x1000",
     "example": "复制图表或数据",
-    "usage": "setModel() 绑定数据；copyImage() 复制图表图片，copyData() 以 CSV 复制原始数据。"
+    "usage": "使用 setModel() 绑定数据，读取 option() 后修改 type 并调用 setOption() 切换图形。applyOption() 还能返回错误码和字段路径。设置序列和数据 ID 后，可用 setCurrentPointById() 选中记录。图片包含 ChartTools 静态标记，copyData() 复制原始 CSV 数据。",
+    "usage_en": "Bind a model with setModel(). Edit type on the copy from option() and call setOption() to switch charts. Use applyOption() for structured errors. With series and data IDs, setCurrentPointById() selects a record. Images include static ChartTools marks. copyData() copies raw CSV."
   },
   "line-chart": {
     "name": "折线图",
@@ -201,8 +202,8 @@
     "description_en": "Shows the relationship between two values as points.",
     "capture_size": "1060x1000",
     "example": "请求分布",
-    "usage": "setXRange() 和 setYRange() 设置坐标范围，每个数据点画成一个点；addSeries() 添加第二组数据。",
-    "usage_en": "setXRange() and setYRange() set the axes; each data point is drawn as a dot, and addSeries() adds a second group."
+    "usage": "对于 X 无序的测量值，用 ChartModel::setSamples() 传入 InputOrder 和记录 ID。整批刷新后，选中点会跟随仍存在的 ID。使用 ChartModel::replaceIfCurrent() 拒绝过期结果。需要联动缩放或按 Y 值着色时，可选用 FluentQt::ChartTools。可用 ChartToolsSession::setVisualMap() 为单条序列指定色阶。",
+    "usage_en": "For unsorted X coordinates, pass InputOrder and record IDs to ChartModel::setSamples(). A selected ID follows its record across replacements. Call ChartModel::replaceIfCurrent() to reject stale results. Link FluentQt::ChartTools for synchronized zoom and coloring by Y value. Use ChartToolsSession::setVisualMap() to override one series."
   },
   "heat-map-chart": {
     "name": "热力图",
@@ -210,8 +211,8 @@
     "description_en": "Displays a rectangular matrix of measurements as colored cells with row and column labels or Cartesian axes and an optional color bar.",
     "capture_size": "1060x1000",
     "example": "温度分布",
-    "usage": "把矩形矩阵传给 HeatMapModel，再用 setModel() 绑定控件。重绘等待期间仍可选择单元格，读数和 CSV 使用当前模型值。Gallery 检查器能筛选原始单元格并查看整行或整列的剖面，等高线和立体图按分块均值绘制。",
-    "usage_en": "Load a rectangular matrix into a HeatMapModel and attach it with setModel(). Cells remain selectable between frames. Readouts and CSV use the current model values. The Gallery inspector filters source cells and plots a full row or column. Its contours and relief use block averages."
+    "usage": "用 setModel() 绑定 HeatMapModel。用 setOption() 一次调整坐标、色标和读数。异步计算后，调用 HeatMapModel::replaceIfCurrent() 防止旧结果覆盖新数据。读数和 CSV 使用当前矩阵中的原始值。",
+    "usage_en": "Bind a HeatMapModel with setModel(). Use setOption() to update axes, scale and readout together. Call HeatMapModel::replaceIfCurrent() to reject stale results. Readouts and CSV use the current matrix values."
   },
   "sparkline": {
     "name": "迷你趋势图",
@@ -455,6 +456,22 @@
     "example_en": "Grouped cards and expanders",
     "usage": "通过 addCard() 或 insertCard() 加入 SettingCard 与 Expander，并按 WidgetOwnership 管理生命周期。卡片更换父控件时会自动移出旧分组。",
     "usage_en": "Add SettingCard or Expander rows with addCard() or insertCard() using explicit WidgetOwnership lifecycle semantics. Moving a row to another parent also removes it from its previous group."
+  },
+  "chart-tools-session": {
+    "name": "图表联动与标注",
+    "description": "在已有图表上切换颜色映射、阈值线和标注，同步游标、选中记录和缩放范围。",
+    "capture_size": "880x760",
+    "example": "切换标记并复制图表",
+    "usage": "调用 activate() 后，用 setVisualMap() 给散点着色，用 linkXAxis() 同步范围和游标。更新默认色阶（-1）会保留单序列设置。当前区间没有数据点时，阈值、标注和框选仍可见。deactivate() 解除联动并移除标记，保留选中记录和当前范围。",
+    "usage_en": "After activate(), use setVisualMap() to color points or linkXAxis() to share ranges and cursors. The default map (-1) preserves per-series overrides. Thresholds, annotations and brushing work across gaps. deactivate() removes links and marks while preserving selections and ranges."
+  },
+  "chart-dataset": {
+    "name": "图表数据集",
+    "description": "将表格列映射为图表数据，支持筛选、稳定排序、聚合和保留断点的降采样。",
+    "capture_size": "880x760",
+    "example": "比较原始数据与处理结果",
+    "usage": "用 ChartEncode 指定列，在源模型线程调用 fromModel()。变换会返回新数据集。可在后台调用 toChartData()，再回到目标模型线程用 ChartModel::replaceIfCurrent() 发布快照。",
+    "usage_en": "Choose columns with ChartEncode and call fromModel() on the source model thread. Transforms return new datasets. Build a snapshot with toChartData() on a worker and publish with ChartModel::replaceIfCurrent() on the target model thread."
   },
   "particle-backdrop": {
     "name": "粒子背景",

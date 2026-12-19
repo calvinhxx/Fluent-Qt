@@ -976,6 +976,9 @@
 "5f879c42":"Libellé Arrêter",
 "008c18f2":"S’affiche sur le bouton Arrêter lorsque « Génération en cours » est activé.",
 "926e031e":"Déposez des fichiers locaux sur le champ de saisie pour tester la gestion des pièces jointes.",
-"f8f53d3b":"Détermine si l’envoi d’une requête efface automatiquement le texte saisi."
+"f8f53d3b":"Détermine si l’envoi d’une requête efface automatiquement le texte saisi.",
+"747bbb52":"ChartTools",
+"90884d11":"Repères du graphique",
+"f37e6ac2":"Nombre maximal de points"
 }
 }
