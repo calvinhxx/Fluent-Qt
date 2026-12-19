@@ -53,7 +53,7 @@ def heat_map_workbench_usage():
 
 register_source_samples(
     "chart-view",
-    ("ChartModel", "ChartView", "AreaChart", "Sparkline", "ComboBox", "Button", "DataGrid", "Card", "Label"),
+    ("ChartModel", "ChartView", "AreaChart", "Sparkline", "ComboBox", "Button", "CheckBox", "DataGrid", "Card", "Label"),
     {
         "chart-view-export": (
             "panel",
@@ -120,25 +120,51 @@ register_source_samples(
                 layout.setContentsMargins(0, 0, 0, 0)
                 layout.setSpacing(12)
                 model = fluentqt.ChartModel(panel)
-                model.setName("Sample activity")
-                model.setPoints([QPointF(x, y) for x, y in enumerate([18, 32, 24, 48, 36, 54, 42])],
-                                ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
+                model.setName("Latency (UTC)")
+                model.setMaximumPoints(60)
+                start = 1704067200000
+                model.setPoints([QPointF(start + i * 1000, y)
+                                 for i, y in enumerate([18, 32, 24, 48, 36, 54, 42])])
                 chart = fluentqt.ChartView(panel)
                 chart.setObjectName("chartPresentation")
                 chart.setModel(model)
                 chart.setMinimumHeight(420)
-                chart.setChartType(fluentqt.ChartView.ChartType.Bar)
                 presentation = fluentqt.ComboBox(panel)
                 presentation.setObjectName("chartType")
                 presentation.setAccessibleName("Chart presentation")
                 presentation.addItems(["Line", "Area", "Bar", "Horizontal bar"])
                 presentation.addItems(["Pie", "Donut", "Scatter", "Sparkline"])
                 presentation.setCurrentIndex(2)
-                presentation.currentIndexChanged.connect(
-                    lambda index: chart.setChartType(fluentqt.ChartView.ChartType(index))
-                )
+                readout = fluentqt.CheckBox("Show readout", panel)
+                readout.setObjectName("chartReadoutToggle")
+                readout.setChecked(True)
+
+                def apply_options():
+                    option = chart.option()
+                    option.type = fluentqt.ChartView.ChartType(presentation.currentIndex())
+                    option.xAxisFormat = fluentqt.ChartView.XAxisFormat.UtcMilliseconds
+                    option.valueSuffix = " ms"
+                    option.readoutEnabled = readout.isChecked()
+                    chart.setOption(option)
+
+                apply_options()
+                presentation.currentIndexChanged.connect(apply_options)
+                readout.toggled.connect(apply_options)
+                append = fluentqt.Button("Append sample batch", panel)
+                append.setObjectName("chartAppendBatch")
+
+                def append_batch():
+                    x = model.maximumX()
+                    model.appendPoints([QPointF(x + 1000, 30), QPointF(x + 2000, 58), QPointF(x + 3000, 40)])
+
+                append.clicked.connect(append_batch)
+                actions = QHBoxLayout()
+                actions.addWidget(append)
+                actions.addWidget(readout)
+                actions.addStretch()
                 layout.addWidget(presentation)
                 layout.addWidget(chart)
+                layout.addLayout(actions)
             """),
         ),
         "chart-view-shared-model": (
@@ -479,7 +505,7 @@ register_source_samples('donut-chart', ('DonutChart', "ChartModel"), {
     """)),
 })
 
-register_source_samples('scatter-chart', ('ScatterChart', "ChartModel"), {
+register_source_samples('scatter-chart', ('ScatterChart', 'ChartModel', 'ChartData', 'Button', 'Label'), {
     'scatter-chart-basic': ("chart", _script("""
         chart = fluentqt.ScatterChart()
         chart.setObjectName("chartPresentation")
@@ -498,6 +524,82 @@ register_source_samples('scatter-chart', ('ScatterChart', "ChartModel"), {
         secondary_values = [18, 26, 21, 33, 29, 40, 35, 45, 39, 49, 43, 53, 48, 58, 51]
         secondary.setPoints([QPointF(i * 40 + 12, y) for i, y in enumerate(secondary_values)])
         chart.addSeries(secondary)
+    """)),
+    'scatter-chart-identity': ("panel", _script("""
+        panel = QWidget()
+        body = QVBoxLayout(panel)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(12)
+        chart = fluentqt.ScatterChart(panel)
+        model = fluentqt.ChartModel(chart)
+        model.setName("Deviation")
+        ids = ["PCB-041", "PCB-042", "PCB-043", "PCB-044", "PCB-045", "PCB-046"]
+        readings = [(8, 12), (3, 24), (6, 19), (1, 9), (7, 28), (4, 16)]
+        points = [QPointF(x, y) for x, y in readings]
+        order = fluentqt.ChartData.Order.InputOrder
+        model.setSamples(points, order, ids, ids)
+        chart.setObjectName("inspectionChart")
+        chart.setMinimumHeight(300)
+        chart.setModel(model)
+        chart.setSeriesId(0, "inspection")
+        chart.setXRange(0, 9)
+        options = chart.option()
+        options.title = "Board inspection"
+        options.subtitle = "Position (mm) and deviation (µm)"
+        options.legendVisible = False
+        options.autoYRange = False
+        options.maximumY = 32
+        options.valueSuffix = " µm"
+        chart.setOption(options)
+        chart.setCurrentPointById("inspection", "PCB-042")
+        body.addWidget(chart)
+        status = fluentqt.Label(panel)
+        status.setObjectName("inspectionStatus")
+        status.setWordWrap(True)
+        status.setMinimumHeight(2 * status.fontMetrics().lineSpacing() + 4)
+        body.addWidget(status)
+        actions = QHBoxLayout()
+        refresh = fluentqt.Button("Reorder rows", panel)
+        refresh.setObjectName("reorderSamples")
+        late = fluentqt.Button("Try stale update", panel)
+        late.setObjectName("applyStaleSamples")
+        late.setEnabled(False)
+        actions.addWidget(refresh)
+        actions.addWidget(late)
+        actions.addStretch()
+        body.addLayout(actions)
+
+        def show_selection(rejected=False):
+            record = chart.currentDataId()
+            row = chart.currentRow() + 1
+            selection = f"{record} · Row {row} · Revision {model.revision()}"
+            status.setText(selection + "\\nStale update rejected" if rejected else selection)
+
+        def reorder():
+            previous = model.dataSnapshot()
+            panel.previous = previous
+            values, keys = [], []
+            for i in range(previous.size()):
+                row = (i + 1) % previous.size()
+                values.append(previous.pointAt(row))
+                keys.append(previous.dataId(row))
+            data = fluentqt.ChartData.fromSamples(values, order, keys, keys)
+            result = model.replaceIfCurrent(data, previous.revision())
+            if result.success:
+                late.setEnabled(True)
+                show_selection()
+            else:
+                status.setText(result.message)
+
+        def try_stale():
+            previous = panel.previous
+            result = model.replaceIfCurrent(previous, previous.revision())
+            show_selection(result.error == fluentqt.ChartValidationResult.Error.RevisionConflict)
+
+        chart.currentPointChanged.connect(lambda *_: show_selection())
+        refresh.clicked.connect(reorder)
+        late.clicked.connect(try_stale)
+        show_selection()
     """)),
 })
 
@@ -571,13 +673,17 @@ register_source_samples(
             chart = fluentqt.HeatMapChart()
             chart.setObjectName("heatMapMatrixPreview")
             chart.setMinimumHeight(400)
-            chart.setCoordinateMode(fluentqt.HeatMapChart.CoordinateMode.Matrix)
-            chart.setColorScale(fluentqt.HeatMapChart.ColorScale.CoolWarm)
-            chart.setValueRange(-12.0, 12.0)
+            option = chart.option()
+            option.coordinateMode = fluentqt.HeatMapChart.CoordinateMode.Matrix
+            option.colorScale = fluentqt.HeatMapChart.ColorScale.CoolWarm
+            option.autoValueRange = False
+            option.minimumValue = -12
+            option.maximumValue = 12
+            option.cellValuesVisible = True
+            option.colorBarTitle = "Delta"
+            option.title = "Channel deviation matrix"
+            chart.setOption(option)
             chart.setCellPadding(QSizeF(5.0, 5.0))
-            chart.setCellValuesVisible(True)
-            chart.setColorBarTitle("Delta")
-            chart.setTitle("Channel deviation matrix")
 
             gap = float("nan")
             model = fluentqt.HeatMapModel(chart)

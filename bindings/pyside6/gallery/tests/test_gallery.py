@@ -97,6 +97,7 @@ from fluentqt_gallery.application_controller import (
     GalleryApplicationController,
     keep_running_choice,
 )
+from fluentqt_gallery.catalog import CHART_TOOLS_AVAILABLE
 from fluentqt_gallery.spatial_support import SPATIAL_AVAILABLE
 from fluentqt_gallery.qmlbridge_support import QML_BRIDGE_AVAILABLE
 
@@ -217,6 +218,8 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "BreadcrumbItem",
         "ChartData",
         "ChartModel",
+        "ChartOption",
+        "ChartValidationResult",
         "CornerRadius",
         "DiagnosticSession",
         "EditingCommandRouter",
@@ -226,6 +229,7 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "FormController",
         "HeatMapData",
         "HeatMapModel",
+        "HeatMapOption",
         "Icons",
         "IconSize",
         "MotionPolicy",
@@ -438,6 +442,7 @@ def _contract_sample_keys() -> frozenset[tuple[str, str]]:
         (component["id"], sample["id"])
         for component in CONTRACT["components"]
         if (SPATIAL_AVAILABLE or component["category_id"] != "spatial")
+        and (CHART_TOOLS_AVAILABLE or component["category_id"] != "chart-tools")
         and (QML_BRIDGE_AVAILABLE or component["category_id"] != "qml-bridge")
         for sample in component["samples"]
     )
@@ -1401,6 +1406,152 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertFalse(release_btn.isEnabled())
         stack.close()
 
+    def test_core_scatter_examples_are_independent_of_chart_tools(self):
+        with patch.dict(sys.modules, {"fluentqt.charttools": None}):
+            scatter = next(entry for entry in ENTRIES if entry.route_id == "scatter-chart")
+            self.assertEqual([s.id for s in scatter.samples], ["scatter-chart-basic", "scatter-chart-identity"])
+            for sample in scatter.samples:
+                result = build_sample(scatter.route_id, sample.id)
+                self.addCleanup(result.widget.deleteLater)
+                self.assertTrue(result.source_driven)
+                self.assertNotIn("fluentqt.charttools", result.preview_source)
+
+    @unittest.skipUnless(CHART_TOOLS_AVAILABLE, "optional ChartTools binding")
+    def test_plugin_sessions_compare_same_data_and_disconnect(self):
+        from fluentqt.charttools import ChartToolsSession
+
+        marks = build_sample("chart-tools-session", "chart-tools-marks").widget
+        self.addCleanup(marks.deleteLater)
+        chart = marks.findChild(fluentqt.ScatterChart, "chartToolsScatter")
+        toggle = marks.findChild(fluentqt.ToggleSwitch, "chartToolsEnabled")
+        session = marks.findChild(ChartToolsSession)
+        chart.resize(640, 330)
+        annotated = chart.exportImage()
+        original = chart.exportCsv()
+        self.assertTrue(session.isActive())
+        for _ in range(2):
+            toggle.setIsOn(False)
+            self.assertFalse(session.isActive())
+            self.assertNotEqual(chart.exportImage(), annotated)
+            self.assertEqual(chart.exportCsv(), original)
+            toggle.setIsOn(True)
+            self.assertEqual(chart.exportImage(), annotated)
+
+        links = build_sample("chart-tools-session", "chart-tools-links").widget
+        self.addCleanup(links.deleteLater)
+        switch = links.findChild(fluentqt.ToggleSwitch, "chartToolsLinked")
+        traffic = links.findChild(fluentqt.AreaChart, "toolsTraffic")
+        latency = links.findChild(fluentqt.LineChart, "toolsLatency")
+        grid = links.findChild(fluentqt.DataGrid, "toolsReadings")
+        zoom = links.findChild(fluentqt.Button, "toolsZoom")
+        grid.setCurrentIndex(grid.model().index(3, 1))
+        self.assertEqual(traffic.currentDataId(), "9")
+        zoom.click()
+        self.assertEqual(latency.minimumX(), 4)
+        switch.setIsOn(False)
+        self.assertTrue(session.isActive())
+        self.assertFalse(zoom.isEnabled())
+        traffic.resetXRange()
+        self.assertEqual(latency.minimumX(), 4)
+        grid.setCurrentIndex(grid.model().index(5, 1))
+        self.assertEqual(traffic.currentDataId(), "9")
+        switch.setIsOn(True)
+        zoom.click()
+        self.assertEqual(latency.maximumX(), 10)
+        traffic.setCurrentPoint(0, 6)
+        self.assertEqual(grid.currentIndex().row(), 6)
+        links.findChild(fluentqt.Button, "toolsReset").click()
+        self.assertTrue(traffic.isAutoRange() and latency.isAutoRange())
+
+    @unittest.skipUnless(CHART_TOOLS_AVAILABLE, "optional ChartTools binding")
+    def test_plugin_dataset_raw_processed_and_all_reductions(self):
+        panel = build_sample("chart-dataset", "chart-dataset-transforms").widget
+        self.addCleanup(panel.deleteLater)
+        model = panel.findChild(fluentqt.LineChart, "toolsSeries").model()
+        toggle = panel.findChild(fluentqt.ToggleSwitch, "toolsTransform")
+        operation = panel.findChild(fluentqt.ComboBox, "toolsOperation")
+        self.assertEqual(model.rowCount(), 16)
+        self.assertIn(92, [model.pointAt(i).y() for i in range(model.rowCount())])
+        toggle.setIsOn(False)
+        self.assertFalse(operation.isEnabled())
+        self.assertEqual(model.rowCount(), 60)
+        self.assertEqual(model.dataId(2), "3")
+        toggle.setIsOn(True)
+        operation.setCurrentIndex(1)
+        self.assertEqual(model.dataId(2), "2")
+        operation.setCurrentIndex(2)
+        self.assertTrue(0 < model.rowCount() < 60)
+        self.assertEqual(operation.count(), 8)
+        for index in range(3, 8):
+            operation.setCurrentIndex(index)
+            self.assertEqual(model.rowCount(), 12)
+        self.assertEqual(model.pointAt(5).y(), 4)
+        self.assertEqual(model.pointAt(6).y(), 5)
+
+    @unittest.skipUnless(CHART_TOOLS_AVAILABLE, "optional ChartTools binding")
+    def test_chart_tools_brush_sync_and_reset(self):
+        panel = build_sample("chart-tools-session", "chart-tools-oven").widget
+        self.addCleanup(panel.deleteLater)
+        temperature = panel.findChild(fluentqt.ScatterChart, "temperaturePlot")
+        power = panel.findChild(fluentqt.LineChart, "powerPlot")
+        grid = panel.findChild(fluentqt.DataGrid, "ovenReadings")
+        self.assertEqual(temperature.model().rowCount(), 13)
+        self.assertEqual(power.model().pointAt(6).y(), 85)
+        grid.setCurrentIndex(grid.model().index(7, 1))
+        self.assertEqual(temperature.currentDataId(), "7")
+        panel.findChild(fluentqt.Button, "zoomToPeak").click()
+        self.assertEqual(power.minimumX(), 4)
+        self.assertEqual(temperature.maximumX(), 10)
+        panel.findChild(fluentqt.Button, "resetLinkedRange").click()
+        self.assertTrue(temperature.isAutoRange())
+        self.assertTrue(power.isAutoRange())
+
+        toggle = panel.findChild(fluentqt.ToggleSwitch, "chartToolsOven")
+        toggle.setIsOn(False)
+        self.assertFalse(panel.findChild(fluentqt.Button, "zoomToPeak").isEnabled())
+        grid.setCurrentIndex(grid.model().index(2, 0))
+        self.assertEqual(temperature.currentDataId(), "7")
+        toggle.setIsOn(True)
+        grid.setCurrentIndex(grid.model().index(6, 0))
+        self.assertEqual(temperature.currentDataId(), "6")
+
+    def test_scatter_preserves_record_and_rejects_stale_revision(self):
+        panel = build_sample("scatter-chart", "scatter-chart-identity").widget
+        self.addCleanup(panel.deleteLater)
+        chart = panel.findChild(fluentqt.ScatterChart, "inspectionChart")
+        status = panel.findChild(fluentqt.Label, "inspectionStatus")
+        late = panel.findChild(fluentqt.Button, "applyStaleSamples")
+        self.assertFalse(late.isEnabled())
+        self.assertEqual(chart.currentRow(), 1)
+        panel.findChild(fluentqt.Button, "reorderSamples").click()
+        self.assertEqual(chart.currentDataId(), "PCB-042")
+        self.assertEqual(chart.currentRow(), 0)
+        late.click()
+        self.assertEqual(chart.model().revision(), 2)
+        self.assertIn("Stale update rejected", status.text())
+
+    def test_chart_presentation_updates_in_place_between_batches(self):
+        panel = build_sample("chart-view", "chart-view-types").widget
+        self.addCleanup(panel.deleteLater)
+        chart = panel.findChild(fluentqt.ChartView, "chartPresentation")
+        presentation = panel.findChild(fluentqt.ComboBox, "chartType")
+        readout = panel.findChild(fluentqt.CheckBox, "chartReadoutToggle")
+        append = panel.findChild(fluentqt.Button, "chartAppendBatch")
+        model = chart.model()
+        rows = model.rowCount()
+        chart.setCurrentPoint(0, 1)
+        presentation.setCurrentIndex(0)
+        self.assertEqual(chart.chartType(), fluentqt.ChartView.ChartType.Line)
+        append.click()
+        readout.click()
+        presentation.setCurrentIndex(2)
+        self.assertIs(chart.model(), model)
+        self.assertEqual(model.rowCount(), rows + 3)
+        self.assertEqual(chart.currentRow(), 1)
+        self.assertIn("00:00:01.000Z", chart.currentPointText())
+        self.assertFalse(chart.option().readoutEnabled)
+        self.assertEqual(chart.chartType(), fluentqt.ChartView.ChartType.Bar)
+
     def test_chart_workbench_edits_reset_and_raw_export(self):
         result = build_sample("property-panel", "property-panel-chart-workbench")
         panel = result.widget
@@ -1986,9 +2137,11 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertEqual(runtime_catalog_errors(), [])
         components = [c for c in CONTRACT["components"]
                       if (SPATIAL_AVAILABLE or c["category_id"] != "spatial")
+                      and (CHART_TOOLS_AVAILABLE or c["category_id"] != "chart-tools")
                       and (QML_BRIDGE_AVAILABLE or c["category_id"] != "qml-bridge")]
         categories = [c for c in CONTRACT["categories"]
                       if (SPATIAL_AVAILABLE or c["id"] != "spatial")
+                      and (CHART_TOOLS_AVAILABLE or c["id"] != "chart-tools")
                       and (QML_BRIDGE_AVAILABLE or c["id"] != "qml-bridge")]
         hidden = {c["id"] for c in CONTRACT["categories"] if c not in categories}
         if not any(c["plugin"] for c in categories):
@@ -7765,6 +7918,27 @@ with (
             window.close()
             window.deleteLater()
             QApplication.processEvents()
+
+    @unittest.skipUnless(CHART_TOOLS_AVAILABLE, "optional ChartTools binding")
+    def test_chart_tools_search_reveals_both_plugin_pages(self):
+        window = GalleryWindow(startup_visuals=False)
+        self.addCleanup(window.deleteLater)
+        pane = window._main_navigation_pane
+        pane.set_compact(False)
+        root = pane._route_items["plugins"]
+        module = pane._route_items["chart-tools"]
+        self.assertIs(module.parent(), root)
+        for query, route in (("ChartTools", "chart-tools"),
+                             ("ChartToolsSession", "chart-tools-session"),
+                             ("ChartDataset", "chart-dataset")):
+            window._filter_search_suggestions(query, None)
+            self.assertIn(query, window._search.suggestions())
+            window._submit_search(query, None)
+            self.assertEqual(window.current_route, route)
+            self.assertTrue(pane._tree.isExpanded(root.index()))
+            if route != "chart-tools":
+                self.assertIs(pane._route_items[route].parent(), module)
+                self.assertTrue(pane._tree.isExpanded(module.index()))
 
     def test_plugins_navigation_has_three_levels_and_root_shortcuts(self):
         window = GalleryWindow(startup_visuals=False)

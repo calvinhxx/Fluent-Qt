@@ -1,4 +1,5 @@
 #include "ChartsSamples.h"
+#include "ChartIdentitySample.h"
 #include "HeatMapInspectorSample.h"
 #include "HeatMapWorkbenchSample.h"
 #include "LinkedAnalyticsWorkbenchSample.h"
@@ -268,44 +269,53 @@ QVector<GallerySample> donutChartSamples()
 
 QVector<GallerySample> scatterChartSamples()
 {
-    return {makeSample(
-        QStringLiteral("scatter-chart-basic"), QStringLiteral("Request distribution"),
-        QStringLiteral("Illustrative data. The model is independent of this chart component."),
-        QStringLiteral(
-            "auto* chart = new "
-            "ScatterChart(this);\nchart->setObjectName(\"chartPresentation\");\nchart->"
-            "setMinimumHeight(420);\nchart->setXRange(0, 600);\nchart->setYRange(0, "
-            "80);\nchart->setTitle(\"Request distribution\");\nchart->setSubtitle(\"Response time "
-            "(ms) by payload (KB)\");\nauto* model = new "
-            "ChartModel(chart);\nmodel->setName(\"Primary\");\nmodel->setPoints({{0, 22}, {40, "
-            "31}, {80, 26}, {120, 42}, {160, 37}, {200, 50}, {240, 45}, {280, 58}, {320, 52}, "
-            "{360, 62}, {400, 56}, {440, 68}, {480, 60}, {520, 70}, {560, "
-            "64}});\nchart->setModel(model);\nauto* secondary = new "
-            "ChartModel(chart);\nsecondary->setName(\"Secondary\");\nsecondary->setPoints({{12, "
-            "18}, {52, 26}, {92, 21}, {132, 33}, {172, 29}, {212, 40}, {252, 35}, {292, 45}, {332, "
-            "39}, {372, 49}, {412, 43}, {452, 53}, {492, 48}, {532, 58}, {572, "
-            "51}});\nchart->addSeries(secondary);\n"),
-        [](QWidget* parent) {
-            auto* chart = new ScatterChart(parent);
-            chart->setObjectName("chartPresentation");
-            chart->setMinimumHeight(420);
-            chart->setXRange(0, 600);
-            chart->setYRange(0, 80);
-            chart->setTitle("Request distribution");
-            chart->setSubtitle("Response time (ms) by payload (KB)");
-            auto* model = new ChartModel(chart);
-            model->setName("Primary");
-            model->setPoints({{0, 22}, {40, 31}, {80, 26}, {120, 42}, {160, 37}, {200, 50}, {240, 45}, {280, 58},
-                {320, 52}, {360, 62}, {400, 56}, {440, 68}, {480, 60}, {520, 70}, {560, 64}});
-            chart->setModel(model);
-            auto* secondary = new ChartModel(chart);
-            secondary->setName("Secondary");
-            secondary->setPoints({{12, 18}, {52, 26}, {92, 21}, {132, 33}, {172, 29}, {212, 40}, {252, 35}, {292, 45},
-                {332, 39}, {372, 49}, {412, 43}, {452, 53}, {492, 48}, {532, 58}, {572, 51}});
-            chart->addSeries(secondary);
-            return chart;
-        },
-        true)};
+    QFile identitySource(QStringLiteral(":/app/samples/ChartIdentitySample.h"));
+    identitySource.open(QIODevice::ReadOnly);
+    return {
+        makeSample(
+            QStringLiteral("scatter-chart-basic"), QStringLiteral("Request distribution"),
+            QStringLiteral("Illustrative data. The model is independent of this chart component."),
+            QStringLiteral(
+                "auto* chart = new "
+                "ScatterChart(this);\nchart->setObjectName(\"chartPresentation\");\nchart->"
+                "setMinimumHeight(420);\nchart->setXRange(0, 600);\nchart->setYRange(0, "
+                "80);\nchart->setTitle(\"Request distribution\");\nchart->setSubtitle(\"Response time "
+                "(ms) by payload (KB)\");\nauto* model = new "
+                "ChartModel(chart);\nmodel->setName(\"Primary\");\nmodel->setPoints({{0, 22}, {40, "
+                "31}, {80, 26}, {120, 42}, {160, 37}, {200, 50}, {240, 45}, {280, 58}, {320, 52}, "
+                "{360, 62}, {400, 56}, {440, 68}, {480, 60}, {520, 70}, {560, "
+                "64}});\nchart->setModel(model);\nauto* secondary = new "
+                "ChartModel(chart);\nsecondary->setName(\"Secondary\");\nsecondary->setPoints({{12, "
+                "18}, {52, 26}, {92, 21}, {132, 33}, {172, 29}, {212, 40}, {252, 35}, {292, 45}, {332, "
+                "39}, {372, 49}, {412, 43}, {452, 53}, {492, 48}, {532, 58}, {572, "
+                "51}});\nchart->addSeries(secondary);\n"),
+            [](QWidget* parent) {
+                auto* chart = new ScatterChart(parent);
+                chart->setObjectName("chartPresentation");
+                chart->setMinimumHeight(420);
+                chart->setXRange(0, 600);
+                chart->setYRange(0, 80);
+                chart->setTitle("Request distribution");
+                chart->setSubtitle("Response time (ms) by payload (KB)");
+                auto* model = new ChartModel(chart);
+                model->setName("Primary");
+                model->setPoints({{0, 22}, {40, 31}, {80, 26}, {120, 42}, {160, 37}, {200, 50}, {240, 45}, {280, 58},
+                    {320, 52}, {360, 62}, {400, 56}, {440, 68}, {480, 60}, {520, 70}, {560, 64}});
+                chart->setModel(model);
+                auto* secondary = new ChartModel(chart);
+                secondary->setName("Secondary");
+                secondary->setPoints({{12, 18}, {52, 26}, {92, 21}, {132, 33}, {172, 29}, {212, 40}, {252, 35},
+                    {292, 45}, {332, 39}, {372, 49}, {412, 43}, {452, 53}, {492, 48}, {532, 58}, {572, 51}});
+                chart->addSeries(secondary);
+                return chart;
+            },
+            true),
+        makeSample(
+            QStringLiteral("scatter-chart-identity"), QStringLiteral("Track a board across updates"),
+            QStringLiteral(
+                "Pick a point and reorder the rows. The board keeps its ID. Try an older update to check that the latest revision stays visible."),
+            QString::fromUtf8(identitySource.readAll()),
+            [](QWidget* parent) { return new ChartIdentitySample(parent); }, true)};
 }
 
 QVector<GallerySample> sparklineSamples()
@@ -453,13 +463,17 @@ chart->setModel(model);)cpp"),
             QStringLiteral(R"cpp(auto* chart = new HeatMapChart(this);
 chart->setObjectName("heatMapMatrixPreview");
 chart->setMinimumHeight(400);
-chart->setCoordinateMode(HeatMapChart::Matrix);
-chart->setColorScale(HeatMapChart::CoolWarm);
-chart->setValueRange(-12.0, 12.0);
+auto option = chart->option();
+option.coordinateMode = HeatMapChart::Matrix;
+option.colorScale = HeatMapChart::CoolWarm;
+option.autoValueRange = false;
+option.minimumValue = -12;
+option.maximumValue = 12;
+option.cellValuesVisible = true;
+option.colorBarTitle = "Delta";
+option.title = "Channel deviation matrix";
+chart->setOption(option);
 chart->setCellPadding(QSizeF(5.0, 5.0));
-chart->setCellValuesVisible(true);
-chart->setColorBarTitle("Delta");
-chart->setTitle("Channel deviation matrix");
 
 const double gap = std::numeric_limits<double>::quiet_NaN();
 auto* model = new HeatMapModel(chart);
@@ -480,13 +494,17 @@ chart->setModel(model);)cpp"),
                 auto* chart = new HeatMapChart(parent);
                 chart->setObjectName(QStringLiteral("heatMapMatrixPreview"));
                 chart->setMinimumHeight(400);
-                chart->setCoordinateMode(HeatMapChart::Matrix);
-                chart->setColorScale(HeatMapChart::CoolWarm);
-                chart->setValueRange(-12.0, 12.0);
+                auto option = chart->option();
+                option.coordinateMode = HeatMapChart::Matrix;
+                option.colorScale = HeatMapChart::CoolWarm;
+                option.autoValueRange = false;
+                option.minimumValue = -12;
+                option.maximumValue = 12;
+                option.cellValuesVisible = true;
+                option.colorBarTitle = "Delta";
+                option.title = "Channel deviation matrix";
+                chart->setOption(option);
                 chart->setCellPadding(QSizeF(5.0, 5.0));
-                chart->setCellValuesVisible(true);
-                chart->setColorBarTitle(QStringLiteral("Delta"));
-                chart->setTitle(QStringLiteral("Channel deviation matrix"));
 
                 const double gap = std::numeric_limits<double>::quiet_NaN();
                 auto* model = new HeatMapModel(chart);
@@ -658,55 +676,102 @@ layout->addLayout(actions);)"),
             true),
         makeSample(
             QStringLiteral("chart-view-types"), QStringLiteral("Chart presentations"),
-            QStringLiteral("Switch the presentation without replacing the model. Hover for values; "
-                           "use arrow keys to explore the raw data."),
-            QStringLiteral(
-                "auto* panel = new QWidget(this);\n"
-                "auto* layout = new QVBoxLayout(panel);\n"
-                "layout->setContentsMargins(0, 0, 0, 0);\n"
-                "auto* model = new ChartModel(panel);\n"
-                "model->setName(\"Sample activity\");\n"
-                "model->setPoints({{0, 18}, {1, 32}, {2, 24}, {3, 48}, {4, 36}, {5, 54}, {6, "
-                "42}},\n"
-                "                 {\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\", "
-                "\"Sun\"});\n"
-                "auto* chart = new ChartView(panel);\n"
-                "chart->setModel(model);\n"
-                "chart->setMinimumHeight(420);\n"
-                "chart->setChartType(ChartView::Bar);\n"
-                "auto* type = new ComboBox(panel);\n"
-                "type->setAccessibleName(\"Chart presentation\");\n"
-                "type->addItems({\"Line\", \"Area\", \"Bar\", \"Horizontal bar\", \"Pie\", "
-                "\"Donut\", \"Scatter\", \"Sparkline\"});\n"
-                "type->setCurrentIndex(int(ChartView::Bar));\n"
-                "QObject::connect(type, qOverload<int>(&ComboBox::currentIndexChanged), chart,\n"
-                "    [chart](int index) { "
-                "chart->setChartType(static_cast<ChartView::ChartType>(index)); });\n"
-                "layout->addWidget(type);\n"
-                "layout->addWidget(chart);\n"),
+            QStringLiteral("Append samples and switch chart types without replacing the model. "
+                           "Use the arrow keys to inspect each reading."),
+            QStringLiteral(R"cpp(auto* panel = new QWidget(this);
+auto* layout = new QVBoxLayout(panel);
+layout->setContentsMargins(0, 0, 0, 0);
+layout->setSpacing(12);
+auto* model = new ChartModel(panel);
+model->setName("Latency (UTC)");
+model->setMaximumPoints(60);
+const double start = 1704067200000.0;
+model->setPoints({{start, 18}, {start + 1000, 32}, {start + 2000, 24}, {start + 3000, 48},
+    {start + 4000, 36}, {start + 5000, 54}, {start + 6000, 42}});
+auto* chart = new ChartView(panel);
+chart->setObjectName("chartPresentation");
+chart->setModel(model);
+chart->setMinimumHeight(420);
+auto* type = new ComboBox(panel);
+type->setObjectName("chartType");
+type->setAccessibleName("Chart presentation");
+type->addItems({"Line", "Area", "Bar", "Horizontal bar", "Pie", "Donut", "Scatter", "Sparkline"});
+type->setCurrentIndex(int(ChartView::Bar));
+auto* readout = new CheckBox("Show readout", panel);
+readout->setObjectName("chartReadoutToggle");
+readout->setChecked(true);
+auto apply = [chart, type, readout] {
+    auto option = chart->option();
+    option.type = static_cast<ChartView::ChartType>(type->currentIndex());
+    option.xAxisFormat = ChartView::UtcMilliseconds;
+    option.valueSuffix = " ms";
+    option.readoutEnabled = readout->isChecked();
+    chart->setOption(option);
+};
+apply();
+QObject::connect(type, qOverload<int>(&ComboBox::currentIndexChanged), chart, apply);
+QObject::connect(readout, &CheckBox::toggled, chart, apply);
+auto* append = new Button("Append sample batch", panel);
+append->setObjectName("chartAppendBatch");
+QObject::connect(append, &Button::clicked, model, [model] {
+    const double x = model->maximumX();
+    model->appendPoints({{x + 1000, 30}, {x + 2000, 58}, {x + 3000, 40}});
+});
+auto* actions = new QHBoxLayout;
+actions->addWidget(append);
+actions->addWidget(readout);
+actions->addStretch();
+layout->addWidget(type);
+layout->addWidget(chart);
+layout->addLayout(actions);
+)cpp"),
             [](QWidget* parent) {
                 auto* panel = new QWidget(parent);
                 auto* layout = new QVBoxLayout(panel);
                 layout->setContentsMargins(0, 0, 0, 0);
                 layout->setSpacing(12);
                 auto* model = new ChartModel(panel);
-                model->setName(QStringLiteral("Sample activity"));
-                model->setPoints({{0, 18}, {1, 32}, {2, 24}, {3, 48}, {4, 36}, {5, 54}, {6, 42}},
-                    {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"});
+                model->setName("Latency (UTC)");
+                model->setMaximumPoints(60);
+                const double start = 1704067200000.0;
+                model->setPoints({{start, 18}, {start + 1000, 32}, {start + 2000, 24}, {start + 3000, 48},
+                    {start + 4000, 36}, {start + 5000, 54}, {start + 6000, 42}});
                 auto* chart = new ChartView(panel);
+                chart->setObjectName("chartPresentation");
                 chart->setModel(model);
                 chart->setMinimumHeight(420);
-                chart->setChartType(ChartView::Bar);
-                chart->setObjectName(QStringLiteral("chartPresentation"));
                 auto* type = new basicinput::ComboBox(panel);
-                type->setObjectName(QStringLiteral("chartType"));
-                type->setAccessibleName(QStringLiteral("Chart presentation"));
+                type->setObjectName("chartType");
+                type->setAccessibleName("Chart presentation");
                 type->addItems({"Line", "Area", "Bar", "Horizontal bar", "Pie", "Donut", "Scatter", "Sparkline"});
                 type->setCurrentIndex(int(ChartView::Bar));
-                QObject::connect(type, qOverload<int>(&basicinput::ComboBox::currentIndexChanged), chart,
-                    [chart](int index) { chart->setChartType(static_cast<ChartView::ChartType>(index)); });
+                auto* readout = new basicinput::CheckBox("Show readout", panel);
+                readout->setObjectName("chartReadoutToggle");
+                readout->setChecked(true);
+                auto apply = [chart, type, readout] {
+                    auto option = chart->option();
+                    option.type = static_cast<ChartView::ChartType>(type->currentIndex());
+                    option.xAxisFormat = ChartView::UtcMilliseconds;
+                    option.valueSuffix = " ms";
+                    option.readoutEnabled = readout->isChecked();
+                    chart->setOption(option);
+                };
+                apply();
+                QObject::connect(type, qOverload<int>(&basicinput::ComboBox::currentIndexChanged), chart, apply);
+                QObject::connect(readout, &basicinput::CheckBox::toggled, chart, apply);
+                auto* append = new basicinput::Button("Append sample batch", panel);
+                append->setObjectName("chartAppendBatch");
+                QObject::connect(append, &basicinput::Button::clicked, model, [model] {
+                    const double x = model->maximumX();
+                    model->appendPoints({{x + 1000, 30}, {x + 2000, 58}, {x + 3000, 40}});
+                });
+                auto* actions = new QHBoxLayout;
+                actions->addWidget(append);
+                actions->addWidget(readout);
+                actions->addStretch();
                 layout->addWidget(type);
                 layout->addWidget(chart);
+                layout->addLayout(actions);
                 return panel;
             },
             true),

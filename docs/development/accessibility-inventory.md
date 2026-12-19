@@ -1168,6 +1168,21 @@ Escape resets an explicit Cartesian X range once; otherwise it propagates to
 the parent, preserving dialog close policies. Pie and Donut always propagate
 Escape because their rendering ignores X ranges.
 
+ChartTools uses the chart's own paint and input path. It adds no tab stop,
+keeps selection and focus above static marks and preserves the chart's
+accessible role and keyboard navigation. The ChartToolsSession
+oven sample exposes the temperature limit and peak through the chart
+description and a DataGrid. Zoom to peak and Reset range provide keyboard
+alternatives to Shift-drag. The system palette wins in High Contrast.
+Under **Plugins → ChartTools**, each example has a named switch. Separate
+checkboxes control individual marks and links in the first two samples.
+Turning off a session disables only its dependent controls. Zooming into a gap
+keeps the selection rectangle visible. Edge annotations retain their full ring.
+The dataset example exposes the operation and row counts in both the chart
+description and a visible label. Neither helper is a separate accessible widget.
+See `tests/components/charttools/TestChartTools.cpp` and
+`GalleryContentPagesTest.ChartToolsCoordinatesMeasuredValuesAndTable`.
+
 `HeatMapChart` follows the same `QAccessible::Chart` contract for 2D caller-owned
 `HeatMapModel` matrices: arrow keys step across visible cells (inverting vertical
 direction cleanly between `Matrix` top-down and `Cartesian` bottom-up coordinates),

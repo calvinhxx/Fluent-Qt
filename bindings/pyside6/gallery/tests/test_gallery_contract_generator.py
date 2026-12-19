@@ -280,11 +280,12 @@ def main() -> int:
             "packaged Python Gallery contract differs from current native C++ sources"
         )
     base_contract = generate_contract(project_root, include_cpp_only=False)
-    cpp_only_ids = {"spatial-view", "spatial-item", "qml-view", "particle-backdrop"}
+    cpp_only_ids = {"spatial-view", "spatial-item", "qml-view", "particle-backdrop",
+                    "chart-tools-session", "chart-dataset"}
     if cpp_only_ids & {c["id"] for c in base_contract["components"]}:
         raise AssertionError("The base Python Gallery must not require optional renderer bindings")
     if any(route["id"] in ("plugins", "spatial", "spatial-view", "spatial-item", "qml-bridge", "qml-view",
-                            "particles", "particle-backdrop")
+                            "particles", "particle-backdrop", "chart-tools", "chart-tools-session", "chart-dataset")
            for route in base_contract["routes"]):
         raise AssertionError("The base Gallery must omit the empty Plugins subtree")
     cpp_spatial = [c for c in generated["components"] if c["category_id"] == "spatial"]
@@ -318,21 +319,29 @@ def main() -> int:
         ("particles", "plugins", 1, "Plugins"), ("particle-backdrop", "particles", 2, "Particles"),
         ("spatial-view", "spatial", 2, "Spatial"), ("spatial-item", "spatial", 2, "Spatial"),
         ("qml-bridge", "plugins", 1, "Plugins"), ("qml-view", "qml-bridge", 2, "QmlBridge"),
+        ("chart-tools", "plugins", 1, "Plugins"),
+        ("chart-tools-session", "chart-tools", 2, "ChartTools"),
+        ("chart-dataset", "chart-tools", 2, "ChartTools"),
     ):
         route = routes[route_id]
         if (route["parent_id"], route["depth"], route["group"]) != (parent, depth, group):
             raise AssertionError("incorrect plugin navigation hierarchy: " + route_id)
     route_ids = [route["id"] for route in generated["routes"]]
     start = route_ids.index("plugins")
-    if route_ids[start:start + 9] != ["plugins", "particles", "particle-backdrop", "spatial", "spatial-view", "spatial-item", "qml-bridge", "qml-view", "all-controls"]:
+    plugin_tree = [
+        "plugins", "particles", "particle-backdrop", "spatial", "spatial-view", "spatial-item",
+        "qml-bridge", "qml-view", "chart-tools", "chart-tools-session", "chart-dataset",
+    ]
+    if route_ids[start:route_ids.index("all-controls")] != plugin_tree:
         raise AssertionError("Plugins must precede Controls and keep its subtree together")
     native_categories = _category_metadata(
         (project_root / "app/model/GalleryComponentCatalog.cpp").read_text(encoding="utf-8")
     )
     if [category["id"] for category in generated["categories"]] != list(native_categories):
         raise AssertionError("Gallery category order must come from native metadata")
-    if [category["id"] for category in generated["categories"] if category["plugin"]] != ["particles", "spatial", "qml-bridge"]:
-        raise AssertionError("Optional renderers must be classified as plugin modules")
+    if [category["id"] for category in generated["categories"] if category["plugin"]] != [
+            "particles", "spatial", "qml-bridge", "chart-tools"]:
+        raise AssertionError("Optional modules must appear under Plugins")
     qml_view = next(c for c in generated["components"] if c["id"] == "qml-view")
     if [s["id"] for s in qml_view["samples"]] != [sample_id for sample_id, _, _ in QML_VIEW_SOURCES]:
         raise AssertionError("QmlBridge must expose the six focused examples in order")

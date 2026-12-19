@@ -1,6 +1,9 @@
 #include "GallerySampleCatalog.h"
 
 #include "samples/BasicInputSamples.h"
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+#include "samples/ChartToolsSamples.h"
+#endif
 #include "samples/ChartsSamples.h"
 #include "samples/CollectionsSamples.h"
 #include "samples/DateTimeSamples.h"
@@ -41,6 +44,9 @@ QVector<GallerySample> gallerySamplesForRoute(const QString& routeId)
         &statusInfoSamples,
         &textFieldsSamples,
         &windowingSamples,
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+        &chartToolsSamples,
+#endif
 #ifdef FLUENT_QT_HAS_PARTICLES
         &particlesSamples,
 #endif

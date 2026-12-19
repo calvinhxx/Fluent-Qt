@@ -214,14 +214,18 @@ register_source_samples(
                         )
 
                     def apply_properties(self):
-                        self.chart.setTitle(self.properties.value("title"))
+                        option = self.chart.option()
+                        option.title = self.properties.value("title")
                         kinds = {"Line": fluentqt.ChartView.Line,
                                  "Area": fluentqt.ChartView.Area,
                                  "Bar": fluentqt.ChartView.Bar,
                                  "Scatter": fluentqt.ChartView.Scatter}
-                        self.chart.setChartType(kinds[self.properties.value("type")])
-                        self.chart.setYRange(0, float(self.properties.value("maximum")))
-                        self.chart.setLegendVisible(self.properties.value("legend"))
+                        option.type = kinds[self.properties.value("type")]
+                        option.autoYRange = False
+                        option.minimumY = 0
+                        option.maximumY = float(self.properties.value("maximum"))
+                        option.legendVisible = self.properties.value("legend")
+                        self.chart.setOption(option)
                         color = self.properties.value("accent").name()
                         fluentqt.set_widget_theme_overrides(
                             self.chart, {"light": {"accentDefault": color},

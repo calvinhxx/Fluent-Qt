@@ -189,15 +189,19 @@ private:
 
     void applyProperties()
     {
-        m_chart->setTitle(m_properties->value("title").toString());
+        auto option = m_chart->option();
+        option.title = m_properties->value("title").toString();
         const QString type = m_properties->value("type").toString();
-        m_chart->setChartType(type == "Line" ? charts::ChartView::Line
-                : type == "Bar"              ? charts::ChartView::Bar
-                : type == "Scatter"
-                ? charts::ChartView::Scatter
-                : charts::ChartView::Area);
-        m_chart->setYRange(0, m_properties->value("maximum").toDouble());
-        m_chart->setLegendVisible(m_properties->value("legend").toBool());
+        option.type = type == "Line" ? charts::ChartView::Line
+            : type == "Bar"          ? charts::ChartView::Bar
+            : type == "Scatter"
+            ? charts::ChartView::Scatter
+            : charts::ChartView::Area;
+        option.autoYRange = false;
+        option.minimumY = 0;
+        option.maximumY = m_properties->value("maximum").toDouble();
+        option.legendVisible = m_properties->value("legend").toBool();
+        m_chart->setOption(option);
         const QJsonObject colors{{"accentDefault", m_properties->value("accent").value<QColor>().name()}};
         m_chart->setThemeOverrides(QJsonObject{{"light", colors}, {"dark", colors}});
     }

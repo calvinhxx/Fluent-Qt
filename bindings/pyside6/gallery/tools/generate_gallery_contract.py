@@ -34,6 +34,7 @@ CATEGORY_SOURCES = (
         "dialogs-flyouts", "Dialogs & flyouts", "DialogsFlyoutsSamples.cpp"
     ),
     CategorySource("layout", "Layout", "LayoutSamples.cpp"),
+    CategorySource("chart-tools", "ChartTools", "ChartToolsSamples.cpp"),
     CategorySource("particles", "Particles", "ParticlesSamples.cpp"),
     CategorySource("spatial", "Spatial", "SpatialSamples.cpp"),
     CategorySource("qml-bridge", "QmlBridge", "QmlBridgeSamples.cpp"),
@@ -815,7 +816,7 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
             .format(", ".join(missing_bindings))
         )
     support_types = sorted(manifest_classes - routed_types)
-    expected_counts = (107, 319, 133) if include_cpp_only else (103, 296, 125)
+    expected_counts = (109, 324, 136) if include_cpp_only else (103, 297, 125)
     for name, actual, expected in zip(
         ("component", "sample", "route"),
         (component_count, sample_count, len(routes)),

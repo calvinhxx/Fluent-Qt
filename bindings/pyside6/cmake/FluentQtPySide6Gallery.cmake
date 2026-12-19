@@ -47,6 +47,7 @@ set(FLUENTQT_PYSIDE6_GALLERY_FILES
     native_samples.py
     native_sample_layouts.py
     native_samples_basic.py
+    native_samples_charttools.py
     native_samples_charts.py
     native_samples_files.py
     native_samples_datetime.py

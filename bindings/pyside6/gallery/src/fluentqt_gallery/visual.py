@@ -250,6 +250,9 @@ ROUTE_ICON_NAMES = {
     "home": chr(0xE80F),
     "foundation": "ic_fluent_cube_20_regular",
     "plugins": "ic_fluent_apps_20_regular",
+    "chart-tools": "ic_fluent_data_usage_toolbox_20_regular",
+    "chart-tools-session": "ic_fluent_data_trending_20_regular",
+    "chart-dataset": "ic_fluent_data_funnel_20_regular",
     "qml-bridge": "ic_fluent_code_20_regular",
     "all-controls": chr(0xE890),
     "basic-input": chr(0xE73E),
@@ -1872,6 +1875,7 @@ _REFERENCE_MODULES = {
     "particles": "particles",
     "scrolling": "scrolling",
     "spatial": "spatial",
+    "chart-tools": "charttools",
     "qml-bridge": "qmlbridge",
     "status-info": "status_info",
     "text-fields": "textfields",
@@ -1906,15 +1910,15 @@ class GalleryReferenceCard(QFrame):
                     "Import",
                     "from fluentqt.spatial import SpatialView, SpatialItem"
                     if category_id == "spatial" else
-                    "from fluentqt.particles import {0}".format(api_type)
-                    if category_id == "particles" else
+                    "from fluentqt.{0} import {1}".format(module, api_type)
+                    if category_id in {"particles", "chart-tools"} else
                     "from fluentqt.qmlbridge import QmlSession, QmlView"
                     if category_id == "qml-bridge" else "import fluentqt",
                     "galleryComponentReferenceImport",
                 ),
                 (
                     "Type",
-                    api_type if category_id in {"spatial", "particles", "qml-bridge"} else "fluentqt.{0}".format(api_type),
+                    api_type if category_id in {"spatial", "particles", "qml-bridge", "chart-tools"} else "fluentqt.{0}".format(api_type),
                     "galleryComponentReferenceType",
                 ),
                 (

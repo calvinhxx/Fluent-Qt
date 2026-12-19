@@ -17,6 +17,15 @@ from typing import Iterable
 
 
 CATEGORY_API = {
+    "chart-tools": {
+        "cpp_header": "ChartTools.h",
+        "cpp_namespace": "fluent::charttools",
+        "python_module": "charttools",
+        "source_directory": "charttools",
+        "sample_source": "ChartToolsSamples.cpp",
+        "cmake_target": "FluentQt::ChartTools",
+        "build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON",
+    },
     "particles": {
         "cpp_header": "Particles.h",
         "cpp_namespace": "fluent::particles",
@@ -138,6 +147,8 @@ CATEGORY_API = {
 }
 
 TEST_SOURCE_OVERRIDES = {
+    "chart-tools-session": "TestChartTools.cpp",
+    "chart-dataset": "TestChartTools.cpp",
     "qml-view": "TestQmlBridge.cpp",
     "spatial-item": "TestSpatialView.cpp",
     "title-bar": "TestWindow.cpp",
