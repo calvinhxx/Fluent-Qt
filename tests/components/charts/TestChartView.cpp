@@ -706,22 +706,22 @@ TEST(ChartViewTest, Contract_RangedExportPlacesEachCategoryAtItsDataPoint)
     chart.setXRange(1, 4);
     const QImage image = chart.exportImage();
     const QRectF plot = chart.plotRect();
-    QVector<double> centers;
-    int start = -1;
+    QVector<QPair<int, int>> spans;
     for (int x = int(plot.left()) - 16; x <= int(plot.right()) + 16; ++x) {
         bool ink = false;
         for (int y = int(plot.bottom()) + 10; y < int(plot.bottom()) + 30; ++y)
             ink |= qGray(image.pixel(x, y)) < 150;
-        if (ink && start < 0)
-            start = x;
-        if (!ink && start >= 0) {
-            centers.append((start + x - 1) / 2.0);
-            start = -1;
-        }
+        if (!ink)
+            continue;
+        // Antialiasing can leave a few light columns between strokes of the same glyph.
+        if (spans.isEmpty() || x - spans.last().second > 4)
+            spans.append(qMakePair(x, x));
+        else
+            spans.last().second = x;
     }
-    ASSERT_EQ(centers.size(), 4);
-    for (int i = 0; i < centers.size(); ++i)
-        EXPECT_NEAR(centers.at(i), plot.left() + i * plot.width() / 3, 2.0);
+    ASSERT_EQ(spans.size(), 4);
+    for (int i = 0; i < spans.size(); ++i)
+        EXPECT_NEAR((spans.at(i).first + spans.at(i).second) / 2.0, plot.left() + i * plot.width() / 3, 2.0);
 }
 
 TEST(ChartViewTest, Contract_BorrowedModelsShareDataAndSurviveDestruction)
