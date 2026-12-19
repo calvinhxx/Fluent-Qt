@@ -1,4 +1,5 @@
 {
+"0550d09d":"Mettez à jour la présentation des graphiques avec `option()` et `setOption()`, suivez des identifiants d'enregistrement stables et activez le module optionnel `FluentQt::ChartTools` en C++ et PySide6.",
 "4e524357":"Le module facultatif `FluentQt::ChartTools` relie graphiques et tableaux, crée des instantanés et conserve les couleurs des points, seuils, annotations et tendances dans les images exportées.",
 "4a71bc0d":"Dans Plugins → ChartTools, activez les annotations et le zoom lié des relevés du four ou comparez les données brutes et traitées. Essayez le curseur d’échantillonnage de l’aperçu.",
 "301ce83b":"Les graphiques gèrent les identifiants stables, les coordonnées X non triées, les mises à jour avec contrôle de version et les erreurs de configuration structurées.",
