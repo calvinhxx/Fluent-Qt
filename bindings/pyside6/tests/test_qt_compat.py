@@ -12,7 +12,7 @@ from PySide6.QtTest import QSignalSpy, QTest
 from PySide6.QtWidgets import QApplication, QMenu, QWidget
 from shiboken6 import isValid
 
-from fluentqt import CommandPalette
+from fluentqt import ChartView, CommandPalette
 from fluentqt._qt_compat import delete_qobject
 from fluentqt._qt_events import is_display_scale_change_event
 from fluentqt._qt_painting import (
@@ -28,6 +28,18 @@ from fluentqt._fluentqt import objectHasCurrentThreadAffinityForBinding
 
 create_owned_widget = partial(_qt_widgets.create_owned_widget,
                               affinity=objectHasCurrentThreadAffinityForBinding)
+
+
+class QtEnumCompatTest(unittest.TestCase):
+    def test_playground_enums_have_text_keys_and_numeric_values(self):
+        self.assertEqual(_qt_widgets.enum_value(0), 0)
+        for member, key, number in (
+            (ChartView.ChartType.Area, "Area", 1),
+            (Qt.CheckState.Checked, "Checked", 2),
+        ):
+            with self.subTest(member=member):
+                self.assertEqual(_qt_widgets.enum_name(member), key)
+                self.assertEqual(_qt_widgets.enum_value(member), number)
 
 
 class QtPopupGeometryCompatTest(unittest.TestCase):
