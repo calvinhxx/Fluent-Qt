@@ -124,6 +124,30 @@
       "gap": "Presentation surface; semantics belong to contained content."
     },
     {
+      "id": "chart-dataset",
+      "classification": "not-applicable",
+      "risk": "low",
+      "status": "not-applicable",
+      "evidence": [
+        "src/components/charttools/ChartDataset.h",
+        "tests/components/charttools/TestChartTools.cpp",
+        "tests/gallery/TestGalleryContentPages.cpp"
+      ],
+      "gap": "Detached values have no focus target. The Gallery exposes transform controls and input and output row counts."
+    },
+    {
+      "id": "chart-tools-session",
+      "classification": "not-applicable",
+      "risk": "low",
+      "status": "not-applicable",
+      "evidence": [
+        "src/components/charttools/ChartToolsSession.h",
+        "tests/components/charttools/TestChartTools.cpp",
+        "tests/gallery/TestGalleryContentPages.cpp"
+      ],
+      "gap": "A nonvisual extension uses the attached chart and table for focus. Gallery switches and zoom buttons offer keyboard controls."
+    },
+    {
       "id": "chart-view",
       "classification": "adapter",
       "risk": "medium",

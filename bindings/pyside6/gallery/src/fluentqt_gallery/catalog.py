@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
 import json
 import os
 from pathlib import Path
@@ -120,12 +121,14 @@ def _load_contract() -> dict[str, object]:
     return contract
 
 
+CHART_TOOLS_AVAILABLE = find_spec("fluentqt.charttools") is not None
 CONTRACT = _load_contract()
 
 # Package one canonical catalog. Optional routes are exposed only when the
 # installed binding includes the module; the same Gallery wheel supports 2D users.
 _categories = [c for c in CONTRACT["categories"]
                if (SPATIAL_AVAILABLE or c["id"] != "spatial")
+               and (CHART_TOOLS_AVAILABLE or c["id"] != "chart-tools")
                and (QML_BRIDGE_AVAILABLE or c["id"] != "qml-bridge")]
 _category_ids = {category["id"] for category in _categories}
 _components = [c for c in CONTRACT["components"] if c["category_id"] in _category_ids]
@@ -235,6 +238,8 @@ def catalog_coverage_errors(manifest_classes: Iterable[str]) -> list[str]:
     manifest.add("ParticleBackdrop")
     if SPATIAL_AVAILABLE:
         manifest.update(("SpatialView", "SpatialItem"))
+    if CHART_TOOLS_AVAILABLE:
+        manifest.update(("ChartToolsSession", "ChartDataset"))
     if QML_BRIDGE_AVAILABLE:
         manifest.add("QmlView")
     routed = {entry.name for entry in ENTRIES}
@@ -254,6 +259,7 @@ def catalog_coverage_errors(manifest_classes: Iterable[str]) -> list[str]:
 
 
 __all__ = [
+    "CHART_TOOLS_AVAILABLE",
     "CATEGORIES",
     "CATEGORY_BY_ID",
     "CONTRACT",

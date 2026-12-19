@@ -95,6 +95,14 @@ const QHash<QString, QString>& routeDescriptions()
             QStringLiteral("Controls for entering and editing text, numbers, and passwords.")},
         {QStringLiteral("windowing"),
             QStringLiteral("Window chrome building blocks: title bars and top-level windows.")},
+        {QStringLiteral("chart-tools"),
+            QStringLiteral("Link charts and tables, highlight readings and prepare data with ChartTools.")},
+        {QStringLiteral("chart-tools-session"),
+            QStringLiteral("Turn ChartTools on or off for existing charts. Compare color maps, reference lines, "
+                           "annotations, linked cursors, table selection and brush zoom.")},
+        {QStringLiteral("chart-dataset"),
+            QStringLiteral("Map table columns to chart data, then filter, sort, aggregate or downsample the readings. "
+                           "These transforms work without an active chart session.")},
         {QStringLiteral("particle-backdrop"),
             QStringLiteral("Flowing ribbons, floating dots and a starfield with pointer ripples, "
                            "theme-aware colors, and controls for motion and density.")},

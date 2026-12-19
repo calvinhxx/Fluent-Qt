@@ -2217,6 +2217,8 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
     category = entry.category_id
     if category in {"basic-input", "date-time", "foundation", "text-fields", "windowing"}:
         from ._teaching_controls import display_source
+    elif category == "chart-tools":
+        from .native_samples_charttools import display_source
     elif category in {"layout", "collections", "charts", "dialogs-flyouts"}:
         from ._teaching_layout import display_source
     elif category == "menus-toolbars":
@@ -2655,6 +2657,11 @@ from .spatial_support import SPATIAL_AVAILABLE  # noqa: E402
 
 if SPATIAL_AVAILABLE:
     from . import native_samples_spatial as _native_samples_spatial  # noqa: E402,F401
+
+from .catalog import CHART_TOOLS_AVAILABLE  # noqa: E402
+
+if CHART_TOOLS_AVAILABLE:
+    from . import native_samples_charttools as _native_samples_charttools  # noqa: E402,F401
 
 from .qmlbridge_support import QML_BRIDGE_AVAILABLE  # noqa: E402
 

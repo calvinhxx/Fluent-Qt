@@ -21,6 +21,12 @@ The Gallery imports only public `fluentqt` APIs. The core `FluentQt` wheel stays
 
 This Gallery stays in the main repository so its catalog, examples, and parity tests evolve together with the C++ Gallery.
 
+With the optional `fluentqt.charttools` binding installed, **Plugins → ChartTools**
+contains **ChartToolsSession** for switching visual marks and linked interactions
+on or off, including the **Oven readings** example, and **ChartDataset** for
+comparing raw and processed readings.
+Custom builds without that binding omit these two pages.
+
 The desktop [Gallery cache](../../../docs/architecture/spatial-view.md) retains
 up to 12 recently visited passive demos. A released page opens at the top
 when revisited. Editors, plugin sessions and demos you have interacted with

@@ -216,6 +216,9 @@ add_qt_test_module(test_gallery_content_pages
 target_include_directories(test_gallery_content_pages_objects PRIVATE ${FLUENT_QT_GALLERY_SOURCE_DIR})
 target_link_libraries(test_gallery_content_pages_objects
     PRIVATE FluentQtGalleryCore Qt${QT_VERSION_MAJOR}::Network Qt${QT_VERSION_MAJOR}::Svg)
+if(TARGET FluentQtChartTools)
+    target_link_libraries(test_gallery_content_pages_objects PRIVATE FluentQt::ChartTools)
+endif()
 target_compile_definitions(test_gallery_content_pages_objects PRIVATE
     FLUENT_QT_GALLERY_VERSION="${PROJECT_VERSION}"
     FLUENT_QT_APPLICATION_SCENES_PATH="${CMAKE_SOURCE_DIR}/docs/ai/evals/application-scenes.json")
