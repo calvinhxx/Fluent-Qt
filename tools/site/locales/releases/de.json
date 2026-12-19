@@ -1,4 +1,5 @@
 {
+"0550d09d":"Diagrammdarstellung mit `option()` und `setOption()` aktualisieren, stabile Datensatz-IDs verfolgen und das optionale `FluentQt::ChartTools` in C++ und PySide6 nutzen.",
 "4e524357":"Das optionale `FluentQt::ChartTools` verknüpft Diagramme und Tabellen, erstellt Schnappschüsse und exportiert Punktfarben, Schwellenlinien, Anmerkungen und Trends als Teil des Bildes.",
 "4a71bc0d":"Unter Plugins → ChartTools lassen sich Markierungen und gekoppelter Zoom für Ofenmesswerte umschalten und Rohdaten mit Ergebnissen vergleichen. Die Vorschau bietet einen Regler für die Punktzahl.",
 "301ce83b":"Diagramme unterstützen stabile Datensatz-IDs, unsortierte X-Koordinaten, Versionsprüfungen bei Snapshot-Aktualisierungen und strukturierte Konfigurationsfehler.",
