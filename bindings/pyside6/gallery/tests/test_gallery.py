@@ -1252,13 +1252,18 @@ class PythonGalleryTest(unittest.TestCase):
         panel.show()
         panel.activateWindow()
         hits.setFocus()
-        self.assertTrue(_wait_until(hits.hasFocus))
+
+        def picker_ready():
+            # Widget focus can precede window activation. The Escape action needs both.
+            return QApplication.activeWindow() is panel and hits.hasFocus()
+
+        self.assertTrue(_wait_until(picker_ready))
         QTest.keyClick(QApplication.focusWidget(), Qt.Key_Down)
         self.assertEqual(chart.visibleRowCount(), 17)
         QTest.keyClick(QApplication.focusWidget(), Qt.Key_Space)
         self.assertTrue(_wait_until(lambda: QApplication.focusWidget() is not None and not hits.hasFocus()))
         QTest.keyClick(QApplication.focusWidget(), Qt.Key_Escape)
-        self.assertTrue(_wait_until(hits.hasFocus))
+        self.assertTrue(_wait_until(picker_ready))
         self.assertEqual(chart.visibleRowCount(), 17)
         QTest.keyClick(QApplication.focusWidget(), Qt.Key_Escape)
         self.assertEqual((chart.visibleRowCount(), hits.currentIndex()), (120, -1))
