@@ -51,7 +51,7 @@ Fluent-Qt (FluentQt) brings Fluent UI to Qt Widgets across C++17, PySide6, and W
 - **One native C++17 implementation** — Gallery entries including editable `DataGrid`, `DiffView`, `FlexLayout`, [charts](docs/architecture/charts.md), navigation, overlays, dialogs, and windows run the same C++17 widgets in C++ (`Qt 5.15+` / `6.2+`), `PySide6`, and `WebAssembly`, rather than stylesheet-only skins.
 - **Visual design and shared `.ui` forms** — Build pages in browser-based **Page Studio**, or use the widget palette and form templates in **Qt Creator** and `pyside6-designer`.
 - **Application starters and AI GUI skill** — scaffold layered `monitor`, `workbench`, and `existing-qt` apps via `python3 tools/onboarding/fluentqt`, or build interfaces with [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md).
-- **Opt-in extension modules** — core apps depend only on `Qt Widgets`; enable CPU particle backgrounds ([Particles](docs/architecture/particles.md)), 3D perspective views ([Spatial](docs/architecture/spatial-view.md)), or embedded QML pages ([QmlBridge](docs/architecture/qml-bridge.md)) only when needed.
+- **Opt-in extension modules** — core apps depend only on `Qt Widgets`; enable chart dataset transforms, linked ranges, and annotations ([ChartTools](docs/architecture/charts.md#optional-charttools)), CPU particle backgrounds ([Particles](docs/architecture/particles.md)), 3D perspective views ([Spatial](docs/architecture/spatial-view.md)), or embedded QML pages ([QmlBridge](docs/architecture/qml-bridge.md)) only when needed.
 
 ## 🧩 Library modules
 
@@ -59,11 +59,12 @@ Fluent-Qt (FluentQt) brings Fluent UI to Qt Widgets across C++17, PySide6, and W
 |---|---|---|
 | Core | `FluentQt::FluentQt` | All 2D controls, themes, typography, layout helpers, and charts. Ordinary 2D apps only need this target. |
 | [Plugins](docs/architecture/plugins.md) | `FluentQt::Plugins` | In-process plugin registration, dependency ordering, activation, and cleanup. |
+| [ChartTools](docs/architecture/charts.md#optional-charttools) | `FluentQt::ChartTools` | Optional dataset transforms, linked chart ranges, DataGrid selection, brush zoom and annotations. |
 | [Particles](docs/architecture/particles.md) | `FluentQt::Particles` | CPU-rendered animated particle backgrounds (`ParticleBackdrop`, no OpenGL required) and `ParticlesSession` pause/resume. |
 | [Spatial](docs/architecture/spatial-view.md) | `FluentQt::Spatial` | Adds perspective to existing `QWidget` layouts. If session activation or view creation fails, the app provides a [2D layout](examples/hello_world/README.md). |
 | [QmlBridge](docs/architecture/qml-bridge.md) | `FluentQt::QmlBridge` | `QmlView` for embedding QML pages in Widgets while sharing app models and Fluent themes. |
 
-C++ apps link these targets directly, Python apps use the matching PySide6 modules, and WebAssembly compiles the same C++ code for the browser. Try the extension samples in Gallery under **Plugins → Particles**, **Plugins → Spatial** (enable **Settings → 3D Gallery**), and **Plugins → QmlBridge → QmlView**, or see the [minimal QML example](examples/qml_bridge/).
+C++ apps link these targets directly, Python apps use the matching PySide6 modules, and WebAssembly compiles the same C++ code for the browser. Try the extension samples in Gallery under **Plugins → ChartTools**, **Plugins → Particles**, **Plugins → Spatial** (enable **Settings → 3D Gallery**), and **Plugins → QmlBridge → QmlView**, or see the [minimal QML example](examples/qml_bridge/).
 
 ## 🖼 Gallery & Online Docs
 
@@ -85,7 +86,7 @@ The [online documentation](https://calvinhxx.github.io/Fluent-Qt/api/) includes 
   </a>
 </p>
 
-Quick try: [Button](https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/api/qml-view/?playground=1)
+Quick try: [Button](https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/api/line-chart/?playground=1) · [ChartToolsSession](https://calvinhxx.github.io/Fluent-Qt/api/chart-tools-session/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/api/qml-view/?playground=1)
 
 ### Python Gallery
 
@@ -293,11 +294,12 @@ Enable the Plugins module or a specific extension when configuring FluentQt, the
 | Extension scope | Build option | CMake target | Integration example |
 |---|---|---|---|
 | Plugins core | `-DFLUENT_QT_BUILD_PLUGINS=ON` | `FluentQt::Plugins` | [Minimal plugin example](docs/architecture/plugins.md#minimal-extension-example) |
-| Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles` | [Particles integration](docs/architecture/particles.md) |
+| Plugins → ChartTools | `-DFLUENT_QT_BUILD_CHART_TOOLS=ON` | `FluentQt::ChartTools` (automatically includes Plugins) | [ChartTools integration](docs/architecture/charts.md#optional-charttools) |
+| Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles` (automatically includes Plugins) | [Particles integration](docs/architecture/particles.md) |
 | Plugins → Spatial | `-DFLUENT_QT_BUILD_SPATIAL=ON` | `FluentQt::Spatial` (automatically includes Plugins) | [Spatial Hello World](examples/hello_world/README.md) |
 | Plugins → QmlBridge | `-DFLUENT_QT_BUILD_QML_BRIDGE=ON` | `FluentQt::QmlBridge` (automatically includes Plugins) | [QML host example](examples/qml_bridge/) |
 
-When building from source, set these options before `add_subdirectory()` or `FetchContent_MakeAvailable()`. Matching Python builds expose enabled modules as `fluentqt.plugins`, `fluentqt.spatial`, and `fluentqt.qmlbridge`, and WebAssembly compiles the shared C++ implementation.
+When building from source, set these options before `add_subdirectory()` or `FetchContent_MakeAvailable()`. Matching Python builds expose enabled modules as `fluentqt.plugins`, `fluentqt.charttools`, `fluentqt.particles`, `fluentqt.spatial`, and `fluentqt.qmlbridge`, and WebAssembly compiles the shared C++ implementation.
 
 ### Build Gallery locally
 

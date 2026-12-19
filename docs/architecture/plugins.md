@@ -69,7 +69,7 @@ follow the same boundary and select their own dependencies.
 
 ## Enable and consume the module
 
-The standalone build option defaults to off. Particles, Spatial and QmlBridge automatically
+The standalone build option defaults to off. ChartTools, Particles, Spatial and QmlBridge automatically
 build Plugins as their dependency. Enable Plugins by itself when configuring
 the library:
 
@@ -102,6 +102,18 @@ target. A required `Plugins` component fails configuration when the SDK was
 built without it. For source integration, set `FLUENT_QT_BUILD_PLUGINS` before
 `add_subdirectory()` or `FetchContent_MakeAvailable()`, then link the same
 `FluentQt::Plugins` target.
+
+## ChartTools
+
+`FluentQt::ChartTools` links Plugins and reuses the existing Widgets charts.
+`fluent::charttools::ChartToolsSession` activates the `fluentqt.charttools`
+plugin in its own manager. The session owns its links and native chart
+extensions. Each chart borrows one extension. The application owns the views
+and models and may destroy them first. Value transforms can run
+without activation. Under **Plugins → ChartTools**, use **ChartToolsSession**
+to toggle marks and interaction links independently, or **ChartDataset** to
+compare raw and transformed data. See [ChartTools](charts.md#optional-charttools) for
+mapping, zoom, selection and cleanup.
 
 ## Particles: decorative effects
 
