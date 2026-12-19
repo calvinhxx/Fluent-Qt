@@ -82,7 +82,7 @@ REQUIRED_EXECUTION_LANES = {
         "id": "linux-x64-qt62-fast",
         "mode": "fast",
         "build_target": "fluent_qt_ci_fast_tests",
-        "additional_build_targets": ("FluentQtQmlBridge",),
+        "additional_build_targets": ("FluentQtChartTools", "FluentQtQmlBridge"),
         "configure_options": ("-DFLUENT_QT_BUILD_QML_BRIDGE=ON",),
         "test_labels": "^ci_fast$",
         "exclude_labels": "^(manual_visual|local_desktop)$",
@@ -296,7 +296,7 @@ def validate_catalog(data: Any) -> list[str]:
             )
 
     for sdk_id, required in (
-        ("mac-arm64-qt62-build", ("FluentQt", "FluentQtSpatial", "FluentQtQmlBridge")),
+        ("mac-arm64-qt62-build", ("FluentQt", "FluentQtChartTools", "FluentQtSpatial", "FluentQtQmlBridge")),
         ("mac-arm64-qt62-full", ("fluent_qt_ci_full_tests", "FluentQtQmlBridge")),
     ):
         sdk = scenarios_by_id.get(sdk_id)
@@ -310,6 +310,14 @@ def validate_catalog(data: Any) -> list[str]:
                 errors.append(f"macOS SDK installation lane must build target {target}")
         if "-DFLUENT_QT_BUILD_QML_BRIDGE=ON" not in str(sdk.get("configure_args", "")).split():
             errors.append("macOS SDK installation lane must enable QmlBridge")
+
+    win_fast = scenarios_by_id.get("win-x64-qt62-fast")
+    if win_fast is not None:
+        win_fast_targets = str(win_fast.get("build_targets", "")).split()
+        if "FluentQtChartTools" not in win_fast_targets:
+            errors.append(
+                "win-x64-qt62-fast must build target FluentQtChartTools for SDK installation"
+            )
 
     for lane, contract in REQUIRED_EXECUTION_LANES.items():
         scenario_id = contract["id"]
