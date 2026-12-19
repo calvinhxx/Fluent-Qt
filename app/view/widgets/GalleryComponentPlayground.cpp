@@ -2092,7 +2092,7 @@ QString GalleryComponentPlayground::genericCode(const QJsonObject& current, bool
     const QString access = python ? QStringLiteral("control.") : QStringLiteral("control->");
     const QString end = python ? QStringLiteral(")\n") : QStringLiteral(");\n");
     QSet<QString> emittedPoints;
-    QString afterOpenCode;
+    QString deferredCode;
     const bool rangePair = m_schema.value("component") == QStringLiteral("range-slider");
     // Emit all editable properties. Constructor/fixture defaults may differ between subclasses.
     // zh_CN: 输出全部可编辑属性，避免派生类型或示例初始值差异导致导出不一致。
@@ -2389,10 +2389,13 @@ if (sceneFile->open() && sceneFile->write(scene) == scene.size()) {
         } else
             argument = quoted(value.toString(), python);
         const auto statement = access + field.value("setter").toString() + QLatin1Char('(') + argument + end;
-        if ((m_schema.value("deferOpen").toBool() && field.value("afterOpen").toBool())
+        // Enabling sorting immediately sorts on the default column. Set the requested
+        // column first so equal keys keep the row order captured in the preview.
+        if ((field.value("id") == QStringLiteral("sortingEnabled") && value.toBool())
+            || (m_schema.value("deferOpen").toBool() && field.value("afterOpen").toBool())
             || (m_schema.value("component") == QStringLiteral("splash-screen")
                 && field.value("id") == QStringLiteral("indeterminate")))
-            afterOpenCode += statement;
+            deferredCode += statement;
         else
             result += statement;
     }
@@ -2411,7 +2414,7 @@ if (sceneFile->open() && sceneFile->write(scene) == scene.size()) {
                   .arg(current.value("lowerValue").toInt())
                   .arg(current.value("upperValue").toInt())
             + end;
-    return result + afterOpenCode;
+    return result + deferredCode;
 }
 
 void GalleryComponentPlayground::connectGenericEvents()
