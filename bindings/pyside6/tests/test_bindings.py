@@ -1108,6 +1108,110 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertEqual(chart.cellAt(pt), (2, 1))
         chart.setModel(None)
 
+    def test_chart_input_order_identity_revision_and_validation(self):
+        from fluentqt import charts
+        from PySide6.QtGui import QColor
+
+        model = charts.ChartModel()
+        order = charts.ChartData.Order.InputOrder
+        errors = fluentqt.ChartValidationResult.Error
+        points = [QPointF(8, 12), QPointF(3, 24), QPointF(6, 19)]
+        self.assertFalse(model.setPoints(points))
+        self.assertFalse(model.setSamples(points, order, ["a", "b", "b"]))
+        revisions = []
+        model.revisionChanged.connect(revisions.append)
+        self.assertTrue(model.setSamples(points, order, ["a", "b", "c"]))
+        self.assertEqual(model.order(), order)
+        old = model.dataSnapshot()
+        chart = charts.ScatterChart()
+        chart.setModel(model)
+        self.assertTrue(chart.setSeriesId(0, "boards"))
+        selection = []
+        chart.currentPointIdChanged.connect(lambda key, id_: selection.append((key, id_)))
+        self.assertTrue(chart.setCurrentPointById("boards", "b"))
+        new = charts.ChartData.fromSamples(points[1:], order, ["b", "c"])
+        self.assertTrue(model.replaceIfCurrent(new, old.revision()).success)
+        self.assertEqual(chart.currentRow(), 0)
+        self.assertEqual(chart.currentDataId(), "b")
+        rejected = model.replaceIfCurrent(old, old.revision())
+        self.assertIsInstance(rejected, charts.ChartValidationResult)
+        self.assertEqual(rejected.error, errors.RevisionConflict)
+        self.assertEqual(rejected.path, "/revision")
+        self.assertEqual(revisions, [1, 2])
+        self.assertEqual(old.dataId(1), "b")
+        self.assertEqual(model.rowForId("b"), 0)
+        self.assertTrue(model.appendSamples([QPointF(2, 1)], ["d"]))
+        chart.setXRange(1, 4)
+        self.assertEqual(bytes(chart.exportCsv(True)).count(b"\n"), 3)
+        self.assertEqual(selection, [("boards", "b")])
+        model.setMaximumPoints(2)
+        self.assertEqual(selection[-1], ("", ""))
+        self.assertEqual(revisions, [1, 2, 3, 4])
+
+        option = chart.option()
+        option.seriesColors = [QColor("blue"), QColor()]
+        self.assertEqual(chart.validateOption(option).path, "/seriesColors/1")
+        self.assertEqual(chart.applyOption(option).error, errors.InvalidColor)
+        self.assertEqual(chart.option().seriesColors, [])
+        matrix = charts.HeatMapModel()
+        self.assertTrue(matrix.setMatrix([[1, 2]]))
+        held = matrix.dataSnapshot()
+        self.assertTrue(matrix.setValue(0, 1, 3))
+        self.assertEqual(matrix.replaceIfCurrent(held, held.revision()).error, errors.RevisionConflict)
+        self.assertEqual(held.valueAt(0, 1), 2)
+        heat = charts.HeatMapChart()
+        settings = heat.option()
+        settings.autoValueRange = False
+        settings.minimumValue = 10
+        self.assertEqual(heat.applyOption(settings).error, errors.InvalidRange)
+        self.assertTrue(heat.isAutoValueRange())
+
+    def test_chart_options_round_trip_without_rebinding(self):
+        from fluentqt import charts
+        from PySide6.QtGui import QColor
+
+        source = charts.ChartModel()
+        self.assertTrue(source.setPoints([QPointF(0, 1), QPointF(1000, 2)]))
+        view = charts.ChartView()
+        view.setModel(source)
+        view.setCurrentPoint(0, 1)
+        option = view.option()
+        self.assertIsInstance(option, fluentqt.ChartOption)
+        option.type = view.ChartType.Bar
+        option.xAxisFormat = view.XAxisFormat.UtcMilliseconds
+        option.seriesColors = [QColor("#005fb8")]
+        option.valueSuffix = " ms"
+        option.readoutEnabled = False
+        self.assertEqual(view.chartType(), view.ChartType.Line)
+        changes = []
+        view.optionChanged.connect(lambda: changes.append(view.option().type))
+        self.assertTrue(view.setOption(option))
+        self.assertTrue(view.setOption(option))
+        self.assertEqual(changes, [view.ChartType.Bar])
+        self.assertEqual(view.option().seriesColors, [QColor("#005fb8")])
+        self.assertFalse(view.option().readoutEnabled)
+        self.assertIn("1970-01-01T00:00:01.000Z", view.currentPointText())
+        self.assertTrue(source.appendPoints([QPointF(2000, 3)]))
+        self.assertIs(view.model(), source)
+        self.assertEqual(view.currentRow(), 1)
+        line = charts.LineChart()
+        self.assertIn("type", line.optionError(option))
+        self.assertFalse(line.setOption(option))
+        self.assertEqual(line.valueSuffix(), "")
+        heat = charts.HeatMapChart()
+        matrix = fluentqt.HeatMapOption()
+        matrix.colorScale = heat.ColorScale.Custom
+        matrix.customStops = [(0.0, QColor("blue")), (1.0, QColor("red"))]
+        matrix.autoValueRange = False
+        matrix.minimumValue = -2
+        matrix.maximumValue = 4
+        self.assertTrue(heat.setOption(matrix))
+        self.assertEqual(heat.option().customStops, matrix.customStops)
+        self.assertEqual(heat.colorForValue(4), QColor("red"))
+        matrix.maximumValue = -5
+        self.assertFalse(heat.setOption(matrix))
+        self.assertEqual(heat.maximumValue(), 4)
+
     def test_charts_snapshots_shared_models_and_wrapper_lifetime(self):
         from fluentqt import charts
         self.assertIs(charts.ChartView, fluentqt.ChartView)

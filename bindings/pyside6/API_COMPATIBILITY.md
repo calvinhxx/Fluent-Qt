@@ -226,6 +226,21 @@ rest of the manifest, while build-tree and clean-wheel tests require runtime,
 native, metadata, and typing versions to agree.
 
 
+## Optional chart tools
+
+Build with `FLUENT_QT_BUILD_CHART_TOOLS=ON` to import `ChartEncode`,
+`ChartDataset` and `ChartToolsSession` from `fluentqt.charttools`. Keep
+the session and borrowed views alive during use. Call `activate()` before
+attaching widgets. Use `unlinkXAxis(chart)` and `unlinkSelection(grid)` for
+individual views. Data transforms require no session. Read Qt models on
+their owning thread, build `dataset.toChartData()` on a worker, then call
+`model.replaceIfCurrent(snapshot, revision)` on the model thread. Native
+drawing callbacks are C++ only. The base `fluentqt.charts` import is unchanged.
+Gallery builds include ChartTools. With a custom binding that omits the
+module, the standalone Gallery hides **Plugins → ChartTools**. All basic
+**Charts** samples, including **ScatterChart**, remain available.
+See [ChartTools examples](../../docs/architecture/charts.md#optional-charttools).
+
 ## Charts
 
 `ChartData`, `ChartModel`, and `ChartView` are exported by `fluentqt` and
@@ -233,6 +248,48 @@ native, metadata, and typing versions to agree.
 retains model wrappers for borrowed series. Snapshot, batch append, all eight
 presentations, viewport, cursor, and aggregation APIs match C++. See the
 [Charts contract](../../docs/architecture/charts.md) for costs and limits.
+
+`ChartOption` and `HeatMapOption` are value copies exported by both modules.
+Use the option returned by the view, particularly on fixed chart subclasses.
+Assign the entire `seriesColors` or `customStops` list when editing a palette.
+
+```python
+option = chart.option()
+option.type = fluentqt.ChartView.ChartType.Bar
+option.xAxisFormat = fluentqt.ChartView.XAxisFormat.UtcMilliseconds
+option.readoutEnabled = False
+if not chart.setOption(option):
+    raise ValueError(chart.optionError(option))
+```
+
+For unsorted coordinates, pass `ChartData.Order.InputOrder` to `setSamples()`
+or `ChartData.fromSamples()`. Existing `setPoints()` calls keep sorted X.
+Stable string IDs survive row moves and replacements.
+
+```python
+from PySide6.QtCore import QPointF
+from fluentqt import ChartData, ChartModel, ChartValidationResult, ScatterChart
+
+model = ChartModel()
+order = ChartData.Order.InputOrder
+model.setSamples([QPointF(8, 12), QPointF(3, 24)], order, ["A", "B"])
+chart = ScatterChart()
+chart.setModel(model)
+chart.setSeriesId(0, "boards")
+chart.setCurrentPointById("boards", "B")
+base = model.dataSnapshot()
+next_data = ChartData.fromSamples([QPointF(3, 25), QPointF(8, 12)], order, ["B", "A"])
+result = model.replaceIfCurrent(next_data, base.revision())
+if not result.success:
+    raise ValueError(result.path, result.message)
+assert chart.currentRow() == 0
+late = model.replaceIfCurrent(base, base.revision())
+assert late.error == ChartValidationResult.Error.RevisionConflict
+```
+
+`HeatMapModel` provides the same checked snapshot publication.
+`validateOption()` and `applyOption()` return structured results on both views.
+`setOption()` keeps its boolean return type.
 
 `exportImage`, `exportPng`, `exportCsv`, `copyImage` and `copyData` use the same
 native implementation in C++, Python and WebAssembly. Python returns `QImage`

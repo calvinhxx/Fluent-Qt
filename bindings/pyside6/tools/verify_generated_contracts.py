@@ -274,7 +274,7 @@ def verify_no_namespace_enum_helpers(generated_dir):
     namespace_source = namespace_path.read_text(encoding="utf-8")
     # Match the namespace helper rejections in typesystem_fluentqt.xml.
     for namespace in (
-        "basicinput", "charts", "collections", "date_time", "dialogs_flyouts",
+        "basicinput", "charts", "charttools", "collections", "date_time", "dialogs_flyouts",
         "layout", "menus_toolbars", "navigation", "particles", "qmlbridge",
         "scrolling", "spatial", "status_info", "textfields",
     ):

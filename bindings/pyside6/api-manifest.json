@@ -25,6 +25,8 @@
     "Card",
     "ChartData",
     "ChartModel",
+    "ChartOption",
+    "ChartValidationResult",
     "ChartView",
     "CheckBox",
     "CoachMark",
@@ -68,6 +70,7 @@
     "HeatMapChart",
     "HeatMapData",
     "HeatMapModel",
+    "HeatMapOption",
     "HorizontalBarChart",
     "HyperlinkButton",
     "IconSize",
@@ -1631,6 +1634,12 @@
       "visibleTabIndexes"
     ],
     "ChartData": [
+      "order",
+      "fromSamples",
+      "invalid",
+      "dataId",
+      "rowForId",
+      "revision",
       "fromPoints",
       "isValid",
       "errorString",
@@ -1648,6 +1657,14 @@
       "positiveFraction"
     ],
     "ChartModel": [
+      "revision",
+      "revisionChanged",
+      "replaceIfCurrent",
+      "setSamples",
+      "appendSamples",
+      "order",
+      "dataId",
+      "rowForId",
       "name",
       "setName",
       "maximumPoints",
@@ -1670,6 +1687,20 @@
       "positiveFraction"
     ],
     "ChartView": [
+      "validateOption",
+      "applyOption",
+      "seriesId",
+      "seriesIndex",
+      "setSeriesId",
+      "currentSeriesId",
+      "currentDataId",
+      "setCurrentPointById",
+      "seriesIdChanged",
+      "currentPointIdChanged",
+      "option",
+      "optionError",
+      "setOption",
+      "optionChanged",
       "setModel",
       "model",
       "addSeries",
@@ -1778,6 +1809,7 @@
       "setSubtitle"
     ],
     "HeatMapData": [
+      "revision",
       "fromValues",
       "isValid",
       "errorString",
@@ -1794,6 +1826,9 @@
       "maximumValue"
     ],
     "HeatMapModel": [
+      "revision",
+      "revisionChanged",
+      "replaceIfCurrent",
       "name",
       "setName",
       "maximumRows",
@@ -1815,6 +1850,12 @@
       "finiteCellCount"
     ],
     "HeatMapChart": [
+      "validateOption",
+      "applyOption",
+      "option",
+      "optionError",
+      "setOption",
+      "optionChanged",
       "setModel",
       "model",
       "title",
@@ -2771,6 +2812,46 @@
           "activeBackend",
           "rendererName",
           "fallbackReason"
+        ]
+      }
+    },
+    "fluentqt.charttools": {
+      "build_option": "FLUENT_QT_BUILD_CHART_TOOLS",
+      "classes": [
+        "ChartEncode",
+        "ChartDataset",
+        "ChartToolsSession"
+      ],
+      "methods": {
+        "ChartDataset": [
+          "fromModel",
+          "isValid",
+          "errorString",
+          "size",
+          "filterY",
+          "sortByX",
+          "aggregateX",
+          "downsample",
+          "toChartData",
+          "publish"
+        ],
+        "ChartToolsSession": [
+          "pluginId",
+          "isActive",
+          "activate",
+          "deactivate",
+          "linkXAxis",
+          "unlinkXAxis",
+          "linkSelection",
+          "unlinkSelection",
+          "enableBrush",
+          "brushX",
+          "setVisualMap",
+          "clearVisualMap",
+          "addThreshold",
+          "addTrendLine",
+          "addAnnotation",
+          "clearMarks"
         ]
       }
     },

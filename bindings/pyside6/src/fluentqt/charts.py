@@ -2,10 +2,13 @@
 from shiboken6 import isValid
 from . import _fluentqt as _native
 
+ChartValidationResult = _native.fluent.ChartValidationResult
 ChartData = _native.fluent.ChartData
 ChartModel = _native.fluent.ChartModel
+ChartOption = _native.fluent.ChartOption
 HeatMapData = _native.fluent.HeatMapData
 HeatMapModel = _native.fluent.HeatMapModel
+HeatMapOption = _native.fluent.HeatMapOption
 
 
 class _BorrowedChartModels:
@@ -80,4 +83,4 @@ class HeatMapChart(_BorrowedHeatMapModel, _native.fluent.HeatMapChart):
     pass
 
 
-__all__ = ['ChartData', 'ChartModel', 'ChartView', 'LineChart', 'AreaChart', 'BarChart', 'HorizontalBarChart', 'PieChart', 'DonutChart', 'ScatterChart', 'Sparkline', 'HeatMapData', 'HeatMapModel', 'HeatMapChart']
+__all__ = ['ChartValidationResult', 'ChartData', 'ChartModel', 'ChartOption', 'ChartView', 'LineChart', 'AreaChart', 'BarChart', 'HorizontalBarChart', 'PieChart', 'DonutChart', 'ScatterChart', 'Sparkline', 'HeatMapData', 'HeatMapModel', 'HeatMapOption', 'HeatMapChart']
