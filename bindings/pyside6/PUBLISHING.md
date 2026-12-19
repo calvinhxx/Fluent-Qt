@@ -40,12 +40,13 @@ mismatched manylinux evidence, and non-identical Gallery wheels. Every build
 lane must produce a byte-identical Gallery wheel; the bundle retains one copy.
 The wheel matrix, rather than prose totals, defines the required file set.
 
-Every release wheel must include `fluentqt.spatial`, its generated stubs, and
-the native Spatial API. Enable `FLUENT_QT_BUILD_SPATIAL=ON` in each release
-configure path, including the manylinux repair build. Clean-install checks use
-`FLUENTQT_REQUIRE_SPATIAL=1` in candidate, TestPyPI, and PyPI jobs: a missing
-module cannot pass as a working 2D fallback. Hardware without a supported GPU
-may still use the runtime fallback; that does not remove Spatial from the package.
+Release builds include the native APIs, Python modules and stubs for Spatial,
+ChartTools and QmlBridge. Enable all three in each release configuration,
+including the manylinux repair build. Candidate, TestPyPI and PyPI install
+checks set `FLUENTQT_REQUIRE_SPATIAL=1`, `FLUENTQT_REQUIRE_CHART_TOOLS=1`
+and `FLUENTQT_REQUIRE_QML_BRIDGE=1`. The Gallery wheel must expose both
+**ChartToolsSession** and **ChartDataset** under **Plugins → ChartTools**.
+Spatial can still fall back to 2D at runtime on unsupported hardware.
 
 The manifest records the project version, source commit, originating workflow
 run and attempt, every wheel hash, and every audit hash. TestPyPI and PyPI must
