@@ -42,6 +42,9 @@ bool initializeResources();
 #include <FluentQt/Layout.h>
 #include <FluentQt/MenusToolbars.h>
 #include <FluentQt/Navigation.h>
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+#include <FluentQt/ChartTools.h>
+#endif
 #ifdef FLUENT_QT_HAS_PARTICLES
 #include <FluentQt/Particles.h>
 #endif

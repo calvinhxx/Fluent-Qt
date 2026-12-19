@@ -1,0 +1,2 @@
+add_qt_test_module(test_chart_tools TestChartTools.cpp)
+target_link_libraries(test_chart_tools_objects PRIVATE FluentQt::ChartTools)

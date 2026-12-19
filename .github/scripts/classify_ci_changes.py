@@ -188,6 +188,7 @@ GIT_COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
 CPP_COMPONENT_TEST_GROUPS = frozenset(
     {
         "basicinput",
+        "charttools",
         "charts",
         "collections",
         "date_time",
