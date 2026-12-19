@@ -21,6 +21,7 @@
 #include <cstring>
 #include <limits>
 
+#include "ChartOptions_p.h"
 #include "ChartReadout_p.h"
 #include "compatibility/InputEventCompat.h"
 #include "compatibility/private/ClipboardCompat_p.h"
@@ -422,24 +423,9 @@ public:
     QPointer<detail::ChartReadout> readout;
     QTimer timer;
 
-    QString title;
-    QString subtitle;
-    QString valueSuffix;
-    QString xAxisTitle;
-    QString yAxisTitle;
-    QString colorBarTitle;
-
-    HeatMapChart::CoordinateMode coordinateMode = HeatMapChart::Matrix;
-    HeatMapChart::ColorScale colorScale = HeatMapChart::Thermal;
-    QGradientStops customStops;
-    bool colorBarVisible = true;
-    bool gridLinesVisible = true;
-    bool cellValuesVisible = false;
+    HeatMapOption options;
+    quint64 optionRevision = 0;
     bool loading = false;
-
-    bool autoValueRange = true;
-    double requestedValMin = 0.0;
-    double requestedValMax = 1.0;
 
     bool autoXBounds = true;
     double requestedXMin = 0.0;
@@ -530,15 +516,15 @@ public:
 
     QGradientStops activeStops() const
     {
-        if (colorScale == HeatMapChart::Custom && customStops.size() >= 2)
-            return customStops;
-        return presetStops(colorScale, q->effectiveTheme(), q->themeColorsRef());
+        if (options.colorScale == HeatMapChart::Custom && options.customStops.size() >= 2)
+            return options.customStops;
+        return presetStops(options.colorScale, q->effectiveTheme(), q->themeColorsRef());
     }
 
     QPair<double, double> resolvedValueRange() const
     {
-        if (!autoValueRange)
-            return {requestedValMin, requestedValMax};
+        if (!options.autoValueRange)
+            return {options.minimumValue, options.maximumValue};
         if (model && modelDimensions.first > 0 && modelDimensions.second > 0 && model->hasFiniteValues()) {
             double lo = model->minimumValue();
             double hi = model->maximumValue();
@@ -733,7 +719,7 @@ public:
             return {};
         const int vc = column - geom.c0;
         const int vrFromTop =
-            coordinateMode == HeatMapChart::Cartesian ? (geom.r0 + geom.rc - 1 - row) : (row - geom.r0);
+            options.coordinateMode == HeatMapChart::Cartesian ? (geom.r0 + geom.rc - 1 - row) : (row - geom.r0);
         const double x = targetPlot.left() + vc * (geom.actualW + geom.effPadX);
         const double y = targetPlot.top() + vrFromTop * (geom.actualH + geom.effPadY);
         return QRectF(x, y, geom.actualW, geom.actualH);
@@ -753,20 +739,20 @@ public:
         const QFontMetrics captionMetrics(q->themeFont(Typography::FontRole::Caption).toQFont());
 
         qreal hdr = 20.0;
-        if (!title.isEmpty() || !subtitle.isEmpty()) {
+        if (!options.title.isEmpty() || !options.subtitle.isEmpty()) {
             hdr = 24.0;
-            if (!title.isEmpty())
+            if (!options.title.isEmpty())
                 hdr += 28.0;
-            if (!subtitle.isEmpty())
-                hdr += (title.isEmpty() ? 0.0 : 4.0) + 16.0;
+            if (!options.subtitle.isEmpty())
+                hdr += (options.title.isEmpty() ? 0.0 : 4.0) + 16.0;
             hdr += 12.0;
         }
         metrics.top = hdr;
-        metrics.bottom = 32.0 + (xAxisTitle.isEmpty() ? 0.0 : 20.0);
+        metrics.bottom = 32.0 + (options.xAxisTitle.isEmpty() ? 0.0 : 20.0);
 
         int maxLeftLabelW = 24;
         if (hasData()) {
-            if (coordinateMode == HeatMapChart::Cartesian) {
+            if (options.coordinateMode == HeatMapChart::Cartesian) {
                 const auto yb = visibleYBounds();
                 const auto yTicks = generateTicks(yb.first, yb.second, 6);
                 for (const double v : yTicks)
@@ -787,23 +773,24 @@ public:
                 }
             }
         }
-        const int yTitleSpace = yAxisTitle.isEmpty() ? 0 : 20;
+        const int yTitleSpace = options.yAxisTitle.isEmpty() ? 0 : 20;
         metrics.left = std::clamp(16 + yTitleSpace + std::min(maxLeftLabelW, 80) + 10, 48, 124);
 
-        if (!colorBarVisible) {
+        if (!options.colorBarVisible) {
             metrics.right = 24.0;
         } else {
             const auto vr = resolvedValueRange();
             int maxTickW = 28;
             for (int i = 0; i <= 4; ++i) {
                 const double t = i / 4.0;
-                const QString text = formatNumber(q, mixValue(vr.first, vr.second, t)) + valueSuffix;
+                const QString text = formatNumber(q, mixValue(vr.first, vr.second, t)) + options.valueSuffix;
                 maxTickW = std::max(maxTickW, captionMetrics.horizontalAdvance(text));
             }
-            const int barTitleW = colorBarTitle.isEmpty() ? 0 : captionMetrics.horizontalAdvance(colorBarTitle);
+            const int barTitleW =
+                options.colorBarTitle.isEmpty() ? 0 : captionMetrics.horizontalAdvance(options.colorBarTitle);
             const int labelNeed = std::max(std::min(maxTickW, 76) + 36, std::min(barTitleW, 112));
             metrics.right = std::clamp(labelNeed + 20, 84, 144);
-            metrics.colorBarTitleSpace = colorBarTitle.isEmpty() ? 0.0 : 28.0;
+            metrics.colorBarTitleSpace = options.colorBarTitle.isEmpty() ? 0.0 : 28.0;
         }
         return metrics;
     }
@@ -826,7 +813,7 @@ public:
         const qreal ph = std::max<qreal>(24.0, std::floor(height - chrome.bottom - py));
         plot = QRectF(px, py, pw, ph).intersected(QRectF(q->rect()).adjusted(4, 4, -4, -4));
 
-        if (colorBarVisible && !plot.isEmpty()) {
+        if (options.colorBarVisible && !plot.isEmpty()) {
             const qreal barTop = plot.top() + chrome.colorBarTitleSpace;
             const qreal barHeight = std::max<qreal>(24.0, plot.bottom() - barTop);
             const qreal barLeft = plot.right() + 16.0;
@@ -857,7 +844,7 @@ public:
                 uchar* base = raster.bits();
                 const int stride = raster.bytesPerLine();
                 if (base && stride > 0) {
-                    const bool cartesian = coordinateMode == HeatMapChart::Cartesian;
+                    const bool cartesian = options.coordinateMode == HeatMapChart::Cartesian;
                     const size_t rowBytes = size_t(cols) * sizeof(QRgb);
                     if (!cartesian) {
                         for (int y = 0; y < rows - k; ++y)
@@ -921,7 +908,7 @@ public:
         raster = QImage(cols, rows, QImage::Format_ARGB32_Premultiplied);
         if (!raster.isNull() && raw) {
             const ColorIndexRange range(cachedValMin, cachedValMax);
-            const bool cartesian = coordinateMode == HeatMapChart::Cartesian;
+            const bool cartesian = options.coordinateMode == HeatMapChart::Cartesian;
 
             for (int r = 0; r < rows; ++r) {
                 const int imgY = cartesian ? (rows - 1 - r) : r;
@@ -964,7 +951,7 @@ public:
         const QString custom = isRow ? model->rowLabelAt(index) : model->columnLabelAt(index);
         if (!custom.isEmpty())
             return custom;
-        if (coordinateMode == HeatMapChart::Cartesian) {
+        if (options.coordinateMode == HeatMapChart::Cartesian) {
             const int total = isRow ? modelDimensions.first : modelDimensions.second;
             const auto bounds = isRow ? resolvedYBounds() : resolvedXBounds();
             if (total > 0) {
@@ -986,7 +973,7 @@ public:
             const QString yText = rowLabel.isEmpty() ? axisLabelFor(true, row) : rowLabel;
             return QStringLiteral("%1 · %2").arg(xText, yText);
         }
-        if (coordinateMode == HeatMapChart::Cartesian) {
+        if (options.coordinateMode == HeatMapChart::Cartesian) {
             return QStringLiteral("(%1, %2)  [%3, %4]")
                 .arg(axisLabelFor(false, column), axisLabelFor(true, row))
                 .arg(column)
@@ -999,11 +986,16 @@ public:
     {
         if (!std::isfinite(value))
             return HeatMapChart::tr("No data");
-        return formatNumber(q, value) + valueSuffix;
+        return formatNumber(q, value) + options.valueSuffix;
     }
 
     void syncReadout()
     {
+        if (!options.readoutEnabled) {
+            if (readout)
+                readout->close();
+            return;
+        }
         const bool surfaceActive = q->isVisible()
             || (q->window() && q->window()->testAttribute(Qt::WA_DontShowOnScreen) && !q->isHidden());
         if ((rasterDirty || needsLayout()) && !timer.isActive() && surfaceActive && q->width() > 0 && q->height() > 0)
@@ -1053,7 +1045,7 @@ public:
         p.setFont(q->themeFont(Typography::FontRole::Caption).toQFont());
 
         if (geom.valid()) {
-            if (coordinateMode == HeatMapChart::Cartesian) {
+            if (options.coordinateMode == HeatMapChart::Cartesian) {
                 const auto xb = visibleXBounds();
                 const auto yb = visibleYBounds();
                 const int maxXTicks = std::clamp(int(plot.width() / 64.0), 2, 9);
@@ -1079,7 +1071,8 @@ public:
                     p.drawLine(QPointF(plot.left() - 4.0, y), QPointF(plot.left(), y));
                     p.setPen(colors.textSecondary);
                     const QString txt = formatNumber(q, yv);
-                    const qreal labelW = std::max<qreal>(24.0, plot.left() - (yAxisTitle.isEmpty() ? 16.0 : 36.0));
+                    const qreal labelW = std::max<qreal>(24.0,
+                        plot.left() - (options.yAxisTitle.isEmpty() ? 16.0 : 36.0));
                     p.drawText(QRectF(plot.left() - 6.0 - labelW, y - 9.0, labelW, 18.0),
                         Qt::AlignRight | Qt::AlignVCenter,
                         p.fontMetrics().elidedText(txt, Qt::ElideRight, int(labelW)));
@@ -1112,7 +1105,7 @@ public:
 
                 const double rowStepPx = geom.actualH + geom.effPadY;
                 const int rowStride = std::max(1, int(std::ceil(22.0 / rowStepPx)));
-                const qreal labelW = std::max<qreal>(24.0, plot.left() - (yAxisTitle.isEmpty() ? 16.0 : 36.0));
+                const qreal labelW = std::max<qreal>(24.0, plot.left() - (options.yAxisTitle.isEmpty() ? 16.0 : 36.0));
                 for (int vr = 0; vr < geom.rc; vr += rowStride) {
                     const int r = geom.r0 + vr;
                     const qreal cy = plot.top() + vr * rowStepPx + geom.actualH * 0.5;
@@ -1128,31 +1121,31 @@ public:
             }
         }
 
-        if (!xAxisTitle.isEmpty()) {
+        if (!options.xAxisTitle.isEmpty()) {
             p.setPen(colors.textSecondary);
             p.drawText(QRectF(plot.left(), plot.bottom() + 26.0, plot.width(), 18.0),
                 Qt::AlignHCenter | Qt::AlignVCenter,
-                p.fontMetrics().elidedText(xAxisTitle, Qt::ElideRight, std::max(0, int(plot.width()))));
+                p.fontMetrics().elidedText(options.xAxisTitle, Qt::ElideRight, std::max(0, int(plot.width()))));
         }
 
-        if (!yAxisTitle.isEmpty()) {
+        if (!options.yAxisTitle.isEmpty()) {
             p.save();
             p.setPen(colors.textSecondary);
             p.translate(22.0, plot.center().y());
             p.rotate(-90.0);
             p.drawText(QRectF(-plot.height() * 0.5, -10.0, plot.height(), 20.0), Qt::AlignCenter,
-                p.fontMetrics().elidedText(yAxisTitle, Qt::ElideRight, std::max(0, int(plot.height()))));
+                p.fontMetrics().elidedText(options.yAxisTitle, Qt::ElideRight, std::max(0, int(plot.height()))));
             p.restore();
         }
 
-        if (colorBarVisible && !colorBarBox.isEmpty() && !colorBarImage.isNull()) {
+        if (options.colorBarVisible && !colorBarBox.isEmpty() && !colorBarImage.isNull()) {
             p.save();
-            if (!colorBarTitle.isEmpty()) {
+            if (!options.colorBarTitle.isEmpty()) {
                 p.setPen(colors.textSecondary);
                 const qreal titleLeft = colorBarBox.left() - 4.0;
                 const qreal titleW = std::max<qreal>(32.0, q->width() - titleLeft - 12.0);
                 p.drawText(QRectF(titleLeft, plot.top(), titleW, 16.0), Qt::AlignLeading | Qt::AlignVCenter,
-                    p.fontMetrics().elidedText(colorBarTitle, Qt::ElideRight, int(titleW)));
+                    p.fontMetrics().elidedText(options.colorBarTitle, Qt::ElideRight, int(titleW)));
             }
 
             QPainterPath barPath;
@@ -1176,7 +1169,7 @@ public:
                 p.setPen(QPen(tickPenColor, 1));
                 p.drawLine(QPointF(colorBarBox.right(), notchY), QPointF(colorBarBox.right() + 3.0, notchY));
                 p.setPen(colors.textSecondary);
-                const QString text = formatNumber(q, mixValue(cachedValMin, cachedValMax, t)) + valueSuffix;
+                const QString text = formatNumber(q, mixValue(cachedValMin, cachedValMax, t)) + options.valueSuffix;
                 p.drawText(QRectF(tickTextX, y - 9.0, tickTextW, 18.0), Qt::AlignLeading | Qt::AlignVCenter,
                     p.fontMetrics().elidedText(text, Qt::ElideRight, int(tickTextW)));
             }
@@ -1367,99 +1360,183 @@ HeatMapModel* HeatMapChart::model() const
     return d->model.data();
 }
 
+HeatMapOption HeatMapChart::option() const
+{
+    return d->options;
+}
+
+QString HeatMapChart::optionError(const HeatMapOption& option) const
+{
+    const auto result = validateOption(option);
+    return result.success ? QString() : result.path.mid(1) + QStringLiteral(": ") + result.message;
+}
+
+bool HeatMapChart::setOption(const HeatMapOption& option)
+{
+    return applyOption(option).success;
+}
+
+ChartValidationResult HeatMapChart::validateOption(const HeatMapOption& next) const
+{
+    using Result = ChartValidationResult;
+    if (next.coordinateMode < Matrix || next.coordinateMode > Cartesian)
+        return {false, Result::InvalidType, QStringLiteral("/coordinateMode"), tr("Unknown orientation.")};
+    if (next.colorScale < Thermal || next.colorScale > Custom)
+        return {false, Result::InvalidColor, QStringLiteral("/colorScale"), tr("Unknown palette.")};
+    if (!next.autoValueRange && !detail::validOptionRange(next.minimumValue, next.maximumValue))
+        return {false, Result::InvalidRange,
+            !std::isfinite(next.maximumValue) ? QStringLiteral("/maximumValue") : QStringLiteral("/minimumValue"),
+            tr("Expected finite, increasing bounds.")};
+    if (next.customStops == d->options.customStops)
+        return {};
+    if (next.customStops.size() == 1)
+        return {false, Result::InvalidStops, QStringLiteral("/customStops"),
+            tr("Provide at least two stops or leave the list empty.")};
+    double previous = 0;
+    for (int i = 0; i < next.customStops.size(); ++i) {
+        const auto& stop = next.customStops.at(i);
+        if (!std::isfinite(stop.first) || stop.first < previous || stop.first > 1 || !stop.second.isValid())
+            return {false, Result::InvalidStops, QStringLiteral("/customStops/%1").arg(i),
+                tr("Expected valid colors and nondecreasing positions from 0 to 1.")};
+        previous = stop.first;
+    }
+    return {};
+}
+
+ChartValidationResult HeatMapChart::applyOption(const HeatMapOption& option)
+{
+    const auto result = validateOption(option);
+    if (!result.success)
+        return result;
+    const auto previous = d->options;
+    auto next = option;
+    if (next.autoValueRange) {
+        next.minimumValue = 0;
+        next.maximumValue = 1;
+    }
+    const bool rangeChanged = previous.autoValueRange != next.autoValueRange
+        || previous.minimumValue != next.minimumValue || previous.maximumValue != next.maximumValue;
+    const bool stopsChanged = previous.customStops != next.customStops;
+    const bool scaleChanged = previous.colorScale != next.colorScale;
+    const bool rasterChanged = rangeChanged || scaleChanged || previous.coordinateMode != next.coordinateMode
+        || (next.colorScale == Custom && stopsChanged);
+    const bool layoutChanged = previous.title != next.title || previous.subtitle != next.subtitle
+        || previous.xAxisTitle != next.xAxisTitle || previous.yAxisTitle != next.yAxisTitle
+        || previous.colorBarTitle != next.colorBarTitle || previous.colorBarVisible != next.colorBarVisible;
+    const bool suffixChanged = previous.valueSuffix != next.valueSuffix;
+    const bool readoutChanged = suffixChanged || previous.readoutEnabled != next.readoutEnabled;
+    if (!rasterChanged && !layoutChanged && !readoutChanged && !stopsChanged
+        && previous.gridLinesVisible == next.gridLinesVisible && previous.cellValuesVisible == next.cellValuesVisible)
+        return {};
+
+    detail::ChartNotifications notify(this, d->optionRevision);
+    d->options = next;
+    if (rasterChanged)
+        d->invalidateRaster(true);
+    else if (layoutChanged)
+        d->invalidateLayoutOnly();
+    else {
+        if (suffixChanged && next.colorBarVisible) {
+            d->layoutSize = {};
+            updateGeometry();
+        }
+        update();
+        if (readoutChanged && (d->hoverRow >= 0 || d->currentReadoutVisible || d->readout))
+            d->syncReadout();
+    }
+
+    notify.send(previous.title != next.title, &HeatMapChart::titleChanged, next.title);
+    notify.send(previous.subtitle != next.subtitle, &HeatMapChart::subtitleChanged, next.subtitle);
+    notify.send(suffixChanged, &HeatMapChart::valueSuffixChanged, next.valueSuffix);
+    notify.send(previous.xAxisTitle != next.xAxisTitle, &HeatMapChart::xAxisTitleChanged, next.xAxisTitle);
+    notify.send(previous.yAxisTitle != next.yAxisTitle, &HeatMapChart::yAxisTitleChanged, next.yAxisTitle);
+    notify.send(previous.colorBarTitle != next.colorBarTitle, &HeatMapChart::colorBarTitleChanged, next.colorBarTitle);
+    notify.send(previous.coordinateMode != next.coordinateMode, &HeatMapChart::coordinateModeChanged,
+        next.coordinateMode);
+    notify.send(scaleChanged, &HeatMapChart::colorScaleChanged, next.colorScale);
+    notify.send(stopsChanged || (scaleChanged && next.colorScale == Custom && !next.customStops.isEmpty()),
+        &HeatMapChart::colorStopsChanged);
+    notify.send(previous.colorBarVisible != next.colorBarVisible, &HeatMapChart::colorBarVisibleChanged,
+        next.colorBarVisible);
+    notify.send(previous.gridLinesVisible != next.gridLinesVisible, &HeatMapChart::gridLinesVisibleChanged,
+        next.gridLinesVisible);
+    notify.send(previous.cellValuesVisible != next.cellValuesVisible, &HeatMapChart::cellValuesVisibleChanged,
+        next.cellValuesVisible);
+    notify.send(rangeChanged, &HeatMapChart::valueRangeChanged);
+    notify.send(true, &HeatMapChart::optionChanged);
+    return {};
+}
+
 QString HeatMapChart::title() const
 {
-    return d->title;
+    return d->options.title;
 }
 
 void HeatMapChart::setTitle(const QString& title)
 {
-    if (title == d->title)
-        return;
-    d->title = title;
-    d->invalidateLayoutOnly();
-    emit titleChanged(title);
+    auto next = option();
+    next.title = title;
+    setOption(next);
 }
 
 QString HeatMapChart::subtitle() const
 {
-    return d->subtitle;
+    return d->options.subtitle;
 }
 
 void HeatMapChart::setSubtitle(const QString& subtitle)
 {
-    if (subtitle == d->subtitle)
-        return;
-    d->subtitle = subtitle;
-    d->invalidateLayoutOnly();
-    emit subtitleChanged(subtitle);
+    auto next = option();
+    next.subtitle = subtitle;
+    setOption(next);
 }
 
 QString HeatMapChart::valueSuffix() const
 {
-    return d->valueSuffix;
+    return d->options.valueSuffix;
 }
 
 void HeatMapChart::setValueSuffix(const QString& suffix)
 {
-    if (suffix == d->valueSuffix)
-        return;
-    const int savedHoverRow = d->hoverRow;
-    const int savedHoverCol = d->hoverColumn;
-    const QPointF savedHoverPos = d->hoverPosition;
-    const bool keepCurrent = d->currentReadoutVisible;
-    d->valueSuffix = suffix;
-    d->invalidateLayoutOnly();
-    if (savedHoverRow >= 0 || keepCurrent) {
-        d->hoverRow = savedHoverRow;
-        d->hoverColumn = savedHoverCol;
-        d->hoverPosition = savedHoverPos;
-        d->currentReadoutVisible = keepCurrent;
-        d->syncReadout();
-    }
-    emit valueSuffixChanged(suffix);
+    auto next = option();
+    next.valueSuffix = suffix;
+    setOption(next);
 }
 
 QString HeatMapChart::xAxisTitle() const
 {
-    return d->xAxisTitle;
+    return d->options.xAxisTitle;
 }
 
 void HeatMapChart::setXAxisTitle(const QString& title)
 {
-    if (title == d->xAxisTitle)
-        return;
-    d->xAxisTitle = title;
-    d->invalidateLayoutOnly();
-    emit xAxisTitleChanged(title);
+    auto next = option();
+    next.xAxisTitle = title;
+    setOption(next);
 }
 
 QString HeatMapChart::yAxisTitle() const
 {
-    return d->yAxisTitle;
+    return d->options.yAxisTitle;
 }
 
 void HeatMapChart::setYAxisTitle(const QString& title)
 {
-    if (title == d->yAxisTitle)
-        return;
-    d->yAxisTitle = title;
-    d->invalidateLayoutOnly();
-    emit yAxisTitleChanged(title);
+    auto next = option();
+    next.yAxisTitle = title;
+    setOption(next);
 }
 
 QString HeatMapChart::colorBarTitle() const
 {
-    return d->colorBarTitle;
+    return d->options.colorBarTitle;
 }
 
 void HeatMapChart::setColorBarTitle(const QString& title)
 {
-    if (title == d->colorBarTitle)
-        return;
-    d->colorBarTitle = title;
-    d->invalidateLayoutOnly();
-    emit colorBarTitleChanged(title);
+    auto next = option();
+    next.colorBarTitle = title;
+    setOption(next);
 }
 
 bool HeatMapChart::isLoading() const
@@ -1487,30 +1564,26 @@ void HeatMapChart::setLoading(bool loading)
 
 HeatMapChart::CoordinateMode HeatMapChart::coordinateMode() const
 {
-    return d->coordinateMode;
+    return d->options.coordinateMode;
 }
 
 void HeatMapChart::setCoordinateMode(CoordinateMode mode)
 {
-    if (mode < Matrix || mode > Cartesian || mode == d->coordinateMode)
-        return;
-    d->coordinateMode = mode;
-    d->invalidateRaster(true);
-    emit coordinateModeChanged(mode);
+    auto next = option();
+    next.coordinateMode = mode;
+    setOption(next);
 }
 
 HeatMapChart::ColorScale HeatMapChart::colorScale() const
 {
-    return d->colorScale;
+    return d->options.colorScale;
 }
 
 void HeatMapChart::setColorScale(ColorScale scale)
 {
-    if (scale < Thermal || scale > Custom || scale == d->colorScale)
-        return;
-    d->colorScale = scale;
-    d->invalidateRaster(true);
-    emit colorScaleChanged(scale);
+    auto next = option();
+    next.colorScale = scale;
+    setOption(next);
 }
 
 QGradientStops HeatMapChart::colorStops() const
@@ -1533,20 +1606,10 @@ void HeatMapChart::setColorStops(const QGradientStops& stops)
         return a.first < b.first;
     });
 
-    const bool scaleChanged = d->colorScale != Custom;
-    const bool stopsChanged = cleaned != d->customStops;
-    if (!scaleChanged && !stopsChanged)
-        return;
-
-    d->customStops = cleaned;
-    d->colorScale = Custom;
-    d->invalidateRaster(true);
-
-    QPointer<HeatMapChart> guard(this);
-    if (scaleChanged)
-        emit colorScaleChanged(Custom);
-    if (guard && (stopsChanged || scaleChanged))
-        emit colorStopsChanged();
+    auto next = option();
+    next.customStops = cleaned;
+    next.colorScale = Custom;
+    setOption(next);
 }
 
 QColor HeatMapChart::colorForValue(double value) const
@@ -1560,44 +1623,38 @@ QColor HeatMapChart::colorForValue(double value) const
 
 bool HeatMapChart::isColorBarVisible() const
 {
-    return d->colorBarVisible;
+    return d->options.colorBarVisible;
 }
 
 void HeatMapChart::setColorBarVisible(bool visible)
 {
-    if (visible == d->colorBarVisible)
-        return;
-    d->colorBarVisible = visible;
-    d->invalidateLayoutOnly();
-    emit colorBarVisibleChanged(visible);
+    auto next = option();
+    next.colorBarVisible = visible;
+    setOption(next);
 }
 
 bool HeatMapChart::isGridLinesVisible() const
 {
-    return d->gridLinesVisible;
+    return d->options.gridLinesVisible;
 }
 
 void HeatMapChart::setGridLinesVisible(bool visible)
 {
-    if (visible == d->gridLinesVisible)
-        return;
-    d->gridLinesVisible = visible;
-    update();
-    emit gridLinesVisibleChanged(visible);
+    auto next = option();
+    next.gridLinesVisible = visible;
+    setOption(next);
 }
 
 bool HeatMapChart::isCellValuesVisible() const
 {
-    return d->cellValuesVisible;
+    return d->options.cellValuesVisible;
 }
 
 void HeatMapChart::setCellValuesVisible(bool visible)
 {
-    if (visible == d->cellValuesVisible)
-        return;
-    d->cellValuesVisible = visible;
-    update();
-    emit cellValuesVisibleChanged(visible);
+    auto next = option();
+    next.cellValuesVisible = visible;
+    setOption(next);
 }
 
 QSize HeatMapChart::minimumCellSize() const
@@ -1652,7 +1709,7 @@ void HeatMapChart::setMaximumFrameRate(int rate)
 
 bool HeatMapChart::isAutoValueRange() const
 {
-    return d->autoValueRange;
+    return d->options.autoValueRange;
 }
 
 double HeatMapChart::minimumValue() const
@@ -1667,23 +1724,18 @@ double HeatMapChart::maximumValue() const
 
 void HeatMapChart::setValueRange(double minimum, double maximum)
 {
-    if (!std::isfinite(minimum) || !std::isfinite(maximum) || minimum >= maximum
-        || (!d->autoValueRange && d->requestedValMin == minimum && d->requestedValMax == maximum))
-        return;
-    d->autoValueRange = false;
-    d->requestedValMin = minimum;
-    d->requestedValMax = maximum;
-    d->invalidateRaster(true);
-    emit valueRangeChanged();
+    auto next = option();
+    next.autoValueRange = false;
+    next.minimumValue = minimum;
+    next.maximumValue = maximum;
+    setOption(next);
 }
 
 void HeatMapChart::resetValueRange()
 {
-    if (d->autoValueRange)
-        return;
-    d->autoValueRange = true;
-    d->invalidateRaster(true);
-    emit valueRangeChanged();
+    auto next = option();
+    next.autoValueRange = true;
+    setOption(next);
 }
 
 bool HeatMapChart::isAutoXBounds() const
@@ -1907,7 +1959,8 @@ bool HeatMapChart::cellAt(const QPointF& position, int& row, int& column) const
     const int vc = std::clamp(int(std::floor((position.x() - d->plot.left()) / stepX)), 0, geom.cc - 1);
     const int vrFromTop = std::clamp(int(std::floor((position.y() - d->plot.top()) / stepY)), 0, geom.rc - 1);
     const int hitColumn = geom.c0 + vc;
-    const int hitRow = d->coordinateMode == Cartesian ? (geom.r0 + geom.rc - 1 - vrFromTop) : (geom.r0 + vrFromTop);
+    const int hitRow =
+        d->options.coordinateMode == Cartesian ? (geom.r0 + geom.rc - 1 - vrFromTop) : (geom.r0 + vrFromTop);
     if ((geom.effPadX > 0.0 || geom.effPadY > 0.0)
         && !d->cellRectFor(geom, d->plot, hitRow, hitColumn).contains(position))
         return false;
@@ -2048,18 +2101,18 @@ void HeatMapChart::paintChart(QPainter& painter, bool interactive)
         painter.setOpacity(0.45);
 
     qreal y = 24.0;
-    if (!d->title.isEmpty()) {
+    if (!d->options.title.isEmpty()) {
         painter.setFont(themeFont(Typography::FontRole::Subtitle).toQFont());
         painter.setPen(colors.textPrimary);
         painter.drawText(QRectF(24.0, y, std::max(0, width() - 48), 28.0), Qt::AlignLeading | Qt::AlignVCenter,
-            painter.fontMetrics().elidedText(d->title, Qt::ElideRight, std::max(0, width() - 48)));
+            painter.fontMetrics().elidedText(d->options.title, Qt::ElideRight, std::max(0, width() - 48)));
         y += 32.0;
     }
-    if (!d->subtitle.isEmpty()) {
+    if (!d->options.subtitle.isEmpty()) {
         painter.setFont(themeFont(Typography::FontRole::Caption).toQFont());
         painter.setPen(colors.textSecondary);
         painter.drawText(QRectF(24.0, y, std::max(0, width() - 48), 16.0), Qt::AlignLeading | Qt::AlignVCenter,
-            painter.fontMetrics().elidedText(d->subtitle, Qt::ElideRight, std::max(0, width() - 48)));
+            painter.fontMetrics().elidedText(d->options.subtitle, Qt::ElideRight, std::max(0, width() - 48)));
     }
 
     const auto geom = d->computeCellGeometry(d->plot);
@@ -2075,7 +2128,7 @@ void HeatMapChart::paintChart(QPainter& painter, bool interactive)
     if (geom.valid() && !d->raster.isNull()) {
         const qint64 visibleCells = qint64(geom.rc) * qint64(geom.cc);
         const int rows = d->raster.height();
-        const int imgTop = d->coordinateMode == Cartesian ? (rows - (geom.r0 + geom.rc)) : geom.r0;
+        const int imgTop = d->options.coordinateMode == Cartesian ? (rows - (geom.r0 + geom.rc)) : geom.r0;
 
         painter.save();
         painter.setClipRect(d->plot);
@@ -2127,7 +2180,7 @@ void HeatMapChart::paintChart(QPainter& painter, bool interactive)
             }
         }
 
-        if (d->gridLinesVisible && geom.cellW >= 4.0 && geom.cellH >= 4.0 && geom.effPadX == 0.0
+        if (d->options.gridLinesVisible && geom.cellW >= 4.0 && geom.cellH >= 4.0 && geom.effPadX == 0.0
             && geom.effPadY == 0.0) {
             const QColor gridColor =
                 high ? colors.strokeDivider : (dark ? QColor(145, 150, 160, 110) : QColor(120, 128, 138, 120));
@@ -2143,7 +2196,8 @@ void HeatMapChart::paintChart(QPainter& painter, bool interactive)
             }
         }
 
-        if (d->cellValuesVisible && geom.actualW >= 36.0 && geom.actualH >= 18.0 && visibleCells <= kCellTextLimit) {
+        if (d->options.cellValuesVisible && geom.actualW >= 36.0 && geom.actualH >= 18.0
+            && visibleCells <= kCellTextLimit) {
             const QRect cells(geom.c0, geom.r0, geom.cc, geom.rc);
             // Keep the numbers paired with the painted raster while cell edits await the frame timer.
             if (!d->rasterDirty && (d->labelRasterBuild != d->rasterBuilds || d->labelRegion != cells)) {
@@ -2159,7 +2213,7 @@ void HeatMapChart::paintChart(QPainter& painter, bool interactive)
             painter.setRenderHint(QPainter::Antialiasing, true);
             painter.setFont(themeFont(Typography::FontRole::Caption).toQFont());
             for (int vr = 0; vr < geom.rc; ++vr) {
-                const int r = d->coordinateMode == Cartesian ? (geom.r0 + geom.rc - 1 - vr) : (geom.r0 + vr);
+                const int r = d->options.coordinateMode == Cartesian ? (geom.r0 + geom.rc - 1 - vr) : (geom.r0 + vr);
                 const int imgY = imgTop + vr;
                 const auto* scan = reinterpret_cast<const QRgb*>(d->raster.constScanLine(imgY));
                 for (int vc = 0; vc < geom.cc; ++vc) {
@@ -2333,7 +2387,7 @@ void HeatMapChart::keyPressEvent(QKeyEvent* event)
     d->resolveVisibleRegion(r0, rc, c0, cc);
     const int rMax = r0 + rc - 1;
     const int cMax = c0 + cc - 1;
-    const bool cartesian = d->coordinateMode == Cartesian;
+    const bool cartesian = d->options.coordinateMode == Cartesian;
 
     int row = d->currentRow;
     int col = d->currentColumn;
