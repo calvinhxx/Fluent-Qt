@@ -72,6 +72,7 @@ add_library(FluentQt::Alias ALIAS FluentQt::FluentQt)
                 "set(QT_VERSION_MAJOR 6)",
                 "set(FLUENT_QT_BUILD_WEBASSEMBLY_SUPPORT OFF)",
                 "set(FLUENT_QT_BUILD_PLUGINS OFF)",
+                "set(FLUENT_QT_BUILD_CHART_TOOLS OFF)",
                 "set(FLUENT_QT_BUILD_PARTICLES OFF)",
                 "set(FLUENT_QT_BUILD_SPATIAL OFF)",
                 "set(FLUENT_QT_BUILD_QML_BRIDGE OFF)",

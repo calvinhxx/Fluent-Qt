@@ -59,6 +59,9 @@ add_custom_target(fluent_qt_visual_gate
     VERBATIM)
 
 add_subdirectory(basicinput)
+if(TARGET FluentQtChartTools)
+    add_subdirectory(charttools)
+endif()
 add_subdirectory(charts)
 add_subdirectory(layout)
 if(TARGET FluentQtParticles)

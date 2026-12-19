@@ -36,7 +36,7 @@ report any assumption that affects the result and how you verified it.
 
 - CMake target ownership follows [uilib/](uilib/) for the Widgets library and its
   minimal example, [plugin/](plugin/) for the lifecycle framework and its
-  `plugin_extension`, `Particles`, `Spatial`, and `QmlBridge` subdirectories, and [app/](app/)
+  `plugin_extension`, `ChartTools`, `Particles`, `Spatial`, and `QmlBridge` subdirectories, and [app/](app/)
   for Gallery and its support targets. Keep this `add_subdirectory()` hierarchy
   consistent across IDEs. Library sources remain under `src/`; standalone
   example entry points and sources remain under `examples/`.
@@ -54,6 +54,9 @@ report any assumption that affects the result and how you verified it.
   Use `SpatialSession` for shared extension activation and cleanup; preserve
   the native 2D fallback. Keep Plugins and OpenGL out of base package discovery.
   Preserve caller-owned collection and chart models.
+- Optional chart transformations, linked interactions and visual annotations
+  live in `charttools/` (`fluent::charttools`), owned by `plugin/ChartTools`.
+  `FluentQt::ChartTools` links Plugins. Keep basic plotting in the Widgets library.
 - Particle effects live in `particles/` (`fluent::particles`), built only by the
   optional `FluentQt::Particles` target owned by `plugin/Particles`. Keep them out
   of the base library. Spatial links Particles for its GPU layer; keep

@@ -1,0 +1,1 @@
+fluent_qt_add_chart_tools_library()
