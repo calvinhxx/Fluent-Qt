@@ -1354,6 +1354,15 @@ TEST(GalleryComponentPlaygroundDataTest, GridSortStateAndResetKeepTheModelOrderH
     EXPECT_TRUE(state.value("cpp").toString().contains("sortByColumn(1, Qt::DescendingOrder)"));
     EXPECT_TRUE(state.value("cpp").toString().contains("setColumnWidth(0, 248)"));
     EXPECT_TRUE(state.value("python").toString().contains("setColumnWidth(0, 248)"));
+    // Status has two equal keys. Sorting by the default column first would reorder them.
+    view->sortByColumn(2, Qt::DescendingOrder);
+    const auto byStatus = playground->snapshot();
+    for (const auto* language : {"cpp", "python"}) {
+        const auto code = byStatus.value(language).toString();
+        const auto sort = code.indexOf("sortByColumn(2, ");
+        ASSERT_GE(sort, 0) << language;
+        EXPECT_GT(code.indexOf("setSortingEnabled("), sort) << language;
+    }
     ASSERT_TRUE(playground->apply({{"operation", "reset"}}));
     EXPECT_EQ(playground->snapshot().value("values"), initial);
 }
