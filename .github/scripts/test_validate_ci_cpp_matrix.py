@@ -324,7 +324,7 @@ class ValidateCiCppMatrixTest(unittest.TestCase):
                 ))
 
     def test_sdk_installation_cannot_omit_a_configured_library_build(self):
-        for target in ("FluentQt", "FluentQtSpatial", "FluentQtQmlBridge"):
+        for target in ("FluentQt", "FluentQtChartTools", "FluentQtSpatial", "FluentQtQmlBridge"):
             with self.subTest(target=target):
                 catalog = copy.deepcopy(self.catalog)
                 scenario = next(item for item in catalog["scenarios"]
@@ -353,8 +353,20 @@ class ValidateCiCppMatrixTest(unittest.TestCase):
         scenario = next(item for item in catalog["scenarios"]
                         if item["id"] == "linux-x64-qt62-fast")
         scenario["build_targets"] = "fluent_qt_ci_fast_tests"
+        errors = MODULE.validate_catalog(catalog)
+        for target in ("FluentQtChartTools", "FluentQtQmlBridge"):
+            self.assertTrue(any(
+                f"must build target {target} for SDK installation" in error
+                for error in errors
+            ))
+
+    def test_windows_fast_sdk_installation_builds_chart_tools(self):
+        catalog = copy.deepcopy(self.catalog)
+        scenario = next(item for item in catalog["scenarios"]
+                        if item["id"] == "win-x64-qt62-fast")
+        scenario["build_targets"] = "fluent_qt_ci_fast_tests"
         self.assertTrue(any(
-            "must build target FluentQtQmlBridge for SDK installation" in error
+            "must build target FluentQtChartTools for SDK installation" in error
             for error in MODULE.validate_catalog(catalog)
         ))
 
