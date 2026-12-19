@@ -728,6 +728,9 @@ jobs:
           test -f "$package_dir/FluentQtTargets.cmake"
           test ! -f "$package_dir/FluentQtSpatialTargets.cmake"
           test ! -f "$RUNNER_TEMP/fluentqt/include/FluentQt/Spatial.h"
+          test ! -f "$package_dir/FluentQtChartToolsTargets.cmake"
+          test ! -f "$RUNNER_TEMP/fluentqt/include/FluentQt/ChartTools.h"
+          test ! -d "$RUNNER_TEMP/fluentqt/include/FluentQt/components/charttools"
           test ! -f "$package_dir/FluentQtParticlesTargets.cmake"
           test ! -f "$RUNNER_TEMP/fluentqt/include/FluentQt/Particles.h"
           test -f "$RUNNER_TEMP/fluentqt/include/FluentQt/Diagnostics.h"
@@ -764,11 +767,12 @@ jobs:
         shell: bash
         run: cmake --build build/integration-installed --parallel 4
 
-      - name: Build and install optional Spatial and Particles components
+      - name: Build and install optional Spatial, Particles and ChartTools components
         shell: bash
         run: |
           cmake -S .github/integration -B build/integration-source \
             -DFLUENT_QT_INTEGRATION_SPATIAL=ON \
+            -DFLUENT_QT_INTEGRATION_CHART_TOOLS=ON \
             -DFLUENT_QT_INTEGRATION_PARTICLES=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_Qt6OpenGL=FALSE \
             -DCMAKE_DISABLE_FIND_PACKAGE_Qt6OpenGLWidgets=FALSE
@@ -777,7 +781,7 @@ jobs:
             --config Release --component Development \
             --prefix "$RUNNER_TEMP/fluentqt-optional"
 
-      - name: Verify separate base, Spatial and Particles package consumers
+      - name: Verify separate base, Spatial, Particles and ChartTools package consumers
         shell: bash
         run: |
           cmake -S .github/integration -B build/integration-installed-base \
@@ -801,6 +805,15 @@ jobs:
             -DCMAKE_DISABLE_FIND_PACKAGE_Qt6OpenGL=TRUE \
             -DCMAKE_DISABLE_FIND_PACKAGE_Qt6OpenGLWidgets=TRUE
           cmake --build build/integration-installed-particles --parallel 4
+          cmake -S .github/integration -B build/integration-installed-charttools \
+            -DFLUENT_QT_INTEGRATION_MODE=INSTALLED \
+            -DFLUENT_QT_INTEGRATION_CHART_TOOLS=ON \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/fluentqt-optional" \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Qt6OpenGL=TRUE \
+            -DCMAKE_DISABLE_FIND_PACKAGE_Qt6OpenGLWidgets=TRUE
+          cmake --build build/integration-installed-charttools --parallel 4
+          QT_QPA_PLATFORM=offscreen build/integration-installed-charttools/fluentqt_external_integration
           QT_QPA_PLATFORM=offscreen build/integration-installed-base/fluentqt_external_integration
           QT_QPA_PLATFORM=offscreen build/integration-installed-spatial/fluentqt_external_integration
           QT_QPA_PLATFORM=offscreen build/integration-installed-particles/fluentqt_external_integration
