@@ -122,7 +122,7 @@ register_source_samples(
                 model = fluentqt.ChartModel(panel)
                 model.setName("Latency (UTC)")
                 model.setMaximumPoints(60)
-                start = 1704067200000
+                start = 1704067200000.0
                 model.setPoints([QPointF(start + i * 1000, y)
                                  for i, y in enumerate([18, 32, 24, 48, 36, 54, 42])])
                 chart = fluentqt.ChartView(panel)

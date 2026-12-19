@@ -221,6 +221,8 @@ COMPONENT_TYPE_BY_ID: dict[str, str] = {
     "tooltip": "ToolTip",
 }
 
+NON_STUDIO_COMPONENT_IDS: frozenset[str] = frozenset({"chart-tools-session", "chart-dataset"})
+
 STUDIO_TEMPLATE_KEYS: tuple[str, ...] = (
     "starter",
     "device-monitor",
@@ -528,6 +530,8 @@ def studio_runtime_payload(language: str) -> str:
 
     components = dict(data["components"])
     for cid, entry in component_locale(language).items():
+        if cid in NON_STUDIO_COMPONENT_IDS:
+            continue
         comp_type = component_type_from_id(cid)
         components[comp_type] = _format_component_label(comp_type, entry["name"])
 

@@ -856,9 +856,11 @@ jobs:
               uilib/CMakeLists.txt \
               plugin/CMakeLists.txt \
               plugin/plugin_extension/CMakeLists.txt \
+              plugin/ChartTools/CMakeLists.txt \
               plugin/Spatial/CMakeLists.txt \
               plugin/QmlBridge/CMakeLists.txt \
               cmake/FluentQtPlugins.cmake \
+              cmake/FluentQtChartTools.cmake \
               cmake/FluentQtRuntime.cmake \
               cmake/FluentQtWasmAccessibility.cmake \
               cmake/wasm-accessibility/CMakeLists.txt \
