@@ -1,4 +1,8 @@
 {
+"4e524357":"Le module facultatif `FluentQt::ChartTools` relie graphiques et tableaux, crée des instantanés et conserve les couleurs des points, seuils, annotations et tendances dans les images exportées.",
+"4a71bc0d":"Dans Plugins → ChartTools, activez les annotations et le zoom lié des relevés du four ou comparez les données brutes et traitées. Essayez le curseur d’échantillonnage de l’aperçu.",
+"301ce83b":"Les graphiques gèrent les identifiants stables, les coordonnées X non triées, les mises à jour avec contrôle de version et les erreurs de configuration structurées.",
+"e838332c":"Avec `option()` et `setOption()`, modifiez la présentation de `ChartView` et `HeatMapChart` sans relier les données. `ChartView` accepte aussi les libellés horaires en UTC.",
 "32a3de40":"Relisez des événements avec `TimeScrubber` et épinglez les lignes parentes dans `TreeView` en C++ ou en PySide6.",
 "bf58e72e":"Une seule infobulle automatique apparaît à la fois. Les raccourcis en arrière-plan restent bloqués si une fenêtre non modale s’ouvre au-dessus d’une boîte de dialogue modale.",
 "726c1472":"`Slider` et `RangeSlider` affichent la position du curseur pendant le glissement, même si le suivi est désactivé.",

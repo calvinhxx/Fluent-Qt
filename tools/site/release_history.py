@@ -29,13 +29,14 @@ FIELD_BUDGETS = {
 }
 UNQUOTED_API_TYPES = (
     'Accordion', 'AnchorLayout', 'AreaChart', 'AutoSuggestBox', 'BarChart',
-    'CalendarDatePicker', 'CalendarView', 'ChartView', 'CheckBox', 'CoachMark',
+    'CalendarDatePicker', 'CalendarView', 'ChartDataset', 'ChartEncode',
+    'ChartExtension', 'ChartOption', 'ChartToolsSession', 'ChartView', 'CheckBox', 'CoachMark',
     'CodeBlock', 'ColorPicker', 'ComboBox', 'CommandBar', 'CommandBarFlyout',
     'CommandPalette', 'CompoundButton', 'ContentDialog', 'DataGrid', 'DataGridToolBar',
     'DatePicker', 'DateTimeRangePicker', 'DiagnosticSession', 'Divider', 'DonutChart',
     'DrawerView', 'DropDownButton', 'EditingCommandRouter', 'Expander', 'FileDropZone',
     'FileListView', 'FlipView', 'FlowView', 'FluentElement', 'FluentMenu', 'FontIcon',
-    'FormController', 'GridView', 'HorizontalBarChart', 'HyperlinkButton', 'ImageViewer',
+    'FormController', 'GridView', 'HeatMapOption', 'HorizontalBarChart', 'HyperlinkButton', 'ImageViewer',
     'InfoBadge', 'InfoBar', 'LineChart', 'LineEdit', 'ListDetailView', 'ListView',
     'MotionPolicy', 'MultiSelectComboBox', 'NavigationView', 'NumberBox',
     'ParticleBackdrop', 'ParticlesSession', 'PasswordBox', 'PieChart', 'PipsPager',
