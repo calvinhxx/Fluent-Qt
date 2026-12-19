@@ -1,6 +1,7 @@
 #include "ChartToolsSession.h"
 
 #include "ChartLayer_p.h"
+#include "../charts/ChartRows_p.h"
 #include "../foundation/plugins/PluginManager.h"
 #include <QAbstractProxyModel>
 #include <QApplication>
@@ -337,7 +338,7 @@ bool ChartToolsSession::unlinkXAxis(ChartView* chart)
 
 bool ChartToolsSession::unlinkSelection(QAbstractItemView* grid)
 {
-    return isActive() && d->plugin.bindings->links.remove(grid) > 0;
+    return isActive() && d->plugin.bindings->links.remove(grid);
 }
 
 bool ChartToolsSession::linkSelection(ChartView* chart, QAbstractItemView* grid, int idColumn, int idRole, int series)
@@ -371,12 +372,15 @@ bool ChartToolsSession::linkSelection(ChartView* chart, QAbstractItemView* grid,
         const auto current = weak.lock();
         if (!current || current->updating || current->changing)
             return;
-        if (!proxy) {
+        // The view can select a neighbour before our rowsAboutToBeRemoved handler runs.
+        // Let the shared model finish eviction or the proxy finish filtering first.
+        const bool publishing = current->series && current->table.data() == current->series.data()
+            && charts::ChartRows::isPublishing(*current->series);
+        if (!proxy && !publishing) {
             current->fromGrid(index);
             return;
         }
-        // A proxy may select a temporary neighbour before our rowsAboutToBeRemoved
-        // handler runs. Wait for the proxy to settle. A chart update cancels the handoff.
+        // A chart update cancels the handoff.
         if (current->pendingGrid)
             return;
         current->pendingGrid = true;

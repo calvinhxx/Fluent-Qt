@@ -162,6 +162,7 @@ signals:
     void maximumPointsChanged(int maximumPoints);
 
 private:
+    friend struct ChartRows;
     void finishPublication();
     ChartData m_data;
     QString m_name;

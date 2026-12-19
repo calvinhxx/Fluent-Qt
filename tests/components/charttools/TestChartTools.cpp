@@ -218,6 +218,39 @@ TEST(ChartToolsTest, Contract_LinkByIdAndThroughSortedProxyWithoutOwningEither)
     EXPECT_EQ(other.model(), &proxy);
 }
 
+TEST(ChartToolsTest, Contract_EvictionDoesNotSelectANeighbourInTheLinkedGrid)
+{
+    ChartModel data;
+    data.setMaximumPoints(3);
+    ASSERT_TRUE(data.setSamples({{0, 1}, {1, 2}, {2, 3}}, ChartData::SortedX, {"A", "B", "C"}));
+    DataGrid grid;
+    grid.setModel(&data);
+    LineChart chart;
+    chart.setModel(&data);
+    ChartToolsSession tools;
+    ASSERT_TRUE(tools.activate());
+    ASSERT_TRUE(tools.linkSelection(&chart, &grid));
+    grid.setCurrentIndex(data.index(0, 0));
+    ASSERT_EQ(chart.currentDataId(), "A");
+    QSignalSpy ids(&chart, &ChartView::currentPointIdChanged);
+    ASSERT_TRUE(data.appendSamples({{3, 4}}, {"D"}));
+    QApplication::processEvents();
+    EXPECT_EQ(chart.currentRow(), -1);
+    EXPECT_FALSE(grid.currentIndex().isValid());
+    ASSERT_EQ(ids.size(), 1);
+    EXPECT_TRUE(ids.first().at(1).toString().isEmpty());
+
+    grid.setCurrentIndex(data.index(1, 0));
+    ASSERT_EQ(chart.currentDataId(), "C");
+    data.setMaximumPoints(2);
+    EXPECT_EQ(chart.currentDataId(), "C");
+    EXPECT_EQ(grid.currentIndex().row(), 0);
+    data.setMaximumPoints(1);
+    QApplication::processEvents();
+    EXPECT_EQ(chart.currentRow(), -1);
+    EXPECT_FALSE(grid.currentIndex().isValid());
+}
+
 TEST(ChartToolsTest, Contract_SelectionIndexInvalidatesOnEditsAndProxyChanges)
 {
     CountingTable table;
