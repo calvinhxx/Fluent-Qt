@@ -61,6 +61,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/basicinput/ToggleSplitButton.h
     src/components/basicinput/ToggleSwitch.h
 
+    src/components/charts/ChartValidation.h
     src/components/charts/ChartModel.h
     src/components/charts/ChartView.h
     src/components/charts/LineChart.h

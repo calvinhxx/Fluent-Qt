@@ -1,4 +1,5 @@
 #include "HeatMapModel.h"
+#include "ChartPublication_p.h"
 
 #include <QPointer>
 #include <QSharedData>
@@ -518,12 +519,28 @@ void HeatMapModel::setMaximumRows(int maximumRows)
         if (!guard)
             return;
         m_data.d.data()->trimFrontRows(excess);
+        ++m_data.m_revision;
         endRemoveRows();
         if (!guard)
             return;
-        m_mutating = false;
+        finishPublication();
+        if (!guard)
+            return;
     }
     emit maximumRowsChanged(m_maximumRows);
+}
+
+void HeatMapModel::finishPublication()
+{
+    QPointer<HeatMapModel> guard(this);
+    emit revisionChanged(revision());
+    if (guard)
+        m_mutating = false;
+}
+
+ChartValidationResult HeatMapModel::replaceIfCurrent(const HeatMapData& snapshot, quint64 expectedRevision)
+{
+    return detail::publishIfCurrent(this, snapshot, expectedRevision, m_mutating);
 }
 
 bool HeatMapModel::setDataSnapshot(const HeatMapData& snapshot)
@@ -543,10 +560,11 @@ bool HeatMapModel::setDataSnapshot(const HeatMapData& snapshot)
     beginResetModel();
     if (!guard)
         return false;
+    effective.m_revision = revision() + 1;
     m_data = effective;
     endResetModel();
     if (guard)
-        m_mutating = false;
+        finishPublication();
     return true;
 }
 
@@ -679,10 +697,12 @@ bool HeatMapModel::appendValues(int incomingRows,
         beginResetModel();
         if (!guard)
             return false;
+        const auto version = revision() + 1;
         m_data = next;
+        m_data.m_revision = version;
         endResetModel();
         if (guard)
-            m_mutating = false;
+            finishPublication();
         return true;
     }
 
@@ -722,18 +742,21 @@ bool HeatMapModel::appendValues(int incomingRows,
         }
     }
     storage->rows += incomingRows;
+    const bool headersChanged = !columnLabels.isEmpty() && columnLabels != storage->columnLabels;
+    if (headersChanged)
+        storage->columnLabels = columnLabels;
+    ++m_data.m_revision;
     endInsertRows();
     if (!guard)
         return false;
 
-    if (!columnLabels.isEmpty() && columnLabels != storage->columnLabels) {
-        m_data.d.data()->columnLabels = columnLabels;
+    if (headersChanged) {
         emit headerDataChanged(Qt::Horizontal, 0, columns - 1);
         if (!guard)
             return false;
     }
 
-    m_mutating = false;
+    finishPublication();
     return true;
 }
 
@@ -764,15 +787,16 @@ bool HeatMapModel::setValue(int row, int column, double value)
 
     QPointer<HeatMapModel> guard(this);
     const QModelIndex cellIndex = index(row, column);
+    ++m_data.m_revision;
     emit dataChanged(cellIndex, cellIndex);
     if (guard)
-        m_mutating = false;
+        finishPublication();
     return true;
 }
 
 void HeatMapModel::clear()
 {
-    if (rowCount() || columnCount())
+    if (QThread::currentThread() == thread() && (rowCount() || columnCount()))
         setDataSnapshot(HeatMapData());
 }
 

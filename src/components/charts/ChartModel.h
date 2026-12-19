@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_CHARTMODEL_H
 #define FLUENTQT_CHARTMODEL_H
 
+#include "ChartValidation.h"
 #include <QAbstractTableModel>
 #include <QPointF>
 #include <QSharedDataPointer>
@@ -13,18 +14,33 @@ class ChartDataPrivate;
 
 /**
  * @brief Implicitly shared XY data snapshot that can be built off the GUI thread.
- * X must be finite and nondecreasing, and NaN Y marks a gap.
- * zh_CN: 可在工作线程构建的共享 XY 数据快照。
- * X 须为有限非递减值，Y 为 NaN 表示断点，拷贝共享底层数据。
+ * X is finite and nondecreasing by default. InputOrder preserves arbitrary finite X. NaN Y marks a gap.
+ * zh_CN: 可在工作线程构建的共享 XY 数据快照。默认要求 X 有限非递减，InputOrder 保留任意有限 X 的输入顺序。Y 为 NaN 表示断点。
  */
 class ChartData {
 public:
+    enum Order { SortedX, InputOrder };
     ChartData();
     ChartData(const ChartData& other);
     ChartData& operator=(const ChartData& other);
     ~ChartData();
 
+    /**
+     * @brief Build a snapshot in the specified order. IDs must be absent or unique and nonempty for every point.
+     * zh_CN: 按指定顺序构建快照。可省略 ID，也可为每个点提供唯一的非空 ID。
+     */
+    static ChartData fromSamples(const QVector<QPointF>& points,
+        Order order,
+        const QStringList& dataIds = {},
+        const QStringList& labels = {});
+    /** @brief Carry an import error in a snapshot that cannot be published. zh_CN: 用不可发布的快照传递导入错误。 */
+    static ChartData invalid(const QString& error);
+    Order order() const;
+    QString dataId(int row) const;
+    int rowForId(const QString& dataId) const;
     static ChartData fromPoints(const QVector<QPointF>& points, const QStringList& labels = QStringList());
+    /** @brief Publishing model's revision, or zero before publication. zh_CN: 模型发布时的版本号，发布前为零。 */
+    quint64 revision() const { return m_revision; }
     bool isValid() const;
     QString errorString() const;
     int size() const;
@@ -34,7 +50,9 @@ public:
     double maximumX() const;
     double minimumY() const;
     double maximumY() const;
+    /** @brief First X at least x, or -1 for InputOrder. zh_CN: 首个 X 不小于 x 的位置，输入顺序模式返回 -1。 */
     int lowerBound(double x) const;
+    /** @brief First X greater than x, or -1 for InputOrder. zh_CN: 首个 X 大于 x 的位置，输入顺序模式返回 -1。 */
     int upperBound(double x) const;
 
     /**
@@ -53,7 +71,9 @@ public:
 
 private:
     friend class ChartModel;
+    friend struct ChartRows;
     QSharedDataPointer<ChartDataPrivate> d;
+    quint64 m_revision = 0;
 };
 
 /**
@@ -64,6 +84,7 @@ private:
  */
 class ChartModel : public QAbstractTableModel {
     Q_OBJECT
+    Q_PROPERTY(quint64 revision READ revision NOTIFY revisionChanged)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
     /**
      * @brief Maximum number of points retained in the model; 0 means unbounded.
@@ -93,15 +114,32 @@ public:
     /** @brief Replaces the model with a pre-indexed snapshot without rescanning. zh_CN: 发布已索引的数据快照，无需重新扫描。 */
     bool setDataSnapshot(const ChartData& snapshot);
     ChartData dataSnapshot() const;
+    /** @brief Current data revision, local to this model. zh_CN: 当前模型的数据版本号。 */
+    quint64 revision() const { return m_data.revision(); }
+    /**
+     * @brief Publish only if the model still has the revision captured before starting the work.
+     * zh_CN: 仅当模型仍处于任务启动前记录的版本时才发布快照。
+     */
+    ChartValidationResult replaceIfCurrent(const ChartData& snapshot, quint64 expectedRevision);
     /**
      * @brief Synchronous helper for small datasets; build a ChartData snapshot off-thread for large ones.
      * zh_CN: 适用于小数据量的同步便捷方法；大数据量请先在后台构建 ChartData 快照。
      */
     bool setPoints(const QVector<QPointF>& points, const QStringList& labels = QStringList());
+    /** @brief Replace samples with explicit order and optional IDs. zh_CN: 指定顺序并替换采样点，可附带稳定 ID。 */
+    bool setSamples(const QVector<QPointF>& points,
+        ChartData::Order order,
+        const QStringList& dataIds = {},
+        const QStringList& labels = {});
+    /** @brief Append in the current order and ID mode. zh_CN: 按当前顺序和 ID 模式批量追加数据。 */
+    bool appendSamples(const QVector<QPointF>& points, const QStringList& dataIds, const QStringList& labels = {});
+    ChartData::Order order() const { return m_data.order(); }
+    QString dataId(int row) const { return m_data.dataId(row); }
+    int rowForId(const QString& dataId) const { return m_data.rowForId(dataId); }
     /**
-     * @brief Appends sorted points in one batch, evicting oldest rows first when maximumPoints() > 0.
+     * @brief Appends anonymous points in the current order, evicting oldest rows first when maximumPoints() > 0.
      * Avoid holding old ChartData snapshots while streaming so storage updates in place.
-     * zh_CN: 批量追加有序数据点（开启 maximumPoints() 时先淘汰最早的数据点），流式场景避免长期保留旧快照。
+     * zh_CN: 按当前顺序批量追加无 ID 的数据点（开启 maximumPoints() 时先淘汰最早的数据点），流式场景避免长期保留旧快照。
      */
     bool appendPoints(const QVector<QPointF>& points, const QStringList& labels = QStringList());
     void clear();
@@ -119,10 +157,12 @@ public:
     double positiveFraction(int first, int last) const;
 
 signals:
+    void revisionChanged(quint64 revision);
     void nameChanged(const QString& name);
     void maximumPointsChanged(int maximumPoints);
 
 private:
+    void finishPublication();
     ChartData m_data;
     QString m_name;
     int m_maximumPoints = 0;
