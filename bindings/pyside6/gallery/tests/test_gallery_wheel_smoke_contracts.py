@@ -1,5 +1,6 @@
 """Validate portable wheel checks and opt-in source checks without Qt."""
 
+from itertools import product
 import importlib.util
 from pathlib import Path, PurePosixPath
 import tempfile
@@ -18,10 +19,12 @@ class GalleryWheelSmokeContractsTest(unittest.TestCase):
     def test_runtime_coverage_supports_independent_optional_module_states(self):
         contract = {
             "categories": [{"id": "basic", "plugin": False}, {"id": "spatial", "plugin": True},
-                           {"id": "qml-bridge", "plugin": True}],
+                           {"id": "qml-bridge", "plugin": True}, {"id": "chart-tools", "plugin": True}],
             "components": [
                 {"id": "button", "category_id": "basic", "samples": [{"id": "button-basic"}]},
                 {"id": "spatial-view", "category_id": "spatial", "samples": [{"id": "spatial-basic"}]},
+                {"id": "chart-tools-session", "category_id": "chart-tools", "samples": [{"id": "chart-tools-oven"}]},
+                {"id": "chart-dataset", "category_id": "chart-tools", "samples": [{"id": "chart-dataset-transforms"}]},
                 {"id": "qml-view", "category_id": "qml-bridge", "samples": [{"id": "qml-shared-model"}]},
             ],
             "routes": [{"id": "button", "parent_id": "basic"},
@@ -29,13 +32,17 @@ class GalleryWheelSmokeContractsTest(unittest.TestCase):
                        {"id": "spatial", "parent_id": "plugins"},
                        {"id": "spatial-view", "parent_id": "spatial"},
                        {"id": "qml-bridge", "parent_id": "plugins"},
+                       {"id": "chart-tools", "parent_id": "plugins"},
+                       {"id": "chart-tools-session", "parent_id": "chart-tools"},
+                       {"id": "chart-dataset", "parent_id": "chart-tools"},
                        {"id": "qml-view", "parent_id": "qml-bridge"}],
             "binding_support_types": ["Theme"],
         }
-        for available, qmlbridge in ((False, False), (False, True), (True, False), (True, True)):
-            with self.subTest(spatial_available=available, qmlbridge_available=qmlbridge):
-                hidden = ({"spatial"} if not available else set()) | ({"qml-bridge"} if not qmlbridge else set())
-                if not available and not qmlbridge:
+        for available, qmlbridge, charttools in product((False, True), repeat=3):
+            with self.subTest(spatial=available, qmlbridge=qmlbridge, charttools=charttools):
+                modules = {"spatial": available, "qml-bridge": qmlbridge, "chart-tools": charttools}
+                hidden = {name for name, enabled in modules.items() if not enabled}
+                if not any(modules.values()):
                     hidden.add("plugins")
                 components = [c for c in contract["components"] if c["category_id"] not in hidden]
                 categories = [SimpleNamespace(id=c["id"]) for c in contract["categories"] if c["id"] not in hidden]
@@ -44,27 +51,37 @@ class GalleryWheelSmokeContractsTest(unittest.TestCase):
                 routes = [SimpleNamespace(id=r["id"]) for r in contract["routes"]
                           if r["id"] not in hidden and r["parent_id"] not in hidden]
                 keys = {(c["id"], s["id"]) for c in components for s in c["samples"]}
-                SMOKE.verify_runtime_catalog(contract, categories, entries, routes, {"Theme"}, keys, available,
-                                             qmlbridge_available=qmlbridge)
-                if available:
-                    SMOKE.verify_runtime_catalog(contract, categories, entries, routes, {"Theme"}, keys,
-                                                 available, require_spatial=True, qmlbridge_available=qmlbridge)
-                else:
-                    with self.assertRaisesRegex(AssertionError, "Release Gallery must include Spatial"):
-                        SMOKE.verify_runtime_catalog(contract, categories, entries, routes, {"Theme"}, keys,
-                                                     available, require_spatial=True, qmlbridge_available=qmlbridge)
-                if not qmlbridge:
-                    with self.assertRaisesRegex(AssertionError, "Release Gallery must include QmlView"):
-                        SMOKE.verify_runtime_catalog(contract, categories, entries, routes, {"Theme"}, keys,
-                                                     available, require_qmlbridge=True)
+                def verify(ports=keys, **requirements):
+                    SMOKE.verify_runtime_catalog(
+                        contract, categories, entries, routes, {"Theme"}, ports,
+                        spatial_available=available, qmlbridge_available=qmlbridge,
+                        charttools_available=charttools, **requirements,
+                    )
+
+                verify()
+                for flag, enabled, label in (
+                    ("require_spatial", available, "Spatial"),
+                    ("require_qmlbridge", qmlbridge, "QmlView"),
+                    ("require_charttools", charttools, "ChartTools"),
+                ):
+                    if enabled:
+                        verify(**{flag: True})
+                    else:
+                        with self.assertRaisesRegex(AssertionError, "Release Gallery must include " + label):
+                            verify(**{flag: True})
                 # Same-sized wrong catalog and missing ports must still fail.
                 with self.assertRaisesRegex(AssertionError, "wrong coverage"):
-                    SMOKE.verify_runtime_catalog(contract, categories, entries, routes, {"Theme"}, set(), available,
-                                                 qmlbridge_available=qmlbridge)
+                    verify(set())
                 routes[0].id = "wrong-component"
                 with self.assertRaisesRegex(AssertionError, "wrong coverage"):
-                    SMOKE.verify_runtime_catalog(contract, categories, entries, routes, {"Theme"}, keys, available,
-                                                 qmlbridge_available=qmlbridge)
+                    verify()
+
+    def test_release_rejects_a_stale_contract_even_with_the_native_module(self):
+        contract = {"routes": [{"id": "chart-tools", "parent_id": "plugins"},
+                               {"id": "chart-tools-session", "parent_id": "chart-tools"}]}
+        with self.assertRaisesRegex(AssertionError, "both ChartTools pages"):
+            SMOKE.verify_runtime_catalog(contract, [], [], [], set(), set(), False,
+                                         charttools_available=True, require_charttools=True)
 
     def images(self, root, names, *, source=False):
         directory = root / ("tools/gallery/artwork" if source else "assets/control_images")

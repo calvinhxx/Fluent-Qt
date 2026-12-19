@@ -295,6 +295,15 @@ class ValidateCiWorkflowBoundariesTest(unittest.TestCase):
         errors = self.workflow_errors_with_replacement("python-release.yml", workflow, reordered)
         self.assertTrue(any("anchor before its alias" in error for error in errors))
 
+    def test_both_published_wheel_checks_require_chart_tools(self):
+        workflow = MODULE.read_workflow("python-release.yml")
+        for job in ("verify_testpypi", "verify_pypi"):
+            with self.subTest(job=job):
+                section = MODULE.job_section(workflow, job)
+                disabled = section.replace('FLUENTQT_REQUIRE_CHART_TOOLS: "1"', 'FLUENTQT_REQUIRE_CHART_TOOLS: "0"')
+                errors = self.workflow_errors_with_replacement("python-release.yml", section, disabled)
+                self.assertTrue(any(f"must require ChartTools in {job}" in error for error in errors))
+
     def test_published_wheel_checks_keep_their_index_and_both_smoke_tests(self):
         for command in (
             "VERIFY_INDEX: pypi", "VERIFY_INDEX: testpypi", "run: *verify_published_wheels",

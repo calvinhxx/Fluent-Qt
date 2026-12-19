@@ -2305,7 +2305,11 @@ def validate_boundaries() -> list[str]:
         ("testpypi", "Install and smoke-test TestPyPI wheels", smoke_anchor),
         ("pypi", "Install and smoke-test public PyPI wheels", smoke_alias),
     ):
-        smoke = named_step_section(job_section(python_release, "verify_" + index), step)
+        verify_job = job_section(python_release, "verify_" + index)
+        job_settings = uncommented_workflow_lines(verify_job.partition("    steps:")[0])
+        if '      FLUENTQT_REQUIRE_CHART_TOOLS: "1"' not in job_settings:
+            errors.append(f"python-release.yml must require ChartTools in verify_{index}")
+        smoke = named_step_section(verify_job, step)
         lines = [line.strip() for line in uncommented_workflow_lines(smoke)]
         smoke_tests[index] = lines
         if f"VERIFY_INDEX: {index}" not in lines or run not in lines or any(
