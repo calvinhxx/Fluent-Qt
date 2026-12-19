@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_HEATMAPMODEL_H
 #define FLUENTQT_HEATMAPMODEL_H
 
+#include "ChartValidation.h"
 #include <QAbstractTableModel>
 #include <QSharedDataPointer>
 #include <QStringList>
@@ -50,6 +51,8 @@ public:
         const QStringList& rowLabels = QStringList(),
         const QStringList& columnLabels = QStringList());
 
+    /** @brief Publishing model's revision, or zero before publication. zh_CN: 模型发布时的版本号，发布前为零。 */
+    quint64 revision() const { return m_revision; }
     bool isValid() const;
     QString errorString() const;
     bool isEmpty() const;
@@ -80,6 +83,7 @@ private:
     friend class HeatMapModel;
     friend class HeatMapChartPrivate;
     QSharedDataPointer<HeatMapDataPrivate> d;
+    quint64 m_revision = 0;
 };
 
 /**
@@ -91,6 +95,7 @@ private:
  */
 class HeatMapModel : public QAbstractTableModel {
     Q_OBJECT
+    Q_PROPERTY(quint64 revision READ revision NOTIFY revisionChanged)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
     /**
      * @brief Maximum number of rows retained in the model; 0 means unbounded.
@@ -126,6 +131,13 @@ public:
      */
     bool setDataSnapshot(const HeatMapData& snapshot);
     HeatMapData dataSnapshot() const;
+    /** @brief Current data revision, local to this model. zh_CN: 当前模型的数据版本号。 */
+    quint64 revision() const { return m_data.revision(); }
+    /**
+     * @brief Publish only if the model still has the revision captured before starting the work.
+     * zh_CN: 仅当模型仍处于任务启动前记录的版本时才发布快照。
+     */
+    ChartValidationResult replaceIfCurrent(const HeatMapData& snapshot, quint64 expectedRevision);
 
     /**
      * @brief Synchronous helper to replace the matrix from a flat row-major buffer.
@@ -200,10 +212,12 @@ public:
     qint64 finiteCellCount() const;
 
 signals:
+    void revisionChanged(quint64 revision);
     void nameChanged(const QString& name);
     void maximumRowsChanged(int maximumRows);
 
 private:
+    void finishPublication();
     HeatMapData m_data;
     QString m_name;
     int m_maximumRows = 0;

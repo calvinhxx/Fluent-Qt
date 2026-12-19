@@ -976,6 +976,9 @@
 "5f879c42":"Etiqueta Detener",
 "008c18f2":"Se muestra en el botón Detener mientras Generando esté activado.",
 "926e031e":"Arrastre archivos locales al campo de entrada para probar la gestión de archivos adjuntos.",
-"f8f53d3b":"Controla si al enviar un prompt se borra automáticamente el texto introducido."
+"f8f53d3b":"Controla si al enviar un prompt se borra automáticamente el texto introducido.",
+"747bbb52":"ChartTools",
+"90884d11":"Marcas del gráfico",
+"f37e6ac2":"Máximo de puntos"
 }
 }

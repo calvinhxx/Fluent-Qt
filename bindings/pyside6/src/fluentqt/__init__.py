@@ -142,7 +142,7 @@ from .foundation import (
     theme_uses_dark_appearance,
     themeUsesDarkAppearance,
 )
-from .charts import ChartData, ChartModel, ChartView, LineChart, AreaChart, BarChart, HorizontalBarChart, PieChart, DonutChart, ScatterChart, Sparkline, HeatMapData, HeatMapModel, HeatMapChart
+from .charts import ChartValidationResult, ChartData, ChartModel, ChartOption, ChartView, LineChart, AreaChart, BarChart, HorizontalBarChart, PieChart, DonutChart, ScatterChart, Sparkline, HeatMapData, HeatMapModel, HeatMapOption, HeatMapChart
 from .layout import Accordion, Card, DataGridToolBar, Divider, Expander, Field, FlexItemOptions, FlexLayout, ListDetailView
 from .layout import PropertyDefinition, PropertyPanel, SettingCard, SettingGroup
 from .menus_toolbars import (
@@ -336,6 +336,8 @@ __all__ = [
     "Card",
     "ChartData",
     "ChartModel",
+    "ChartOption",
+    "ChartValidationResult",
     "ChartView",
     "LineChart",
     "AreaChart",
@@ -347,6 +349,7 @@ __all__ = [
     "Sparkline",
     "HeatMapData",
     "HeatMapModel",
+    "HeatMapOption",
     "HeatMapChart",
     "CheckBox",
     "ColorPicker",

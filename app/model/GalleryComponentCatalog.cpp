@@ -113,6 +113,15 @@ const QVector<GalleryComponentCategory>& galleryComponentCatalog()
                 Typography::Icons::glyph(QStringLiteral("ic_fluent_code_20_regular"))}},
             true},
 #endif
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+        {QStringLiteral("chart-tools"), QStringLiteral("ChartTools"), QStringLiteral("charttools"),
+            Typography::Icons::glyph(QStringLiteral("ic_fluent_data_usage_toolbox_20_regular")),
+            {{QStringLiteral("chart-tools-session"), QStringLiteral("ChartToolsSession"),
+                 Typography::Icons::glyph(QStringLiteral("ic_fluent_data_trending_20_regular"))},
+                {QStringLiteral("chart-dataset"), QStringLiteral("ChartDataset"),
+                    Typography::Icons::glyph(QStringLiteral("ic_fluent_data_funnel_20_regular"))}},
+            true},
+#endif
         {QStringLiteral("menus-toolbars"), QStringLiteral("Menus & toolbars"), QStringLiteral("menus_toolbars"),
             Typography::Icons::Save,
             {{QStringLiteral("menu"), QStringLiteral("Menu"), Typography::Icons::List, QStringLiteral("FluentMenu")},
@@ -180,6 +189,7 @@ GalleryComponentReference galleryComponentReference(const QString& routeId)
 {
     static const QHash<QString, QString> categoryHeaders = {
         {QStringLiteral("basicinput"), QStringLiteral("<FluentQt/BasicInput.h>")},
+        {QStringLiteral("charttools"), QStringLiteral("<FluentQt/ChartTools.h>")},
         {QStringLiteral("charts"), QStringLiteral("<FluentQt/Charts.h>")},
         {QStringLiteral("collections"), QStringLiteral("<FluentQt/Collections.h>")},
         {QStringLiteral("date_time"), QStringLiteral("<FluentQt/DateTime.h>")},
@@ -206,6 +216,12 @@ GalleryComponentReference galleryComponentReference(const QString& routeId)
             const QString apiNamespace = component.apiNamespace.isEmpty()
                 ? QStringLiteral("fluent::%1").arg(category.sourceDirectory)
                 : component.apiNamespace;
+            if (category.id == QStringLiteral("chart-tools")) {
+                return {categoryHeaders.value(category.sourceDirectory),
+                    QStringLiteral("%1::%2").arg(apiNamespace, typeName), QStringLiteral("FluentQt::ChartTools"),
+                    QStringLiteral("Source build: FLUENT_QT_BUILD_CHART_TOOLS=ON"),
+                    QStringLiteral("from fluentqt.charttools import %1").arg(typeName), typeName};
+            }
             if (category.id == QStringLiteral("particles")) {
                 return {categoryHeaders.value(category.sourceDirectory),
                     QStringLiteral("%1::%2").arg(apiNamespace, typeName), QStringLiteral("FluentQt::Particles"),

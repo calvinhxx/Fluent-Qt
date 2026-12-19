@@ -9,6 +9,130 @@
 
 using namespace fluent::charts;
 
+TEST(ChartModelTest, Contract_IdentifiedSamplesPreserveOrderAndValidateBeforeEviction)
+{
+    ChartModel model;
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::Warning);
+    model.setMaximumPoints(3);
+    const QVector<QPointF> points{{8, 2}, {2, 5}, {4, 3}};
+    EXPECT_FALSE(model.setPoints(points));
+    EXPECT_FALSE(model.setSamples(points, ChartData::SortedX, {"a", "b", "c"}));
+    EXPECT_FALSE(model.setSamples(points, ChartData::InputOrder, {"a", "a", "c"}));
+    EXPECT_FALSE(model.setSamples(points, ChartData::InputOrder, {"a", "", "c"}));
+    EXPECT_FALSE(model.setSamples(points, ChartData::InputOrder, {"a", "b"}));
+    EXPECT_EQ(model.revision(), 0u);
+    ASSERT_TRUE(model.setSamples(points, ChartData::InputOrder, {"a", "b", "c"}, {"same", "same", "same"}));
+    const auto held = model.dataSnapshot();
+    EXPECT_EQ(held.order(), ChartData::InputOrder);
+    EXPECT_EQ(held.pointAt(0), points[0]);
+    EXPECT_EQ(held.minimumX(), 2);
+    EXPECT_EQ(held.maximumX(), 8);
+    EXPECT_EQ(held.lowerBound(4), -1);
+    EXPECT_EQ(held.upperBound(4), -1);
+    EXPECT_EQ(held.rowForId("b"), 1);
+    EXPECT_EQ(held.rowForId("same"), -1);
+    QSignalSpy removed(&model, &QAbstractItemModel::rowsRemoved);
+    EXPECT_FALSE(model.appendPoints({{3, 2}}));
+    EXPECT_FALSE(model.appendSamples({{1, 6}}, {"c"}));
+    EXPECT_FALSE(model.appendSamples({{1, 6}, {7, 3}}, {"d", "d"}));
+    EXPECT_FALSE(model.appendSamples({{std::numeric_limits<double>::infinity(), 6}}, {"d"}));
+    EXPECT_EQ(model.revision(), held.revision());
+    EXPECT_EQ(removed.count(), 0);
+    ASSERT_TRUE(model.appendSamples({{1, 6}}, {"d"}));
+    EXPECT_EQ(model.minimumX(), 1);
+    EXPECT_EQ(model.maximumX(), 4);
+    EXPECT_EQ(model.rowForId("a"), -1);
+    EXPECT_EQ(model.rowForId("b"), 0);
+    EXPECT_EQ(model.dataId(2), "d");
+    EXPECT_EQ(held.dataId(0), "a");
+    EXPECT_EQ(held.rowForId("b"), 1);
+    EXPECT_EQ(held.maximumX(), 8);
+    ASSERT_TRUE(model.appendSamples({{4, 1}, {8, 2}, {-2, 4}, {1, 1}}, {"e", "f", "g", "h"}));
+    EXPECT_EQ(model.order(), ChartData::InputOrder);
+    EXPECT_EQ(model.dataId(0), "f");
+    EXPECT_EQ(model.rowForId("e"), -1);
+    EXPECT_EQ(model.minimumX(), -2);
+    EXPECT_EQ(model.maximumX(), 8);
+    model.setMaximumPoints(2);
+    EXPECT_EQ(model.dataId(0), "g");
+    EXPECT_EQ(model.rowForId("h"), 1);
+    EXPECT_EQ(model.maximumX(), 1);
+    model.clear();
+    EXPECT_EQ(model.order(), ChartData::InputOrder);
+    EXPECT_TRUE(model.appendPoints({{4, 3}, {1, 5}}));
+    EXPECT_TRUE(model.setPoints({{2, 0}, {3, 4}}));
+    EXPECT_EQ(model.order(), ChartData::SortedX);
+    EXPECT_FALSE(model.appendPoints({{1, 5}}));
+}
+
+TEST(ChartModelTest, Contract_IdIndexSurvivesCompactionAndCapacityLimitedSnapshotPublication)
+{
+    ChartModel model;
+    model.setMaximumPoints(64);
+    QVector<QPointF> points;
+    QStringList ids;
+    for (int i = 0; i < 100; ++i) {
+        points.append({double(i), 1});
+        ids.append(QString::number(i));
+    }
+    ASSERT_TRUE(model.setSamples(points, ChartData::SortedX, ids, ids));
+    EXPECT_EQ(model.rowForId("36"), 0);
+    EXPECT_EQ(model.labelAt(0), "36");
+    for (int i = 100; i < 4300; ++i)
+        ASSERT_TRUE(model.appendSamples({{double(i), 5}}, {QString::number(i)}));
+    EXPECT_EQ(model.rowForId("4235"), -1);
+    for (int row = 0; row < 64; ++row) {
+        EXPECT_EQ(model.rowForId(QString::number(row + 4236)), row);
+        EXPECT_EQ(model.dataId(row), QString::number(row + 4236));
+        EXPECT_EQ(model.pointAt(row).x(), row + 4236);
+    }
+}
+
+TEST(ChartModelTest, Contract_RevisionIsModelLocalAndRejectsStaleOrReentrantWrites)
+{
+    ChartModel model;
+    model.setMaximumPoints(2);
+    QSignalSpy revisions(&model, &ChartModel::revisionChanged);
+    QObject::connect(&model, &ChartModel::revisionChanged, &model, [&](quint64 current) {
+        EXPECT_EQ(current, model.dataSnapshot().revision());
+        EXPECT_EQ(model.replaceIfCurrent(ChartData(), current).error, ChartValidationResult::Busy);
+        EXPECT_FALSE(model.appendPoints({{100, 1}}));
+    });
+    const auto initial = ChartData::fromPoints({{0, 4}, {1, 8}});
+    ASSERT_TRUE(model.replaceIfCurrent(initial, 0).success);
+    const auto held = model.dataSnapshot();
+    EXPECT_EQ(initial.revision(), 0u);
+    EXPECT_EQ(held.revision(), 1u);
+    EXPECT_TRUE(model.setDataSnapshot(held));
+    EXPECT_TRUE(model.appendPoints({}));
+    EXPECT_EQ(revisions.count(), 1);
+    ASSERT_TRUE(model.appendPoints({{2, 10}}));
+    EXPECT_EQ(revisions.count(), 2);
+    EXPECT_EQ(model.revision(), 2u);
+    EXPECT_EQ(held.maximumX(), 1);
+    const auto conflict = model.replaceIfCurrent(initial, held.revision());
+    EXPECT_FALSE(conflict.success);
+    EXPECT_EQ(conflict.error, ChartValidationResult::RevisionConflict);
+    EXPECT_EQ(conflict.path, "/revision");
+    EXPECT_EQ(model.maximumX(), 2);
+    const auto bad = ChartData::fromPoints({{3, 1}, {1, 4}});
+    EXPECT_EQ(model.replaceIfCurrent(bad, 2).error, ChartValidationResult::InvalidData);
+    EXPECT_EQ(model.revision(), 2u);
+    auto worker = std::async(std::launch::async, [&] { return model.replaceIfCurrent(held, 2); });
+    EXPECT_EQ(worker.get().error, ChartValidationResult::WrongThread);
+    ChartModel other;
+    ASSERT_TRUE(other.setDataSnapshot(model.dataSnapshot()));
+    EXPECT_EQ(other.revision(), 1u);
+    EXPECT_EQ(model.revision(), 2u);
+    model.setMaximumPoints(1);
+    EXPECT_EQ(model.revision(), 3u);
+    model.setMaximumPoints(4);
+    EXPECT_EQ(model.revision(), 3u);
+    model.clear();
+    model.clear();
+    EXPECT_EQ(revisions.count(), 4);
+}
+
 TEST(ChartModelTest, Contract_TableSignalsValidationAndCallerSnapshots)
 {
     ChartModel model;

@@ -6,6 +6,9 @@
 #include <QLocale>
 
 bool verifyOverlayWindowHeaders(QWidget* child, QWidget* top);
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+bool verifyChartToolsModule();
+#endif
 #ifdef FLUENT_QT_HAS_PARTICLES
 bool verifyParticlesModule();
 #endif
@@ -56,6 +59,10 @@ int main(int argc, char* argv[])
 #ifdef FLUENT_QT_HAS_PARTICLES
     if (!verifyParticlesModule())
         return 7;
+#endif
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+    if (!verifyChartToolsModule())
+        return 8;
 #endif
     fluent::status_info::Avatar avatar(QStringLiteral("Ada Lovelace"));
 #ifdef FLUENT_QT_HAS_SPATIAL

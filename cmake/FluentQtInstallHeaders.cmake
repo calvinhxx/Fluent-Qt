@@ -5,6 +5,7 @@
 
 set(FLUENT_QT_INSTALL_HEADERS
     include/FluentQt/BasicInput.h
+    include/FluentQt/ChartTools.h
     include/FluentQt/Charts.h
     include/FluentQt/Collections.h
     include/FluentQt/DateTime.h
@@ -61,6 +62,10 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/basicinput/ToggleSplitButton.h
     src/components/basicinput/ToggleSwitch.h
 
+    src/components/charttools/ChartDataset.h
+    src/components/charttools/ChartToolsSession.h
+    src/components/charts/ChartValidation.h
+    src/components/charts/ChartExtension.h
     src/components/charts/ChartModel.h
     src/components/charts/ChartView.h
     src/components/charts/LineChart.h
@@ -217,6 +222,10 @@ set(FLUENT_QT_INSTALL_HEADERS
 
 function(fluent_qt_install_headers source_root)
     foreach(_header IN LISTS FLUENT_QT_INSTALL_HEADERS)
+        if(NOT FLUENT_QT_BUILD_CHART_TOOLS AND
+           (_header MATCHES "^src/components/charttools/" OR _header STREQUAL "include/FluentQt/ChartTools.h"))
+            continue()
+        endif()
         if(NOT FLUENT_QT_BUILD_PARTICLES AND
            (_header MATCHES "^src/components/particles/" OR _header STREQUAL "include/FluentQt/Particles.h"))
             continue()

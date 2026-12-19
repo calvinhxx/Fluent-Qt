@@ -183,8 +183,10 @@ set(FLUENTQT_PYSIDE6_GENERATED_SOURCES
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_dialogs_flyouts_teachingtip_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_fonticon_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_layout_accordion_wrapper.cpp"
+    "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_chartvalidationresult_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_chartdata_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_chartmodel_wrapper.cpp"
+    "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_chartoption_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_chartview_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_linechart_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_areachart_wrapper.cpp"
@@ -196,6 +198,7 @@ set(FLUENTQT_PYSIDE6_GENERATED_SOURCES
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_sparkline_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_heatmapdata_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_heatmapmodel_wrapper.cpp"
+    "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_heatmapoption_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charts_heatmapchart_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_layout_datagridtoolbar_wrapper.cpp"
     "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_layout_propertydefinition_wrapper.cpp"
@@ -294,6 +297,18 @@ if(TARGET FluentQtPlugins)
 endif()
 string(APPEND FLUENTQT_PYSIDE6_OPTIONAL_BINDING_HEADER
     "#include \"${CMAKE_CURRENT_SOURCE_DIR}/native/BindingApi.h\"\n")
+if(TARGET FluentQtChartTools)
+    set_target_properties(FluentQtChartTools PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    list(APPEND FLUENTQT_PYSIDE6_GENERATED_SOURCES
+        "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charttools_chartencode_wrapper.cpp"
+        "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charttools_chartdataset_wrapper.cpp"
+        "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charttools_charttoolssession_wrapper.cpp")
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/native/charttools_types.xml" FLUENTQT_PYSIDE6_CHART_TOOLS_TYPES)
+    string(REPLACE "<!-- Optional ChartTools types. -->" "${FLUENTQT_PYSIDE6_CHART_TOOLS_TYPES}"
+        FLUENTQT_PYSIDE6_TYPES "${FLUENTQT_PYSIDE6_TYPES}")
+    string(APPEND FLUENTQT_PYSIDE6_OPTIONAL_BINDING_HEADER
+        "#include <FluentQt/ChartTools.h>\n")
+endif()
 if(TARGET FluentQtParticles)
     set_target_properties(FluentQtParticles PROPERTIES POSITION_INDEPENDENT_CODE ON)
     list(APPEND FLUENTQT_PYSIDE6_GENERATED_SOURCES
@@ -345,6 +360,7 @@ set(FLUENTQT_PYSIDE6_TYPESYSTEM "${CMAKE_CURRENT_BINARY_DIR}/typesystem_fluentqt
 file(GENERATE OUTPUT "${FLUENTQT_PYSIDE6_TYPESYSTEM}" CONTENT "${FLUENTQT_PYSIDE6_TYPES}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/native/typesystem_fluentqt.xml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/native/charttools_types.xml"
     "${CMAKE_CURRENT_SOURCE_DIR}/native/plugin_types.xml"
     "${CMAKE_CURRENT_SOURCE_DIR}/native/plugin_binding_types.xml"
     "${CMAKE_CURRENT_SOURCE_DIR}/native/spatial_types.xml"
@@ -536,6 +552,9 @@ endif()
 if(TARGET FluentQtPlugins)
     target_link_libraries(_fluentqt PRIVATE FluentQt::Plugins)
 endif()
+if(TARGET FluentQtChartTools)
+    target_link_libraries(_fluentqt PRIVATE FluentQt::ChartTools)
+endif()
 if(TARGET FluentQtParticles)
     target_link_libraries(_fluentqt PRIVATE FluentQt::Particles)
 endif()
@@ -640,6 +659,13 @@ set(FLUENTQT_PYSIDE6_STUB_FILES
     status_info.pyi
     textfields.pyi
     windowing.pyi)
+if(TARGET FluentQtChartTools)
+    list(APPEND FLUENTQT_PYSIDE6_PYTHON_FILES charttools.py)
+    list(APPEND FLUENTQT_PYSIDE6_STUB_FILES charttools.pyi)
+else()
+    file(REMOVE "${FLUENTQT_PYSIDE6_PACKAGE_DIR}/charttools.py"
+                "${FLUENTQT_PYSIDE6_PACKAGE_DIR}/charttools.pyi")
+endif()
 if(TARGET FluentQtParticles)
     list(APPEND FLUENTQT_PYSIDE6_PYTHON_FILES particles.py)
     list(APPEND FLUENTQT_PYSIDE6_STUB_FILES particles.pyi)
@@ -881,6 +907,14 @@ if(BUILD_TESTING)
         set_tests_properties(test_pyside6_plugin_extension PROPERTIES
             ENVIRONMENT "PYTHONPATH=${PROJECT_BINARY_DIR}/python;QT_QPA_PLATFORM=offscreen"
             LABELS "pyside;integration;ci_fast;lifetime" TIMEOUT 60)
+    endif()
+    if(TARGET FluentQtChartTools)
+        add_test(NAME test_pyside6_charttools
+            COMMAND "${Python_EXECUTABLE}" -X faulthandler
+                "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_charttools.py" -v)
+        set_tests_properties(test_pyside6_charttools PROPERTIES
+            ENVIRONMENT "PYTHONPATH=${PROJECT_BINARY_DIR}/python;QT_QPA_PLATFORM=offscreen"
+            LABELS "pyside;unit;ci_fast;lifetime" TIMEOUT 60)
     endif()
     if(TARGET FluentQtParticles)
         add_test(NAME test_pyside6_particles

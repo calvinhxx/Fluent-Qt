@@ -16,6 +16,37 @@ constexpr double kInf = std::numeric_limits<double>::infinity();
 constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
 } // namespace
 
+TEST(HeatMapModelTest, Contract_CheckedRevisionsCoverCellsBatchesTrimmingAndReset)
+{
+    HeatMapModel model;
+    model.setMaximumRows(2);
+    QSignalSpy revisions(&model, &HeatMapModel::revisionChanged);
+    QObject::connect(&model, &HeatMapModel::revisionChanged, &model, [&](quint64 current) {
+        EXPECT_EQ(current, model.dataSnapshot().revision());
+        EXPECT_FALSE(model.setValue(0, 0, 99));
+    });
+    ASSERT_TRUE(model.setMatrix({{1, 2}, {3, 4}}));
+    const auto held = model.dataSnapshot();
+    EXPECT_TRUE(model.setValue(0, 0, 1));
+    EXPECT_EQ(model.revision(), 1u);
+    ASSERT_TRUE(model.setValue(0, 0, 5));
+    EXPECT_EQ(held.valueAt(0, 0), 1);
+    EXPECT_EQ(model.replaceIfCurrent(held, held.revision()).error, ChartValidationResult::RevisionConflict);
+    ASSERT_TRUE(model.appendRow({6, 7}));
+    EXPECT_EQ(model.revision(), 3u);
+    ASSERT_TRUE(model.appendRows({{8, 9}, {10, 11}, {12, 13}}));
+    EXPECT_EQ(model.revision(), 4u);
+    EXPECT_EQ(model.valueAt(0, 0), 10);
+    model.setMaximumRows(1);
+    EXPECT_EQ(model.revision(), 5u);
+    ASSERT_TRUE(model.replaceIfCurrent(held, 5).success);
+    EXPECT_EQ(model.valueAt(0, 0), 3);
+    EXPECT_EQ(held.revision(), 1u);
+    model.clear();
+    EXPECT_EQ(revisions.count(), 7);
+    EXPECT_EQ(model.revision(), 7u);
+}
+
 TEST(HeatMapModelTest, RollingExtremaSurvivePartialBlocksEditsAndHeldSnapshots)
 {
     constexpr int columns = 17;

@@ -2,6 +2,67 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.13.5",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "41d353a47ba696aae6e6ae5eab664df0b35e52b0976cb40c7ce951f4c119427b",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "Update chart presentation with `option()` and `setOption()`, track stable record IDs, and enable optional `FluentQt::ChartTools` in C++ and PySide6.",
+            "zh": "在 C++ 和 PySide6 中用 `option()` 和 `setOption()` 更新图表配置、追踪稳定记录 ID，并按需启用 `FluentQt::ChartTools` 插件。"
+          },
+          "changes": [
+            {
+              "en": "Use `option()` and `setOption()` on `ChartView` and `HeatMapChart` to update the presentation without rebinding data. `ChartView` also supports UTC time labels.",
+              "zh": "在 `ChartView` 和 `HeatMapChart` 上用 `option()` 和 `setOption()` 更新显示配置，无需重新绑定数据。`ChartView` 还支持 UTC 时间标签。"
+            },
+            {
+              "en": "Charts support stable record IDs, unsorted X coordinates, checked snapshot updates and structured configuration errors.",
+              "zh": "图表支持稳定记录 ID、无序 X 坐标、带版本校验的快照更新和结构化配置错误。"
+            },
+            {
+              "en": "Optional `FluentQt::ChartTools` links charts and tables, prepares data snapshots and includes scatter colors, thresholds, annotations and trends in exported images.",
+              "zh": "可选的 `FluentQt::ChartTools` 支持图表和表格联动、数据快照处理，并在导出图片中保留散点配色、阈值线、标注和趋势线。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "chart-view",
+            "scatter-chart",
+            "heat-map-chart",
+            "chart-tools-session",
+            "chart-dataset"
+          ],
+          "headers": [
+            "src/components/charts/ChartView.h",
+            "src/components/charts/HeatMapChart.h",
+            "src/components/charts/ChartModel.h",
+            "src/components/charts/HeatMapModel.h",
+            "src/components/charts/ChartValidation.h",
+            "src/components/charts/ChartExtension.h",
+            "src/components/charttools/ChartDataset.h",
+            "src/components/charttools/ChartToolsSession.h"
+          ]
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "In Plugins → ChartTools, toggle annotations and linked zoom on oven readings or compare raw and processed data. Try the sampling slider in the interactive preview.",
+            "zh": "在 Plugins → ChartTools 中切换图表标注和联动缩放，查看烤箱监测示例，对比原始数据与处理结果。交互预览还提供开关和采样滑块。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [
+            "chart-tools-session",
+            "chart-dataset"
+          ],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.13.4",
       "status": "published",
       "published_at": "2026-12-16T13:44:40Z",

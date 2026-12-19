@@ -120,23 +120,26 @@ def normalize_route(value: str) -> str:
 
 
 def runtime_catalog_errors() -> list[str]:
-    from .catalog import ENTRIES, SUPPORT_TYPES
+    from .catalog import CHART_TOOLS_AVAILABLE, ENTRIES, SUPPORT_TYPES
 
     errors = []
     from .spatial_support import SPATIAL_AVAILABLE
 
     from fluentqt import particles
 
-    covered_types = [(particles if entry.category_id == "particles" else fluentqt, entry.name)
-                     for entry in ENTRIES if entry.category_id not in {"spatial", "qml-bridge"}]
-    covered_types.extend((fluentqt, name) for name in sorted(SUPPORT_TYPES))
+    modules = {"particles": particles}
+    if CHART_TOOLS_AVAILABLE:
+        from fluentqt import charttools
+        modules["chart-tools"] = charttools
     if SPATIAL_AVAILABLE:
         from fluentqt import spatial
-        covered_types.extend((spatial, name) for name in ("SpatialView", "SpatialItem"))
+        modules["spatial"] = spatial
     from .qmlbridge_support import QML_BRIDGE_AVAILABLE
     if QML_BRIDGE_AVAILABLE:
         from fluentqt import qmlbridge
-        covered_types.append((qmlbridge, "QmlView"))
+        modules["qml-bridge"] = qmlbridge
+    covered_types = [(modules.get(entry.category_id, fluentqt), entry.name) for entry in ENTRIES]
+    covered_types.extend((fluentqt, name) for name in sorted(SUPPORT_TYPES))
     for module, name in covered_types:
         value = getattr(module, name, None)
         if value is None:

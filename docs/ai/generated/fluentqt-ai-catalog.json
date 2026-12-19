@@ -2,7 +2,7 @@
   "schema_version": 2,
   "project": {
     "name": "FluentQt",
-    "version": "1.13.4",
+    "version": "1.13.5",
     "api_version": "1.13",
     "cpp_standard": "C++17",
     "qt_versions": [
@@ -1075,6 +1075,16 @@
           "avoid_when": "Do not pass full histories per frame; prepare indexed ChartData snapshots off the GUI thread."
         },
         {
+          "component_id": "chart-tools-session",
+          "choose_when": "Use the optional ChartTools module to link chart cursors, X ranges and table selection, brush an interval or add scatter colors and analytical marks.",
+          "avoid_when": "For basic plotting and export, use the chart directly. Keep the session alive while borrowing charts and tables."
+        },
+        {
+          "component_id": "chart-dataset",
+          "choose_when": "Use the optional ChartTools module to map model columns, sort, filter, aggregate or downsample a detached series before publishing it.",
+          "avoid_when": "Use ChartModel directly when points are already ready to plot. Read Qt models on their owning thread."
+        },
+        {
           "component_id": "scatter-chart",
           "choose_when": "Show representative XY samples; this is not a density estimator.",
           "avoid_when": "Do not pass full histories per frame; prepare indexed ChartData snapshots off the GUI thread."
@@ -1267,6 +1277,17 @@
       ],
       "cpp_header": "<FluentQt/QmlBridge.h>",
       "python_module": "fluentqt.qmlbridge"
+    },
+    {
+      "id": "chart-tools",
+      "title": "ChartTools",
+      "plugin": true,
+      "components": [
+        "chart-tools-session",
+        "chart-dataset"
+      ],
+      "cpp_header": "<FluentQt/ChartTools.h>",
+      "python_module": "fluentqt.charttools"
     },
     {
       "id": "menus-toolbars",
@@ -3507,21 +3528,19 @@
         "csv",
         "cursor",
         "data",
-        "data.",
         "detailed",
         "details.",
         "each",
-        "explore",
         "extrema",
         "filter",
         "focus",
         "gaps.",
         "grid",
-        "hover",
         "illustrative",
         "images",
         "including",
         "independently",
+        "inspect",
         "keep",
         "keys",
         "latency",
@@ -3535,17 +3554,17 @@
         "one",
         "original",
         "point",
-        "presentation",
         "presentations",
         "preserve",
         "projections",
-        "raw",
+        "reading.",
         "regions",
         "replacing",
         "ring.",
         "row",
         "rows",
         "same",
+        "samples",
         "series",
         "share",
         "shared",
@@ -3555,9 +3574,9 @@
         "throughput",
         "trend",
         "two",
+        "types",
         "update",
         "use",
-        "values",
         "values.",
         "view.",
         "viewport.",
@@ -3607,8 +3626,8 @@
         {
           "id": "chart-view-types",
           "title": "Chart presentations",
-          "description": "Switch the presentation without replacing the model. Hover for values; use arrow keys to explore the raw data.",
-          "cpp_snippet": "auto* panel = new QWidget(this);\nauto* layout = new QVBoxLayout(panel);\nlayout->setContentsMargins(0, 0, 0, 0);\nauto* model = new ChartModel(panel);\nmodel->setName(\"Sample activity\");\nmodel->setPoints({{0, 18}, {1, 32}, {2, 24}, {3, 48}, {4, 36}, {5, 54}, {6, 42}},\n                 {\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\", \"Sun\"});\nauto* chart = new ChartView(panel);\nchart->setModel(model);\nchart->setMinimumHeight(420);\nchart->setChartType(ChartView::Bar);\nauto* type = new ComboBox(panel);\ntype->setAccessibleName(\"Chart presentation\");\ntype->addItems({\"Line\", \"Area\", \"Bar\", \"Horizontal bar\", \"Pie\", \"Donut\", \"Scatter\", \"Sparkline\"});\ntype->setCurrentIndex(int(ChartView::Bar));\nQObject::connect(type, qOverload<int>(&ComboBox::currentIndexChanged), chart,\n    [chart](int index) { chart->setChartType(static_cast<ChartView::ChartType>(index)); });\nlayout->addWidget(type);\nlayout->addWidget(chart);\n",
+          "description": "Append samples and switch chart types without replacing the model. Use the arrow keys to inspect each reading.",
+          "cpp_snippet": "auto* panel = new QWidget(this);\nauto* layout = new QVBoxLayout(panel);\nlayout->setContentsMargins(0, 0, 0, 0);\nlayout->setSpacing(12);\nauto* model = new ChartModel(panel);\nmodel->setName(\"Latency (UTC)\");\nmodel->setMaximumPoints(60);\nconst double start = 1704067200000.0;\nmodel->setPoints({{start, 18}, {start + 1000, 32}, {start + 2000, 24}, {start + 3000, 48},\n    {start + 4000, 36}, {start + 5000, 54}, {start + 6000, 42}});\nauto* chart = new ChartView(panel);\nchart->setObjectName(\"chartPresentation\");\nchart->setModel(model);\nchart->setMinimumHeight(420);\nauto* type = new ComboBox(panel);\ntype->setObjectName(\"chartType\");\ntype->setAccessibleName(\"Chart presentation\");\ntype->addItems({\"Line\", \"Area\", \"Bar\", \"Horizontal bar\", \"Pie\", \"Donut\", \"Scatter\", \"Sparkline\"});\ntype->setCurrentIndex(int(ChartView::Bar));\nauto* readout = new CheckBox(\"Show readout\", panel);\nreadout->setObjectName(\"chartReadoutToggle\");\nreadout->setChecked(true);\nauto apply = [chart, type, readout] {\n    auto option = chart->option();\n    option.type = static_cast<ChartView::ChartType>(type->currentIndex());\n    option.xAxisFormat = ChartView::UtcMilliseconds;\n    option.valueSuffix = \" ms\";\n    option.readoutEnabled = readout->isChecked();\n    chart->setOption(option);\n};\napply();\nQObject::connect(type, qOverload<int>(&ComboBox::currentIndexChanged), chart, apply);\nQObject::connect(readout, &CheckBox::toggled, chart, apply);\nauto* append = new Button(\"Append sample batch\", panel);\nappend->setObjectName(\"chartAppendBatch\");\nQObject::connect(append, &Button::clicked, model, [model] {\n    const double x = model->maximumX();\n    model->appendPoints({{x + 1000, 30}, {x + 2000, 58}, {x + 3000, 40}});\n});\nauto* actions = new QHBoxLayout;\nactions->addWidget(append);\nactions->addWidget(readout);\nactions->addStretch();\nlayout->addWidget(type);\nlayout->addWidget(chart);\nlayout->addLayout(actions);\n",
           "fill_available_width": true
         },
         {
@@ -4028,25 +4047,44 @@
         "charts"
       ],
       "search_terms": [
+        "across",
+        "board",
         "bounded",
         "caller-owned",
         "chart",
         "charts",
+        "check",
         "component.",
         "data.",
         "dedicated",
         "distribution",
+        "id.",
         "illustrative",
         "independent",
         "indexed",
+        "keeps",
+        "latest",
         "model",
         "models",
+        "older",
+        "pick",
+        "point",
         "renderer.",
+        "reorder",
         "request",
+        "revision",
+        "rows.",
         "scatter-chart",
         "scatter-chart-basic",
+        "scatter-chart-identity",
         "scatterchart",
-        "shares"
+        "shares",
+        "stays",
+        "track",
+        "try",
+        "update",
+        "updates",
+        "visible."
       ],
       "cpp": {
         "public_header": "<FluentQt/Charts.h>",
@@ -4078,6 +4116,13 @@
           "title": "Request distribution",
           "description": "Illustrative data. The model is independent of this chart component.",
           "cpp_snippet": "auto* chart = new ScatterChart(this);\nchart->setObjectName(\"chartPresentation\");\nchart->setMinimumHeight(420);\nchart->setXRange(0, 600);\nchart->setYRange(0, 80);\nchart->setTitle(\"Request distribution\");\nchart->setSubtitle(\"Response time (ms) by payload (KB)\");\nauto* model = new ChartModel(chart);\nmodel->setName(\"Primary\");\nmodel->setPoints({{0, 22}, {40, 31}, {80, 26}, {120, 42}, {160, 37}, {200, 50}, {240, 45}, {280, 58}, {320, 52}, {360, 62}, {400, 56}, {440, 68}, {480, 60}, {520, 70}, {560, 64}});\nchart->setModel(model);\nauto* secondary = new ChartModel(chart);\nsecondary->setName(\"Secondary\");\nsecondary->setPoints({{12, 18}, {52, 26}, {92, 21}, {132, 33}, {172, 29}, {212, 40}, {252, 35}, {292, 45}, {332, 39}, {372, 49}, {412, 43}, {452, 53}, {492, 48}, {532, 58}, {572, 51}});\nchart->addSeries(secondary);\n",
+          "fill_available_width": true
+        },
+        {
+          "id": "scatter-chart-identity",
+          "title": "Track a board across updates",
+          "description": "Pick a point and reorder the rows. The board keeps its ID. Try an older update to check that the latest revision stays visible.",
+          "cpp_snippet": "#pragma once\n\n#include <FluentQt/FluentQt.h>\n#include <QHBoxLayout>\n#include <QVBoxLayout>\n\nnamespace fluent::gallery {\n\nclass ChartIdentitySample final : public QWidget {\npublic:\n    explicit ChartIdentitySample(QWidget* parent = nullptr) : QWidget(parent)\n    {\n        auto* body = new QVBoxLayout(this);\n        body->setContentsMargins(0, 0, 0, 0);\n        body->setSpacing(12);\n        m_chart = new charts::ScatterChart(this);\n        m_model = new charts::ChartModel(m_chart);\n        m_model->setName(\"Deviation\");\n        const QStringList ids{\"PCB-041\", \"PCB-042\", \"PCB-043\", \"PCB-044\", \"PCB-045\", \"PCB-046\"};\n        m_model->setSamples({{8, 12}, {3, 24}, {6, 19}, {1, 9}, {7, 28}, {4, 16}}, charts::ChartData::InputOrder, ids,\n            ids);\n        m_chart->setObjectName(\"inspectionChart\");\n        m_chart->setMinimumHeight(300);\n        m_chart->setModel(m_model);\n        m_chart->setSeriesId(0, \"inspection\");\n        m_chart->setXRange(0, 9);\n        auto options = m_chart->option();\n        options.title = \"Board inspection\";\n        options.subtitle = \"Position (mm) and deviation (µm)\";\n        options.legendVisible = false;\n        options.autoYRange = false;\n        options.maximumY = 32;\n        options.valueSuffix = \" µm\";\n        m_chart->setOption(options);\n        m_chart->setCurrentPointById(\"inspection\", \"PCB-042\");\n        body->addWidget(m_chart);\n        m_status = new textfields::Label(this);\n        m_status->setObjectName(\"inspectionStatus\");\n        m_status->setWordWrap(true);\n        m_status->setMinimumHeight(2 * m_status->fontMetrics().lineSpacing() + 4);\n        body->addWidget(m_status);\n        auto* actions = new QHBoxLayout;\n        auto* refresh = new basicinput::Button(\"Reorder rows\", this);\n        refresh->setObjectName(\"reorderSamples\");\n        auto* late = new basicinput::Button(\"Try stale update\", this);\n        late->setObjectName(\"applyStaleSamples\");\n        late->setEnabled(false);\n        actions->addWidget(refresh);\n        actions->addWidget(late);\n        actions->addStretch();\n        body->addLayout(actions);\n        connect(m_chart, &charts::ChartView::currentPointChanged, this, [this] { showSelection(); });\n        connect(refresh, &basicinput::Button::clicked, this, [this, late] {\n            m_previous = m_model->dataSnapshot();\n            QVector<QPointF> points;\n            QStringList ids;\n            for (int i = 0; i < m_previous.size(); ++i) {\n                const int row = (i + 1) % m_previous.size();\n                points.append(m_previous.pointAt(row));\n                ids.append(m_previous.dataId(row));\n            }\n            const auto next = charts::ChartData::fromSamples(points, charts::ChartData::InputOrder, ids, ids);\n            const auto result = m_model->replaceIfCurrent(next, m_previous.revision());\n            if (result.success) {\n                late->setEnabled(true);\n                showSelection();\n            } else {\n                m_status->setText(result.message);\n            }\n        });\n        connect(late, &basicinput::Button::clicked, this, [this] {\n            const auto result = m_model->replaceIfCurrent(m_previous, m_previous.revision());\n            showSelection(result.error == charts::ChartValidationResult::RevisionConflict);\n        });\n        showSelection();\n    }\n\nprivate:\n    void showSelection(bool rejected = false)\n    {\n        const auto selection =\n            QStringLiteral(\"%1 · Row %2 · Revision %3\")\n                .arg(m_chart->currentDataId())\n                .arg(m_chart->currentRow() + 1)\n                .arg(m_model->revision());\n        m_status->setText(rejected ? selection + QStringLiteral(\"\\nStale update rejected\") : selection);\n    }\n\n    charts::ChartModel* m_model;\n    charts::ScatterChart* m_chart;\n    textfields::Label* m_status;\n    charts::ChartData m_previous;\n};\n} // namespace fluent::gallery\n",
           "fill_available_width": true
         }
       ]
@@ -4285,7 +4330,7 @@
           "id": "heat-map-chart-matrix-padded",
           "title": "Labeled matrix with cell padding and values",
           "description": "Matrix mode anchors row 0 at the top, supports NaN cutouts, cell padding, and inline numbers.",
-          "cpp_snippet": "auto* chart = new HeatMapChart(this);\nchart->setObjectName(\"heatMapMatrixPreview\");\nchart->setMinimumHeight(400);\nchart->setCoordinateMode(HeatMapChart::Matrix);\nchart->setColorScale(HeatMapChart::CoolWarm);\nchart->setValueRange(-12.0, 12.0);\nchart->setCellPadding(QSizeF(5.0, 5.0));\nchart->setCellValuesVisible(true);\nchart->setColorBarTitle(\"Delta\");\nchart->setTitle(\"Channel deviation matrix\");\n\nconst double gap = std::numeric_limits<double>::quiet_NaN();\nauto* model = new HeatMapModel(chart);\nmodel->setName(\"Deviation\");\nmodel->setStdMatrix(\n    {\n        {-10.5, -6.2, -1.8, 2.4, 7.1, 11.4, 8.2, 3.0},\n        {-8.1, -3.5, 0.4, 5.8, 10.2, 9.6, 4.1, -1.2},\n        {-4.0, 1.2, gap, 11.9, 8.4, 3.3, -2.5, -6.8},\n        {0.8, 4.7, 9.1, 6.2, 1.5, -4.4, -8.9, -11.2},\n        {3.6, 7.8, 4.9, -0.6, gap, -9.8, -6.3, -2.1},\n        {6.0, 2.5, -2.2, -7.4, -11.0, -5.2, -1.0, 4.8},\n    },\n    {\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\"},\n    {\"Ch1\", \"Ch2\", \"Ch3\", \"Ch4\", \"Ch5\", \"Ch6\", \"Ch7\", \"Ch8\"});\nchart->setModel(model);",
+          "cpp_snippet": "auto* chart = new HeatMapChart(this);\nchart->setObjectName(\"heatMapMatrixPreview\");\nchart->setMinimumHeight(400);\nauto option = chart->option();\noption.coordinateMode = HeatMapChart::Matrix;\noption.colorScale = HeatMapChart::CoolWarm;\noption.autoValueRange = false;\noption.minimumValue = -12;\noption.maximumValue = 12;\noption.cellValuesVisible = true;\noption.colorBarTitle = \"Delta\";\noption.title = \"Channel deviation matrix\";\nchart->setOption(option);\nchart->setCellPadding(QSizeF(5.0, 5.0));\n\nconst double gap = std::numeric_limits<double>::quiet_NaN();\nauto* model = new HeatMapModel(chart);\nmodel->setName(\"Deviation\");\nmodel->setStdMatrix(\n    {\n        {-10.5, -6.2, -1.8, 2.4, 7.1, 11.4, 8.2, 3.0},\n        {-8.1, -3.5, 0.4, 5.8, 10.2, 9.6, 4.1, -1.2},\n        {-4.0, 1.2, gap, 11.9, 8.4, 3.3, -2.5, -6.8},\n        {0.8, 4.7, 9.1, 6.2, 1.5, -4.4, -8.9, -11.2},\n        {3.6, 7.8, 4.9, -0.6, gap, -9.8, -6.3, -2.1},\n        {6.0, 2.5, -2.2, -7.4, -11.0, -5.2, -1.0, 4.8},\n    },\n    {\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\"},\n    {\"Ch1\", \"Ch2\", \"Ch3\", \"Ch4\", \"Ch5\", \"Ch6\", \"Ch7\", \"Ch8\"});\nchart->setModel(model);",
           "fill_available_width": true
         },
         {
@@ -7405,7 +7450,7 @@
           "id": "property-panel-chart-workbench",
           "title": "Chart configuration workbench",
           "description": "Edit presentation and axes, reset a property, then save or copy the chart and its original data.",
-          "cpp_snippet": "#ifndef FLUENTQT_CHARTWORKBENCHSAMPLE_H\n#define FLUENTQT_CHARTWORKBENCHSAMPLE_H\n\n#include <FluentQt/FluentQt.h>\n#include <QBoxLayout>\n#include <QFileDialog>\n#include <QGridLayout>\n#include <QJsonObject>\n#include <QResizeEvent>\n\nnamespace fluent::gallery {\n\nclass ChartWorkbenchSample final : public layout::Card {\npublic:\n    explicit ChartWorkbenchSample(QWidget* parent = nullptr) : Card(parent)\n    {\n        setObjectName(QStringLiteral(\"chartWorkbench\"));\n        setBorderVisible(false);\n        setMaximumWidth(1080);\n        auto* body = new QVBoxLayout(this);\n        body->setContentsMargins(16, 16, 16, 16);\n        body->setSpacing(16);\n        m_columns = new QBoxLayout(QBoxLayout::LeftToRight);\n        m_columns->setSpacing(20);\n        m_chart = new charts::ChartView(this);\n        m_chart->setObjectName(QStringLiteral(\"workbenchChart\"));\n        m_chart->setAccessibleName(QStringLiteral(\"Response time preview\"));\n        m_chart->setMinimumSize(260, 320);\n        m_chart->setSubtitle(QStringLiteral(\"Milliseconds · last 7 days\"));\n        m_chart->setValueSuffix(QStringLiteral(\" ms\"));\n        auto* model = new charts::ChartModel(this);\n        model->setName(QStringLiteral(\"Primary\"));\n        model->setPoints({{0, 18}, {1, 32}, {2, 24}, {3, 48}, {4, 36}, {5, 54}, {6, 42}},\n            {\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\", \"Sun\"});\n        m_chart->setModel(model);\n        m_columns->addWidget(m_chart, 1);\n        m_editorPane = new QWidget(this);\n        auto* inspector = new QVBoxLayout(m_editorPane);\n        inspector->setContentsMargins(0, 0, 0, 0);\n        inspector->setSpacing(16);\n        auto* propertyHeader = new QHBoxLayout;\n        auto* heading = new textfields::Label(QStringLiteral(\"Properties\"), m_editorPane);\n        heading->setFluentTypography(Typography::FontRole::BodyStrong);\n        propertyHeader->addWidget(heading);\n        propertyHeader->addStretch();\n        auto* reset = new basicinput::Button(QStringLiteral(\"Reset all\"), m_editorPane);\n        reset->setObjectName(QStringLiteral(\"propertyResetAll\"));\n        reset->setFluentStyle(basicinput::Button::Subtle);\n        propertyHeader->addWidget(reset);\n        inspector->addLayout(propertyHeader);\n        m_properties = new layout::PropertyPanel(m_editorPane);\n        m_properties->setObjectName(QStringLiteral(\"workbenchProperties\"));\n        m_properties->setMinimumHeight(240);\n        inspector->addWidget(m_properties, 1);\n        m_columns->addWidget(m_editorPane);\n        body->addLayout(m_columns, 1);\n\n        layout::PropertyDefinition title;\n        title.key = \"title\";\n        title.label = \"Title\";\n        title.group = \"Presentation\";\n        title.defaultValue = QStringLiteral(\"Response time\");\n        layout::PropertyDefinition type;\n        type.key = \"type\";\n        type.label = \"Chart type\";\n        type.group = \"Presentation\";\n        type.type = layout::PropertyDefinition::Choice;\n        type.choices = QStringList{\"Line\", \"Area\", \"Bar\", \"Scatter\"};\n        type.defaultValue = QStringLiteral(\"Area\");\n        layout::PropertyDefinition legend;\n        legend.key = \"legend\";\n        legend.label = \"Show legend\";\n        legend.group = \"Presentation\";\n        legend.type = layout::PropertyDefinition::Boolean;\n        legend.defaultValue = true;\n        layout::PropertyDefinition maximum;\n        maximum.key = \"maximum\";\n        maximum.label = \"Y-axis maximum\";\n        maximum.group = \"Axes\";\n        maximum.type = layout::PropertyDefinition::Number;\n        maximum.minimum = 10;\n        maximum.maximum = 200;\n        maximum.step = 5;\n        maximum.defaultValue = 80.0;\n        layout::PropertyDefinition accent;\n        accent.key = \"accent\";\n        accent.label = \"Series accent\";\n        accent.group = \"Presentation\";\n        accent.type = layout::PropertyDefinition::Color;\n        accent.defaultValue = QColor(\"#0078d4\");\n        m_properties->setProperties({title, type, legend, accent, maximum});\n        reset->setEnabled(false);\n        connect(reset, &QAbstractButton::clicked, m_properties, &layout::PropertyPanel::resetAll);\n        connect(m_properties, &layout::PropertyPanel::modifiedPropertiesChanged, reset, [this, reset] {\n            reset->setEnabled(!m_properties->modifiedPropertyKeys().isEmpty());\n        });\n\n        auto* footer = new QHBoxLayout;\n        m_scope = new basicinput::ComboBox(this);\n        m_scope->setObjectName(QStringLiteral(\"chartExportScope\"));\n        m_scope->setAccessibleName(QStringLiteral(\"Export range\"));\n        m_scope->addItems({\"All data\", \"Tue–Fri\"});\n        footer->addWidget(m_scope);\n        m_status = new textfields::Label(QStringLiteral(\"7 original rows · all data\"), this);\n        m_status->setObjectName(QStringLiteral(\"chartWorkbenchStatus\"));\n        m_status->setWordWrap(true);\n        m_status->setTextColorRole(textfields::Label::TextColorRole::Secondary);\n        m_status->setFluentTypography(Typography::FontRole::Caption);\n        footer->addWidget(m_status, 1);\n        auto* exportButton = new basicinput::DropDownButton(QStringLiteral(\"Export\"), this);\n        exportButton->setObjectName(QStringLiteral(\"chartExportMenuButton\"));\n        auto* exportMenu = new menus_toolbars::FluentMenu(QStringLiteral(\"Export\"), this);\n        exportButton->setMenu(exportMenu);\n        auto* png = exportMenu->addAction(QStringLiteral(\"Save image as PNG…\"));\n        png->setObjectName(QStringLiteral(\"chartSavePng\"));\n        auto* csv = exportMenu->addAction(QStringLiteral(\"Save data as CSV…\"));\n        csv->setObjectName(QStringLiteral(\"chartSaveCsv\"));\n        exportMenu->addSeparator();\n        auto* copyImage = exportMenu->addAction(QStringLiteral(\"Copy image\"));\n        copyImage->setObjectName(QStringLiteral(\"chartCopyImage\"));\n        auto* copyData = exportMenu->addAction(QStringLiteral(\"Copy data\"));\n        copyData->setObjectName(QStringLiteral(\"chartCopyData\"));\n        footer->addWidget(exportButton);\n        body->addLayout(footer);\n        connect(m_properties, &layout::PropertyPanel::valueEdited, this, [this](const QString& key, const QVariant&) {\n            applyProperties();\n            m_properties->formController()->validateField(key);\n        });\n        auto* form = m_properties->formController();\n        connect(form, &FormController::validationRequested, this, [this, form](const QString& key, quint64 token) {\n            const bool valid = key != \"title\" || !m_properties->value(key).toString().trimmed().isEmpty();\n            form->completeValidation(key, token, valid, valid ? QString() : QStringLiteral(\"Enter a title.\"));\n        });\n        connect(m_scope, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {\n            if (index == 0)\n                m_chart->resetXRange();\n            else\n                m_chart->setXRange(1, 4);\n            m_status->setText(index == 0\n                    ? QStringLiteral(\"7 original rows · all data\")\n                    : QStringLiteral(\"4 original rows · Tue–Fri\"));\n        });\n        connect(png, &QAction::triggered, this, [this] {\n            const QByteArray bytes = m_chart->exportPng(2);\n            if (bytes.isEmpty()) {\n                notify(QStringLiteral(\"Image export failed. Try again.\"), status_info::Toast::Error);\n                return;\n            }\n            QFileDialog::saveFileContent(bytes, QStringLiteral(\"response-time.png\"));\n            notify(QStringLiteral(\"PNG ready to save\"), status_info::Toast::Informational);\n        });\n        connect(csv, &QAction::triggered, this, [this] {\n            const QByteArray bytes = m_chart->exportCsv(m_scope->currentIndex() == 1);\n            QFileDialog::saveFileContent(bytes, QStringLiteral(\"response-time.csv\"));\n            notify(QStringLiteral(\"CSV ready to save\"), status_info::Toast::Informational);\n        });\n        connect(copyImage, &QAction::triggered, this, [this] { m_chart->copyImage(2); });\n        connect(copyData, &QAction::triggered, this, [this] { m_chart->copyData(m_scope->currentIndex() == 1); });\n        connect(m_chart, &charts::ChartView::imageCopied, this, [this](bool success) {\n            notify(success ? QStringLiteral(\"Image copied\") : QStringLiteral(\"Copy unavailable · use Save PNG\"),\n                success ? status_info::Toast::Success : status_info::Toast::Warning);\n        });\n        connect(m_chart, &charts::ChartView::dataCopied, this, [this](bool success) {\n            notify(success ? QStringLiteral(\"Data copied\") : QStringLiteral(\"Copy unavailable · use Save CSV\"),\n                success ? status_info::Toast::Success : status_info::Toast::Warning);\n        });\n        applyProperties();\n        m_properties->formController()->markClean();\n    }\n\nprotected:\n    void resizeEvent(QResizeEvent* event) override\n    {\n        Card::resizeEvent(event);\n        const bool narrow = width() < 760;\n        m_columns->setDirection(narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);\n        m_editorPane->setMaximumWidth(narrow ? QWIDGETSIZE_MAX : 380);\n        m_editorPane->setMinimumWidth(narrow ? 0 : 360);\n        setMinimumHeight(narrow ? 720 : 440);\n    }\n\nprivate:\n    void notify(const QString& message, status_info::Toast::Severity severity)\n    {\n        const bool problem = severity == status_info::Toast::Warning || severity == status_info::Toast::Error;\n        status_info::Toast::showOrUpdateToast(this, QStringLiteral(\"gallery.action-feedback\"), message, severity,\n            problem ? 4500 : 2200, status_info::Toast::Top, QMargins(16, 50, 16, 16));\n    }\n\n    void applyProperties()\n    {\n        m_chart->setTitle(m_properties->value(\"title\").toString());\n        const QString type = m_properties->value(\"type\").toString();\n        m_chart->setChartType(type == \"Line\" ? charts::ChartView::Line\n                : type == \"Bar\"              ? charts::ChartView::Bar\n                : type == \"Scatter\"\n                ? charts::ChartView::Scatter\n                : charts::ChartView::Area);\n        m_chart->setYRange(0, m_properties->value(\"maximum\").toDouble());\n        m_chart->setLegendVisible(m_properties->value(\"legend\").toBool());\n        const QJsonObject colors{{\"accentDefault\", m_properties->value(\"accent\").value<QColor>().name()}};\n        m_chart->setThemeOverrides(QJsonObject{{\"light\", colors}, {\"dark\", colors}});\n    }\n    charts::ChartView* m_chart;\n    layout::PropertyPanel* m_properties;\n    basicinput::ComboBox* m_scope;\n    textfields::Label* m_status;\n    QBoxLayout* m_columns;\n    QWidget* m_editorPane;\n};\n} // namespace fluent::gallery\n#endif\n",
+          "cpp_snippet": "#ifndef FLUENTQT_CHARTWORKBENCHSAMPLE_H\n#define FLUENTQT_CHARTWORKBENCHSAMPLE_H\n\n#include <FluentQt/FluentQt.h>\n#include <QBoxLayout>\n#include <QFileDialog>\n#include <QGridLayout>\n#include <QJsonObject>\n#include <QResizeEvent>\n\nnamespace fluent::gallery {\n\nclass ChartWorkbenchSample final : public layout::Card {\npublic:\n    explicit ChartWorkbenchSample(QWidget* parent = nullptr) : Card(parent)\n    {\n        setObjectName(QStringLiteral(\"chartWorkbench\"));\n        setBorderVisible(false);\n        setMaximumWidth(1080);\n        auto* body = new QVBoxLayout(this);\n        body->setContentsMargins(16, 16, 16, 16);\n        body->setSpacing(16);\n        m_columns = new QBoxLayout(QBoxLayout::LeftToRight);\n        m_columns->setSpacing(20);\n        m_chart = new charts::ChartView(this);\n        m_chart->setObjectName(QStringLiteral(\"workbenchChart\"));\n        m_chart->setAccessibleName(QStringLiteral(\"Response time preview\"));\n        m_chart->setMinimumSize(260, 320);\n        m_chart->setSubtitle(QStringLiteral(\"Milliseconds · last 7 days\"));\n        m_chart->setValueSuffix(QStringLiteral(\" ms\"));\n        auto* model = new charts::ChartModel(this);\n        model->setName(QStringLiteral(\"Primary\"));\n        model->setPoints({{0, 18}, {1, 32}, {2, 24}, {3, 48}, {4, 36}, {5, 54}, {6, 42}},\n            {\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\", \"Sat\", \"Sun\"});\n        m_chart->setModel(model);\n        m_columns->addWidget(m_chart, 1);\n        m_editorPane = new QWidget(this);\n        auto* inspector = new QVBoxLayout(m_editorPane);\n        inspector->setContentsMargins(0, 0, 0, 0);\n        inspector->setSpacing(16);\n        auto* propertyHeader = new QHBoxLayout;\n        auto* heading = new textfields::Label(QStringLiteral(\"Properties\"), m_editorPane);\n        heading->setFluentTypography(Typography::FontRole::BodyStrong);\n        propertyHeader->addWidget(heading);\n        propertyHeader->addStretch();\n        auto* reset = new basicinput::Button(QStringLiteral(\"Reset all\"), m_editorPane);\n        reset->setObjectName(QStringLiteral(\"propertyResetAll\"));\n        reset->setFluentStyle(basicinput::Button::Subtle);\n        propertyHeader->addWidget(reset);\n        inspector->addLayout(propertyHeader);\n        m_properties = new layout::PropertyPanel(m_editorPane);\n        m_properties->setObjectName(QStringLiteral(\"workbenchProperties\"));\n        m_properties->setMinimumHeight(240);\n        inspector->addWidget(m_properties, 1);\n        m_columns->addWidget(m_editorPane);\n        body->addLayout(m_columns, 1);\n\n        layout::PropertyDefinition title;\n        title.key = \"title\";\n        title.label = \"Title\";\n        title.group = \"Presentation\";\n        title.defaultValue = QStringLiteral(\"Response time\");\n        layout::PropertyDefinition type;\n        type.key = \"type\";\n        type.label = \"Chart type\";\n        type.group = \"Presentation\";\n        type.type = layout::PropertyDefinition::Choice;\n        type.choices = QStringList{\"Line\", \"Area\", \"Bar\", \"Scatter\"};\n        type.defaultValue = QStringLiteral(\"Area\");\n        layout::PropertyDefinition legend;\n        legend.key = \"legend\";\n        legend.label = \"Show legend\";\n        legend.group = \"Presentation\";\n        legend.type = layout::PropertyDefinition::Boolean;\n        legend.defaultValue = true;\n        layout::PropertyDefinition maximum;\n        maximum.key = \"maximum\";\n        maximum.label = \"Y-axis maximum\";\n        maximum.group = \"Axes\";\n        maximum.type = layout::PropertyDefinition::Number;\n        maximum.minimum = 10;\n        maximum.maximum = 200;\n        maximum.step = 5;\n        maximum.defaultValue = 80.0;\n        layout::PropertyDefinition accent;\n        accent.key = \"accent\";\n        accent.label = \"Series accent\";\n        accent.group = \"Presentation\";\n        accent.type = layout::PropertyDefinition::Color;\n        accent.defaultValue = QColor(\"#0078d4\");\n        m_properties->setProperties({title, type, legend, accent, maximum});\n        reset->setEnabled(false);\n        connect(reset, &QAbstractButton::clicked, m_properties, &layout::PropertyPanel::resetAll);\n        connect(m_properties, &layout::PropertyPanel::modifiedPropertiesChanged, reset, [this, reset] {\n            reset->setEnabled(!m_properties->modifiedPropertyKeys().isEmpty());\n        });\n\n        auto* footer = new QHBoxLayout;\n        m_scope = new basicinput::ComboBox(this);\n        m_scope->setObjectName(QStringLiteral(\"chartExportScope\"));\n        m_scope->setAccessibleName(QStringLiteral(\"Export range\"));\n        m_scope->addItems({\"All data\", \"Tue–Fri\"});\n        footer->addWidget(m_scope);\n        m_status = new textfields::Label(QStringLiteral(\"7 original rows · all data\"), this);\n        m_status->setObjectName(QStringLiteral(\"chartWorkbenchStatus\"));\n        m_status->setWordWrap(true);\n        m_status->setTextColorRole(textfields::Label::TextColorRole::Secondary);\n        m_status->setFluentTypography(Typography::FontRole::Caption);\n        footer->addWidget(m_status, 1);\n        auto* exportButton = new basicinput::DropDownButton(QStringLiteral(\"Export\"), this);\n        exportButton->setObjectName(QStringLiteral(\"chartExportMenuButton\"));\n        auto* exportMenu = new menus_toolbars::FluentMenu(QStringLiteral(\"Export\"), this);\n        exportButton->setMenu(exportMenu);\n        auto* png = exportMenu->addAction(QStringLiteral(\"Save image as PNG…\"));\n        png->setObjectName(QStringLiteral(\"chartSavePng\"));\n        auto* csv = exportMenu->addAction(QStringLiteral(\"Save data as CSV…\"));\n        csv->setObjectName(QStringLiteral(\"chartSaveCsv\"));\n        exportMenu->addSeparator();\n        auto* copyImage = exportMenu->addAction(QStringLiteral(\"Copy image\"));\n        copyImage->setObjectName(QStringLiteral(\"chartCopyImage\"));\n        auto* copyData = exportMenu->addAction(QStringLiteral(\"Copy data\"));\n        copyData->setObjectName(QStringLiteral(\"chartCopyData\"));\n        footer->addWidget(exportButton);\n        body->addLayout(footer);\n        connect(m_properties, &layout::PropertyPanel::valueEdited, this, [this](const QString& key, const QVariant&) {\n            applyProperties();\n            m_properties->formController()->validateField(key);\n        });\n        auto* form = m_properties->formController();\n        connect(form, &FormController::validationRequested, this, [this, form](const QString& key, quint64 token) {\n            const bool valid = key != \"title\" || !m_properties->value(key).toString().trimmed().isEmpty();\n            form->completeValidation(key, token, valid, valid ? QString() : QStringLiteral(\"Enter a title.\"));\n        });\n        connect(m_scope, qOverload<int>(&QComboBox::currentIndexChanged), this, [this](int index) {\n            if (index == 0)\n                m_chart->resetXRange();\n            else\n                m_chart->setXRange(1, 4);\n            m_status->setText(index == 0\n                    ? QStringLiteral(\"7 original rows · all data\")\n                    : QStringLiteral(\"4 original rows · Tue–Fri\"));\n        });\n        connect(png, &QAction::triggered, this, [this] {\n            const QByteArray bytes = m_chart->exportPng(2);\n            if (bytes.isEmpty()) {\n                notify(QStringLiteral(\"Image export failed. Try again.\"), status_info::Toast::Error);\n                return;\n            }\n            QFileDialog::saveFileContent(bytes, QStringLiteral(\"response-time.png\"));\n            notify(QStringLiteral(\"PNG ready to save\"), status_info::Toast::Informational);\n        });\n        connect(csv, &QAction::triggered, this, [this] {\n            const QByteArray bytes = m_chart->exportCsv(m_scope->currentIndex() == 1);\n            QFileDialog::saveFileContent(bytes, QStringLiteral(\"response-time.csv\"));\n            notify(QStringLiteral(\"CSV ready to save\"), status_info::Toast::Informational);\n        });\n        connect(copyImage, &QAction::triggered, this, [this] { m_chart->copyImage(2); });\n        connect(copyData, &QAction::triggered, this, [this] { m_chart->copyData(m_scope->currentIndex() == 1); });\n        connect(m_chart, &charts::ChartView::imageCopied, this, [this](bool success) {\n            notify(success ? QStringLiteral(\"Image copied\") : QStringLiteral(\"Copy unavailable · use Save PNG\"),\n                success ? status_info::Toast::Success : status_info::Toast::Warning);\n        });\n        connect(m_chart, &charts::ChartView::dataCopied, this, [this](bool success) {\n            notify(success ? QStringLiteral(\"Data copied\") : QStringLiteral(\"Copy unavailable · use Save CSV\"),\n                success ? status_info::Toast::Success : status_info::Toast::Warning);\n        });\n        applyProperties();\n        m_properties->formController()->markClean();\n    }\n\nprotected:\n    void resizeEvent(QResizeEvent* event) override\n    {\n        Card::resizeEvent(event);\n        const bool narrow = width() < 760;\n        m_columns->setDirection(narrow ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);\n        m_editorPane->setMaximumWidth(narrow ? QWIDGETSIZE_MAX : 380);\n        m_editorPane->setMinimumWidth(narrow ? 0 : 360);\n        setMinimumHeight(narrow ? 720 : 440);\n    }\n\nprivate:\n    void notify(const QString& message, status_info::Toast::Severity severity)\n    {\n        const bool problem = severity == status_info::Toast::Warning || severity == status_info::Toast::Error;\n        status_info::Toast::showOrUpdateToast(this, QStringLiteral(\"gallery.action-feedback\"), message, severity,\n            problem ? 4500 : 2200, status_info::Toast::Top, QMargins(16, 50, 16, 16));\n    }\n\n    void applyProperties()\n    {\n        auto option = m_chart->option();\n        option.title = m_properties->value(\"title\").toString();\n        const QString type = m_properties->value(\"type\").toString();\n        option.type = type == \"Line\" ? charts::ChartView::Line\n            : type == \"Bar\"          ? charts::ChartView::Bar\n            : type == \"Scatter\"\n            ? charts::ChartView::Scatter\n            : charts::ChartView::Area;\n        option.autoYRange = false;\n        option.minimumY = 0;\n        option.maximumY = m_properties->value(\"maximum\").toDouble();\n        option.legendVisible = m_properties->value(\"legend\").toBool();\n        m_chart->setOption(option);\n        const QJsonObject colors{{\"accentDefault\", m_properties->value(\"accent\").value<QColor>().name()}};\n        m_chart->setThemeOverrides(QJsonObject{{\"light\", colors}, {\"dark\", colors}});\n    }\n    charts::ChartView* m_chart;\n    layout::PropertyPanel* m_properties;\n    basicinput::ComboBox* m_scope;\n    textfields::Label* m_status;\n    QBoxLayout* m_columns;\n    QWidget* m_editorPane;\n};\n} // namespace fluent::gallery\n#endif\n",
           "fill_available_width": true
         }
       ]
@@ -8590,6 +8635,224 @@
               "usage_snippet": ""
             }
           ],
+          "fill_available_width": true
+        }
+      ]
+    },
+    {
+      "id": "chart-tools-session",
+      "title": "ChartToolsSession",
+      "name_zh": "图表联动与标注",
+      "category_id": "chart-tools",
+      "description": "Turn ChartTools on or off for existing charts. Compare color maps, reference lines, annotations, linked cursors, table selection and brush zoom.",
+      "description_zh": "在已有图表上切换颜色映射、阈值线和标注，同步游标、选中记录和缩放范围。",
+      "capabilities": [
+        "charts"
+      ],
+      "search_terms": [
+        "across",
+        "annotations",
+        "apply",
+        "brush",
+        "cancel.",
+        "chart",
+        "chart-tools-links",
+        "chart-tools-marks",
+        "chart-tools-oven",
+        "chart-tools-session",
+        "charts",
+        "charts.",
+        "charttools",
+        "charttoolssession",
+        "color",
+        "colors",
+        "compare",
+        "copy",
+        "csv.",
+        "current",
+        "cursors",
+        "drag",
+        "each",
+        "either",
+        "esc",
+        "existing",
+        "explore",
+        "heater",
+        "hold",
+        "image",
+        "individual",
+        "limit",
+        "line",
+        "lines",
+        "link",
+        "linked",
+        "links",
+        "losing",
+        "maps",
+        "marks",
+        "marks.",
+        "minute.",
+        "off",
+        "original",
+        "oven",
+        "peak",
+        "point.",
+        "power",
+        "press",
+        "readings",
+        "reference",
+        "remove",
+        "row",
+        "rows",
+        "same",
+        "see",
+        "select",
+        "selection",
+        "separately.",
+        "shift",
+        "switch",
+        "table",
+        "temperature",
+        "thresholds",
+        "traffic",
+        "trend",
+        "turn",
+        "without",
+        "zoom",
+        "zoom."
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/ChartTools.h>",
+        "declaration": "src/components/charttools/ChartToolsSession.h",
+        "qualified_type": "fluent::charttools::ChartToolsSession",
+        "cmake_target": "FluentQt::ChartTools"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.charttools",
+        "type": "ChartToolsSession",
+        "import_statement": "from fluentqt.charttools import ChartToolsSession",
+        "build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON"
+      },
+      "tests": [
+        {
+          "target": "test_chart_tools",
+          "source": "tests/components/charttools/TestChartTools.cpp",
+          "ctest_label": "test_chart_tools"
+        }
+      ],
+      "gallery": {
+        "route_id": "chart-tools-session",
+        "sample_source": "app/view/widgets/samples/ChartToolsSamples.cpp",
+        "control_image": "tools/gallery/artwork/chart-tools/ChartToolsSession.svg"
+      },
+      "samples": [
+        {
+          "id": "chart-tools-marks",
+          "title": "Compare colors, thresholds and annotations",
+          "description": "Switch ChartTools off to see the same readings without marks. Color and trend apply to Line A. Copy the image with its marks or copy the original rows as CSV.",
+          "cpp_snippet": "#pragma once\n\n#include <FluentQt/FluentQt.h>\n#include <FluentQt/ChartTools.h>\n#include <QHBoxLayout>\n#include <QVBoxLayout>\n\nnamespace fluent::gallery {\n\nclass ChartMarksSample final : public QWidget {\npublic:\n    explicit ChartMarksSample(QWidget* parent = nullptr) : QWidget(parent)\n    {\n        auto* body = new QVBoxLayout(this);\n        body->setContentsMargins(0, 0, 0, 0);\n        body->setSpacing(12);\n        auto* bar = new layout::FlexLayout;\n        bar->setWrap(layout::FlexLayout::Wrap::Wrap);\n        bar->setAlignItems(layout::FlexLayout::AlignItems::Center);\n        bar->setColumnGap(16);\n        bar->setRowGap(8);\n        body->addLayout(bar);\n        auto* enabled = new basicinput::ToggleSwitch(this);\n        enabled->setObjectName(\"chartToolsEnabled\");\n        enabled->setAccessibleName(\"ChartTools for scatter points\");\n        enabled->setOnContent(\"ChartTools on\");\n        enabled->setOffContent(\"ChartTools off\");\n        bar->addWidget(enabled);\n        auto* color = new basicinput::CheckBox(\"Color by Y\", this);\n        auto* limit = new basicinput::CheckBox(\"Threshold\", this);\n        auto* peak = new basicinput::CheckBox(\"Peak\", this);\n        auto* trend = new basicinput::CheckBox(\"Trend\", this);\n        const QList<basicinput::CheckBox*> choices{color, limit, peak, trend};\n        for (auto* choice : choices) {\n            choice->setChecked(true);\n            bar->addWidget(choice);\n        }\n\n        auto* chart = new charts::ScatterChart(this);\n        chart->setObjectName(\"chartToolsScatter\");\n        chart->setTitle(\"Cycle time (ms)\");\n        chart->setFixedHeight(330);\n        chart->setYRange(20, 110);\n        const auto add = [chart](const QString& name, const QVector<int>& values) {\n            auto* model = new charts::ChartModel(chart);\n            model->setName(name);\n            QVector<QPointF> points;\n            for (int i = 0; i < values.size(); ++i)\n                points.append(QPointF(i, values.at(i)));\n            model->setPoints(points);\n            chart->addSeries(model);\n        };\n        add(\"Line A\", {46, 52, 49, 60, 56, 67, 70, 88, 68, 72, 65, 78, 73});\n        add(\"Line B\", {35, 38, 40, 36, 43, 39, 44, 46, 41, 48, 45, 52, 49});\n        body->addWidget(chart);\n        auto* tools = new charttools::ChartToolsSession(this);\n        const auto refresh = [=] {\n            if (!tools->isActive())\n                return;\n            tools->clearMarks(chart);\n            if (color->isChecked())\n                tools->setVisualMap(chart, 40, 90, QColor(\"#0078d4\"), QColor(\"#cc421a\"), 0);\n            if (limit->isChecked())\n                tools->addThreshold(chart, 75, \"Limit 75\");\n            if (peak->isChecked())\n                tools->addAnnotation(chart, {7, 88}, \"Peak 88\");\n            if (trend->isChecked())\n                tools->addTrendLine(chart, 0);\n            chart->setAccessibleDescription(QString(\"Line A. %1 %2\")\n                    .arg(limit->isChecked() ? \"Limit 75 ms.\" : \"\", peak->isChecked() ? \"Peak 88 ms at 7.\" : \"\"));\n        };\n        for (auto* choice : choices)\n            connect(choice, &basicinput::CheckBox::toggled, tools, refresh);\n        connect(enabled, &basicinput::ToggleSwitch::toggled, tools, [=](bool on) {\n            if (on && !tools->activate()) {\n                enabled->setIsOn(false);\n                return;\n            }\n            if (!on) {\n                tools->deactivate();\n                chart->setAccessibleDescription({});\n            }\n            for (auto* choice : choices)\n                choice->setEnabled(on);\n            refresh();\n        });\n        enabled->setIsOn(true);\n\n        auto* actions = new QHBoxLayout;\n        auto* image = new basicinput::Button(\"Copy image\", this);\n        auto* data = new basicinput::Button(\"Copy CSV\", this);\n        actions->addWidget(image);\n        actions->addWidget(data);\n        actions->addStretch();\n        body->addLayout(actions);\n        const auto feedback = [this](const QString& message, bool ok) {\n            using status_info::Toast;\n            Toast::showOrUpdateToast(this, \"gallery.action-feedback\", message, ok ? Toast::Success : Toast::Warning,\n                ok ? 2200 : 4500, Toast::Top, QMargins(16, 50, 16, 16));\n        };\n        connect(image, &basicinput::Button::clicked, chart, [chart] { chart->copyImage(2); });\n        connect(data, &basicinput::Button::clicked, chart, [chart] { chart->copyData(); });\n        connect(chart, &charts::ChartView::imageCopied, this, [feedback](bool ok) {\n            feedback(ok ? \"Image copied\" : \"Could not copy image. Try again.\", ok);\n        });\n        connect(chart, &charts::ChartView::dataCopied, this, [feedback](bool ok) {\n            feedback(ok ? \"Data copied\" : \"Could not copy data. Try again.\", ok);\n        });\n    }\n};\n\n} // namespace fluent::gallery\n",
+          "fill_available_width": true
+        },
+        {
+          "id": "chart-tools-links",
+          "title": "Link cursors, zoom and table selection",
+          "description": "Select a row or a traffic point. Hold Shift and drag across either chart to zoom. Press Esc to cancel. Turn off individual links to explore each chart separately.",
+          "cpp_snippet": "#pragma once\n\n#include <FluentQt/FluentQt.h>\n#include <FluentQt/ChartTools.h>\n#include <QHBoxLayout>\n#include <QHeaderView>\n#include <QStandardItemModel>\n#include <QVBoxLayout>\n\nnamespace fluent::gallery {\n\nclass ChartLinksSample final : public QWidget {\npublic:\n    explicit ChartLinksSample(QWidget* parent = nullptr) : QWidget(parent)\n    {\n        auto* body = new QVBoxLayout(this);\n        body->setContentsMargins(0, 0, 0, 0);\n        body->setSpacing(10);\n        auto* bar = new layout::FlexLayout;\n        bar->setWrap(layout::FlexLayout::Wrap::Wrap);\n        bar->setAlignItems(layout::FlexLayout::AlignItems::Center);\n        bar->setColumnGap(16);\n        bar->setRowGap(8);\n        body->addLayout(bar);\n        auto* enabled = new basicinput::ToggleSwitch(this);\n        enabled->setObjectName(\"chartToolsLinked\");\n        enabled->setAccessibleName(\"ChartTools for traffic and latency\");\n        enabled->setOnContent(\"ChartTools on\");\n        enabled->setOffContent(\"ChartTools off\");\n        bar->addWidget(enabled);\n        auto* axis = new basicinput::CheckBox(\"Link X axes\", this);\n        auto* table = new basicinput::CheckBox(\"Link table\", this);\n        auto* brush = new basicinput::CheckBox(\"Brush zoom\", this);\n        const QList<basicinput::CheckBox*> choices{axis, table, brush};\n        for (auto* choice : choices) {\n            choice->setChecked(true);\n            bar->addWidget(choice);\n        }\n        auto* rows = new QStandardItemModel(this);\n        rows->setHorizontalHeaderLabels({\"Minute\", \"Requests\", \"Latency (ms)\"});\n        const QVector<int> requests{32, 39, 35, 54, 48, 62, 79, 93, 66, 58, 55, 45, 38};\n        const QVector<int> delays{18, 24, 19, 26, 39, 35, 48, 68, 74, 43, 39, 29, 22};\n        for (int i = requests.size() - 1; i >= 0; --i)\n            rows->appendRow({new QStandardItem(QString::number(i)), new QStandardItem(QString::number(requests.at(i))),\n                new QStandardItem(QString::number(delays.at(i)))});\n\n        auto* traffic = new charts::AreaChart(this);\n        auto* latency = new charts::LineChart(this);\n        traffic->setObjectName(\"toolsTraffic\");\n        latency->setObjectName(\"toolsLatency\");\n        const auto bind = [&](charts::ChartView* view, int column, const QString& title) {\n            charttools::ChartEncode fields;\n            fields.yColumn = column;\n            fields.idColumn = 0;\n            auto* model = new charts::ChartModel(view);\n            charttools::ChartDataset::fromModel(rows, fields)\n                .sortByX()\n                .publish(model, model->revision(), charts::ChartData::SortedX);\n            view->setModel(model);\n            view->setTitle(title);\n            view->setLegendVisible(false);\n            view->setFixedHeight(220);\n            body->addWidget(view);\n        };\n        bind(traffic, 1, \"Requests per minute\");\n        bind(latency, 2, \"Latency (ms)\");\n        auto* grid = new collections::DataGrid(this);\n        grid->setObjectName(\"toolsReadings\");\n        grid->setAccessibleName(\"Server readings, newest first\");\n        grid->setModel(rows);\n        grid->setEditTriggers(QAbstractItemView::NoEditTriggers);\n        grid->setSelectionBehavior(QAbstractItemView::SelectRows);\n        grid->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);\n        grid->setFixedHeight(146);\n        body->addWidget(grid);\n        auto* zoom = new basicinput::Button(\"Zoom to peak\", this);\n        zoom->setObjectName(\"toolsZoom\");\n        auto* reset = new basicinput::Button(\"Reset range\", this);\n        reset->setObjectName(\"toolsReset\");\n        bar->addWidget(zoom);\n        bar->addWidget(reset);\n        auto* tools = new charttools::ChartToolsSession(this);\n        const auto syncAxis = [=](bool on) {\n            if (on)\n                tools->linkXAxis({traffic, latency});\n            else\n                tools->unlinkXAxis(latency);\n        };\n        const auto syncTable = [=](bool on) {\n            if (on)\n                tools->linkSelection(traffic, grid, 0);\n            else\n                tools->unlinkSelection(grid);\n        };\n        const auto syncBrush = [=](bool on) {\n            tools->enableBrush(traffic, on);\n            tools->enableBrush(latency, on);\n            zoom->setEnabled(on);\n        };\n        connect(axis, &basicinput::CheckBox::toggled, tools, syncAxis);\n        connect(table, &basicinput::CheckBox::toggled, tools, syncTable);\n        connect(brush, &basicinput::CheckBox::toggled, tools, syncBrush);\n        connect(zoom, &basicinput::Button::clicked, tools, [=] { tools->brushX(traffic, 4, 10); });\n        connect(reset, &basicinput::Button::clicked, this, [=] {\n            traffic->resetXRange();\n            latency->resetXRange();\n        });\n        connect(enabled, &basicinput::ToggleSwitch::toggled, tools, [=](bool on) {\n            if (on && !tools->activate()) {\n                enabled->setIsOn(false);\n                return;\n            }\n            for (auto* choice : choices)\n                choice->setEnabled(on);\n            if (on) {\n                syncAxis(axis->isChecked());\n                syncTable(table->isChecked());\n                syncBrush(brush->isChecked());\n            } else {\n                tools->deactivate();\n                zoom->setEnabled(false);\n            }\n        });\n        enabled->setIsOn(true);\n    }\n};\n\n} // namespace fluent::gallery\n",
+          "fill_available_width": true
+        },
+        {
+          "id": "chart-tools-oven",
+          "title": "Oven readings",
+          "description": "Compare temperature and heater power by minute. Select a row or a temperature point. Switch ChartTools off to remove the limit, peak, trend and links without losing the current zoom.",
+          "cpp_snippet": "#pragma once\n\n#include <FluentQt/FluentQt.h>\n#include <FluentQt/ChartTools.h>\n#include <QHeaderView>\n#include <QStandardItemModel>\n#include <QVBoxLayout>\n\nnamespace fluent::gallery {\n\nclass ChartOvenSample final : public QWidget {\npublic:\n    explicit ChartOvenSample(QWidget* parent = nullptr) : QWidget(parent)\n    {\n        auto* body = new QVBoxLayout(this);\n        body->setContentsMargins(0, 0, 0, 0);\n        body->setSpacing(10);\n        auto* bar = new layout::FlexLayout;\n        bar->setWrap(layout::FlexLayout::Wrap::Wrap);\n        bar->setAlignItems(layout::FlexLayout::AlignItems::Center);\n        bar->setColumnGap(16);\n        bar->setRowGap(8);\n        auto* enabled = new basicinput::ToggleSwitch(this);\n        enabled->setObjectName(\"chartToolsOven\");\n        enabled->setAccessibleName(\"ChartTools for oven readings\");\n        enabled->setOnContent(\"ChartTools on\");\n        enabled->setOffContent(\"ChartTools off\");\n        auto* peak = new basicinput::Button(\"Zoom to peak\", this);\n        peak->setObjectName(\"zoomToPeak\");\n        auto* reset = new basicinput::Button(\"Reset range\", this);\n        reset->setObjectName(\"resetLinkedRange\");\n        bar->addWidget(enabled);\n        bar->addWidget(peak);\n        bar->addWidget(reset);\n        body->addLayout(bar);\n\n        auto* rows = new QStandardItemModel(this);\n        rows->setHorizontalHeaderLabels({\"Minute\", \"Temp (°C)\", \"Power (%)\"});\n        const QList<int> degrees{42, 49, 48, 56, 64, 61, 72, 76, 65, 57, 54, 48, 44};\n        const QList<int> watts{36, 45, 48, 59, 65, 70, 85, 71, 58, 52, 46, 42, 38};\n        for (int i = 0; i < degrees.size(); ++i)\n            rows->appendRow({new QStandardItem(QString::number(i)), new QStandardItem(QString::number(degrees.at(i))),\n                new QStandardItem(QString::number(watts.at(i)))});\n\n        auto* temperature = new charts::ScatterChart(this);\n        temperature->setObjectName(\"temperaturePlot\");\n        auto* power = new charts::LineChart(this);\n        power->setObjectName(\"powerPlot\");\n        const auto bind = [&](charts::ChartView* view, int column, const QString& title) {\n            charttools::ChartEncode fields;\n            fields.yColumn = column;\n            fields.idColumn = 0;\n            auto* model = new charts::ChartModel(view);\n            const auto data = charttools::ChartDataset::fromModel(rows, fields).sortByX();\n            data.publish(model, model->revision(), charts::ChartData::SortedX);\n            view->setModel(model);\n            view->setTitle(title);\n            view->setLegendVisible(false);\n            view->setYRange(20, 100);\n            view->setFixedHeight(210);\n            body->addWidget(view);\n        };\n        bind(temperature, 1, \"Temperature (°C)\");\n        bind(power, 2, \"Heater power (%)\");\n        auto* grid = new collections::DataGrid(this);\n        grid->setAccessibleName(\"Oven readings by minute\");\n        grid->setObjectName(\"ovenReadings\");\n        grid->setModel(rows);\n        grid->setEditTriggers(QAbstractItemView::NoEditTriggers);\n        grid->setSelectionBehavior(QAbstractItemView::SelectRows);\n        grid->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);\n        grid->setFixedHeight(146);\n        body->addWidget(grid);\n\n        auto* tools = new charttools::ChartToolsSession(this);\n        connect(peak, &basicinput::Button::clicked, tools, [=] { tools->brushX(temperature, 4, 10); });\n        connect(reset, &basicinput::Button::clicked, this, [=] {\n            temperature->resetXRange();\n            power->resetXRange();\n        });\n        connect(enabled, &basicinput::ToggleSwitch::toggled, tools, [=](bool on) {\n            peak->setEnabled(on);\n            if (!on) {\n                tools->deactivate();\n                temperature->setAccessibleDescription({});\n                return;\n            }\n            if (!tools->activate()) {\n                enabled->setIsOn(false);\n                return;\n            }\n            temperature->setAccessibleDescription(\"Limit 68 °C. Peak 76 °C at minute 7.\");\n            tools->linkXAxis({temperature, power});\n            tools->linkSelection(temperature, grid, 0);\n            tools->enableBrush(temperature);\n            tools->enableBrush(power);\n            tools->setVisualMap(temperature, 40, 76, QColor(\"#0078d4\"), QColor(\"#d34c23\"));\n            tools->addThreshold(temperature, 68, \"Limit · 68 °C\");\n            tools->addAnnotation(temperature, {7, 76}, \"Peak · 76 °C\");\n            tools->addTrendLine(power);\n        });\n        enabled->setIsOn(true);\n    }\n};\n} // namespace fluent::gallery\n",
+          "fill_available_width": true
+        }
+      ]
+    },
+    {
+      "id": "chart-dataset",
+      "title": "ChartDataset",
+      "name_zh": "图表数据集",
+      "category_id": "chart-tools",
+      "description": "Map table columns to chart data, then filter, sort, aggregate or downsample the readings. These transforms work without an active chart session.",
+      "description_zh": "将表格列映射为图表数据，支持筛选、稳定排序、聚合和保留断点的降采样。",
+      "capabilities": [
+        "charts"
+      ],
+      "search_terms": [
+        "active",
+        "aggregate",
+        "arrival",
+        "chart",
+        "chart-dataset",
+        "chart-dataset-transforms",
+        "chartdataset",
+        "charts",
+        "charttools",
+        "columns",
+        "compare",
+        "data",
+        "downsample",
+        "downsampling.",
+        "filter",
+        "filtering",
+        "five-minute",
+        "gap",
+        "map",
+        "marks",
+        "missed",
+        "order",
+        "original",
+        "processed",
+        "raw",
+        "reading.",
+        "readings",
+        "readings.",
+        "session.",
+        "sort",
+        "stays",
+        "summaries",
+        "table",
+        "then",
+        "these",
+        "time",
+        "transforms",
+        "unchanged.",
+        "without",
+        "work"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/ChartTools.h>",
+        "declaration": "src/components/charttools/ChartDataset.h",
+        "qualified_type": "fluent::charttools::ChartDataset",
+        "cmake_target": "FluentQt::ChartTools"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.charttools",
+        "type": "ChartDataset",
+        "import_statement": "from fluentqt.charttools import ChartDataset",
+        "build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON"
+      },
+      "tests": [
+        {
+          "target": "test_chart_tools",
+          "source": "tests/components/charttools/TestChartTools.cpp",
+          "ctest_label": "test_chart_tools"
+        }
+      ],
+      "gallery": {
+        "route_id": "chart-dataset",
+        "sample_source": "app/view/widgets/samples/ChartToolsSamples.cpp",
+        "control_image": "tools/gallery/artwork/chart-tools/ChartDataset.svg"
+      },
+      "samples": [
+        {
+          "id": "chart-dataset-transforms",
+          "title": "Compare raw and processed readings",
+          "description": "Compare arrival order with time order, filtering, five-minute summaries and downsampling. A gap marks a missed reading. The original table stays unchanged.",
+          "cpp_snippet": "#pragma once\n\n#include <FluentQt/FluentQt.h>\n#include <FluentQt/ChartTools.h>\n#include <QDateTime>\n#include <QStandardItemModel>\n#include <QVBoxLayout>\n#include <cmath>\n#include <limits>\n\nnamespace fluent::gallery {\n\nclass ChartDatasetSample final : public QWidget {\npublic:\n    explicit ChartDatasetSample(QWidget* parent = nullptr) : QWidget(parent)\n    {\n        using charttools::ChartDataset;\n        auto* body = new QVBoxLayout(this);\n        body->setContentsMargins(0, 0, 0, 0);\n        body->setSpacing(12);\n        auto* bar = new layout::FlexLayout;\n        bar->setWrap(layout::FlexLayout::Wrap::Wrap);\n        bar->setAlignItems(layout::FlexLayout::AlignItems::Center);\n        bar->setColumnGap(16);\n        bar->setRowGap(8);\n        body->addLayout(bar);\n        auto* transform = new basicinput::ToggleSwitch(this);\n        transform->setObjectName(\"toolsTransform\");\n        transform->setAccessibleName(\"Process incoming readings\");\n        transform->setOnContent(\"Processed\");\n        transform->setOffContent(\"Raw data\");\n        auto* operation = new basicinput::ComboBox(this);\n        operation->setObjectName(\"toolsOperation\");\n        operation->setAccessibleName(\"Data transformation\");\n        operation->addItems({\"Downsample to 16\", \"Sort by time\", \"Filter 40–60\", \"Mean per 5 min\", \"Sum per 5 min\",\n            \"Min per 5 min\", \"Max per 5 min\", \"Count per 5 min\"});\n        operation->setCurrentIndex(0);\n        bar->addWidget(transform);\n        bar->addWidget(operation);\n\n        QStandardItemModel table(60, 3);\n        for (int row = 0; row < 60; ++row) {\n            const int minute = row + (row % 6 == 2 ? 1 : row % 6 == 3 ? -1 : 0);\n            double value = 48 + 14 * std::sin(minute * .33) + 4 * std::cos(minute * 1.4);\n            if (minute == 26)\n                value = std::numeric_limits<double>::quiet_NaN();\n            if (minute == 42)\n                value = 92;\n            table.setData(table.index(row, 0), QDateTime::fromMSecsSinceEpoch(1704067200000LL + minute * 60000));\n            table.setData(table.index(row, 1), value);\n            table.setData(table.index(row, 2), QString::number(minute));\n        }\n        charttools::ChartEncode fields;\n        fields.idColumn = 2;\n        const auto input = ChartDataset::fromModel(&table, fields);\n        const auto sorted = input.sortByX();\n        auto* model = new charts::ChartModel(this);\n        auto* chart = new charts::LineChart(this);\n        chart->setObjectName(\"toolsSeries\");\n        chart->setModel(model);\n        chart->setFixedHeight(292);\n        auto options = chart->option();\n        options.xAxisFormat = charts::ChartView::UtcMilliseconds;\n        options.title = \"Sensor readings (UTC)\";\n        options.legendVisible = false;\n        chart->setOption(options);\n        body->addWidget(chart);\n        auto* summary = new textfields::Label(this);\n        summary->setWordWrap(true);\n        summary->setObjectName(\"toolsSummary\");\n        body->addWidget(summary);\n        const auto updateSeries = [=] {\n            const auto revision = model->revision();\n            const bool active = transform->isOn();\n            operation->setEnabled(active);\n            auto output = active ? sorted : input;\n            const int choice = operation->currentIndex();\n            if (active && choice == 0)\n                output = sorted.downsample(16);\n            else if (active && choice == 2)\n                output = sorted.filterY(40, 60);\n            else if (active && choice >= 3) {\n                const QVector<ChartDataset::Reduction> reductions{ChartDataset::Mean, ChartDataset::Sum,\n                    ChartDataset::Minimum, ChartDataset::Maximum, ChartDataset::Count};\n                output = sorted.aggregateX(300000, reductions.at(choice - 3));\n            }\n            const auto snapshot = output.toChartData(\n                active ? charts::ChartData::SortedX : charts::ChartData::InputOrder);\n            const auto result = model->replaceIfCurrent(snapshot, revision);\n            const auto status = result.success\n                ? QString(\"%1 input rows · %2 plotted rows · %3\")\n                      .arg(input.size())\n                      .arg(output.size())\n                      .arg(active ? operation->currentText() : QStringLiteral(\"Arrival order\"))\n                : result.message;\n            summary->setText(status);\n            chart->setAccessibleDescription(status);\n        };\n        connect(operation, qOverload<int>(&basicinput::ComboBox::currentIndexChanged), this, updateSeries);\n        connect(transform, &basicinput::ToggleSwitch::toggled, this, updateSeries);\n        transform->setIsOn(true);\n    }\n};\n\n} // namespace fluent::gallery\n",
           "fill_available_width": true
         }
       ]
@@ -13099,6 +13362,33 @@
       "description": "A QML surface that shares application models and Fluent theme tokens with the surrounding Widgets."
     },
     {
+      "id": "chart-tools",
+      "title": "ChartTools",
+      "kind": "category",
+      "parent_id": "plugins",
+      "group": "Plugins",
+      "depth": 1,
+      "description": "Link charts and tables, highlight readings and prepare data with ChartTools."
+    },
+    {
+      "id": "chart-tools-session",
+      "title": "ChartToolsSession",
+      "kind": "component",
+      "parent_id": "chart-tools",
+      "group": "ChartTools",
+      "depth": 2,
+      "description": "Turn ChartTools on or off for existing charts. Compare color maps, reference lines, annotations, linked cursors, table selection and brush zoom."
+    },
+    {
+      "id": "chart-dataset",
+      "title": "ChartDataset",
+      "kind": "component",
+      "parent_id": "chart-tools",
+      "group": "ChartTools",
+      "depth": 2,
+      "description": "Map table columns to chart data, then filter, sort, aggregate or downsample the readings. These transforms work without an active chart session."
+    },
+    {
       "id": "all-controls",
       "title": "All",
       "kind": "all-controls",
@@ -14151,6 +14441,8 @@
     "BreadcrumbItem",
     "ChartData",
     "ChartModel",
+    "ChartOption",
+    "ChartValidationResult",
     "CornerRadius",
     "DiagnosticSession",
     "EditingCommandRouter",
@@ -14160,6 +14452,7 @@
     "FormController",
     "HeatMapData",
     "HeatMapModel",
+    "HeatMapOption",
     "IconSize",
     "Icons",
     "MotionPolicy",
@@ -14180,12 +14473,12 @@
     "Typography"
   ],
   "summary": {
-    "route_count": 133,
-    "component_count": 107,
-    "sample_count": 319,
+    "route_count": 136,
+    "component_count": 109,
+    "sample_count": 324,
     "integration_pattern_count": 6,
     "application_pattern_count": 17,
     "selection_guide_count": 15,
-    "guided_component_count": 107
+    "guided_component_count": 109
   }
 }

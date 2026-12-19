@@ -405,6 +405,7 @@ def main():
         schema = case['state']['schema']
         route = schema['component']
         module = {'particle-backdrop': 'Particles', 'spatial-view': 'Spatial', 'spatial-item': 'Spatial',
+                  'chart-tools-session': 'ChartTools', 'chart-dataset': 'ChartTools',
                   'qml-view': 'QmlBridge'}.get(route)
         if module:
             modules.add(module)
@@ -455,6 +456,7 @@ target_link_libraries(playground_exports PRIVATE FluentQt::FluentQt @MODULES@)
             index=model.index(row,0,parent);rows.append(index);rows.extend(model_rows(model,index))
         return rows
     from fluentqt._qt_compat import delete_qobject
+    from fluentqt._qt_widgets import enum_name, enum_value
     if 'QmlBridge' in modules:
         from fluentqt.qmlbridge import QmlSession
         QmlSession.prepareApplication()
@@ -531,7 +533,7 @@ target_link_libraries(playground_exports PRIVATE FluentQt::FluentQt @MODULES@)
                     elif adapter == 'grid-sections-movable': actual=button.horizontalHeader().sectionsMovable()
                     elif adapter == 'tree-selection-indicator': actual=button.selectionIndicatorVisible()
                     elif adapter == 'grid-sort-column': actual=button.horizontalHeader().sortIndicatorSection()
-                    elif adapter == 'grid-sort-order': actual=button.horizontalHeader().sortIndicatorOrder().name
+                    elif adapter == 'grid-sort-order': actual=enum_name(button.horizontalHeader().sortIndicatorOrder())
                     elif adapter == 'field-editor': actual = button.editor().property(field['key'])
                     elif adapter == 'property-value': actual = button.value(field['key'])
                     elif adapter == 'pane-size': actual = button.panePreferredSize(field['index'])
@@ -576,9 +578,12 @@ target_link_libraries(playground_exports PRIVATE FluentQt::FluentQt @MODULES@)
                     )}
                     actual = glyph_map.get(actual, 'None')
                 elif field['type'] == 'enum' and not isinstance(actual,str):
-                    actual = next((option for option in field.get('options', [])
-                                   if field.get('enumValues', {}).get(option) == actual.value),
-                                  'None' if actual.name == 'None_' else actual.name)
+                    if numbers := field.get('enumValues'):
+                        number = enum_value(actual)
+                        actual = next((option for option in field['options'] if numbers.get(option) == number), number)
+                    else:
+                        key = enum_name(actual)
+                        actual = 'None' if key == 'None_' else key
                 elif field['type'] == 'color':
                     actual = None if (field.get('nullable') and not actual.isValid()) else actual.name(QColor.NameFormat.HexArgb)
                 elif field['type'] in ('date', 'time', 'datetime'):

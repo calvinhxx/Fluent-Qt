@@ -1,4 +1,9 @@
 {
+"0550d09d":"Diagrammdarstellung mit `option()` und `setOption()` aktualisieren, stabile Datensatz-IDs verfolgen und das optionale `FluentQt::ChartTools` in C++ und PySide6 nutzen.",
+"4e524357":"Das optionale `FluentQt::ChartTools` verknüpft Diagramme und Tabellen, erstellt Schnappschüsse und exportiert Punktfarben, Schwellenlinien, Anmerkungen und Trends als Teil des Bildes.",
+"4a71bc0d":"Unter Plugins → ChartTools lassen sich Markierungen und gekoppelter Zoom für Ofenmesswerte umschalten und Rohdaten mit Ergebnissen vergleichen. Die Vorschau bietet einen Regler für die Punktzahl.",
+"301ce83b":"Diagramme unterstützen stabile Datensatz-IDs, unsortierte X-Koordinaten, Versionsprüfungen bei Snapshot-Aktualisierungen und strukturierte Konfigurationsfehler.",
+"e838332c":"Mit `option()` und `setOption()` ändern Sie die Darstellung von `ChartView` und `HeatMapChart` ohne erneute Datenbindung. `ChartView` unterstützt auch UTC-Zeitangaben.",
 "32a3de40":"Mit `TimeScrubber` lassen sich Ereignisse in C++ und PySide6 wiedergeben und mit `TreeView` übergeordnete Zeilen oben anheften.",
 "bf58e72e":"Es erscheint nur ein automatischer Tooltip zurzeit. Öffnet sich über einem modalen Dialog ein nicht modales Popup, bleiben Tastenkürzel im Hintergrund gesperrt.",
 "726c1472":"`Slider` und `RangeSlider` zeigen beim Ziehen die Position des Griffs auch bei deaktivierter Nachverfolgung an.",

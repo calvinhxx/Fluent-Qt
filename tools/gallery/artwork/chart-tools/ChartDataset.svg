@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <title>ChartDataset</title>
+  <g id="artwork">
+    <rect x="3" y="3" width="66" height="66" rx="16" fill="#087e90"/>
+    <rect x="15" y="17" width="42" height="7" rx="2" fill="#fff"/>
+    <path d="M18 31h15m7 0h14M18 39h15m7 0h14M18 47h12" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+    <path d="M36 45h22l-8 8v5l-6 2v-7z" fill="#fff"/>
+  </g>
+</svg>

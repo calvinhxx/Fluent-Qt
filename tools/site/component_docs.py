@@ -358,7 +358,7 @@ def render_guide(guide, documents, catalog, language):
         copy = ui['playgroundCopy']
         primary = ui['playgroundPrimary']
         primary_url = relative_url(detail_path('checkbox', language) + '?playground=1', page)
-        other_previews = ('button', 'combobox', 'data-grid', 'line-chart', 'spatial-view', 'particle-backdrop', 'qml-view')
+        other_previews = ('button', 'combobox', 'data-grid', 'line-chart', 'chart-tools-session', 'spatial-view', 'particle-backdrop', 'qml-view')
         pills = ''.join(
             f'<a class="guide-playground-pill" href="{escape(relative_url(detail_path(cid, language) + "?playground=1", page))}">{escape(available[cid]["component"]["title"])}</a>'
             for cid in other_previews if cid in available

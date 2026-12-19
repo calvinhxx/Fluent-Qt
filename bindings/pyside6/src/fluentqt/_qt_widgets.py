@@ -12,13 +12,18 @@ from ._qt_compat import delete_qobject
 
 __all__ = ["application_is_saving_session", "enforce_final_type", "install_legacy_callable_add_action",
            "send_accessible_announcement", "system_color_scheme", "create_owned_widget",
-           "clamp_popup_position", "enum_name", "prepare_window_normal_geometry"]
+           "clamp_popup_position", "enum_name", "enum_value", "prepare_window_normal_geometry"]
 
 
 def enum_name(value):
     """Return a text key for both legacy and current Shiboken enums."""
     name = value.name
     return name.decode("ascii") if isinstance(name, bytes) else str(name)
+
+
+def enum_value(value) -> int:
+    """Read the numeric value of a legacy Shiboken enum or a Python enum."""
+    return int(getattr(value, "value", value))
 
 
 def clamp_popup_position(popup, position, screen):

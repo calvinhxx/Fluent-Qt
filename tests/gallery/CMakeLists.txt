@@ -346,3 +346,13 @@ if(TARGET FluentQtParticles)
         endif()
     endforeach()
 endif()
+
+if(TARGET FluentQtChartTools)
+    foreach(_chart_tools_gallery_test
+            test_gallery_zoom_restart test_gallery_shell_framework test_gallery_shell_motion_policy
+            test_gallery_spatial test_gallery_content_pages test_gallery_qml_bridge)
+        if(TARGET ${_chart_tools_gallery_test}_objects)
+            target_link_libraries(${_chart_tools_gallery_test}_objects PRIVATE FluentQt::ChartTools)
+        endif()
+    endforeach()
+endif()

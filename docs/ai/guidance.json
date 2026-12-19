@@ -1023,6 +1023,16 @@
           "avoid_when": "Do not pass full histories per frame; prepare indexed ChartData snapshots off the GUI thread."
         },
         {
+          "component_id": "chart-tools-session",
+          "choose_when": "Use the optional ChartTools module to link chart cursors, X ranges and table selection, brush an interval or add scatter colors and analytical marks.",
+          "avoid_when": "For basic plotting and export, use the chart directly. Keep the session alive while borrowing charts and tables."
+        },
+        {
+          "component_id": "chart-dataset",
+          "choose_when": "Use the optional ChartTools module to map model columns, sort, filter, aggregate or downsample a detached series before publishing it.",
+          "avoid_when": "Use ChartModel directly when points are already ready to plot. Read Qt models on their owning thread."
+        },
+        {
           "component_id": "scatter-chart",
           "choose_when": "Show representative XY samples; this is not a density estimator.",
           "avoid_when": "Do not pass full histories per frame; prepare indexed ChartData snapshots off the GUI thread."

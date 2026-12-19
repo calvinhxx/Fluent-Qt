@@ -232,6 +232,8 @@
       "bar-chart",
       "button",
       "card",
+      "chart-dataset",
+      "chart-tools-session",
       "chart-view",
       "checkbox",
       "code-block",

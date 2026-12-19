@@ -15,6 +15,7 @@
 namespace fluent::charts {
 
 class HeatMapChartPrivate;
+struct HeatMapOption;
 
 /**
  * @brief Discrete 2D heat map widget backed by a caller-owned HeatMapModel.
@@ -57,6 +58,26 @@ public:
 
     explicit HeatMapChart(QWidget* parent = nullptr);
     ~HeatMapChart() override;
+
+    /**
+     * @brief Returns a presentation snapshot excluding the model, selection and viewport.
+     * zh_CN: 获取显示配置的副本，不包含模型、选中项和视口。
+     */
+    HeatMapOption option() const;
+    /** @brief Check the configuration without changing the view. zh_CN: 校验配置并返回错误码和字段路径，不改变视图。 */
+    ChartValidationResult validateOption(const HeatMapOption& option) const;
+    /** @brief Apply a complete configuration and return structured diagnostics. zh_CN: 一次应用完整配置，返回结构化诊断结果。 */
+    ChartValidationResult applyOption(const HeatMapOption& option);
+    /**
+     * @brief Returns the first invalid field and reason, or an empty string for a valid option.
+     * zh_CN: 返回首个无效字段及原因，配置有效时返回空字符串。
+     */
+    QString optionError(const HeatMapOption& option) const;
+    /**
+     * @brief Replaces the presentation in one update. Returns false without changing anything on invalid input.
+     * zh_CN: 一次应用整份显示配置。配置无效时返回 false 并保留原状态。
+     */
+    bool setOption(const HeatMapOption& option);
 
     /**
      * @brief Attaches a caller-owned HeatMapModel without taking ownership; pass nullptr to clear.
@@ -230,6 +251,7 @@ public:
     void onThemeUpdated() override;
 
 signals:
+    void optionChanged();
     void modelChanged();
     void titleChanged(const QString& title);
     void subtitleChanged(const QString& subtitle);
@@ -275,6 +297,28 @@ private:
     std::unique_ptr<HeatMapChartPrivate> d;
 };
 
+/**
+ * @brief Heat map presentation. A manual value range controls the color scale only.
+ * zh_CN: 热力图显示配置。手动数值范围只影响颜色映射。
+ */
+struct HeatMapOption {
+    HeatMapChart::CoordinateMode coordinateMode = HeatMapChart::Matrix;
+    HeatMapChart::ColorScale colorScale = HeatMapChart::Thermal;
+    QGradientStops customStops;
+    QString title;
+    QString subtitle;
+    QString valueSuffix;
+    QString xAxisTitle;
+    QString yAxisTitle;
+    QString colorBarTitle;
+    bool colorBarVisible = true;
+    bool gridLinesVisible = true;
+    bool cellValuesVisible = false;
+    bool readoutEnabled = true;
+    bool autoValueRange = true;
+    double minimumValue = 0;
+    double maximumValue = 1;
+};
 } // namespace fluent::charts
 
 #endif

@@ -1,5 +1,8 @@
 fluent_qt_add_plugins_library()
 
+if(FLUENT_QT_BUILD_CHART_TOOLS)
+    add_subdirectory(ChartTools)
+endif()
 if(FLUENT_QT_BUILD_PARTICLES)
     add_subdirectory(Particles)
 endif()

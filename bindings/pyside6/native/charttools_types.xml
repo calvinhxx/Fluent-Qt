@@ -1,0 +1,8 @@
+<namespace-type name="charttools" visible="no">
+    <value-type name="ChartEncode"/>
+    <value-type name="ChartDataset">
+        <modify-function signature="toChartData(fluent::charts::ChartData::Order)const" allow-thread="yes"/>
+        <enum-type name="Reduction"/>
+    </value-type>
+    <object-type name="ChartToolsSession"/>
+</namespace-type>

@@ -478,6 +478,7 @@ jobs:
     timeout-minutes: 25
     env:
       FLUENTQT_REQUIRE_SPATIAL: "1"
+      FLUENTQT_REQUIRE_CHART_TOOLS: "1"
       FLUENTQT_REQUIRE_QML_BRIDGE: "1"
     steps:
       - name: Checkout selected release ref
@@ -613,6 +614,7 @@ jobs:
     timeout-minutes: 30
     env:
       FLUENTQT_REQUIRE_SPATIAL: "1"
+      FLUENTQT_REQUIRE_CHART_TOOLS: "1"
       FLUENTQT_REQUIRE_QML_BRIDGE: "1"
     steps:
       - name: Checkout selected release ref

@@ -67,6 +67,9 @@
 #include "components/layout/DataGridToolBar.h"
 #include "components/layout/PropertyPanel.h"
 #include "components/basicinput/ColorPicker.h"
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+#include <FluentQt/ChartTools.h>
+#endif
 #include "components/charts/ChartView.h"
 #include "components/charts/ChartModel.h"
 #include "components/charts/HeatMapChart.h"
@@ -1656,11 +1659,13 @@ TEST_F(GalleryContentPagesTest, ComponentReferencesMatchPublicIntegrationSurface
             EXPECT_TRUE(reference.header.endsWith(QStringLiteral(".h>")));
             EXPECT_NE(reference.header, QStringLiteral("<FluentQt/FluentQt.h>"));
             const bool isSpatial = category.id == QStringLiteral("spatial");
+            const bool isChartTools = category.id == QStringLiteral("chart-tools");
             const bool isQmlBridge = category.id == QStringLiteral("qml-bridge");
             const bool isParticles = category.id == QStringLiteral("particles");
             EXPECT_EQ(reference.cmakeTarget,
-                isSpatial         ? QStringLiteral("FluentQt::Spatial")
-                    : isQmlBridge ? QStringLiteral("FluentQt::QmlBridge")
+                isSpatial          ? QStringLiteral("FluentQt::Spatial")
+                    : isChartTools ? QStringLiteral("FluentQt::ChartTools")
+                    : isQmlBridge  ? QStringLiteral("FluentQt::QmlBridge")
                     : isParticles
                     ? QStringLiteral("FluentQt::Particles")
                     : QStringLiteral("FluentQt::FluentQt"));
@@ -1677,6 +1682,13 @@ TEST_F(GalleryContentPagesTest, ComponentReferencesMatchPublicIntegrationSurface
                 EXPECT_EQ(reference.pythonImport,
                     QStringLiteral("from fluentqt.particles import %1").arg(component.title));
                 EXPECT_TRUE(reference.pythonInstall.contains(QStringLiteral("FLUENT_QT_BUILD_PARTICLES=ON")));
+            } else if (isChartTools) {
+                EXPECT_EQ(reference.header, QStringLiteral("<FluentQt/ChartTools.h>"));
+                EXPECT_TRUE(reference.hasPythonReference());
+                EXPECT_EQ(reference.pythonType, component.title);
+                EXPECT_EQ(reference.pythonImport,
+                    QStringLiteral("from fluentqt.charttools import %1").arg(component.title));
+                EXPECT_TRUE(reference.pythonInstall.contains(QStringLiteral("FLUENT_QT_BUILD_CHART_TOOLS=ON")));
             } else if (isQmlBridge) {
                 EXPECT_EQ(reference.header, QStringLiteral("<FluentQt/QmlBridge.h>"));
                 EXPECT_TRUE(reference.hasPythonReference());
@@ -1979,6 +1991,8 @@ TEST_F(GalleryContentPagesTest, AllControlsRouteListsEveryComponent)
     EXPECT_EQ(page->componentRouteIds().size(), componentCount);
     EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("spatial-view")));
     EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("spatial-item")));
+    EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("chart-tools-session")));
+    EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("chart-dataset")));
     EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("qml-view")));
 }
 
@@ -1995,6 +2009,9 @@ TEST_F(GalleryContentPagesTest, PluginLandingListsModulesSeparatelyFromControls)
 #endif
 #ifdef FLUENT_QT_HAS_QML_BRIDGE
     modules.append(QStringLiteral("qml-bridge"));
+#endif
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+    modules.append(QStringLiteral("chart-tools"));
 #endif
     if (modules.isEmpty()) {
         EXPECT_EQ(entry, nullptr);
@@ -2023,6 +2040,19 @@ TEST_F(GalleryContentPagesTest, PluginLandingListsModulesSeparatelyFromControls)
     ASSERT_NE(qmlEntry, nullptr);
     GalleryCategoryPage qmlModule(*qmlEntry, navigation);
     EXPECT_EQ(qmlModule.componentRouteIds(), QStringList{QStringLiteral("qml-view")});
+#endif
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+    const auto* toolsEntry = galleryContentEntry(QStringLiteral("chart-tools"));
+    ASSERT_NE(toolsEntry, nullptr);
+    GalleryCategoryPage toolsModule(*toolsEntry, navigation);
+    EXPECT_EQ(toolsModule.componentRouteIds(), (QStringList{"chart-tools-session", "chart-dataset"}));
+    GalleryWindow window;
+    EXPECT_TRUE(window.navigateToSearchResult("ChartTools"));
+    EXPECT_EQ(window.currentRouteId(), "chart-tools");
+    EXPECT_TRUE(window.navigateToSearchResult("ChartToolsSession"));
+    EXPECT_EQ(window.currentRouteId(), "chart-tools-session");
+    EXPECT_TRUE(window.navigateToSearchResult("ChartDataset"));
+    EXPECT_EQ(window.currentRouteId(), "chart-dataset");
 #endif
 }
 
@@ -2114,6 +2144,10 @@ TEST_F(GalleryContentPagesTest, ControlImageAssetsMeetPixelContract)
 #ifndef FLUENT_QT_HAS_SPATIAL
     expected.insert(QStringLiteral(":/app/assets/control_images/spatial/SpatialView.svg"));
     expected.insert(QStringLiteral(":/app/assets/control_images/spatial/SpatialItem.svg"));
+#endif
+#ifndef FLUENT_QT_HAS_CHART_TOOLS
+    expected.insert(QStringLiteral(":/app/assets/control_images/chart-tools/ChartToolsSession.svg"));
+    expected.insert(QStringLiteral(":/app/assets/control_images/chart-tools/ChartDataset.svg"));
 #endif
 #ifndef FLUENT_QT_HAS_QML_BRIDGE
     expected.insert(QStringLiteral(":/app/assets/control_images/qml-bridge/QmlView.svg"));
@@ -3785,6 +3819,217 @@ TEST_F(GalleryContentPagesTest, PropertyTitlePreviewUpdatesClearsAndResets)
     EXPECT_TRUE(sample.fillAvailableWidth);
 }
 
+#ifdef FLUENT_QT_HAS_CHART_TOOLS
+TEST_F(GalleryContentPagesTest, ChartToolsSwitchRestoresVisualsAndKeepsRawExport)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("chart-tools-session", "chart-tools-marks", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* toggle = panel->findChild<fluent::basicinput::ToggleSwitch*>("chartToolsEnabled");
+    auto* chart = panel->findChild<fluent::charts::ChartView*>("chartToolsScatter");
+    auto* tools = panel->findChild<fluent::charttools::ChartToolsSession*>();
+    ASSERT_TRUE(toggle && chart && tools && tools->isActive());
+    chart->resize(640, 330);
+    const auto marked = chart->exportImage();
+    const auto csv = chart->exportCsv();
+    ASSERT_FALSE(marked.isNull());
+    ASSERT_FALSE(csv.isEmpty());
+    const auto choices = panel->findChildren<fluent::basicinput::CheckBox*>();
+    ASSERT_EQ(choices.size(), 4);
+    for (auto* choice : choices) {
+        SCOPED_TRACE(choice->text().toStdString());
+        choice->setChecked(false);
+        EXPECT_NE(chart->exportImage(), marked);
+        toggle->setIsOn(false);
+        EXPECT_FALSE(tools->isActive());
+        EXPECT_FALSE(choice->isEnabled());
+        EXPECT_NE(chart->exportImage(), marked);
+        EXPECT_EQ(chart->exportCsv(), csv);
+        toggle->setIsOn(true);
+        ASSERT_TRUE(tools->isActive());
+        EXPECT_TRUE(choice->isEnabled());
+        EXPECT_FALSE(choice->isChecked());
+        choice->setChecked(true);
+        EXPECT_EQ(chart->exportImage(), marked);
+    }
+}
+
+TEST_F(GalleryContentPagesTest, ChartToolsLinksCanBeDisabledIndividuallyAndReconnected)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("chart-tools-session", "chart-tools-links", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* traffic = panel->findChild<fluent::charts::ChartView*>("toolsTraffic");
+    auto* latency = panel->findChild<fluent::charts::ChartView*>("toolsLatency");
+    auto* grid = panel->findChild<fluent::collections::DataGrid*>("toolsReadings");
+    auto* zoom = panel->findChild<Button*>("toolsZoom");
+    auto* reset = panel->findChild<Button*>("toolsReset");
+    auto* toggle = panel->findChild<fluent::basicinput::ToggleSwitch*>("chartToolsLinked");
+    ASSERT_TRUE(traffic && latency && grid && zoom && reset && toggle);
+    QHash<QString, fluent::basicinput::CheckBox*> choices;
+    for (auto* choice : panel->findChildren<fluent::basicinput::CheckBox*>())
+        choices.insert(choice->text(), choice);
+    auto* axis = choices.value("Link X axes");
+    auto* brush = choices.value("Brush zoom");
+    auto* table = choices.value("Link table");
+    ASSERT_TRUE(axis && brush && table);
+    grid->setCurrentIndex(grid->model()->index(3, 1));
+    EXPECT_EQ(traffic->currentDataId(), "9");
+    table->setChecked(false);
+    traffic->setCurrentPoint(0, 5);
+    EXPECT_EQ(grid->currentIndex().row(), 3);
+    table->setChecked(true);
+    traffic->setCurrentPoint(0, 7);
+    EXPECT_EQ(grid->currentIndex().row(), 5);
+    brush->setChecked(false);
+    EXPECT_FALSE(zoom->isEnabled());
+    brush->setChecked(true);
+    axis->setChecked(false);
+    zoom->click();
+    EXPECT_EQ(traffic->minimumX(), 4);
+    EXPECT_TRUE(latency->isAutoRange());
+    axis->setChecked(true);
+    EXPECT_EQ(latency->maximumX(), 10);
+    toggle->setIsOn(false);
+    EXPECT_FALSE(zoom->isEnabled());
+    traffic->resetXRange();
+    EXPECT_EQ(latency->minimumX(), 4);
+    grid->setCurrentIndex(grid->model()->index(4, 1));
+    EXPECT_EQ(traffic->currentDataId(), "7");
+    toggle->setIsOn(true);
+    zoom->click();
+    EXPECT_EQ(latency->minimumX(), 4);
+    reset->click();
+    EXPECT_TRUE(traffic->isAutoRange() && latency->isAutoRange());
+}
+
+TEST_F(GalleryContentPagesTest, ChartDatasetSwitchPreservesInputAndUpdatesAllOperations)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("chart-dataset", "chart-dataset-transforms", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* toggle = panel->findChild<fluent::basicinput::ToggleSwitch*>("toolsTransform");
+    auto* operation = panel->findChild<ComboBox*>("toolsOperation");
+    auto* chart = panel->findChild<fluent::charts::ChartView*>("toolsSeries");
+    ASSERT_TRUE(toggle && operation && chart && chart->model());
+    auto* model = chart->model();
+    EXPECT_EQ(model->rowCount(), 16);
+    toggle->setIsOn(false);
+    EXPECT_FALSE(operation->isEnabled());
+    ASSERT_EQ(model->rowCount(), 60);
+    const auto raw = chart->exportCsv();
+    EXPECT_EQ(model->dataId(2), "3");
+    toggle->setIsOn(true);
+    operation->setCurrentIndex(1);
+    EXPECT_EQ(model->dataId(2), "2");
+    operation->setCurrentIndex(2);
+    EXPECT_GT(model->rowCount(), 0);
+    EXPECT_LT(model->rowCount(), 60);
+    ASSERT_EQ(operation->count(), 8);
+    for (int index = 3; index < 8; ++index) {
+        operation->setCurrentIndex(index);
+        ASSERT_EQ(model->rowCount(), 12);
+        EXPECT_TRUE(chart->accessibleDescription().contains(operation->currentText()));
+    }
+    EXPECT_EQ(model->pointAt(5).y(), 4);
+    EXPECT_EQ(model->pointAt(6).y(), 5);
+    toggle->setIsOn(false);
+    EXPECT_EQ(chart->exportCsv(), raw);
+}
+
+TEST_F(GalleryContentPagesTest, ChartToolsCoordinatesMeasuredValuesAndTable)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_FALSE(findSampleById("scatter-chart", "chart-tools-oven", &sample));
+    ASSERT_TRUE(findSampleById("chart-tools-session", "chart-tools-oven", &sample));
+    ASSERT_TRUE(sample.codeSnippet.contains("ChartToolsSession"));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* scatter = preview->findChild<fluent::charts::ChartView*>("temperaturePlot");
+    auto* power = preview->findChild<fluent::charts::ChartView*>("powerPlot");
+    auto* grid = preview->findChild<fluent::collections::DataGrid*>("ovenReadings");
+    auto* peak = preview->findChild<fluent::basicinput::Button*>("zoomToPeak");
+    auto* reset = preview->findChild<fluent::basicinput::Button*>("resetLinkedRange");
+    ASSERT_TRUE(scatter && power && grid && peak && reset);
+    ASSERT_TRUE(scatter->model() && power->model());
+    EXPECT_EQ(scatter->model()->pointAt(7).y(), 76);
+    EXPECT_EQ(power->model()->pointAt(6).y(), 85);
+    grid->setCurrentIndex(grid->model()->index(7, 1));
+    EXPECT_EQ(scatter->currentDataId(), "7");
+    scatter->setCurrentPoint(0, 3);
+    EXPECT_EQ(grid->currentIndex().row(), 3);
+    peak->click();
+    EXPECT_EQ(power->minimumX(), 4);
+    EXPECT_EQ(scatter->maximumX(), 10);
+    reset->click();
+    EXPECT_TRUE(scatter->isAutoRange());
+    EXPECT_TRUE(power->isAutoRange());
+    auto* toggle = preview->findChild<fluent::basicinput::ToggleSwitch*>("chartToolsOven");
+    ASSERT_TRUE(toggle && toggle->isOn());
+    peak->click();
+    toggle->setIsOn(false);
+    EXPECT_FALSE(peak->isEnabled());
+    EXPECT_EQ(power->minimumX(), 4);
+    scatter->resetXRange();
+    EXPECT_EQ(power->minimumX(), 4);
+    grid->setCurrentIndex(grid->model()->index(6, 0));
+    EXPECT_EQ(scatter->currentDataId(), "3");
+    reset->click();
+    EXPECT_TRUE(power->isAutoRange());
+    toggle->setIsOn(true);
+    peak->click();
+    EXPECT_EQ(power->maximumX(), 10);
+}
+#endif
+
+TEST_F(GalleryContentPagesTest, InspectionScatterKeepsBoardAndRejectsLateSnapshot)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("scatter-chart", "scatter-chart-identity", &sample));
+    ASSERT_TRUE(sample.codeSnippet.contains("replaceIfCurrent"));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* chart = preview->findChild<fluent::charts::ChartView*>("inspectionChart");
+    auto* reorder = preview->findChild<fluent::basicinput::Button*>("reorderSamples");
+    auto* late = preview->findChild<fluent::basicinput::Button*>("applyStaleSamples");
+    auto* status = preview->findChild<fluent::textfields::Label*>("inspectionStatus");
+    ASSERT_TRUE(chart && reorder && late && status);
+    EXPECT_EQ(chart->currentRow(), 1);
+    EXPECT_FALSE(late->isEnabled());
+    reorder->click();
+    EXPECT_EQ(chart->currentRow(), 0);
+    EXPECT_EQ(chart->currentDataId(), "PCB-042");
+    late->click();
+    EXPECT_EQ(chart->model()->revision(), 2u);
+    EXPECT_TRUE(status->text().contains("Stale update rejected"));
+}
+
+TEST_F(GalleryContentPagesTest, ChartPresentationSwitchesWhileStreamingTheSameModel)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("chart-view", "chart-view-types", &sample));
+    ASSERT_TRUE(sample.codeSnippet.contains("setOption("));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* chart = preview->findChild<fluent::charts::ChartView*>("chartPresentation");
+    auto* type = preview->findChild<fluent::basicinput::ComboBox*>("chartType");
+    auto* toggle = preview->findChild<fluent::basicinput::CheckBox*>("chartReadoutToggle");
+    auto* append = preview->findChild<fluent::basicinput::Button*>("chartAppendBatch");
+    ASSERT_TRUE(chart && type && toggle && append);
+    auto* model = chart->model();
+    ASSERT_NE(model, nullptr);
+    chart->setCurrentPoint(0, 1);
+    const int rows = model->rowCount();
+    type->setCurrentIndex(0);
+    EXPECT_EQ(chart->chartType(), fluent::charts::ChartView::Line);
+    append->click();
+    toggle->click();
+    type->setCurrentIndex(2);
+    EXPECT_EQ(chart->chartType(), fluent::charts::ChartView::Bar);
+    EXPECT_EQ(chart->model(), model);
+    EXPECT_EQ(chart->currentRow(), 1);
+    EXPECT_EQ(model->rowCount(), rows + 3);
+    EXPECT_FALSE(chart->option().readoutEnabled);
+    EXPECT_TRUE(chart->currentPointText().contains("00:00:01.000Z"));
+}
+
 TEST_F(GalleryContentPagesTest, PropertyWorkbenchEditsResetsAndExportsAcrossWidths)
 {
     fluent::gallery::GallerySample sample;
@@ -3997,7 +4242,12 @@ TEST_F(GalleryContentPagesTest, EverySampleHasCppAndGeneratedPythonTeachingSourc
                         && (sample.id == QStringLiteral("toast-stacking")
                             || sample.id == QStringLiteral("toast-update-key")))
                     || component.id == QStringLiteral("window");
-                if (!deferredPreview) {
+                // ChartDataset is a value type. Inspect the published snapshot instead of a QObject.
+                if (component.id == QStringLiteral("chart-dataset")) {
+                    auto* series = preview->findChild<fluent::charts::ChartView*>("toolsSeries");
+                    ASSERT_TRUE(series && series->model());
+                    EXPECT_EQ(series->model()->rowCount(), 16);
+                } else if (!deferredPreview) {
                     EXPECT_TRUE(previewContainsType)
                         << "The live preview must instantiate the component named by its route";
                 }
@@ -4030,6 +4280,10 @@ TEST_F(GalleryContentPagesTest, EverySampleHasCppAndGeneratedPythonTeachingSourc
 #ifndef FLUENT_QT_HAS_SPATIAL
     disabledRoutes.insert(QStringLiteral("spatial-view"));
     disabledRoutes.insert(QStringLiteral("spatial-item"));
+#endif
+#ifndef FLUENT_QT_HAS_CHART_TOOLS
+    disabledRoutes.insert(QStringLiteral("chart-tools-session"));
+    disabledRoutes.insert(QStringLiteral("chart-dataset"));
 #endif
 #ifndef FLUENT_QT_HAS_QML_BRIDGE
     disabledRoutes.insert(QStringLiteral("qml-view"));

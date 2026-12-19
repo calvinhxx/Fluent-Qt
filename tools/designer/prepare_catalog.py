@@ -13,6 +13,8 @@ CATALOG = ROOT / "docs/ai/generated/fluentqt-ai-catalog.json"
 
 # A form body can be laid out freely before the application gives it to its owner.
 FORM_TEMPLATES = {"Window", "Dialog", "ContentDialog", "SpatialItem"}
+# Non-widget session and dataset helpers cannot be instantiated in the Designer Widget Box or form templates.
+NON_WIDGETS = {"ChartToolsSession", "ChartDataset"}
 # Non-widget layout managers cannot be instantiated as QDesignerCustomWidgetInterface widgets.
 OVERLAYS = {
     "Popup": "Open popup", "Flyout": "Open flyout", "TeachingTip": "Show teaching tip",
@@ -63,7 +65,7 @@ def palette(gallery):
     records = []
     for item in gallery["components"]:
         name, category = item["title"], item["category_id"]
-        if name in FORM_TEMPLATES:
+        if name in FORM_TEMPLATES or name in NON_WIDGETS:
             continue
         cpp = item["cpp"]
         record = {
@@ -164,7 +166,7 @@ def main():
     import export_control_images
     app = QGuiApplication.instance() or QGuiApplication([])
     gallery = json.loads(CATALOG.read_text(encoding="utf-8"))
-    missing = (FORM_TEMPLATES | OVERLAYS.keys()) - {item["title"] for item in gallery["components"]}
+    missing = (FORM_TEMPLATES | NON_WIDGETS | OVERLAYS.keys()) - {item["title"] for item in gallery["components"]}
     if missing:
         raise SystemExit(f"Unknown Designer types: {sorted(missing)}")
     templates = {p.stem for p in (HERE / "templates").glob("*.ui")}

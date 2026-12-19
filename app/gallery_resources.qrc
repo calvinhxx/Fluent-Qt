@@ -22,6 +22,11 @@
         <file alias="samples/HeatMapWorkbenchSample.h">view/widgets/samples/HeatMapWorkbenchSample.h</file>
         <file alias="samples/HeatMapInspectorSample.h">view/widgets/samples/HeatMapInspectorSample.h</file>
         <file alias="samples/ChartWorkbenchSample.h">view/widgets/samples/ChartWorkbenchSample.h</file>
+        <file alias="samples/ChartMarksSample.h">view/widgets/samples/ChartMarksSample.h</file>
+        <file alias="samples/ChartLinksSample.h">view/widgets/samples/ChartLinksSample.h</file>
+        <file alias="samples/ChartDatasetSample.h">view/widgets/samples/ChartDatasetSample.h</file>
+        <file alias="samples/ChartOvenSample.h">view/widgets/samples/ChartOvenSample.h</file>
+        <file alias="samples/ChartIdentitySample.h">view/widgets/samples/ChartIdentitySample.h</file>
         <file alias="samples/FlexLayoutSample.h">view/widgets/samples/FlexLayoutSample.h</file>
         <file alias="samples/LinkedAnalyticsWorkbenchSample.h">view/widgets/samples/LinkedAnalyticsWorkbenchSample.h</file>
         <file alias="samples/FileBrowserSample.h">view/widgets/samples/FileBrowserSample.h</file>
@@ -89,6 +94,8 @@
         <file alias="assets/control_images/layout/ListDetailView.svg">../tools/gallery/artwork/layout/ListDetailView.svg</file>
         <file alias="assets/control_images/layout/SettingCard.svg">../tools/gallery/artwork/layout/SettingCard.svg</file>
         <file alias="assets/control_images/layout/SettingGroup.svg">../tools/gallery/artwork/layout/SettingGroup.svg</file>
+        <file alias="assets/control_images/chart-tools/ChartToolsSession.svg">../tools/gallery/artwork/chart-tools/ChartToolsSession.svg</file>
+        <file alias="assets/control_images/chart-tools/ChartDataset.svg">../tools/gallery/artwork/chart-tools/ChartDataset.svg</file>
         <file alias="assets/control_images/particles/ParticleBackdrop.svg">../tools/gallery/artwork/particles/ParticleBackdrop.svg</file>
         <file alias="assets/control_images/menus-toolbars/Menu.svg">../tools/gallery/artwork/menus-toolbars/Menu.svg</file>
         <file alias="assets/control_images/menus-toolbars/MenuBar.svg">../tools/gallery/artwork/menus-toolbars/MenuBar.svg</file>

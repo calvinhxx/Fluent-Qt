@@ -51,7 +51,7 @@ Fluent-Qt（FluentQt）以單一原生 C++17 實作為 C++、PySide6 與 WebAsse
 - **C++ / Python / WASM 同源原生核心** — Gallery 收錄的控制項包括可編輯 `DataGrid`、`DiffView`、`FlexLayout`、[圖表](docs/architecture/charts.md)、導覽、浮層、對話方塊與視窗，並非單純 QSS 樣式表，同一套 C++17 控制項同時支援 `Qt 5.15+`/`6.2+`、`PySide6` 與 `WebAssembly`。
 - **Page Studio + Qt Designer 視覺化設計** — 在瀏覽器中使用 **Page Studio** 編排頁面，或在 **Qt Creator** 與 `pyside6-designer` 中使用元件面板與表單範本。
 - **開箱即用的應用範本與 AI Skill** — 透過 `python3 tools/onboarding/fluentqt` 快速產生分層明確的 `monitor`、`workbench` 或 `existing-qt` 專案，並搭配 [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) Skill 輔助介面開發。
-- **按需啟用擴充模組** — 一般 2D 應用僅相依 `Qt Widgets`；可依需求連結 CPU 粒子背景（[Particles](docs/architecture/particles.md)）、3D 透視檢視（[Spatial](docs/architecture/spatial-view.md)）或 QML 混排宿主（[QmlBridge](docs/architecture/qml-bridge.md)）。
+- **按需啟用擴充模組** — 一般 2D 應用僅相依 `Qt Widgets`；可依需求連結圖表資料轉換、聯動與標註（[ChartTools](docs/architecture/charts.md#optional-charttools)）、CPU 粒子背景（[Particles](docs/architecture/particles.md)）、3D 透視檢視（[Spatial](docs/architecture/spatial-view.md)）或 QML 混排宿主（[QmlBridge](docs/architecture/qml-bridge.md)）。
 
 ## 🧩 模組概覽
 
@@ -59,11 +59,12 @@ Fluent-Qt（FluentQt）以單一原生 C++17 實作為 C++、PySide6 與 WebAsse
 |---|---|---|
 | Core 核心函式庫 | `FluentQt::FluentQt` | 所有 2D 控制項、主題配色、字型排版、版面輔助與圖表。一般 2D 應用程式僅需連結此目標。 |
 | [Plugins](docs/architecture/plugins.md) | `FluentQt::Plugins` | 同行程內外掛註冊、相依性排序、啟停與清理。 |
+| [ChartTools](docs/architecture/charts.md#optional-charttools) | `FluentQt::ChartTools` | 按需啟用資料轉換、跨圖聯動、DataGrid 選取同步、框選縮放與標註。 |
 | [Particles](docs/architecture/particles.md) | `FluentQt::Particles` | CPU 繪製的動態粒子背景（`ParticleBackdrop`，無需 OpenGL），並支援 `ParticlesSession` 暫停與恢復。 |
 | [Spatial](docs/architecture/spatial-view.md) | `FluentQt::Spatial` | 為現有 `QWidget` 版面加上 3D 透視效果。若工作階段啟動或檢視建立失敗，由應用程式提供 [2D 版面](examples/hello_world/README.md)。 |
 | [QmlBridge](docs/architecture/qml-bridge.md) | `FluentQt::QmlBridge` | 透過 `QmlView` 在 Widgets 視窗內嵌入 QML 頁面，同時共享應用程式資料模型與 Fluent 主題。 |
 
-C++ 應用程式直接連結上述目標，Python 應用程式使用對應的 PySide6 模組，WebAssembly 則以同一套 C++ 程式碼編譯並在瀏覽器中執行。可在 Gallery 的 **Plugins → Particles**、**Plugins → Spatial**（先開啟 **Settings → 3D Gallery**）與 **Plugins → QmlBridge → QmlView** 體驗擴充範例，或參閱 [QML 最小範例](examples/qml_bridge/)。
+C++ 應用程式直接連結上述目標，Python 應用程式使用對應的 PySide6 模組，WebAssembly 則以同一套 C++ 程式碼編譯並在瀏覽器中執行。可在 Gallery 的 **Plugins → ChartTools**、**Plugins → Particles**、**Plugins → Spatial**（先開啟 **Settings → 3D Gallery**）與 **Plugins → QmlBridge → QmlView** 體驗擴充範例，或參閱 [QML 最小範例](examples/qml_bridge/)。
 
 ## 🖼 Gallery 與線上文件
 
@@ -85,7 +86,7 @@ C++ 應用程式直接連結上述目標，Python 應用程式使用對應的 Py
   </a>
 </p>
 
-快速體驗：[Button](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/qml-view/?playground=1)
+快速體驗：[Button](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/line-chart/?playground=1) · [ChartToolsSession](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/chart-tools-session/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/zh-TW/api/qml-view/?playground=1)
 
 ### Python Gallery
 
@@ -176,7 +177,7 @@ include(FetchContent)
 FetchContent_Declare(
     fluentqt
     GIT_REPOSITORY https://github.com/calvinhxx/Fluent-Qt.git
-    GIT_TAG v1.13.4
+    GIT_TAG v1.13.5
     GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(fluentqt)
@@ -290,11 +291,12 @@ cmake --install build/fluentqt --config Release \
 | 擴充範圍 | 建置選項 | CMake 目標 | 整合範例 |
 |---|---|---|---|
 | Plugins 核心 | `-DFLUENT_QT_BUILD_PLUGINS=ON` | `FluentQt::Plugins` | [最小外掛範例](docs/architecture/plugins.md#minimal-extension-example) |
-| Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles` | [Particles 整合](docs/architecture/particles.md) |
+| Plugins → ChartTools | `-DFLUENT_QT_BUILD_CHART_TOOLS=ON` | `FluentQt::ChartTools`（自動包含 Plugins） | [ChartTools 整合](docs/architecture/charts.md#optional-charttools) |
+| Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles`（自動包含 Plugins） | [Particles 整合](docs/architecture/particles.md) |
 | Plugins → Spatial | `-DFLUENT_QT_BUILD_SPATIAL=ON` | `FluentQt::Spatial`（自動包含 Plugins） | [Spatial Hello World](examples/hello_world/README.md) |
 | Plugins → QmlBridge | `-DFLUENT_QT_BUILD_QML_BRIDGE=ON` | `FluentQt::QmlBridge`（自動包含 Plugins） | [QML 宿主範例](examples/qml_bridge/) |
 
-從原始碼建置時，請在 `add_subdirectory()` 或 `FetchContent_MakeAvailable()` 之前設定這些選項。對應的 Python 建置會匯出 `fluentqt.plugins`、`fluentqt.spatial` 與 `fluentqt.qmlbridge`，WebAssembly 則會編譯同一份 C++ 實作。
+從原始碼建置時，請在 `add_subdirectory()` 或 `FetchContent_MakeAvailable()` 之前設定這些選項。對應的 Python 建置會匯出 `fluentqt.plugins`、`fluentqt.charttools`、`fluentqt.particles`、`fluentqt.spatial` 與 `fluentqt.qmlbridge`，WebAssembly 則會編譯同一份 C++ 實作。
 
 ### 本機建置 Gallery
 

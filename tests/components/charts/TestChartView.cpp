@@ -57,6 +57,387 @@ void movePointer(QWidget& target, const QPoint& position)
 }
 } // namespace
 
+TEST(ChartViewTest, Contract_OptionCommitsOnceAndKeepsLiveSeriesSelectionAndViewport)
+{
+    ChartModel first, second;
+    ASSERT_TRUE(first.setPoints({{0, 1}, {1000, 2}, {2000, 3}}));
+    ASSERT_TRUE(second.setPoints({{0, 5}, {1000, 6}, {2000, 7}}));
+    ChartView chart;
+    ASSERT_TRUE(chart.addSeries(&first));
+    ASSERT_TRUE(chart.addSeries(&second));
+    chart.setXRange(0, 2000);
+    chart.setCurrentPoint(1, 1);
+    chart.exportImage();
+    const auto builds = chart.projectionBuildCount();
+    QSignalSpy changes(&chart, &ChartView::optionChanged);
+    QSignalSpy ranges(&chart, &ChartView::yRangeChanged);
+    QSignalSpy bindings(&chart, &ChartView::modelChanged);
+    QSignalSpy cursor(&chart, &ChartView::currentPointChanged);
+    auto next = chart.option();
+    next.type = ChartView::Bar;
+    next.xAxisFormat = ChartView::UtcMilliseconds;
+    next.title = QStringLiteral("Latency");
+    next.valueSuffix = QStringLiteral(" ms");
+    next.legendVisible = false;
+    next.autoYRange = false;
+    next.minimumY = 0;
+    next.maximumY = 10;
+    EXPECT_TRUE(chart.title().isEmpty());
+    int typeSignals = 0;
+    QObject::connect(&chart, &ChartView::chartTypeChanged, &chart, [&](ChartView::ChartType) {
+        ++typeSignals;
+        EXPECT_EQ(chart.title(), next.title);
+        EXPECT_FALSE(chart.isLegendVisible());
+        EXPECT_EQ(chart.maximumY(), 10);
+        EXPECT_TRUE(chart.currentPointText().contains("1970-01-01T00:00:01.000Z"));
+    });
+    ASSERT_TRUE(chart.setOption(next));
+    EXPECT_TRUE(chart.setOption(next));
+    EXPECT_EQ(changes.count(), 1);
+    EXPECT_EQ(typeSignals, 1);
+    EXPECT_EQ(ranges.count(), 1);
+    EXPECT_EQ(bindings.count(), 0);
+    EXPECT_EQ(cursor.count(), 0);
+    EXPECT_EQ(chart.seriesModel(1), &second);
+    EXPECT_EQ(chart.currentSeries(), 1);
+    EXPECT_EQ(chart.currentRow(), 1);
+    EXPECT_FALSE(chart.isAutoRange());
+    EXPECT_EQ(chart.maximumX(), 2000);
+    EXPECT_TRUE(chart.currentPointText().endsWith("6 ms"));
+    EXPECT_TRUE(chart.exportCsv().contains(",1000,6,"));
+    EXPECT_FALSE(chart.exportImage().isNull());
+    EXPECT_EQ(chart.projectionBuildCount(), builds + 1);
+    ASSERT_TRUE(second.appendPoints({{3000, 8}}));
+    EXPECT_EQ(chart.exportCsv().count('\n'), 8);
+    chart.resetYRange();
+    EXPECT_TRUE(chart.option().autoYRange);
+    chart.setSubtitle("Live");
+    EXPECT_EQ(chart.option().subtitle, "Live");
+}
+
+TEST(ChartViewTest, Contract_UtcAxisHandlesSingleSampleLabelsAndOutOfCalendarValues)
+{
+    constexpr double epoch = 1704067200123.0;
+    ChartModel model;
+    ASSERT_TRUE(model.setPoints({{epoch, 5}}));
+    ChartView chart;
+    chart.resize(340, 280);
+    chart.setModel(&model);
+    chart.setCurrentPoint(0, 0);
+    auto option = chart.option();
+    option.xAxisFormat = ChartView::UtcMilliseconds;
+    ASSERT_TRUE(chart.setOption(option));
+    EXPECT_EQ(chart.maximumX() - chart.minimumX(), 1000);
+    EXPECT_TRUE(chart.currentPointText().contains("2024-01-01T00:00:00.123Z"));
+    EXPECT_FALSE(chart.exportImage().isNull());
+    ASSERT_TRUE(model.setPoints({{0, 5}, {1000, 3}}, {"Zero", "One"}));
+    chart.setCurrentPoint(0, 1);
+    EXPECT_TRUE(chart.currentPointText().contains("One: 3"));
+    ASSERT_TRUE(model.setPoints({{1e30, 5}}));
+    chart.setCurrentPoint(0, 0);
+    EXPECT_TRUE(chart.currentPointText().contains(chart.locale().toString(1e30, 'g', 5)));
+    EXPECT_FALSE(chart.exportImage().isNull());
+}
+
+TEST(ChartViewTest, Contract_FractionalUtcWindowKeepsDistinctAxisTicks)
+{
+    constexpr double epoch = 1704067200123.0;
+    ChartModel model;
+    ASSERT_TRUE(model.setPoints({{epoch, 0}, {epoch + 2, 2}}));
+    LineChart chart;
+    chart.resize(720, 300);
+    chart.setModel(&model);
+    auto option = chart.option();
+    option.xAxisFormat = ChartView::UtcMilliseconds;
+    ASSERT_TRUE(chart.applyOption(option).success);
+    chart.setXRange(epoch + .125, epoch + .375);
+    const auto first = chart.exportImage();
+    const auto top = qRound(chart.plotRect().bottom()) + 10;
+    const QRect ticks(0, top, chart.width(), 20);
+    ASSERT_TRUE(first.rect().contains(ticks));
+    chart.setXRange(epoch + .625, epoch + .875);
+    const auto second = chart.exportImage();
+    EXPECT_NE(first.copy(ticks), second.copy(ticks));
+}
+
+TEST(ChartViewTest, Contract_EndpointMarkersStayWholeWithReadoutDisabled)
+{
+    ChartModel model;
+    ASSERT_TRUE(model.setPoints({{0, 5}, {1000, 5}}));
+    ChartView chart;
+    chart.resize(420, 280);
+    chart.setModel(&model);
+    chart.setYRange(0, 10);
+    auto next = chart.option();
+    next.readoutEnabled = false;
+    next.xAxisFormat = ChartView::UtcMilliseconds;
+    ASSERT_TRUE(chart.setOption(next));
+    const auto base = chart.grab().toImage();
+    const auto plot = chart.plotRect();
+    for (int row : {0, 1}) {
+        chart.setCurrentPoint(0, row);
+        const auto selected = chart.grab().toImage();
+        const QPointF outside(row == 0 ? plot.left() - 2 : plot.right() + 2, plot.center().y());
+        const auto pixel = (outside * selected.devicePixelRatio()).toPoint();
+        ASSERT_TRUE(selected.rect().contains(pixel));
+        EXPECT_NE(selected.pixelColor(pixel), base.pixelColor(pixel));
+    }
+}
+
+TEST(ChartViewTest, Contract_OptionRejectsInvalidFieldsAndSkipsStaleNotifications)
+{
+    ChartView chart;
+    QSignalSpy changes(&chart, &ChartView::optionChanged);
+    QSignalSpy titles(&chart, &ChartView::titleChanged);
+    auto next = chart.option();
+    next.title = "Discarded";
+    next.type = ChartView::Bar;
+    next.autoYRange = false;
+    next.minimumY = std::numeric_limits<double>::quiet_NaN();
+    EXPECT_FALSE(chart.setOption(next));
+    EXPECT_TRUE(chart.optionError(next).contains("minimumY"));
+    next.minimumY = next.maximumY;
+    EXPECT_FALSE(chart.setOption(next));
+    next.autoYRange = true;
+    next.seriesColors = {QColor()};
+    EXPECT_FALSE(chart.setOption(next));
+    EXPECT_EQ(chart.chartType(), ChartView::Line);
+    EXPECT_TRUE(chart.title().isEmpty());
+    EXPECT_EQ(changes.count(), 0);
+    next.seriesColors.clear();
+    QObject::connect(&chart, &ChartView::chartTypeChanged, &chart, [&] { chart.setTitle("Final"); });
+    ASSERT_TRUE(chart.setOption(next));
+    ASSERT_EQ(titles.count(), 1);
+    EXPECT_EQ(titles.first().first().toString(), "Final");
+    EXPECT_EQ(changes.count(), 1);
+
+    QPointer<ChartView> temporary = new ChartView;
+    QObject::connect(temporary.data(), &ChartView::chartTypeChanged, [&] { delete temporary.data(); });
+    EXPECT_TRUE(temporary->setOption(next));
+    EXPECT_TRUE(temporary.isNull());
+}
+
+TEST(ChartViewTest, Contract_StyleAndReadoutOptionsReuseProjectionAndPreserveAccessibleValues)
+{
+    CountingModel model;
+    ASSERT_TRUE(model.setPoints({{0, 1}, {1000, 3}, {2000, 2}}, {"First", "Peak", "Last"}));
+    AreaChart chart;
+    chart.setModel(&model);
+    chart.resize(560, 360);
+    chart.show();
+    chart.grab();
+    chart.setCurrentPoint(0, 1);
+    auto* readout = chart.findChild<fluent::dialogs_flyouts::Popup*>();
+    ASSERT_NE(readout, nullptr);
+    ASSERT_TRUE(readout->isOpen());
+    const auto image = chart.exportImage();
+    const auto builds = chart.projectionBuildCount();
+    const auto queries = model.queries;
+    auto option = chart.option();
+    option.seriesColors = {QColor("#b32522")};
+    option.readoutEnabled = false;
+    option.valueSuffix = " ms";
+    ASSERT_TRUE(chart.setOption(option));
+    EXPECT_FALSE(readout->isOpen());
+    EXPECT_NE(chart.exportImage(), image);
+    option.gridLinesVisible = false;
+    ASSERT_TRUE(chart.setOption(option));
+    EXPECT_EQ(chart.projectionBuildCount(), builds);
+    EXPECT_EQ(model.queries, queries);
+    EXPECT_EQ(chart.currentRow(), 1);
+    auto* accessible = QAccessible::queryAccessibleInterface(&chart);
+    ASSERT_NE(accessible, nullptr);
+    EXPECT_TRUE(accessible->text(QAccessible::Value).contains("Peak: 3 ms"));
+    QTest::keyClick(&chart, Qt::Key_Right);
+    EXPECT_EQ(chart.currentRow(), 2);
+    EXPECT_FALSE(readout->isOpen());
+    option.readoutEnabled = true;
+    ASSERT_TRUE(chart.setOption(option));
+    QTest::keyClick(&chart, Qt::Key_Left);
+    EXPECT_TRUE(readout->isOpen());
+}
+
+TEST(ChartViewTest, Contract_StableIdsFollowResetSlidingAndSeriesRemoval)
+{
+    ChartModel primary, boards;
+    boards.setMaximumPoints(3);
+    ASSERT_TRUE(boards.setSamples({{4, 5}, {3, 2}, {1, 7}}, ChartData::InputOrder, {"A", "B", "C"}));
+    ChartView view;
+    ASSERT_TRUE(view.addSeries(&primary));
+    ASSERT_TRUE(view.addSeries(&boards));
+    ASSERT_TRUE(view.setSeriesId(0, "reference"));
+    ASSERT_FALSE(view.setSeriesId(1, "reference"));
+    ASSERT_TRUE(view.setSeriesId(1, "boards"));
+    EXPECT_EQ(view.seriesIndex("boards"), 1);
+    EXPECT_EQ(view.seriesIndex(""), -1);
+    QSignalSpy ids(&view, &ChartView::currentPointIdChanged);
+    ASSERT_TRUE(view.setCurrentPointById("boards", "B"));
+    EXPECT_FALSE(view.setCurrentPointById("boards", "missing"));
+    EXPECT_FALSE(view.setCurrentPointById("other", "B"));
+    ASSERT_EQ(view.currentRow(), 1);
+    ASSERT_TRUE(boards.appendSamples({{2, 15}}, {"D"}));
+    EXPECT_EQ(view.currentRow(), 0);
+    ASSERT_TRUE(boards.setSamples({{2, 3}, {3, 6}, {7, 12}}, ChartData::InputOrder, {"C", "D", "B"}));
+    EXPECT_EQ(view.currentRow(), 2);
+    EXPECT_EQ(view.currentDataId(), "B");
+    EXPECT_EQ(view.currentPointText(), "7: 12");
+    EXPECT_TRUE(view.removeSeries(&primary));
+    EXPECT_EQ(view.currentSeries(), 0);
+    EXPECT_EQ(view.currentRow(), 2);
+    EXPECT_EQ(view.currentSeriesId(), "boards");
+    EXPECT_EQ(ids.count(), 1);
+    EXPECT_TRUE(view.setSeriesId(0, "measurements"));
+    EXPECT_EQ(view.currentSeriesId(), "measurements");
+    EXPECT_EQ(ids.count(), 2);
+    ASSERT_TRUE(boards.setSamples({{2, 5}}, ChartData::InputOrder, {"C"}));
+    EXPECT_EQ(view.currentRow(), -1);
+    EXPECT_TRUE(view.currentDataId().isEmpty());
+    EXPECT_TRUE(view.currentSeriesId().isEmpty());
+    EXPECT_EQ(ids.count(), 3);
+    boards.setPoints({{0, 2}}, {"C"});
+    view.setCurrentPoint(0, 0);
+    boards.setPoints({{0, 3}}, {"C"});
+    EXPECT_EQ(view.currentRow(), -1);
+}
+
+TEST(ChartViewTest, Contract_InputOrderKeepsNonContiguousHitsAndCsvInAcquisitionOrder)
+{
+    ChartModel model;
+    ASSERT_TRUE(model.setSamples({{9, 7}, {3, 4}, {7, 3}, {2, 6}, {3, 8}}, ChartData::InputOrder,
+        {"A", "B", "C", "D", "E"}, {"nine", "first", "seven", "second", "third"}));
+    ChartView chart;
+    chart.resize(660, 360);
+    chart.setChartType(ChartView::Scatter);
+    chart.setModel(&model);
+    chart.setSeriesId(0, "inspection");
+    chart.setXRange(1, 4);
+    chart.setYRange(0, 10);
+    chart.show();
+    chart.grab();
+    EXPECT_EQ(chart.renderedPointCount(), 3);
+    const auto csv = chart.exportCsv(true);
+    EXPECT_EQ(csv.count('\n'), 4);
+    EXPECT_FALSE(csv.contains("nine"));
+    EXPECT_FALSE(csv.contains("seven"));
+    EXPECT_LT(csv.indexOf("first"), csv.indexOf("second"));
+    EXPECT_LT(csv.indexOf("second"), csv.indexOf("third"));
+    const auto plot = chart.plotRect();
+    const QPointF point(plot.left() + plot.width() * 2 / 3, plot.top() + plot.height() * .2);
+    QTest::mouseClick(&chart, Qt::LeftButton, Qt::NoModifier, point.toPoint());
+    EXPECT_EQ(chart.currentDataId(), "E");
+    QTest::keyClick(&chart, Qt::Key_Left);
+    EXPECT_EQ(chart.currentDataId(), "D");
+    for (auto type :
+        {ChartView::Line, ChartView::Area, ChartView::Bar, ChartView::HorizontalBar, ChartView::Sparkline}) {
+        chart.setChartType(type);
+        EXPECT_FALSE(chart.exportImage().isNull());
+        EXPECT_GT(chart.renderedPointCount(), 0);
+        EXPECT_EQ(chart.exportCsv(true), csv);
+        EXPECT_EQ(chart.currentDataId(), "D");
+    }
+    chart.setChartType(ChartView::Pie);
+    EXPECT_EQ(chart.exportCsv(true), chart.exportCsv());
+    EXPECT_EQ(chart.exportCsv().count('\n'), 6);
+}
+
+TEST(ChartViewTest, Contract_DenseInputOrderBoundsProjectionAndFindsSparseZoomMatches)
+{
+    QVector<QPointF> points;
+    for (int i = 0; i < 50000; ++i)
+        points.append({double(i % 71), double(i % 19)});
+    points[14079] = {500, 1};
+    points[34003] = {-500, 2};
+    points[40600] = {500, 3};
+    ChartModel model;
+    ASSERT_TRUE(model.setSamples(points, ChartData::InputOrder));
+    EXPECT_EQ(model.minimumX(), -500);
+    EXPECT_EQ(model.maximumX(), 500);
+    ScatterChart chart;
+    chart.resize(580, 340);
+    chart.setMaximumPointCount(512);
+    chart.setModel(&model);
+    chart.exportImage();
+    EXPECT_GT(chart.renderedPointCount(), 0);
+    EXPECT_LE(chart.renderedPointCount(), 512);
+    chart.setXRange(499, 501);
+    chart.exportImage();
+    EXPECT_EQ(chart.renderedPointCount(), 2);
+    EXPECT_EQ(chart.exportCsv(true).count('\n'), 3);
+    chart.setXRange(10, 60);
+    chart.exportImage();
+    EXPECT_GT(chart.renderedPointCount(), 0);
+    EXPECT_LE(chart.renderedPointCount(), 512);
+}
+
+TEST(ChartViewTest, Contract_DenseInputOrderZoomSpendsBudgetInsideTheWindow)
+{
+    class WindowModel : public ChartModel {
+    public:
+        mutable int inside = 0;
+        mutable bool peak = false;
+        QPointF pointAt(int row) const override
+        {
+            const auto p = ChartModel::pointAt(row);
+            if (p.x() >= 500 && p.x() <= 510) {
+                ++inside;
+                if (p.y() == 1000)
+                    peak = true;
+            }
+            return p;
+        }
+    } data;
+    QVector<QPointF> points;
+    for (int i = 0; i < 50000; ++i)
+        points.append({double(i), std::sin(i * 0.03)});
+    for (int i = 0; i < 5000; ++i)
+        points.append({500 + i / 500., i == 1901 ? 1000.0 : std::sin(i * 0.04)});
+    ASSERT_TRUE(data.setSamples(points, ChartData::InputOrder));
+    for (auto type : {ChartView::Line, ChartView::Area, ChartView::Sparkline}) {
+        ChartView view;
+        view.setChartType(type);
+        view.resize(760, 400);
+        view.setMaximumPointCount(512);
+        view.setModel(&data);
+        view.setXRange(500, 510);
+        data.inside = 0;
+        data.peak = false;
+        ASSERT_FALSE(view.exportImage().isNull());
+        EXPECT_GT(data.inside, 125);
+        EXPECT_TRUE(data.peak);
+        EXPECT_LE(view.renderedPointCount(), 512);
+    }
+}
+
+TEST(ChartViewTest, Contract_StructuredValidationIsAtomicAndLocatesNestedErrors)
+{
+    LineChart line;
+    auto option = line.option();
+    option.title = "Pending";
+    option.type = ChartView::Bar;
+    auto error = line.applyOption(option);
+    EXPECT_FALSE(error.success);
+    EXPECT_EQ(error.error, ChartValidationResult::FixedType);
+    EXPECT_EQ(error.path, "/type");
+    EXPECT_FALSE(error.message.isEmpty());
+    option.type = ChartView::Line;
+    option.seriesColors = {QColor(Qt::blue), QColor()};
+    EXPECT_EQ(line.validateOption(option).path, "/seriesColors/1");
+    EXPECT_FALSE(line.setOption(option));
+    EXPECT_TRUE(line.title().isEmpty());
+    option.seriesColors.clear();
+    EXPECT_TRUE(line.validateOption(option).success);
+    EXPECT_TRUE(line.title().isEmpty());
+    EXPECT_TRUE(line.applyOption(option).success);
+    EXPECT_EQ(line.title(), "Pending");
+    HeatMapChart heat;
+    auto matrix = heat.option();
+    matrix.title = "Invalid";
+    matrix.customStops = {{0.6, Qt::blue}, {0.2, Qt::red}};
+    EXPECT_EQ(heat.validateOption(matrix).path, "/customStops/1");
+    EXPECT_EQ(heat.applyOption(matrix).error, ChartValidationResult::InvalidStops);
+    EXPECT_TRUE(heat.title().isEmpty());
+}
+
 TEST(ChartViewTest, RollingResetPreservesTheOtherSeriesSelection)
 {
     fluent::charts::ChartModel first;
@@ -325,22 +706,22 @@ TEST(ChartViewTest, Contract_RangedExportPlacesEachCategoryAtItsDataPoint)
     chart.setXRange(1, 4);
     const QImage image = chart.exportImage();
     const QRectF plot = chart.plotRect();
-    QVector<double> centers;
-    int start = -1;
+    QVector<QPair<int, int>> spans;
     for (int x = int(plot.left()) - 16; x <= int(plot.right()) + 16; ++x) {
         bool ink = false;
         for (int y = int(plot.bottom()) + 10; y < int(plot.bottom()) + 30; ++y)
             ink |= qGray(image.pixel(x, y)) < 150;
-        if (ink && start < 0)
-            start = x;
-        if (!ink && start >= 0) {
-            centers.append((start + x - 1) / 2.0);
-            start = -1;
-        }
+        if (!ink)
+            continue;
+        // Antialiasing can leave a few light columns between strokes of the same glyph.
+        if (spans.isEmpty() || x - spans.last().second > 4)
+            spans.append(qMakePair(x, x));
+        else
+            spans.last().second = x;
     }
-    ASSERT_EQ(centers.size(), 4);
-    for (int i = 0; i < centers.size(); ++i)
-        EXPECT_NEAR(centers.at(i), plot.left() + i * plot.width() / 3, 2.0);
+    ASSERT_EQ(spans.size(), 4);
+    for (int i = 0; i < spans.size(); ++i)
+        EXPECT_NEAR((spans.at(i).first + spans.at(i).second) / 2.0, plot.left() + i * plot.width() / 3, 2.0);
 }
 
 TEST(ChartViewTest, Contract_BorrowedModelsShareDataAndSurviveDestruction)
@@ -1077,6 +1458,14 @@ TEST(ChartViewTest, Contract_DedicatedComponentsKeepTypeAndBorrowOneSharedModel)
         auto& view = *views[i];
         view.setModel(&model);
         EXPECT_EQ(view.chartType(), ChartView::ChartType(i));
+        auto option = view.option();
+        option.type = ChartView::ChartType((i + 1) % 8);
+        option.title = "New title";
+        EXPECT_FALSE(view.setOption(option));
+        EXPECT_TRUE(view.title().isEmpty());
+        option.type = view.chartType();
+        EXPECT_TRUE(view.setOption(option));
+        EXPECT_EQ(view.title(), option.title);
         view.setChartType(ChartView::ChartType((i + 1) % 8));
         EXPECT_EQ(view.chartType(), ChartView::ChartType(i));
         view.resize(676, 420);

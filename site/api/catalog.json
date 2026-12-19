@@ -2,7 +2,7 @@
   "schema_version": 1,
   "project": {
     "name": "FluentQt",
-    "version": "1.13.4",
+    "version": "1.13.5",
     "api_version": "1.13",
     "cpp_standard": "C++17",
     "qt_versions": [
@@ -23,9 +23,9 @@
     "docs/ai/generated/fluentqt-ai-catalog.json"
   ],
   "summary": {
-    "components": 107,
-    "public_headers": 191,
-    "categories": 16
+    "components": 109,
+    "public_headers": 196,
+    "categories": 17
   },
   "categories": [
     {
@@ -72,6 +72,11 @@
       "id": "qml-bridge",
       "title": "QmlBridge",
       "component_count": 1
+    },
+    {
+      "id": "chart-tools",
+      "title": "ChartTools",
+      "component_count": 2
     },
     {
       "id": "menus-toolbars",
@@ -1729,7 +1734,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/charts/TestChartView.cpp"
         }
       ],
-      "sample_count": 1,
+      "sample_count": 2,
       "documentation": {
         "name": {
           "en": "ScatterChart",
@@ -4386,6 +4391,130 @@
       }
     },
     {
+      "id": "chart-tools-session",
+      "title": "ChartToolsSession",
+      "category_id": "chart-tools",
+      "description": "Turn ChartTools on or off for existing charts. Compare color maps, reference lines, annotations, linked cursors, table selection and brush zoom.",
+      "capabilities": [
+        "charts"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/ChartTools.h>",
+        "installed_declaration_header": "<FluentQt/components/charttools/ChartToolsSession.h>",
+        "qualified_type": "fluent::charttools::ChartToolsSession",
+        "target": "FluentQt::ChartTools",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charttools/ChartToolsSession.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.charttools",
+        "type": "ChartToolsSession",
+        "import_statement": "from fluentqt.charttools import ChartToolsSession",
+        "build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON"
+      },
+      "gallery": {
+        "route_id": "chart-tools-session",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=chart-tools-session",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/ChartToolsSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_chart_tools",
+          "ctest_label": "test_chart_tools",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/charttools/TestChartTools.cpp"
+        }
+      ],
+      "sample_count": 3,
+      "documentation": {
+        "name": {
+          "en": "ChartToolsSession",
+          "zh": "图表联动与标注"
+        },
+        "description": {
+          "en": "Turn ChartTools on or off for existing charts. Compare color maps, reference lines, annotations, linked cursors, table selection and brush zoom.",
+          "zh": "在已有图表上切换颜色映射、阈值线和标注，同步游标、选中记录和缩放范围。"
+        },
+        "urls": {
+          "en": "chart-tools-session/",
+          "zh": "../zh-CN/api/chart-tools-session/"
+        },
+        "preview": {
+          "alt": {
+            "en": "ChartToolsSession: Compare colors, thresholds and annotations",
+            "zh": "图表联动与标注的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/chart-tools-session/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/chart-tools-session/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "chart-dataset",
+      "title": "ChartDataset",
+      "category_id": "chart-tools",
+      "description": "Map table columns to chart data, then filter, sort, aggregate or downsample the readings. These transforms work without an active chart session.",
+      "capabilities": [
+        "charts"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/ChartTools.h>",
+        "installed_declaration_header": "<FluentQt/components/charttools/ChartDataset.h>",
+        "qualified_type": "fluent::charttools::ChartDataset",
+        "target": "FluentQt::ChartTools",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charttools/ChartDataset.h"
+      },
+      "python": {
+        "package": "FluentQt",
+        "module": "fluentqt.charttools",
+        "type": "ChartDataset",
+        "import_statement": "from fluentqt.charttools import ChartDataset",
+        "build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON"
+      },
+      "gallery": {
+        "route_id": "chart-dataset",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=chart-dataset",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/ChartToolsSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_chart_tools",
+          "ctest_label": "test_chart_tools",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/charttools/TestChartTools.cpp"
+        }
+      ],
+      "sample_count": 1,
+      "documentation": {
+        "name": {
+          "en": "ChartDataset",
+          "zh": "图表数据集"
+        },
+        "description": {
+          "en": "Map table columns to chart data, then filter, sort, aggregate or downsample the readings. These transforms work without an active chart session.",
+          "zh": "将表格列映射为图表数据，支持筛选、稳定排序、聚合和保留断点的降采样。"
+        },
+        "urls": {
+          "en": "chart-dataset/",
+          "zh": "../zh-CN/api/chart-dataset/"
+        },
+        "preview": {
+          "alt": {
+            "en": "ChartDataset: Compare raw and processed readings",
+            "zh": "图表数据集的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/chart-dataset/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/chart-dataset/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
       "id": "menu",
       "title": "Menu",
       "category_id": "menus-toolbars",
@@ -6835,6 +6964,13 @@
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/include/FluentQt/BasicInput.h"
     },
     {
+      "include": "<FluentQt/ChartTools.h>",
+      "source": "include/FluentQt/ChartTools.h",
+      "summary": "Public declarations provided by ChartTools.",
+      "declarations": [],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/include/FluentQt/ChartTools.h"
+    },
+    {
       "include": "<FluentQt/Charts.h>",
       "source": "include/FluentQt/Charts.h",
       "summary": "Public declarations provided by Charts.",
@@ -7281,12 +7417,55 @@
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/basicinput/ToggleSwitch.h"
     },
     {
+      "include": "<FluentQt/components/charttools/ChartDataset.h>",
+      "source": "src/components/charttools/ChartDataset.h",
+      "summary": "Column mapping for a flat Qt model. Use -1 to omit IDs or labels.",
+      "declarations": [
+        "ChartEncode",
+        "ChartDataset",
+        "Reduction"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charttools/ChartDataset.h"
+    },
+    {
+      "include": "<FluentQt/components/charttools/ChartToolsSession.h>",
+      "source": "src/components/charttools/ChartToolsSession.h",
+      "summary": "Optional tools for existing line, area and scatter views. Use on the GUI thread.",
+      "declarations": [
+        "ChartToolsSession"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charttools/ChartToolsSession.h"
+    },
+    {
+      "include": "<FluentQt/components/charts/ChartValidation.h>",
+      "source": "src/components/charts/ChartValidation.h",
+      "summary": "Result of a chart update. Use error and path for decisions and message for diagnostics.",
+      "declarations": [
+        "ChartValidationResult",
+        "Error"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartValidation.h"
+    },
+    {
+      "include": "<FluentQt/components/charts/ChartExtension.h>",
+      "source": "src/components/charts/ChartExtension.h",
+      "summary": "Current chart coordinates in logical pixels. zh_CN: 当前图表坐标，单位为逻辑像素。",
+      "declarations": [
+        "ChartViewport",
+        "ChartPoint",
+        "ChartExtension",
+        "Input"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartExtension.h"
+    },
+    {
       "include": "<FluentQt/components/charts/ChartModel.h>",
       "source": "src/components/charts/ChartModel.h",
       "summary": "Implicitly shared XY data snapshot that can be built off the GUI thread.",
       "declarations": [
         "ChartData",
-        "ChartModel"
+        "ChartModel",
+        "Order"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartModel.h"
     },
@@ -7296,7 +7475,9 @@
       "summary": "Chart widget backed by ChartModel supporting line, bar, area, pie/donut, and scatter plots.",
       "declarations": [
         "ChartView",
-        "ChartType"
+        "ChartOption",
+        "ChartType",
+        "XAxisFormat"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charts/ChartView.h"
     },
@@ -7388,6 +7569,7 @@
       "summary": "Discrete 2D heat map widget backed by a caller-owned HeatMapModel.",
       "declarations": [
         "HeatMapChart",
+        "HeatMapOption",
         "CoordinateMode",
         "ColorScale"
       ],

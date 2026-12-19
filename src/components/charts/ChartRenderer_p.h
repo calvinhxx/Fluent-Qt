@@ -4,15 +4,12 @@
 #include <QPainterPath>
 #include <memory>
 #include "ChartModel.h"
+#include "ChartExtension.h"
 
 namespace fluent::charts::detail {
 enum class Layout { Cartesian, Horizontal, Radial, Compact };
 enum class LegendMarker { Line, Block, Point };
-struct Vertex {
-    QPointF position;
-    int row;
-    QPointF value;
-};
+using Vertex = ChartPoint;
 struct Shape {
     QPainterPath path;
     int first, last, color;
@@ -20,6 +17,7 @@ struct Shape {
     QRectF track;
 };
 struct Projection {
+    bool inputOrder = false;
     QVector<QLineF> lines;
     QVector<QPointF> isolated;
     QVector<Vertex> points;
@@ -34,6 +32,7 @@ struct Context {
     QVector<QColor> colors;
     QColor surface, track;
     bool highContrast;
+    const ChartExtension* extension = nullptr;
     QColor color(int i) const { return colors[i % colors.size()]; }
     QPointF map(double x, double y) const;
 };
@@ -60,7 +59,17 @@ public:
 
 double normalized(double value, double lo, double hi);
 double mix(double a, double b, double t);
-Projection projectPolyline(const Context& c, const ChartModel& model);
+Projection projectPolyline(const Context& c, const ChartModel& model, bool connected = true);
+
+struct BarRows {
+    BarRows(const Context& context, const ChartModel& model, int buckets);
+    QPair<int, int> range(int slot) const;
+    int count = 0;
+    int first = 0;
+    int last = 0;
+    int stride = 1;
+    QVector<int> samples;
+};
 void paintPolyline(QPainter& p, const Context& c, const Projection& data);
 Projection projectSectors(const Context& c, const ChartModel& model, qreal innerRadius);
 void paintShapes(QPainter& p, const Context& c, const Projection& data, bool radial);

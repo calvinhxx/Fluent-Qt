@@ -51,7 +51,7 @@ Fluent-Qt(FluentQt)는 단일 네이티브 C++17 코드베이스로 C++, PySide6
 - **하나의 네이티브 C++17 구현** — 단순 스타일시트가 아니라 편집 가능한 `DataGrid`, `DiffView`, `FlexLayout`, [차트](docs/architecture/charts.md), 내비게이션, 오버레이, 대화 상자, 창 등 Gallery 항목이 `Qt 5.15+`/`6.2+`, `PySide6`, `WebAssembly`에서 동일한 C++17 위젯으로 동작합니다.
 - **Page Studio 및 Qt Designer 시각적 설계** — 브라우저에서 **Page Studio**로 페이지를 디자인하거나 **Qt Creator**와 `pyside6-designer`의 위젯 팔레트와 폼 템플릿을 사용할 수 있습니다.
 - **앱 스타터 CLI 및 AI GUI 스킬** — `python3 tools/onboarding/fluentqt`로 계층화된 `monitor`, `workbench`, `existing-qt` 앱을 생성하고 [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) 스킬로 UI를 구축할 수 있습니다.
-- **선택형 확장 모듈** — 기본 2D 앱은 `Qt Widgets`에만 의존하며 CPU 파티클 배경([Particles](docs/architecture/particles.md)), 3D 원근 뷰([Spatial](docs/architecture/spatial-view.md)), 임베디드 QML 페이지([QmlBridge](docs/architecture/qml-bridge.md))는 필요할 때만 활성화합니다.
+- **선택형 확장 모듈** — 기본 2D 앱은 `Qt Widgets`에만 의존하며 차트 데이터 변환·연동·주석([ChartTools](docs/architecture/charts.md#optional-charttools)), CPU 파티클 배경([Particles](docs/architecture/particles.md)), 3D 원근 뷰([Spatial](docs/architecture/spatial-view.md)), 임베디드 QML 페이지([QmlBridge](docs/architecture/qml-bridge.md))는 필요할 때만 활성화합니다.
 
 ## 🧩 라이브러리 모듈
 
@@ -59,11 +59,12 @@ Fluent-Qt(FluentQt)는 단일 네이티브 C++17 코드베이스로 C++, PySide6
 |---|---|---|
 | Core | `FluentQt::FluentQt` | 모든 2D 컨트롤, 테마, 타이포그래피, 레이아웃 헬퍼 및 차트. 일반 2D 앱은 이 타깃만 링크하면 됩니다. |
 | [Plugins](docs/architecture/plugins.md) | `FluentQt::Plugins` | 인프로세스 플러그인 등록, 의존성 정렬, 활성화 및 정리. |
+| [ChartTools](docs/architecture/charts.md#optional-charttools) | `FluentQt::ChartTools` | 선택적 데이터 변환, 차트 범위 연동, DataGrid 선택 동기화, 영역 확대 및 주석. |
 | [Particles](docs/architecture/particles.md) | `FluentQt::Particles` | CPU 렌더링 애니메이션 파티클 배경(`ParticleBackdrop`, OpenGL 불필요) 및 `ParticlesSession` 일시 중지/재개. |
 | [Spatial](docs/architecture/spatial-view.md) | `FluentQt::Spatial` | 기존 `QWidget` 레이아웃에 원근감을 더합니다. 세션 활성화나 뷰 생성에 실패하면 앱이 [2D 레이아웃](examples/hello_world/README.md)을 제공합니다. |
 | [QmlBridge](docs/architecture/qml-bridge.md) | `FluentQt::QmlBridge` | 앱 모델과 Fluent 테마를 공유하면서 Widgets 창 안에 QML 페이지를 임베딩하는 `QmlView`. |
 
-C++ 앱은 이 타깃들을 직접 링크하고, Python 앱은 대응하는 PySide6 모듈을 사용하며, WebAssembly는 동일한 C++ 코드를 브라우저용으로 컴파일합니다. Gallery의 **Plugins → Particles**, **Plugins → Spatial**(**Settings → 3D Gallery** 활성화), **Plugins → QmlBridge → QmlView**에서 확장 예제를 체험하거나 [최소 QML 예제](examples/qml_bridge/)를 참고하세요.
+C++ 앱은 이 타깃들을 직접 링크하고, Python 앱은 대응하는 PySide6 모듈을 사용하며, WebAssembly는 동일한 C++ 코드를 브라우저용으로 컴파일합니다. Gallery의 **Plugins → ChartTools**, **Plugins → Particles**, **Plugins → Spatial**(**Settings → 3D Gallery** 활성화), **Plugins → QmlBridge → QmlView**에서 확장 예제를 체험하거나 [최소 QML 예제](examples/qml_bridge/)를 참고하세요.
 
 ## 🖼 Gallery 및 온라인 문서
 
@@ -85,7 +86,7 @@ Gallery를 통해 컨트롤을 둘러보고 인터랙션을 시험하며 C++ 및
   </a>
 </p>
 
-빠른 체험: [Button](https://calvinhxx.github.io/Fluent-Qt/ko/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/ko/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/ko/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/ko/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/ko/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/ko/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/ko/api/line-chart/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/ko/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/ko/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/ko/api/qml-view/?playground=1)
+빠른 체험: [Button](https://calvinhxx.github.io/Fluent-Qt/ko/api/button/?playground=1) · [CheckBox](https://calvinhxx.github.io/Fluent-Qt/ko/api/checkbox/?playground=1) · [ComboBox](https://calvinhxx.github.io/Fluent-Qt/ko/api/combobox/?playground=1) · [DataGrid](https://calvinhxx.github.io/Fluent-Qt/ko/api/data-grid/?playground=1) · [FlexLayout](https://calvinhxx.github.io/Fluent-Qt/ko/api/flex-layout/?playground=1) · [DiffView](https://calvinhxx.github.io/Fluent-Qt/ko/api/diff-view/?playground=1) · [LineChart](https://calvinhxx.github.io/Fluent-Qt/ko/api/line-chart/?playground=1) · [ChartToolsSession](https://calvinhxx.github.io/Fluent-Qt/ko/api/chart-tools-session/?playground=1) · [ParticleBackdrop](https://calvinhxx.github.io/Fluent-Qt/ko/api/particle-backdrop/?playground=1) · [SpatialView](https://calvinhxx.github.io/Fluent-Qt/ko/api/spatial-view/?playground=1) · [QmlView](https://calvinhxx.github.io/Fluent-Qt/ko/api/qml-view/?playground=1)
 
 ### Python Gallery
 
@@ -176,7 +177,7 @@ include(FetchContent)
 FetchContent_Declare(
     fluentqt
     GIT_REPOSITORY https://github.com/calvinhxx/Fluent-Qt.git
-    GIT_TAG v1.13.4
+    GIT_TAG v1.13.5
     GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(fluentqt)
@@ -290,11 +291,12 @@ FluentQt 구성 시 Plugins 모듈이나 특정 확장을 활성화한 뒤 앱�
 | 확장 범위 | 빌드 옵션 | CMake 타깃 | 통합 예제 |
 |---|---|---|---|
 | Plugins 코어 | `-DFLUENT_QT_BUILD_PLUGINS=ON` | `FluentQt::Plugins` | [최소 플러그인 예제](docs/architecture/plugins.md#minimal-extension-example) |
-| Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles` | [Particles 통합](docs/architecture/particles.md) |
+| Plugins → ChartTools | `-DFLUENT_QT_BUILD_CHART_TOOLS=ON` | `FluentQt::ChartTools` (Plugins 자동 포함) | [ChartTools 통합](docs/architecture/charts.md#optional-charttools) |
+| Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles` (Plugins 자동 포함) | [Particles 통합](docs/architecture/particles.md) |
 | Plugins → Spatial | `-DFLUENT_QT_BUILD_SPATIAL=ON` | `FluentQt::Spatial` (Plugins 자동 포함) | [Spatial Hello World](examples/hello_world/README.md) |
 | Plugins → QmlBridge | `-DFLUENT_QT_BUILD_QML_BRIDGE=ON` | `FluentQt::QmlBridge` (Plugins 자동 포함) | [QML 호스트 예제](examples/qml_bridge/) |
 
-소스에서 빌드할 때는 `add_subdirectory()` 또는 `FetchContent_MakeAvailable()` 전에 이 옵션들을 설정하세요. 대응하는 Python 빌드는 `fluentqt.plugins`, `fluentqt.spatial`, `fluentqt.qmlbridge` 모듈을 노출하며 WebAssembly는 공유된 C++ 구현을 컴파일합니다.
+소스에서 빌드할 때는 `add_subdirectory()` 또는 `FetchContent_MakeAvailable()` 전에 이 옵션들을 설정하세요. 대응하는 Python 빌드는 `fluentqt.plugins`, `fluentqt.charttools`, `fluentqt.particles`, `fluentqt.spatial`, `fluentqt.qmlbridge` 모듈을 노출하며 WebAssembly는 공유된 C++ 구현을 컴파일합니다.
 
 ### 로컬에서 Gallery 빌드
 

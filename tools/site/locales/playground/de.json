@@ -976,6 +976,9 @@
 "5f879c42":"Stopp-Text",
 "008c18f2":"Wird auf der Stopp-Schaltfläche angezeigt, solange „Wird generiert“ aktiv ist.",
 "926e031e":"Ziehen Sie lokale Dateien auf das Eingabefeld, um das Anhängen von Dateien zu testen.",
-"f8f53d3b":"Legt fest, ob der Eingabetext nach dem Absenden eines Prompts automatisch geleert wird."
+"f8f53d3b":"Legt fest, ob der Eingabetext nach dem Absenden eines Prompts automatisch geleert wird.",
+"747bbb52":"ChartTools",
+"90884d11":"Diagrammmarkierungen",
+"f37e6ac2":"Maximale Punktzahl"
 }
 }

@@ -69,14 +69,24 @@ def verify_source_contract(project_root, package_dir, contract):
 
 def verify_runtime_catalog(contract, categories, entries, routes, support_types,
                            ported_keys, spatial_available, require_spatial=False,
-                           qmlbridge_available=False, require_qmlbridge=False):
+                           qmlbridge_available=False, require_qmlbridge=False,
+                           charttools_available=False, require_charttools=False):
     """Check the active subset without weakening the complete packaged contract."""
     if require_spatial and not spatial_available:
         raise AssertionError("Release Gallery must include Spatial; a 2D-only fallback is not a complete package")
     if require_qmlbridge and not qmlbridge_available:
         raise AssertionError("Release Gallery must include QmlView")
+    if require_charttools:
+        if not charttools_available:
+            raise AssertionError("Release Gallery must include ChartTools")
+        paths = {r["id"]: r["parent_id"] for r in contract["routes"]}
+        if (paths.get("chart-tools") != "plugins"
+                or paths.get("chart-tools-session") != "chart-tools"
+                or paths.get("chart-dataset") != "chart-tools"):
+            raise AssertionError("Release Gallery must include both ChartTools pages under Plugins")
     expected_categories = [c["id"] for c in contract["categories"]
                            if (spatial_available or c["id"] != "spatial")
+                           and (charttools_available or c["id"] != "chart-tools")
                            and (qmlbridge_available or c["id"] != "qml-bridge")]
     expected_components = [c for c in contract["components"]
                            if c["category_id"] in expected_categories]
@@ -108,6 +118,7 @@ def main(argv=None):
     import fluentqt_gallery
     from fluentqt_gallery.catalog import CONTRACT, CATEGORIES, ENTRIES, ROUTES, SUPPORT_TYPES
     from fluentqt_gallery.native_samples import ported_sample_keys
+    from fluentqt_gallery.catalog import CHART_TOOLS_AVAILABLE
     from fluentqt_gallery.spatial_support import SPATIAL_AVAILABLE
     from fluentqt_gallery.qmlbridge_support import QML_BRIDGE_AVAILABLE
 
@@ -167,6 +178,8 @@ def main(argv=None):
     verify_runtime_catalog(CONTRACT, CATEGORIES, ENTRIES, ROUTES, SUPPORT_TYPES,
                            ported_sample_keys(), SPATIAL_AVAILABLE,
                            require_spatial=os.environ.get("FLUENTQT_REQUIRE_SPATIAL") == "1",
+                           require_charttools=os.environ.get("FLUENTQT_REQUIRE_CHART_TOOLS") == "1",
+                           charttools_available=CHART_TOOLS_AVAILABLE,
                            qmlbridge_available=QML_BRIDGE_AVAILABLE,
                            require_qmlbridge=os.environ.get("FLUENTQT_REQUIRE_QML_BRIDGE") == "1")
 
