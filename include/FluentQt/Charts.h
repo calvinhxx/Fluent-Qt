@@ -1,6 +1,7 @@
 #pragma once
 
 #include "components/charts/ChartValidation.h"
+#include "components/charts/ChartExtension.h"
 #include "components/charts/ChartModel.h"
 #include "components/charts/ChartView.h"
 #include "components/charts/LineChart.h"

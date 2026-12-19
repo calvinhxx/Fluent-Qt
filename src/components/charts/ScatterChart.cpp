@@ -10,20 +10,18 @@ class ScatterRenderer final : public ChartRenderer {
 public:
     bool sharedCursor() const override { return false; }
     LegendMarker legendMarker() const override { return LegendMarker::Point; }
-    Projection project(const Context& c, const ChartModel& m) const override
-    {
-        auto data = projectPolyline(c, m);
-        data.lines.clear();
-        data.isolated.clear();
-        return data;
-    }
+    Projection project(const Context& c, const ChartModel& m) const override { return projectPolyline(c, m, false); }
     void paint(QPainter& p, const Context& c, const Projection& data) const override
     {
         p.setRenderHint(QPainter::Antialiasing);
         p.setPen(Qt::NoPen);
-        p.setBrush(c.color(c.series));
-        for (const auto& point : data.points)
+        const auto fallback = c.color(c.series);
+        p.setBrush(fallback);
+        for (const auto& point : data.points) {
+            if (c.extension && !c.highContrast)
+                p.setBrush(c.extension->scatterColor(c.series, point.value, fallback));
             p.drawEllipse(point.position, 3.5, 3.5);
+        }
     }
 };
 } // namespace

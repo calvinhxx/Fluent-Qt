@@ -1,4 +1,5 @@
 #include "ChartRenderer_p.h"
+#include "ChartRows_p.h"
 #include <algorithm>
 #include <cmath>
 
@@ -18,17 +19,45 @@ QPointF Context::map(double x, double y) const
     return {plot.left() + normalized(x, xMin, xMax) * plot.width(),
         plot.bottom() - normalized(y, yMin, yMax) * plot.height()};
 }
-Projection projectPolyline(const Context& c, const ChartModel& model)
+BarRows::BarRows(const Context& c, const ChartModel& model, int buckets)
+{
+    if (model.order() == ChartData::InputOrder) {
+        samples = ChartRows::inWindow(model.dataSnapshot(), c.xMin, c.xMax, buckets, false);
+        samples.erase(std::remove(samples.begin(), samples.end(), -1), samples.end());
+        count = int(samples.size());
+        return;
+    }
+    first = model.lowerBound(c.xMin);
+    last = model.upperBound(c.xMax);
+    stride = std::max(1, int((qint64(last - first) + buckets - 1) / buckets));
+    count = int((qint64(last - first) + stride - 1) / stride);
+}
+
+QPair<int, int> BarRows::range(int slot) const
+{
+    if (!samples.isEmpty())
+        return {samples.at(slot), samples.at(slot) + 1};
+    const int row = first + slot * stride;
+    return {row, row + std::min(stride, last - row)};
+}
+
+Projection projectPolyline(const Context& c, const ChartModel& model, bool connected)
 {
     Projection out;
-    const int first = model.lowerBound(c.xMin), last = model.upperBound(c.xMax);
-    const auto rows = model.sampledRows(std::max(0, first - 1), std::min(model.rowCount(), last + 1), c.budget);
-    bool started = false, connected = false;
+    out.inputOrder = model.order() == ChartData::InputOrder;
+    QVector<int> rows;
+    if (out.inputOrder)
+        rows = ChartRows::inWindow(model.dataSnapshot(), c.xMin, c.xMax, c.budget, connected);
+    else {
+        const int first = model.lowerBound(c.xMin), last = model.upperBound(c.xMax);
+        rows = model.sampledRows(std::max(0, first - 1), last < model.rowCount() ? last + 1 : last, c.budget);
+    }
+    bool started = false, joined = false;
     QPointF end;
     const auto finish = [&] {
-        if (started && !connected)
+        if (started && !joined)
             out.isolated.append(end);
-        started = connected = false;
+        started = joined = false;
     };
     for (int row : rows) {
         if (row < 0) {
@@ -41,13 +70,17 @@ Projection projectPolyline(const Context& c, const ChartModel& model)
             finish();
             continue;
         }
-        if (started) {
-            out.lines.append(QLineF(end, position));
-            connected = true;
+        if (connected) {
+            if (started) {
+                out.lines.append(QLineF(end, position));
+                joined = true;
+            }
+            started = true;
+            end = position;
         }
-        started = true;
-        end = position;
-        out.points.append({position, row, value});
+        const bool inside = !out.inputOrder || (value.x() >= c.xMin && value.x() <= c.xMax);
+        if (connected || inside)
+            out.points.append({position, row, value, inside});
     }
     finish();
     return out;
@@ -141,8 +174,11 @@ void ChartRenderer::hit(const QPointF& position, const Projection& data, Hit& hi
             return;
         }
     for (const auto& point : data.points) {
+        if (!point.selectable)
+            continue;
         const auto delta = point.position - position;
-        const double distance = sharedCursor() ? delta.x() * delta.x() : delta.x() * delta.x() + delta.y() * delta.y();
+        const double distance =
+            sharedCursor() && !data.inputOrder ? delta.x() * delta.x() : delta.x() * delta.x() + delta.y() * delta.y();
         if (distance < hit.distance) {
             hit.first = point.row;
             hit.last = point.row + 1;
