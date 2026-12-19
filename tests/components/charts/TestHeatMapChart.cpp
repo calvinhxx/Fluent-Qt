@@ -218,6 +218,66 @@ TEST(HeatMapChartTest, Contract_CoordinateModesHitTestingAndZoomRegion)
     EXPECT_EQ(zoomSpy.count(), 6);
 }
 
+TEST(HeatMapChartTest, Contract_OptionKeepsViewportAndRebuildsOnlyForMappingChanges)
+{
+    HeatMapModel model;
+    model.setDataSnapshot(makeWaveData(24, 16));
+    HeatMapChart chart;
+    chart.setModel(&model);
+    chart.setVisibleRegion(3, 8, 2, 10);
+    chart.setCurrentCell(5, 4);
+    chart.exportImage();
+    const auto builds = chart.rasterBuildCount();
+    QSignalSpy changes(&chart, &HeatMapChart::optionChanged);
+    QSignalSpy ranges(&chart, &HeatMapChart::valueRangeChanged);
+    auto next = chart.option();
+    next.title = "Temperature";
+    next.valueSuffix = " C";
+    next.colorBarVisible = false;
+    next.gridLinesVisible = false;
+    next.cellValuesVisible = true;
+    next.readoutEnabled = false;
+    ASSERT_TRUE(chart.setOption(next));
+    ASSERT_TRUE(chart.setOption(next));
+    chart.exportImage();
+    EXPECT_EQ(changes.count(), 1);
+    EXPECT_EQ(chart.rasterBuildCount(), builds);
+    next.coordinateMode = HeatMapChart::Cartesian;
+    next.colorScale = HeatMapChart::Custom;
+    next.customStops = {{0, Qt::red}, {1, Qt::blue}};
+    next.autoValueRange = false;
+    next.minimumValue = 0;
+    next.maximumValue = 80;
+    next.xAxisTitle = "Channels";
+    QObject::connect(&chart, &HeatMapChart::xAxisTitleChanged, &chart, [&] {
+        EXPECT_EQ(chart.colorScale(), HeatMapChart::Custom);
+        EXPECT_EQ(chart.maximumValue(), 80);
+    });
+    ASSERT_TRUE(chart.setOption(next));
+    chart.exportImage();
+    EXPECT_EQ(chart.rasterBuildCount(), builds + 1);
+    EXPECT_EQ(chart.colorForValue(80), QColor(Qt::blue));
+    EXPECT_EQ(chart.model(), &model);
+    EXPECT_EQ(chart.firstVisibleRow(), 3);
+    EXPECT_EQ(chart.firstVisibleColumn(), 2);
+    EXPECT_EQ(chart.currentRow(), 5);
+    EXPECT_EQ(chart.currentColumn(), 4);
+    next.title = "Invalid";
+    next.maximumValue = kNan;
+    EXPECT_FALSE(chart.setOption(next));
+    next.maximumValue = 80;
+    next.customStops = {{0.8, Qt::blue}, {0.2, Qt::red}};
+    EXPECT_FALSE(chart.optionError(next).isEmpty());
+    EXPECT_FALSE(chart.setOption(next));
+    EXPECT_EQ(chart.title(), "Temperature");
+    EXPECT_EQ(changes.count(), 2);
+    EXPECT_EQ(ranges.count(), 1);
+    chart.setColorStops(next.customStops);
+    EXPECT_DOUBLE_EQ(chart.option().customStops.first().first, 0.2);
+    chart.resetValueRange();
+    EXPECT_TRUE(chart.option().autoValueRange);
+}
+
 TEST(HeatMapChartTest, Contract_CachedRasterInvariantAcrossViewportAndOverlays)
 {
     ThemeRestorer restorer;
@@ -692,6 +752,17 @@ TEST(HeatMapChartTest, Contract_HoverReadoutPopupAndSuffixRefresh)
     EXPECT_TRUE(hasText(QStringLiteral(" degK")));
     EXPECT_FALSE(hasText(QStringLiteral(" degC")));
 
+    auto option = chart->option();
+    option.readoutEnabled = false;
+    ASSERT_TRUE(chart->setOption(option));
+    EXPECT_FALSE(popup->isOpen());
+    chart->setCurrentCell(0, 1);
+    EXPECT_FALSE(popup->isOpen());
+    EXPECT_EQ(chart->currentColumn(), 1);
+    option.readoutEnabled = true;
+    ASSERT_TRUE(chart->setOption(option));
+    chart->setCurrentCell(0, 0);
+    EXPECT_TRUE(popup->isOpen());
     chart->setEnabled(false);
     QApplication::processEvents();
     EXPECT_FALSE(popup->isOpen());
