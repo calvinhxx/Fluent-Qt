@@ -405,6 +405,7 @@ def main():
         schema = case['state']['schema']
         route = schema['component']
         module = {'particle-backdrop': 'Particles', 'spatial-view': 'Spatial', 'spatial-item': 'Spatial',
+                  'chart-tools-session': 'ChartTools', 'chart-dataset': 'ChartTools',
                   'qml-view': 'QmlBridge'}.get(route)
         if module:
             modules.add(module)

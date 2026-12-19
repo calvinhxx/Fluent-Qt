@@ -16858,5 +16858,109 @@
         "default": true
       }
     ]
+  },
+  {
+    "component": "chart-tools-session",
+    "compileGuard": "FLUENT_QT_HAS_CHART_TOOLS",
+    "title": "ChartToolsSession",
+    "surface": "panel",
+    "previewSize": [
+      500,
+      315
+    ],
+    "sizeMode": "fixed",
+    "categories": [
+      {
+        "id": "basic",
+        "label": {
+          "en": "ChartTools",
+          "zh": "图表增强"
+        }
+      }
+    ],
+    "recipe": {
+      "cpp": {
+        "imports": "#include <FluentQt/BasicInput.h>\n#include <FluentQt/Charts.h>\n#include <FluentQt/ChartTools.h>\n#include <QVBoxLayout>\n#include <QPointF>",
+        "setup": "auto* panel = new QWidget(%PARENT%);\nauto* body = new QVBoxLayout(panel);\nbody->setContentsMargins(0, 0, 0, 0);\nauto* control = new fluent::basicinput::ToggleSwitch(panel);\ncontrol->setAccessibleName(QStringLiteral(\"ChartTools marks\"));\ncontrol->setOnContent(QStringLiteral(\"ChartTools on\"));\ncontrol->setOffContent(QStringLiteral(\"ChartTools off\"));\nbody->addWidget(control);\nauto* chart = new fluent::charts::ScatterChart(panel);\nauto* model = new fluent::charts::ChartModel(chart);\nmodel->setPoints({{0, 24}, {1, 42}, {2, 38}, {3, 61}, {4, 52}, {5, 57}});\nchart->setModel(model);\nchart->setLegendVisible(false);\nchart->setYRange(0, 80);\nbody->addWidget(chart);\nauto* tools = new fluent::charttools::ChartToolsSession(panel);\nQObject::connect(control, &fluent::basicinput::ToggleSwitch::toggled, tools, [tools, chart](bool on) {\n    if (!on) {\n        tools->deactivate();\n    } else if (tools->activate()) {\n        tools->addThreshold(chart, 50, QStringLiteral(\"Limit 50\"));\n        tools->addAnnotation(chart, QPointF(3, 61), QStringLiteral(\"Peak 61\"));\n        tools->addTrendLine(chart);\n    }\n});\ncontrol->setIsOn(true);\n"
+      },
+      "python": {
+        "imports": "import fluentqt\nfrom PySide6.QtWidgets import QVBoxLayout, QWidget\nfrom PySide6.QtCore import QPointF\nfrom fluentqt.charttools import ChartToolsSession",
+        "setup": "panel = QWidget(%PARENT%)\nbody = QVBoxLayout(panel)\nbody.setContentsMargins(0, 0, 0, 0)\ncontrol = fluentqt.ToggleSwitch(panel)\ncontrol.setAccessibleName(\"ChartTools marks\")\ncontrol.setOnContent(\"ChartTools on\")\ncontrol.setOffContent(\"ChartTools off\")\nbody.addWidget(control)\nchart = fluentqt.ScatterChart(panel)\nmodel = fluentqt.ChartModel(chart)\nmodel.setPoints([QPointF(i, y) for i, y in enumerate([24, 42, 38, 61, 52, 57])])\nchart.setModel(model)\nchart.setLegendVisible(False)\nchart.setYRange(0, 80)\nbody.addWidget(chart)\ntools = ChartToolsSession(panel)\ndef toggle(on):\n    if not on:\n        tools.deactivate()\n    elif tools.activate():\n        tools.addThreshold(chart, 50, \"Limit 50\")\n        tools.addAnnotation(chart, QPointF(3, 61), \"Peak 61\")\n        tools.addTrendLine(chart)\ncontrol.toggled.connect(toggle)\ncontrol.setIsOn(True)\n"
+      }
+    },
+    "properties": [
+      {
+        "id": "isOn",
+        "property": "isOn",
+        "setter": "setIsOn",
+        "type": "boolean",
+        "label": {
+          "en": "ChartTools marks",
+          "zh": "图表标记"
+        },
+        "category": "basic",
+        "control": "segments",
+        "valueLabels": {
+          "false": {
+            "en": "Off",
+            "zh": "关闭"
+          },
+          "true": {
+            "en": "On",
+            "zh": "开启"
+          }
+        },
+        "default": true
+      }
+    ]
+  },
+  {
+    "component": "chart-dataset",
+    "compileGuard": "FLUENT_QT_HAS_CHART_TOOLS",
+    "title": "ChartDataset",
+    "surface": "panel",
+    "previewSize": [
+      500,
+      315
+    ],
+    "sizeMode": "fixed",
+    "categories": [
+      {
+        "id": "basic",
+        "label": {
+          "en": "ChartTools",
+          "zh": "图表增强"
+        }
+      }
+    ],
+    "recipe": {
+      "cpp": {
+        "imports": "#include <FluentQt/BasicInput.h>\n#include <FluentQt/Charts.h>\n#include <FluentQt/ChartTools.h>\n#include <QVBoxLayout>\n#include <QStandardItemModel>\n#include <QVector>",
+        "setup": "auto* panel = new QWidget(%PARENT%);\nauto* body = new QVBoxLayout(panel);\nbody->setContentsMargins(0, 0, 0, 0);\nauto* control = new fluent::basicinput::Slider(Qt::Horizontal, panel);\ncontrol->setAccessibleName(QStringLiteral(\"Point limit\"));\ncontrol->setRange(3, 12);\nbody->addWidget(control);\nauto* chart = new fluent::charts::LineChart(panel);\nauto* model = new fluent::charts::ChartModel(chart);\nchart->setModel(model);\nchart->setLegendVisible(false);\nbody->addWidget(chart);\nconst QVector<int> values{24, 39, 30, 52, 48, 71, 38, 41, 35, 50, 45, 53};\nQStandardItemModel rows(values.size(), 2);\nfor (int i = 0; i < values.size(); ++i) {\n    rows.setData(rows.index(i, 0), i);\n    rows.setData(rows.index(i, 1), values.at(i));\n}\nconst auto data = fluent::charttools::ChartDataset::fromModel(&rows, {});\nQObject::connect(control, &QSlider::valueChanged, chart, [data, model, chart](int limit) {\n    data.downsample(limit).publish(model, model->revision(), fluent::charts::ChartData::SortedX);\n    chart->setTitle(QStringLiteral(\"%1 of 12 readings\").arg(model->rowCount()));\n});\ncontrol->setValue(6);\n"
+      },
+      "python": {
+        "imports": "import fluentqt\nfrom PySide6.QtWidgets import QVBoxLayout, QWidget\nfrom PySide6.QtCore import Qt\nfrom PySide6.QtGui import QStandardItemModel\nfrom fluentqt.charttools import ChartDataset, ChartEncode",
+        "setup": "panel = QWidget(%PARENT%)\nbody = QVBoxLayout(panel)\nbody.setContentsMargins(0, 0, 0, 0)\ncontrol = fluentqt.Slider(Qt.Horizontal, panel)\ncontrol.setAccessibleName(\"Point limit\")\ncontrol.setRange(3, 12)\nbody.addWidget(control)\nchart = fluentqt.LineChart(panel)\nmodel = fluentqt.ChartModel(chart)\nchart.setModel(model)\nchart.setLegendVisible(False)\nbody.addWidget(chart)\nvalues = [24, 39, 30, 52, 48, 71, 38, 41, 35, 50, 45, 53]\nrows = QStandardItemModel(len(values), 2)\nfor i, value in enumerate(values):\n    rows.setData(rows.index(i, 0), i)\n    rows.setData(rows.index(i, 1), value)\ndata = ChartDataset.fromModel(rows, ChartEncode())\ndef update_chart(limit):\n    data.downsample(limit).publish(model, model.revision(), fluentqt.ChartData.Order.SortedX)\n    chart.setTitle(f\"{model.rowCount()} of 12 readings\")\ncontrol.valueChanged.connect(update_chart)\ncontrol.setValue(6)\n"
+      }
+    },
+    "properties": [
+      {
+        "id": "value",
+        "property": "value",
+        "setter": "setValue",
+        "type": "number",
+        "label": {
+          "en": "Point limit",
+          "zh": "采样点上限"
+        },
+        "category": "basic",
+        "default": 6,
+        "minimum": 3,
+        "maximum": 12,
+        "step": 1,
+        "integer": true,
+        "control": "range"
+      }
+    ]
   }
 ]
