@@ -59,6 +59,7 @@ from shiboken6 import Shiboken
 
 
 OPTIONAL_NATIVE_EXPORTS = {
+    "charttools": ("ChartEncode", "ChartDataset", "ChartToolsSession"),
     "particles": ("ParticleBackdrop", "ParticlesPlugin", "ParticlesSession"),
     "plugins": ("PluginMetadata", "PluginContext", "_Plugin", "_WidgetPlugin", "_PluginManager"),
     "qmlbridge": ("QmlPlugin", "QmlSession", "QmlTheme", "QmlTextureLayer", "QmlView"),
@@ -299,6 +300,8 @@ def main():
         raise AssertionError("Core-only wheel contains an unusable Spatial facade")
     for module, names in OPTIONAL_NATIVE_EXPORTS.items():
         exports = tuple(hasattr(native.fluent, name) for name in names)
+        if module == "charttools" and os.environ.get("FLUENTQT_REQUIRE_CHART_TOOLS") == "1" and not all(exports):
+            raise AssertionError("Release wheel must include the native ChartTools API")
         if module == "qmlbridge" and os.environ.get("FLUENTQT_REQUIRE_QML_BRIDGE") == "1" and not all(exports):
             raise AssertionError("Release wheel must include the native QmlBridge API")
         if any(exports) and not all(exports):
@@ -309,8 +312,9 @@ def main():
             expected_stubs.add(module + ".pyi")
         elif (package_dir / (module + ".py")).exists():
             raise AssertionError("Wheel contains an unusable {0} facade".format(module))
-    if (all(spatial_exports) or "qmlbridge.pyi" in expected_stubs) and "plugins.pyi" not in expected_stubs:
-        raise AssertionError("Spatial and QmlBridge wheels must include their Plugins dependency")
+    extensions = {"spatial.pyi", "qmlbridge.pyi", "charttools.pyi"}
+    if extensions.intersection(expected_stubs) and "plugins.pyi" not in expected_stubs:
+        raise AssertionError("Native extensions must include their Plugins dependency")
     installed_stubs = {path.name for path in package_dir.glob("*.pyi")}
     if installed_stubs != expected_stubs:
         raise AssertionError(
@@ -340,6 +344,13 @@ def main():
     app = QApplication.instance() or QApplication([])
     if not fluentqt.initialize_resources():
         raise AssertionError("FluentQt resources could not be initialized")
+
+    if "charttools.pyi" in expected_stubs:
+        from fluentqt.charttools import ChartDataset, ChartToolsSession
+
+        tools = ChartToolsSession()
+        if not tools.activate() or not tools.deactivate() or not ChartDataset().toChartData().isValid():
+            raise AssertionError("Installed ChartTools session or dataset is unusable")
 
     if all(spatial_exports):
         report_stage("Spatial controls from installed wheel")

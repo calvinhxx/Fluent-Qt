@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <typesystem package="_fluentqt">
     <load-typesystem name="typesystem_widgets.xml" generate="no"/>
+    <!-- The native paint callback never crosses into the Python interpreter. -->
+    <rejection class="fluent::charts::ChartView" function-name="attachExtension"/>
+    <rejection class="fluent::charts::ChartView" function-name="detachExtension"/>
     <rejection class="fluent::diagnostics::DiagnosticSession" function-name="eventFilter"/>
     <!-- Optional plugin global functions. -->
 
@@ -242,6 +245,7 @@ if (!paletteGuard) {
         </object-type>
         <value-type name="BindingHandle"/>
         <!-- Optional Plugins types. -->
+        <!-- Optional ChartTools types. -->
         <!-- Optional Particles types. -->
         <!-- Optional plugin binding adapters. -->
         <!-- Optional Spatial types. -->
@@ -928,10 +932,17 @@ if (!paletteGuard) {
         </namespace-type>
 
         <namespace-type name="charts" visible="no">
-            <value-type name="ChartData"/>
+            <value-type name="ChartValidationResult">
+                <enum-type name="Error"/>
+            </value-type>
+            <value-type name="ChartData">
+                <enum-type name="Order"/>
+            </value-type>
             <object-type name="ChartModel"/>
+            <value-type name="ChartOption"/>
             <object-type name="ChartView">
                 <enum-type name="ChartType"/>
+                <enum-type name="XAxisFormat"/>
                 <!-- Models are borrowed; getters must not apply Shiboken's
                      return-value parent heuristic. The Python facade retains
                      the installed series without changing QObject parents. -->
@@ -962,6 +973,7 @@ if (!paletteGuard) {
             <object-type name="HeatMapModel">
                 <modify-function signature="setStdMatrix(const std::vector&lt;std::vector&lt;double&gt;&gt;&amp;,const QStringList&amp;,const QStringList&amp;)" remove="all"/>
             </object-type>
+            <value-type name="HeatMapOption"/>
             <object-type name="HeatMapChart">
                 <enum-type name="CoordinateMode"/>
                 <enum-type name="ColorScale"/>

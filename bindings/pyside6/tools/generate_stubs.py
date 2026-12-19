@@ -278,8 +278,26 @@ def shiboken_generator_options():
     )
 
 
-def add_signal_declarations(contents, signals_by_class):
-    """Fill signals omitted by older Shiboken generators from native metadata."""
+def chart_option_fields(klass):
+    """Shiboken omits writable value fields from the generated stub."""
+    instance = klass()
+    fields = {}
+    for name, member in vars(klass).items():
+        if not inspect.isgetsetdescriptor(member) or name.startswith("_"):
+            continue
+        if name == "seriesColors":
+            fields[name] = "list[PySide6.QtGui.QColor]"
+        elif name == "customStops":
+            fields[name] = "list[tuple[float, PySide6.QtGui.QColor]]"
+        else:
+            value_type = type(getattr(instance, name))
+            prefix = "_fluentqt." if value_type.__module__ in NATIVE_MODULE_NAMES else ""
+            fields[name] = prefix + value_type.__qualname__
+    return fields
+
+
+def add_signal_declarations(contents, signals_by_class, fields_by_class=None):
+    """Fill missing signal and value-field declarations from native metadata."""
     insertions = {}
 
     def visit(nodes, parents=()):
@@ -295,10 +313,14 @@ def add_signal_declarations(contents, signals_by_class):
                     declared.add(member.target.id)
                 elif isinstance(member, ast.Assign):
                     declared.update(target.id for target in member.targets if isinstance(target, ast.Name))
-            missing = sorted(set(signals_by_class.get(".".join(path), ())) - declared)
+            key = ".".join(path)
+            annotations = dict((fields_by_class or {}).get(key, {}))
+            annotations.update(dict.fromkeys(signals_by_class.get(key, ()),
+                                             "typing.ClassVar[PySide6.QtCore.Signal]"))
+            missing = sorted(annotations.keys() - declared)
             if missing:
                 indent = node.col_offset + 4
-                lines = [" " * indent + name + ": typing.ClassVar[PySide6.QtCore.Signal] = ...\n"
+                lines = [" " * indent + name + ": " + annotations[name] + " = ...\n"
                          for name in missing]
                 insertions.setdefault(node.end_lineno, []).append((indent, lines))
             visit(node.body, path)
@@ -349,10 +371,13 @@ def generate_native_stub(extension, package_dir):
     generator.typing = typing
 
     native_signals = {}
+    native_fields = {}
 
     class BindingHintingEnumerator(enum_sig.HintingEnumerator):
         def klass(self, class_name, klass, *args, **kwargs):
             if klass.__module__ in NATIVE_MODULE_NAMES:
+                if klass.__qualname__ in {"fluent.ChartOption", "fluent.HeatMapOption", "fluent.ChartValidationResult", "fluent.ChartEncode"}:
+                    native_fields[klass.__qualname__] = chart_option_fields(klass)
                 native_signals[klass.__qualname__] = [
                     name for name, member in vars(klass).items()
                     if isinstance(member, PySide6.QtCore.Signal)
@@ -388,7 +413,7 @@ def generate_native_stub(extension, package_dir):
     # typing.Self was added in Python 3.11.  Preserve the declared Python 3.10
     # floor without adding a runtime typing_extensions dependency.
     contents = contents.replace("typing.Self", "typing.Any")
-    contents = add_signal_declarations(contents, native_signals)
+    contents = add_signal_declarations(contents, native_signals, native_fields)
     ast.parse(contents, filename=str(native_stub))
     native_stub.write_text(contents, encoding="utf-8")
 
