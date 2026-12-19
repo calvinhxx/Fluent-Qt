@@ -16,14 +16,12 @@ public:
     Projection project(const Context& c, const ChartModel& model) const override
     {
         Projection out;
-        const int first = model.lowerBound(c.xMin), last = model.upperBound(c.xMax), count = last - first;
         const int buckets = std::max(1, std::min(c.budget, int(c.plot.height() / (28 * c.seriesCount))));
-        const int stride = std::max(1, int((qint64(count) + buckets - 1) / buckets));
-        const int slotCount = std::max(1, (count + stride - 1) / stride);
-        const double cell = c.plot.height() / slotCount;
+        const BarRows rows(c, model, buckets);
+        const double cell = c.plot.height() / std::max(1, rows.count);
         const double thickness = std::max(1.0, std::min(16.0, cell * .65 / c.seriesCount - 4));
-        for (int row = first, slot = 0; row < last; row += stride, ++slot) {
-            const int end = std::min(last, row + stride);
+        for (int slot = 0; slot < rows.count; ++slot) {
+            const auto [row, end] = rows.range(slot);
             const double value = model.mean(row, end);
             if (!std::isfinite(value))
                 continue;

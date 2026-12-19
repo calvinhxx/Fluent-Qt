@@ -15,15 +15,15 @@ public:
     Projection project(const Context& c, const ChartModel& model) const override
     {
         Projection out;
-        const int first = model.lowerBound(c.xMin), last = model.upperBound(c.xMax), count = last - first;
         const int buckets = std::max(1, std::min(c.budget, int(c.plot.width() / (8 * c.seriesCount))));
-        const int stride = std::max(1, int((qint64(count) + buckets - 1) / buckets));
-        const double cell = c.plot.width() / std::max(1, std::min(count, buckets));
+        const BarRows rows(c, model, buckets);
+        const double cell = c.plot.width()
+            / std::max(1, model.order() == ChartData::SortedX ? std::min(rows.last - rows.first, buckets) : rows.count);
         const double width = std::max(1.0, std::min(18.0, cell * .72 / c.seriesCount - 5));
         const double gap = std::min(5.0, width / 3);
         const double group = (width + gap) * c.seriesCount - gap;
-        for (int row = first; row < last; row += stride) {
-            const int end = std::min(last, row + stride);
+        for (int slot = 0; slot < rows.count; ++slot) {
+            const auto [row, end] = rows.range(slot);
             const double value = model.mean(row, end);
             if (!std::isfinite(value))
                 continue;

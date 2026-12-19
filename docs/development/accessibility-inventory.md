@@ -1156,6 +1156,14 @@ hide it while retaining focus and the selected data point.
 Readouts reuse a passive `Popup` with `Label` children. Pointer exit and focus
 loss dismiss the readout while preserving selection and the accessible value;
 keyboard navigation shows it again without moving focus into the popup.
+Both `ChartOption` and `HeatMapOption` can disable the floating readout with
+`readoutEnabled = false`. Arrow keys, selection and the accessible value
+remain available. Unlabeled UTC points include the date, time and milliseconds
+in their accessible value. Explicit point labels take precedence.
+Scatter plots outline the current marker. For identified samples, a model
+reset follows the record to its new row and refreshes the accessible value.
+An evicted selection clears. Input-order keyboard navigation follows acquisition
+order even when X decreases.
 Escape resets an explicit Cartesian X range once; otherwise it propagates to
 the parent, preserving dialog close policies. Pie and Donut always propagate
 Escape because their rendering ignores X ranges.
