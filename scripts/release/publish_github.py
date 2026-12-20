@@ -9,10 +9,12 @@ import json
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import BinaryIO
 
 CHECKSUMS = "SHA256SUMS.txt"
+DRAFT_LOOKUP_DELAYS = (1, 2, 4, 8)
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-rc\.[0-9]+)?")
 
 
@@ -123,9 +125,18 @@ def publish(client: GitHub, paths: list[Path], *, draft: bool, prerelease: bool)
     release = client.lookup()
     if release is None:
         client.create(prerelease)
+        # A successful create can take a few seconds to appear in the list.
+        # Only retry an absent record. Never repeat a write or hide API errors.
         release = client.lookup()
-        if not release or release["draft"] is not True:
-            raise ValueError("New draft could not be confirmed")
+        for delay in DRAFT_LOOKUP_DELAYS:
+            if release is not None:
+                break
+            print(f"Waiting {delay}s for draft {client.tag} to appear", flush=True)
+            time.sleep(delay)
+            release = client.lookup()
+        if (release is None or release["draft"] is not True
+                or release["prerelease"] is not prerelease or release["tag_name"] != client.tag):
+            raise ValueError(f"New draft could not be confirmed for {client.tag}. Check Releases before retrying.")
     release_id = release["id"]
     is_draft = release["draft"]
     if not is_draft and (draft or release["prerelease"] != prerelease):

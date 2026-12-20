@@ -81,6 +81,43 @@ class PublishTests(unittest.TestCase):
     def publish(self, remote, draft=False, prerelease=False):
         release.publish(remote, self.paths, draft=draft, prerelease=prerelease)
 
+    @patch.object(release.time, "sleep")
+    def test_delayed_visibility_only_retries_the_read(self, sleep):
+        remote = FakeGitHub()
+        lookup = remote.lookup
+        with patch.object(remote, "create", wraps=remote.create) as create, \
+             patch.object(remote, "lookup", side_effect=lambda: lookup() if sleep.call_count >= 2 else None):
+            self.publish(remote)
+        create.assert_called_once_with(False)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2])
+        self.assertEqual(remote.data, self.files)
+        self.assertFalse(remote.release["draft"])
+
+    @patch.object(release.time, "sleep")
+    def test_invisible_draft_stops_before_upload_and_can_resume(self, sleep):
+        remote = FakeGitHub()
+        with patch.object(remote, "create", wraps=remote.create) as create, \
+             patch.object(remote, "lookup", return_value=None):
+            with self.assertRaisesRegex(ValueError, "could not be confirmed"):
+                self.publish(remote)
+        create.assert_called_once_with(False)
+        self.assertEqual(sleep.call_count, len(release.DRAFT_LOOKUP_DELAYS))
+        self.assertEqual(remote.writes, [])
+        with patch.object(remote, "create", side_effect=AssertionError("duplicate draft")):
+            self.publish(remote)
+
+    @patch.object(release.time, "sleep")
+    def test_unexpected_draft_state_and_api_errors_are_not_retried(self, sleep):
+        for result in ({"draft": False}, {"draft": True, "prerelease": True},
+                       {"draft": True, "prerelease": False, "tag_name": "v9.0.0"},
+                       subprocess.CalledProcessError(1, "gh")):
+            remote = FakeGitHub()
+            with self.subTest(result=result), patch.object(remote, "lookup", side_effect=[None, result]):
+                with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+                    self.publish(remote)
+                self.assertEqual(remote.writes, [])
+                sleep.assert_not_called()
+
     def test_stages_packages_then_checksum_before_publishing(self):
         remote = FakeGitHub()
         self.publish(remote)
