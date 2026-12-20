@@ -145,6 +145,37 @@ class ReleasePreflightTest(unittest.TestCase):
         ))
         self.assertEqual(sum(label == "compatibility boundaries" for label, _ in checks), 1)
 
+    def test_release_checks_pack_the_real_zip_and_can_require_native_snippets(self):
+        context = MODULE.ReleaseContext("1.8.0", "release/1.8.x", "main", "a" * 40,
+                                        "v1.7.2", "v1.8.0", Path("notes.md"))
+        output = Path("stage/notes.md")
+        checks = dict(MODULE.lightweight_checks(context, output))
+        for label in ("C++ build and install matrix", "Designer registrations",
+                      "Studio metadata and translations", "Studio interactions",
+                      "GitHub publication protocol", "vcpkg submission protocol"):
+            self.assertIn(label, checks)
+        package = checks["source ZIP and plugin inventory"]
+        self.assertIn("-DFLUENT_QT_SOURCE_PACKAGE_VERSION=1.8.0", package)
+        self.assertIn("-DFLUENT_QT_SOURCE_PACKAGE_DIR=stage", package)
+        self.assertEqual(package[-2:], ["-P", "cmake/CreateSourcePackage.cmake"])
+        self.assertNotIn("native Python snippet freshness", checks)
+        runtime = dict(MODULE.lightweight_checks(context, output, Path("sdk")))
+        command = runtime["native Python snippet freshness"]
+        self.assertIn("--no-tests=error", command)
+        self.assertEqual(command[-1], "^test_pyside6_gallery_python_snippet_catalog$")
+
+    def test_wrong_py_side_checkout_stops_before_running_ctest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "CMakeCache.txt").write_text(
+                f"CMAKE_HOME_DIRECTORY:INTERNAL={directory}\n", encoding="utf-8")
+            args = mock.Mock(refresh=False, base_ref="main", pyside_build_dir=directory)
+            with mock.patch.object(MODULE, "parse_args", return_value=args), \
+                    mock.patch.object(MODULE, "collect_release_context"), \
+                    mock.patch.object(MODULE, "run") as runner, redirect_stderr(io.StringIO()):
+                self.assertEqual(MODULE.main(), 1)
+            runner.assert_not_called()
+
     def test_release_stops_and_preserves_a_boundary_checker_failure(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -157,7 +188,8 @@ class ReleasePreflightTest(unittest.TestCase):
             )
             errors = io.StringIO()
             with mock.patch.object(MODULE, "ROOT", root), \
-                    mock.patch.object(MODULE, "parse_args", return_value=mock.Mock(refresh=False, base_ref="main")), \
+                    mock.patch.object(MODULE, "parse_args", return_value=mock.Mock(
+                        refresh=False, base_ref="main", pyside_build_dir=None)), \
                     mock.patch.object(MODULE, "collect_release_context", return_value=context), \
                     mock.patch.object(MODULE, "run", wraps=MODULE.run) as runner, \
                     redirect_stdout(io.StringIO()), redirect_stderr(errors):
