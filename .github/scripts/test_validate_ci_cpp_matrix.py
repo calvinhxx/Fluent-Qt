@@ -323,20 +323,25 @@ class ValidateCiCppMatrixTest(unittest.TestCase):
                     for error in MODULE.validate_catalog(catalog)
                 ))
 
-    def test_sdk_installation_cannot_omit_a_configured_library_build(self):
-        for target in ("FluentQt", "FluentQtChartTools", "FluentQtSpatial", "FluentQtQmlBridge"):
-            with self.subTest(target=target):
-                catalog = copy.deepcopy(self.catalog)
-                scenario = next(item for item in catalog["scenarios"]
-                                if item["id"] == "mac-arm64-qt62-build")
-                scenario["build_targets"] = " ".join(
-                    value for value in scenario["build_targets"].split()
-                    if value != target
-                )
-                self.assertTrue(any(
-                    "SDK installation lane must build target " + target in error
-                    for error in MODULE.validate_catalog(catalog)
-                ))
+    def test_every_sdk_consumer_builds_the_complete_development_component(self):
+        for job in self.catalog["scenarios"]:
+            if not (job["first_window_trial"] or job.get("verify_relocatable_sdk")):
+                continue
+            for build, targets in ((False, job["build_targets"]),
+                                   (True, job["build_targets"].replace("fluent_qt_development", "FluentQt"))):
+                with self.subTest(lane=job["id"], build=build):
+                    catalog = copy.deepcopy(self.catalog)
+                    self.scenario(catalog, job["id"]).update(build=build, build_targets=targets)
+                    self.assertTrue(any(
+                        job["id"] + " must build target fluent_qt_development" in error
+                        for error in MODULE.validate_catalog(catalog)
+                    ))
+
+    def test_mac_full_installation_still_builds_the_test_suite(self):
+        catalog = copy.deepcopy(self.catalog)
+        self.scenario(catalog, "mac-arm64-qt62-full")["build_targets"] = "fluent_qt_development"
+        self.assertIn("mac-arm64-qt62-full must build target fluent_qt_ci_full_tests",
+                      MODULE.validate_catalog(catalog))
 
     def test_sdk_installation_keeps_qml_bridge_enabled(self):
         catalog = copy.deepcopy(self.catalog)
@@ -345,28 +350,6 @@ class ValidateCiCppMatrixTest(unittest.TestCase):
         scenario["configure_args"] = "-DBUILD_TESTING=OFF"
         self.assertTrue(any(
             "SDK installation lane must enable QmlBridge" in error
-            for error in MODULE.validate_catalog(catalog)
-        ))
-
-    def test_linux_fast_sdk_installation_builds_qml_bridge_without_test_selection(self):
-        catalog = copy.deepcopy(self.catalog)
-        scenario = next(item for item in catalog["scenarios"]
-                        if item["id"] == "linux-x64-qt62-fast")
-        scenario["build_targets"] = "fluent_qt_ci_fast_tests"
-        errors = MODULE.validate_catalog(catalog)
-        for target in ("FluentQtChartTools", "FluentQtQmlBridge"):
-            self.assertTrue(any(
-                f"must build target {target} for SDK installation" in error
-                for error in errors
-            ))
-
-    def test_windows_fast_sdk_installation_builds_chart_tools(self):
-        catalog = copy.deepcopy(self.catalog)
-        scenario = next(item for item in catalog["scenarios"]
-                        if item["id"] == "win-x64-qt62-fast")
-        scenario["build_targets"] = "fluent_qt_ci_fast_tests"
-        self.assertTrue(any(
-            "must build target FluentQtChartTools for SDK installation" in error
             for error in MODULE.validate_catalog(catalog)
         ))
 
