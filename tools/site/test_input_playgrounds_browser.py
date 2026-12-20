@@ -19,9 +19,13 @@ def load_browser_contract():
     return module
 
 
-def registered_routes():
+def registered_components():
     descriptors = ROOT / 'app/assets/playgrounds/components.json'
-    return [item['component'] for item in json.loads(descriptors.read_text(encoding='utf-8'))]
+    return json.loads(descriptors.read_text(encoding='utf-8'))
+
+
+def registered_routes():
+    return [item['component'] for item in registered_components()]
 
 
 def run(browser, base_url, output, screenshots=False, routes=None):

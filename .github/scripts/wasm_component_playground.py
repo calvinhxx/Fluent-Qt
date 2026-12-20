@@ -7,14 +7,29 @@ import sys
 
 
 PLAYGROUND_GROUPS = ("playground-1", "playground-2", "playground-3")
+# Button, loading, layout and entry points cost about six typical editors
+# in full Chromium runs. Count two extra units per route for setup and reset.
+SHARED_EDITOR_WEIGHT = 60
 
 
-def playground_selection(routes, group):
-    """Assign the shared editor checks once and interleave the remaining component routes."""
+def editor_weight(component):
+    return 2 + len(component["properties"])
+
+
+def playground_selection(components, group):
+    """Balance editor work while preserving catalog order within every group."""
     if group == "all":
-        return True, routes
+        return True, [item["component"] for item in components]
     index = PLAYGROUND_GROUPS.index(group)
-    return index == 0, routes[index::len(PLAYGROUND_GROUPS)]
+    loads = [0] * len(PLAYGROUND_GROUPS)
+    loads[0] = SHARED_EDITOR_WEIGHT
+    routes = []
+    for item in components:
+        target = loads.index(min(loads))
+        loads[target] += editor_weight(item)
+        if target == index:
+            routes.append(item["component"])
+    return index == 0, routes
 
 
 def run_component_playground_contract(browser, _base_url, artifact_dir, group="all"):
@@ -28,7 +43,7 @@ def run_component_playground_contract(browser, _base_url, artifact_dir, group="a
     inputs = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(inputs)
     editor = inputs.load_browser_contract()
-    shared_editor, routes = playground_selection(inputs.registered_routes(), group)
+    shared_editor, routes = playground_selection(inputs.registered_components(), group)
     output = artifact_dir if group == "all" else artifact_dir / group
     with editor.website_server(artifact_dir.parent) as url:
         if shared_editor:
