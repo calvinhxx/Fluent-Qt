@@ -333,10 +333,15 @@ Before creating a stable tag:
    [local integration preflight](testing-workflow.md#local-integration-preflight)
    and review any missing Qt/PySide version coverage. On the matching
    `release/X.Y.x` branch, run
-   `python scripts/release/preflight.py --refresh`. This quick local gate checks
-   the current `main` ancestry, clean worktree, version, release notes, package
-   catalogs, shared source/packaging checks, and other deterministic release
-   contracts before CI starts. It does not replace runtime compatibility tests. Then
+   `python scripts/release/preflight.py --refresh`. The gate checks current
+   `main` ancestry, a clean worktree, version and notes, the C++ build matrix,
+   Designer registrations, Studio metadata and interactions, publication
+   contracts, and a temporary source ZIP. Have CMake and Node.js on `PATH`.
+   With a built release PySide6 Gallery, append
+   `--pyside-build-dir <build-directory>` to compare the live samples with
+   the checked-in Python catalog. A missing test fails this explicit check.
+   Without that option, run the snippet check in the PySide6 validation lane.
+   Keep platform compatibility tests in CI. Then
    confirm the maintainer has explicitly approved making the version public.
    The unpromoted range must be linear. If it still contains the previous
    post-release synchronization merge, review and rebase the commits after that
