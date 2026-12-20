@@ -1,3 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+
 if(NOT DEFINED FLUENT_QT_SOURCE_DIR)
     message(FATAL_ERROR "FLUENT_QT_SOURCE_DIR is required")
 endif()
@@ -100,17 +102,18 @@ file(COPY
     "${FLUENT_QT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
     "${FLUENT_QT_SOURCE_DIR}/TRADEMARKS.md"
     DESTINATION "${_package_root}")
+include("${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtPluginModules.cmake")
+foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
+    file(COPY "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQt${_module}.cmake"
+        DESTINATION "${_package_root}/cmake")
+endforeach()
 file(COPY
+    "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtPluginModules.cmake"
     "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtApplePlatformDependencies.cmake"
     "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtConfig.cmake.in"
     "${FLUENT_QT_SOURCE_DIR}/cmake/GenerateIconIndex.cmake"
     "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtInstallHeaders.cmake"
-    "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtSpatial.cmake"
     "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtInterfaceZoom.cmake"
-    "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtPlugins.cmake"
-    "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtChartTools.cmake"
-    "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtParticles.cmake"
-    "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtQmlBridge.cmake"
     "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtHelloWorldExamples.cmake"
     "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtPluginExtensionExample.cmake"
     "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtQmlBridgeExample.cmake"
@@ -144,6 +147,38 @@ execute_process(
 if(NOT _archive_result EQUAL 0)
     message(FATAL_ERROR "Could not create ${_archive}")
 endif()
+
+# Check the finished archive, including disabled modules that consumers may
+# opt into after unpacking it. Verify the plugin directories independently.
+execute_process(COMMAND "${CMAKE_COMMAND}" -E tar tf "${_archive}"
+    OUTPUT_VARIABLE _entries RESULT_VARIABLE _list_result)
+if(NOT _list_result EQUAL 0)
+    message(FATAL_ERROR "Cannot inspect ${_archive}")
+endif()
+string(REPLACE "\r" "" _entries "${_entries}")
+string(REPLACE "\n" ";" _entries "${_entries}")
+set(_required cmake/FluentQtPluginModules.cmake plugin/CMakeLists.txt)
+foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
+    list(APPEND _required "cmake/FluentQt${_module}.cmake" "include/FluentQt/${_module}.h")
+    if(NOT _module STREQUAL "Plugins")
+        list(APPEND _required "plugin/${_module}/CMakeLists.txt")
+    endif()
+endforeach()
+file(GLOB _module_projects RELATIVE "${FLUENT_QT_SOURCE_DIR}/plugin"
+    "${FLUENT_QT_SOURCE_DIR}/plugin/*/CMakeLists.txt")
+foreach(_project IN LISTS _module_projects)
+    get_filename_component(_module "${_project}" DIRECTORY)
+    list(FIND FLUENT_QT_PLUGIN_MODULES "${_module}" _index)
+    if(NOT _module STREQUAL "plugin_extension" AND _index EQUAL -1)
+        message(FATAL_ERROR "Unregistered plugin directory: plugin/${_module}")
+    endif()
+endforeach()
+foreach(_file IN LISTS _required)
+    list(FIND _entries "${_package_name}/${_file}" _index)
+    if(_index EQUAL -1)
+        message(FATAL_ERROR "Missing source-package file: ${_file}")
+    endif()
+endforeach()
 
 file(REMOVE_RECURSE "${_staging_root}")
 message(STATUS "Created ${_archive}")

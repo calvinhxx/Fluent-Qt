@@ -1,5 +1,5 @@
 function(fluent_qt_add_plugins_library)
-    add_library(FluentQtPlugins STATIC ${FLUENT_QT_PLUGIN_SOURCES})
+    add_library(FluentQtPlugins STATIC ${FLUENT_QT_PLUGINS_SOURCES})
     add_library(FluentQt::Plugins ALIAS FluentQtPlugins)
     fluent_qt_configure_cpp_target(FluentQtPlugins)
     fluent_qt_enable_project_warnings(FluentQtPlugins)

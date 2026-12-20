@@ -1,5 +1,5 @@
 function(fluent_qt_add_particles_library)
-    add_library(FluentQtParticles STATIC ${FLUENT_QT_PARTICLE_SOURCES})
+    add_library(FluentQtParticles STATIC ${FLUENT_QT_PARTICLES_SOURCES})
     add_library(FluentQt::Particles ALIAS FluentQtParticles)
     fluent_qt_configure_cpp_target(FluentQtParticles)
     fluent_qt_enable_project_warnings(FluentQtParticles)

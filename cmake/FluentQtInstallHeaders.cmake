@@ -221,27 +221,14 @@ set(FLUENT_QT_INSTALL_HEADERS
 )
 
 function(fluent_qt_install_headers source_root)
-    foreach(_header IN LISTS FLUENT_QT_INSTALL_HEADERS)
-        if(NOT FLUENT_QT_BUILD_CHART_TOOLS AND
-           (_header MATCHES "^src/components/charttools/" OR _header STREQUAL "include/FluentQt/ChartTools.h"))
-            continue()
+    set(_headers ${FLUENT_QT_INSTALL_HEADERS})
+    foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
+        if(NOT _module IN_LIST FLUENT_QT_ENABLED_PLUGIN_MODULES)
+            list(FILTER _headers EXCLUDE REGEX "^src/components/${FLUENT_QT_${_module}_DIRECTORY}/")
+            list(REMOVE_ITEM _headers "include/FluentQt/${_module}.h")
         endif()
-        if(NOT FLUENT_QT_BUILD_PARTICLES AND
-           (_header MATCHES "^src/components/particles/" OR _header STREQUAL "include/FluentQt/Particles.h"))
-            continue()
-        endif()
-        if(NOT FLUENT_QT_BUILD_PLUGINS AND
-           (_header MATCHES "^src/components/foundation/plugins/" OR _header STREQUAL "include/FluentQt/Plugins.h"))
-            continue()
-        endif()
-        if(NOT FLUENT_QT_BUILD_SPATIAL AND
-           (_header MATCHES "^src/components/spatial/" OR _header STREQUAL "include/FluentQt/Spatial.h"))
-            continue()
-        endif()
-        if(NOT FLUENT_QT_BUILD_QML_BRIDGE AND
-           (_header MATCHES "^src/components/qmlbridge/" OR _header STREQUAL "include/FluentQt/QmlBridge.h"))
-            continue()
-        endif()
+    endforeach()
+    foreach(_header IN LISTS _headers)
         if(_header MATCHES "^include/FluentQt/(.+)$")
             set(_relative_path "${CMAKE_MATCH_1}")
         elseif(_header MATCHES "^src/(.+)$")
