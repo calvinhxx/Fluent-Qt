@@ -74,6 +74,15 @@ def run(browser, base_url, output, screenshots=False, routes=None, exhaustive=Tr
                                 editor.fill(text);expect(page.locator('.playground-copy')).to_be_enabled()
                     return wait_value(name,value)
                 elif f['type']=='boolean' and f.get('control')=='segments': control.locator('[data-value="'+str(value).lower()+'"]').click()
+                elif f.get('adapter')=='toast-open':
+                    # Toast remains open until its exit animation emits isOpenChanged.
+                    # The bridge can echo the old value before the click returns.
+                    expect(control).to_be_checked(checked=s['values'][name])
+                    control.click()
+                    updated=wait_value(name,value)
+                    expect(control).to_be_checked(checked=value)
+                    assert updated['revision']>rev and updated['values'][name]==value
+                    return updated
                 elif f['type']=='boolean': control.set_checked(value)
                 elif control.evaluate('(el)=>el.tagName')=='SELECT':
                     page.locator(f'[data-property="{name}"] .playground-dropdown-trigger').click()
@@ -608,6 +617,7 @@ def run(browser, base_url, output, screenshots=False, routes=None, exhaustive=Tr
                         if f.get('adapter')=='chart-data':variant[0][1]=(variant[0][1] or 0)+13
                         else:variant[0][0]='Edited row'
                     variants=[variant]
+                elif f.get('adapter')=='toast-open':variants=[False,True]
                 elif kind=='boolean':variants=[not v]
                 elif kind=='multi-enum':variants=[[option] for option in f['options']] if f['options'] else [[]]
                 elif kind=='string-list':variants=[['First','Second']]
@@ -679,7 +689,7 @@ def run(browser, base_url, output, screenshots=False, routes=None, exhaustive=Tr
             try:page.screenshot(path=str(output/(route+'-failure.png')))
             except Exception:pass
             results.append({'route':route,'status':'fail','error':traceback.format_exc(),'fields':sorted(seen),'checks':checked})
-        print(route,results[-1]['status'],results[-1].get('error','')[:220],flush=True)
+        print(route,results[-1]['status'],results[-1].get('error','')[-1600:],flush=True)
         (output/'result.json').write_text(json.dumps({'results':results,'errors':errors},ensure_ascii=False,indent=2),encoding='utf-8')
         (output/'cases.json').write_text(json.dumps({'cases':cases},ensure_ascii=False,indent=2),encoding='utf-8')
     context.close()
