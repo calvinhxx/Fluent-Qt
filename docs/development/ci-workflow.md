@@ -217,6 +217,13 @@ membership in `FLUENT_QT_CI_FAST_TARGETS`, `FLUENT_QT_CI_FULL_TARGETS`, or the
 local-only set. `fluent_qt_all_tests` and `fluent_qt_contract_tests` serve local
 host and focused contract validation.
 
+Every lane that installs the `Development` component builds
+`fluent_qt_development`. This target depends on the base library and all
+enabled SDK modules, including plugins that no selected test happens to link.
+The matrix validator checks both first-window trials and relocatable installs.
+The source package checks the registry, CMake entry points and public umbrella
+headers in the finished ZIP even when the packaging host disabled a module.
+
 Build `fluent_qt_ci_full_tests` when selecting `^ci_full$`. Compiling
 `fluent_qt_all_tests` for that selection adds local-only binaries that the job
 never runs. Test modules link into one executable per test directory and CI
