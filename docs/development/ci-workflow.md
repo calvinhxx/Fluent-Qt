@@ -197,9 +197,11 @@ their shared input.
 Full validation sends the same staged files to five parallel Chromium jobs.
 Gallery owns route traversal, examples, wide viewport and Spatial fallback.
 Interaction owns command menus, the command palette, forms and DataGrid.
-Three playground jobs divide the registered component editors in catalog order
-using round-robin assignment. The first also checks Button, layout, loading and
-editor entry points. Fast validation uses the Gallery job alone. Pages receives
+Three playground jobs split the registered editors in catalog order. Each editor
+goes to the group with the least estimated work, based on its property count
+and a fixed cost for opening and resetting the editor. The first group starts
+with the cost of checking Button, layout, loading and editor entry points.
+Fast validation uses the Gallery job alone. Pages receives
 the tested files after every selected group passes.
 
 To compare Chromium environments, dispatch `ci-wasm.yml` directly with
@@ -267,9 +269,16 @@ queueing, artifact transfer, packaging, and browser validation.
 ### Reuse compiler output and run tests in parallel
 
 The [C++ matrix](../../.github/ci-cpp-matrix.json) sets `ctest_parallel` within
-each lane's build capacity. Windows and native display lanes run tests serially.
+each lane's build capacity. Windows and native display lanes run C++ tests serially.
 Tests sharing settings, files or desktop focus must use a CTest `RESOURCE_LOCK`
 or `RUN_SERIAL`. See the [testing workflow](testing-workflow.md#ctest-labels).
+
+The full PySide6 binding test steps use two CTest workers for `-L '^pyside$'`,
+including the manylinux builds. The Gallery single-instance probe has its own
+serial CTest entry. The other Gallery tests can still run in parallel.
+Native desktop checks, the focused Spatial tests and Windows heap diagnostics
+run separately. The interpreter checks still install each wheel in clean
+environments.
 
 Linux and macOS lanes use ccache. A lane's `compiler_cache` names the full lane
 that owns its snapshot. The cache key combines that lane, runner OS and
@@ -368,8 +377,11 @@ already-tagged main runs keep the independent installer build and both CI DEB
 uploads. Bundle-enabled Python runs build one stable-ABI wheel per platform
 with its oldest supported CPython, then install and smoke-test that
 same wheel on every newer interpreter in the lane's `test_python_versions`.
-The critical Windows ARM64 lane is queued first. Consult the wheel matrix for
-supported ABIs and the
+The dynamic matrix lists Windows ARM64 first and Windows x64 second.
+CI, Release Candidate and release recovery share the default of five concurrent
+jobs in `ci-python.yml`. All five dynamic wheels can start together. The fixed
+macOS ARM64 wheel and the compatibility jobs run outside this limit.
+Consult the wheel matrix for supported ABIs and the
 [Python publishing runbook](../../bindings/pyside6/PUBLISHING.md) for promotion,
 index verification, and recovery.
 
@@ -379,13 +391,10 @@ tracks header changes within that build, and each new runner starts from source.
 
 A release push starts Release Candidate and full CI together. They share
 hosted-runner capacity, including the account's platform-specific limits. A
-matrix's `max-parallel` is an upper bound for that matrix; it neither reserves
-runners nor guarantees a share for another workflow. The candidate cap allows
-the current dynamic platform lanes to run together, with the fixed macOS ARM64
-lane counted separately. The C++ matrix allows up to ten concurrent jobs. Measure queue
-time, execution time, and the slowest required job after a matrix change;
-timing estimates from the former per-interpreter wheel matrix do not predict
-the stable-ABI pipeline.
+matrix's `max-parallel` specifies how many jobs may run together. Actual start
+times depend on runner availability. The C++ matrix allows up to ten concurrent
+jobs. After a matrix change, compare queue time, execution time and the last
+required job to finish across runs with the same validation scope.
 
 The main matrix builds in C++ CI, desktop Release Candidate, and Desktop Compat
 Packages use `tools/dev/fluent_qt_build.py --jobs auto` when `build_parallel` is

@@ -89,6 +89,52 @@ class ValidateCiWorkflowBoundariesTest(unittest.TestCase):
                 self.assertEqual(MODULE.cmake_argument_errors(valid), [])
         self.assertEqual(MODULE.cmake_argument_errors('"-DCMAKE_PREFIX_PATH=C:/Qt SDK/6.9.3"'), [])
 
+    @staticmethod
+    def wheel_workflows():
+        return {name: MODULE.read_workflow(name) for name in (
+            "ci.yml", "ci-python.yml", "release-candidate.yml", "release.yml"
+        )}
+
+    def test_wheel_jobs_share_one_full_width_matrix(self):
+        workflows = self.wheel_workflows()
+        self.assertEqual(MODULE.validate_pyside_scheduling(workflows), [])
+        for name, workflow in workflows.items():
+            if name == "ci-python.yml":
+                continue
+            with self.subTest(caller=name):
+                call = "    uses: ./.github/workflows/ci-python.yml\n    with:\n"
+                changed = workflow.replace(call, call + "      release_max_parallel: 4\n")
+                errors = MODULE.validate_pyside_scheduling({**workflows, name: changed})
+                self.assertIn(f"{name} must inherit the shared wheel concurrency limit", errors)
+
+    def test_wheel_matrix_cannot_queue_a_fifth_job_or_cancel_siblings(self):
+        workflows = self.wheel_workflows()
+        for original, replacement in (
+            ("        default: 5", "        default: 4"),
+            ("max-parallel: ${{ inputs.release_max_parallel }}", "max-parallel: 4"),
+            ("      fail-fast: false", "      fail-fast: true"),
+        ):
+            with self.subTest(change=replacement):
+                changed = workflows["ci-python.yml"].replace(original, replacement, 1)
+                self.assertTrue(MODULE.validate_pyside_scheduling({**workflows, "ci-python.yml": changed}))
+
+    def test_parallel_binding_checks_keep_the_complete_non_native_suite(self):
+        workflow = MODULE.read_workflow("ci-python.yml")
+        script = MODULE.ROOT / "bindings/pyside6/tools/build_manylinux_wheel.sh"
+        commands = {"manylinux": script.read_text(encoding="utf-8")}
+        for job in ("pyside6_linux", "pyside6_windows", "pyside6_macos", "pyside6_release"):
+            step = "Test representative PySide6 bindings" if job == "pyside6_release" else "Test PySide6 bindings"
+            commands[job] = MODULE.named_step_section(MODULE.job_section(workflow, job), step)
+        for name, command in commands.items():
+            with self.subTest(job=name):
+                lines = MODULE.uncommented_workflow_lines(command)
+                joined = re.sub(r"[\\`]\n +", "", "\n".join(lines))
+                self.assertRegex(
+                    joined,
+                    r'(?m)\bctest --test-dir (?:"[^"\n]+"|\S+) (?:-C Release )?'
+                    r"-L '\^pyside\$' --parallel 2 --output-on-failure --no-tests=error$",
+                )
+
     def test_python_windows_configurations_reject_joined_cmake_settings(self):
         workflow = MODULE.read_workflow("ci-python.yml")
         for job_id in ("pyside6_windows", "pyside6_release"):

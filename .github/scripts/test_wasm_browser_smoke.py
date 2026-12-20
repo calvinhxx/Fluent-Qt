@@ -69,18 +69,27 @@ class BrowserTierTest(unittest.TestCase):
                     self.contracts(mode, group)
 
     def test_playground_shards_match_the_unsharded_suite_including_new_routes(self):
-        from wasm_component_playground import playground_selection
+        from wasm_component_playground import SHARED_EDITOR_WEIGHT, editor_weight, playground_selection
         root = Path(__file__).resolve().parents[2]
         descriptors = json.loads((root / "app/assets/playgrounds/components.json").read_text(encoding="utf-8"))
         registered = [item["component"] for item in descriptors]
         self.assertNotIn("button", registered)  # The shared editor suite owns Button.
         self.assertEqual(len(set(registered)), len(registered))
-        for routes in (registered, [*registered, "future-component"]):
+        future = {"component": "future-component", "properties": []}
+        for components in (descriptors, [*descriptors, future]):
+            routes = [item["component"] for item in components]
             with self.subTest(count=len(routes)):
-                self.assertEqual(playground_selection(routes, "all"), (True, routes))
-                shards = [playground_selection(routes, group) for group in MODULE.PLAYGROUND_GROUPS]
-                self.assertEqual(sum(shared for shared, _ in shards), 1)
+                self.assertEqual(playground_selection(components, "all"), (True, routes))
+                shards = [playground_selection(components, group) for group in MODULE.PLAYGROUND_GROUPS]
+                self.assertEqual([shared for shared, _ in shards], [True, False, False])
                 self.assertCountEqual([route for _, subset in shards for route in subset], routes)
+                weights = {item["component"]: editor_weight(item) for item in components}
+                loads = []
+                for shared, subset in shards:
+                    self.assertTrue(subset)
+                    self.assertEqual(subset, [route for route in routes if route in subset])
+                    loads.append(sum(weights[r] for r in subset) + (SHARED_EDITOR_WEIGHT if shared else 0))
+                self.assertLessEqual(max(loads) - min(loads), max(weights.values()))
 
 
 class MinimalExamplePresentationTest(unittest.TestCase):

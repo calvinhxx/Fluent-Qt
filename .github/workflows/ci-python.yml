@@ -22,9 +22,9 @@ on:
         default: true
         type: boolean
       release_max_parallel:
-        description: Maximum number of dynamic release-wheel jobs.
+        description: Concurrent dynamic wheel jobs, excluding the fixed macOS ARM64 job.
         required: false
-        default: 4
+        default: 5
         type: number
 
 permissions:
@@ -298,7 +298,7 @@ jobs:
             -u QT_PLUGIN_PATH \
             -u QT_QPA_PLATFORM_PLUGIN_PATH \
             ctest --test-dir build/pyside6-qt62 \
-            -L '^pyside$' \
+            -L '^pyside$' --parallel 2 \
             --output-on-failure \
             --no-tests=error
 
@@ -659,7 +659,7 @@ jobs:
           Remove-Item Env:QT_QPA_PLATFORM_PLUGIN_PATH -ErrorAction SilentlyContinue
           ctest --test-dir build/pyside6-qt62-windows `
             -C Release `
-            -L '^pyside$' `
+            -L '^pyside$' --parallel 2 `
             --output-on-failure `
             --no-tests=error
 
@@ -990,7 +990,7 @@ jobs:
             -u QT_PLUGIN_PATH \
             -u QT_QPA_PLATFORM_PLUGIN_PATH \
             ctest --test-dir build/pyside6-qt69-macos \
-            -L '^pyside$' \
+            -L '^pyside$' --parallel 2 \
             --output-on-failure \
             --no-tests=error
 
@@ -1245,9 +1245,8 @@ jobs:
       FLUENTQT_REQUIRE_QML_BRIDGE: "1"
     strategy:
       fail-fast: false
-      # Each platform builds one stable-ABI wheel, so five dynamic lanes run
-      # beside the fixed macOS ARM64 lane, which max-parallel does not count.
-      # Normal CI also runs two compatibility downloads and stays at four.
+      # Admit all five platforms together. The compatibility jobs and macOS
+      # ARM64 run outside this matrix and have separate coverage requirements.
       max-parallel: ${{ inputs.release_max_parallel }}
       matrix: ${{ fromJson(needs.plan.outputs.pyside_release_matrix) }}
     steps:
@@ -1434,7 +1433,7 @@ jobs:
           Remove-Item Env:QT_QPA_PLATFORM_PLUGIN_PATH -ErrorAction SilentlyContinue
           ctest --test-dir "${{ matrix.build_dir }}" `
             -C Release `
-            -L '^pyside$' `
+            -L '^pyside$' --parallel 2 `
             --output-on-failure `
             --no-tests=error
 

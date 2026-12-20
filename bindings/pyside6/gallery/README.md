@@ -61,10 +61,12 @@ Keep `FLUENT_QT_INTERFACE_ZOOM_LIVE=ON` when building Gallery; missing private h
 
 **Foundation → QML+** provides twelve examples covering bindings, pause/resume, states, animations, and anchors, running directly on the shared native QMLPlus runtime.
 
-CTest separates core contract checks (`test_pyside6_gallery`) from full route and theme sweeps (`test_pyside6_gallery_routes`):
+CTest runs core contracts and full route and theme sweeps in separate processes.
+The single-instance activation check runs alone so the primary can service its
+local socket while the secondary starts and exits. Run all three groups with
 
 ```bash
-ctest --test-dir <build> -R '^test_pyside6_gallery(_routes)?$' --output-on-failure
+ctest --test-dir <build> -R '^test_pyside6_gallery(_routes|_single_instance)?$' --output-on-failure
 ```
 
 You can also run `gallery/tests/test_gallery.py` directly with standard `unittest` filters.
