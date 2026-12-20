@@ -24,6 +24,16 @@ applications compile the shared C++ module into their browser executable.
 
 ## Module boundary
 
+[FluentQtPluginModules.cmake](../../cmake/FluentQtPluginModules.cmake) lists
+the linked modules in dependency order. Each entry identifies the component,
+build option suffix and source directory. CMake uses this list to separate
+sources from Widgets, build the enabled targets, export their headers and
+archives, and link Gallery, its tests and the PySide6 extension. The source
+ZIP includes every module so consumers can choose their own configuration.
+Add public headers to
+[the install allowlist](../../cmake/FluentQtInstallHeaders.cmake) and keep any
+extra Qt dependency discovery scoped to the requesting module.
+
 ```mermaid
 flowchart TD
     App[Application]

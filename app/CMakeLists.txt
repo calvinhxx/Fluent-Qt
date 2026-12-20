@@ -107,26 +107,8 @@ set(FLUENT_QT_GALLERY_WEB_RESOURCES ${FLUENT_QT_GALLERY_WEB_RESOURCES} PARENT_SC
 
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Network Svg)
 
-# Keep static-library consumers before their dependencies so older CMake
-# versions do not append duplicate archives to satisfy link ordering.
-set(_fluent_qt_gallery_link_libraries "")
-if(TARGET FluentQtSpatial)
-    list(APPEND _fluent_qt_gallery_link_libraries
-        FluentQtSpatialRenderer FluentQt::Spatial)
-endif()
-if(TARGET FluentQtChartTools)
-    list(APPEND _fluent_qt_gallery_link_libraries FluentQt::ChartTools)
-endif()
-if(TARGET FluentQtParticles)
-    list(APPEND _fluent_qt_gallery_link_libraries FluentQt::Particles)
-endif()
-if(TARGET FluentQtQmlBridge)
-    list(APPEND _fluent_qt_gallery_link_libraries FluentQt::QmlBridge)
-endif()
-if(TARGET FluentQtSpatial OR TARGET FluentQtQmlBridge OR TARGET FluentQtChartTools)
-    list(APPEND _fluent_qt_gallery_link_libraries FluentQt::Plugins)
-endif()
-list(APPEND _fluent_qt_gallery_link_libraries
+set(_fluent_qt_gallery_link_libraries
+    ${FLUENT_QT_PLUGIN_LIBRARIES}
     FluentQt::FluentQt
     FluentQtLoggingSupport
     Qt${QT_VERSION_MAJOR}::Widgets
@@ -148,10 +130,9 @@ target_link_libraries(FluentQtGalleryCore
 if(TARGET FluentQtSpatial AND QT_VERSION_MAJOR EQUAL 6)
     target_link_libraries(FluentQtGalleryCore PRIVATE Qt6::OpenGLWidgets)
 endif()
-# Consumers already link these runtime dependencies. The object target needs
-# their compile usage requirements only; suppress link-only propagation so
-# Apple ld does not receive duplicate FluentQt/logging archives.
-set_property(TARGET FluentQtGalleryCore PROPERTY INTERFACE_LINK_LIBRARIES "")
+# Gallery tests consume the same optional archives and feature definitions.
+# Keep the core and logging archives private to avoid duplicate links on Apple.
+set_property(TARGET FluentQtGalleryCore PROPERTY INTERFACE_LINK_LIBRARIES "${FLUENT_QT_PLUGIN_LIBRARIES}")
 
 if(COMMAND qt_add_executable)
     qt_add_executable(${FLUENT_QT_GALLERY_EXECUTABLE_NAME}
