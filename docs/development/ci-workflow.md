@@ -274,7 +274,8 @@ Tests sharing settings, files or desktop focus must use a CTest `RESOURCE_LOCK`
 or `RUN_SERIAL`. See the [testing workflow](testing-workflow.md#ctest-labels).
 
 The full PySide6 binding test steps use two CTest workers for `-L '^pyside$'`,
-including the manylinux builds. Each test keeps its own process and timeout.
+including the manylinux builds. The Gallery single-instance probe has its own
+serial CTest entry. The other Gallery tests can still run in parallel.
 Native desktop checks, the focused Spatial tests and Windows heap diagnostics
 run separately. The interpreter checks still install each wheel in clean
 environments.

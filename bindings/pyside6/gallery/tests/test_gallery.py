@@ -3086,12 +3086,13 @@ instance.close()
                     text=True,
                 )
                 try:
-                    for _attempt in range(250):
-                        if worker.poll() is not None:
-                            break
-                        _qwait(10)
+                    # The primary must keep pumping Qt events while the peer
+                    # connects, writes and waits for its reply.
+                    self.assertTrue(
+                        _wait_until(lambda: worker.poll() is not None, timeout_ms=5000),
+                        "The secondary Gallery process did not exit",
+                    )
                     stdout, stderr = worker.communicate(timeout=1.0)
-                    _qwait(200)
                     output = stdout.splitlines()
                     self.assertEqual(worker.returncode, 0, stderr)
                     self.assertEqual(
@@ -3099,6 +3100,12 @@ instance.close()
                         int(StartResult.ExistingInstanceNotified),
                     )
                     self.assertEqual(output[1:] or [""], [""])
+                    # A Windows pipe can deliver readyRead after the peer exits.
+                    # Wait for both callbacks, then check the exact count and ownership.
+                    _wait_until(
+                        lambda: len(activated) >= expected_activation_count
+                        and not primary._accepted_sockets
+                    )
                     self.assertEqual(
                         activated,
                         [True] * expected_activation_count,
@@ -9208,23 +9215,24 @@ def _test_cases(suite):
 
 
 def load_tests(_loader, tests, _pattern):
-    """Partition full route sweeps after unittest applies its name filters."""
+    """Partition Gallery checks after unittest applies its name filters."""
     group = os.environ.get("FLUENT_QT_GALLERY_TEST_GROUP", "all")
     if group == "all":
         return tests
-    if group not in {"core", "routes"}:
-        raise ValueError(f"Unknown Gallery test group: {group}")
-    route_sweeps = {
-        "test_window_builds_all_available_routes_and_sample_cards",
-        "test_all_built_routes_survive_theme_refresh_cycles",
+    isolated = {
+        "test_window_builds_all_available_routes_and_sample_cards": "routes",
+        "test_all_built_routes_survive_theme_refresh_cycles": "routes",
+        "test_gallery_app_is_single_instance_and_reactivates_primary": "single_instance",
     }
-    if any(not hasattr(PythonGalleryTest, name) for name in route_sweeps):
-        raise RuntimeError("The Gallery route-sweep test group is stale")
+    if group != "core" and group not in isolated.values():
+        raise ValueError(f"Unknown Gallery test group: {group}")
+    if any(not hasattr(PythonGalleryTest, name) for name in isolated):
+        raise RuntimeError("The Gallery test partition is stale")
     prefix = f"{PythonGalleryTest.__module__}.{PythonGalleryTest.__qualname__}."
-    route_ids = {prefix + name for name in route_sweeps}
+    groups = {prefix + name: target for name, target in isolated.items()}
     return unittest.TestSuite(
         test for test in _test_cases(tests)
-        if (test.id() in route_ids) == (group == "routes")
+        if groups.get(test.id(), "core") == group
     )
 
 
