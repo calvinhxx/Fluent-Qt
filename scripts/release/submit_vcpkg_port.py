@@ -49,6 +49,44 @@ def open_prs():
     return [json.loads(row) for row in rows.splitlines()]
 
 
+def prepare_fork(upstream_tip):
+    """Keep upstream workflow changes out of the port branch push."""
+    repo = json.loads(run("gh", "api", f"repos/{FORK}"))
+    if (repo.get("parent", {}).get("full_name") != UPSTREAM
+            or repo.get("default_branch") != "master"):
+        raise ValueError(f"Expected {FORK}:master to be a fork of {UPSTREAM}")
+    if repo.get("permissions", {}).get("push") is not True:
+        raise ValueError(f"Check VCPKG_PR_TOKEN write access to {FORK} before retrying")
+
+    def fork_tip():
+        sha = run("gh", "api", f"repos/{FORK}/git/ref/heads/master", "--jq", ".object.sha")
+        if len(sha) != 40 or any(c not in "0123456789abcdef" for c in sha):
+            raise ValueError(f"Cannot verify {FORK}:master")
+        return sha
+
+    current = fork_tip()
+    if current == upstream_tip:
+        return
+    # The registry checkout has the full upstream history. A missing commit can
+    # belong to a diverged or newer fork. Never reset or merge that branch.
+    try:
+        run("git", "merge-base", "--is-ancestor", current, upstream_tip)
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"{FORK}:master is outside this upstream history. "
+                         "Inspect the fork and rerun with a fresh checkout.") from error
+    if not run("git", "diff", "--name-only", current, upstream_tip, "--", ".github/workflows"):
+        return
+    print(f"Upstream workflows changed. Syncing {FORK}:master before submission.", flush=True)
+    try:
+        run("gh", "repo", "sync", FORK, "--source", UPSTREAM, "--branch", "master")
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"Sync fork at https://github.com/{FORK} and rerun Submit vcpkg port. "
+                         "No release rebuild is needed.") from error
+    if fork_tip() != upstream_tip:
+        raise ValueError("The fork and validated upstream checkout differ after sync. "
+                         "Rerun Submit vcpkg port with a fresh checkout.")
+
+
 def pr_checklist(template, registered, previous_body):
     kind = "PORT UPDATE" if registered else "NEW PORT"
     heading = "### Port update checklist" if registered else "### New port checklist"
@@ -119,6 +157,8 @@ def submit(tag, overlay, dry_run):
         return
 
     if pending != wanted:
+        if not dry_run:
+            prepare_fork(upstream_tip)
         if pending is not None:
             run("git", "merge", "--no-edit", upstream_tip)
         if PORT.exists():
@@ -143,13 +183,14 @@ def submit(tag, overlay, dry_run):
         print(f"Dry run for {tag}: {FORK}:{branch} -> {UPSTREAM}:master")
         return
 
-    run("git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
-        "push", fork_url, f"HEAD:{ref}")
+    if pending != wanted:
+        run("git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
+            "push", fork_url, f"HEAD:{ref}")
     release = f"https://github.com/calvinhxx/Fluent-Qt/releases/tag/{tag}"
     body = (f"Packages the Qt Widgets SDK from [Fluent-Qt {tag}]({release}).\n\n"
             "Windows and Linux consumers built and ran in Debug and Release using the "
             f"[published overlay]({release.replace('/tag/', '/download/')}/fluent-qt-{tag}-vcpkg.zip). "
-            "The version database was generated and verified with vcpkg.\n")
+            "The workflow ran `vcpkg x-add-version fluent-qt` and `vcpkg x-ci-verify-versions`.\n")
     if os.getenv("GITHUB_RUN_ID"):
         body += f"\n[Release checks](https://github.com/calvinhxx/Fluent-Qt/actions/runs/{os.environ['GITHUB_RUN_ID']})\n"
     body += f"\n{checklist}\n"

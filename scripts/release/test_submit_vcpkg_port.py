@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -10,6 +11,52 @@ import submit_vcpkg_port as submitter
 
 
 class VcpkgSubmissionTest(unittest.TestCase):
+    def prepare(self, *, current, changed="", verified=None, push=True, fail=None, parent=submitter.UPSTREAM):
+        upstream = "a" * 40
+        calls = []
+        tips = iter([current, verified or upstream])
+
+        def command(*args):
+            self.assertNotIn("--force", args)
+            calls.append(args)
+            if args[:2] == fail:
+                raise subprocess.CalledProcessError(1, args)
+            if args == ("gh", "api", f"repos/{submitter.FORK}"):
+                return json.dumps({"default_branch": "master", "parent": {"full_name": parent},
+                                   "permissions": {"push": push}})
+            if args[:2] == ("gh", "api") and args[2].endswith("/git/ref/heads/master"):
+                return next(tips)
+            if args[:2] == ("git", "merge-base"):
+                self.assertEqual(args[2:], ("--is-ancestor", current, upstream))
+            elif args[:2] == ("git", "diff"):
+                self.assertEqual(args[2:], ("--name-only", current, upstream, "--", ".github/workflows"))
+                return changed
+            else:
+                self.assertEqual(args, ("gh", "repo", "sync", submitter.FORK, "--source",
+                                        submitter.UPSTREAM, "--branch", "master"))
+            return ""
+
+        with patch.object(submitter, "run", side_effect=command):
+            submitter.prepare_fork(upstream)
+        return calls
+
+    def test_sync_only_when_workflow_files_changed(self):
+        for current, changed, expected in (("a" * 40, "", 0), ("b" * 40, "", 0),
+                                           ("b" * 40, ".github/workflows/codeql.yml", 1)):
+            with self.subTest(current=current, changed=changed):
+                calls = self.prepare(current=current, changed=changed)
+                self.assertEqual(sum(call[:3] == ("gh", "repo", "sync") for call in calls), expected)
+
+    def test_fork_sync_fails_closed_without_overwriting_a_branch(self):
+        for settings, reason in (({"push": False}, "write access"), ({"parent": "other/repo"}, "fork of"),
+                                 ({"fail": ("git", "merge-base")}, "outside this upstream history"),
+                                 ({"fail": ("gh", "repo")}, "Sync fork"),
+                                 ({"verified": "c" * 40}, "differ after sync")):
+            with self.subTest(settings=settings), self.assertRaisesRegex(ValueError, reason):
+                self.prepare(current="b" * 40, changed=".github/workflows/codeql.yml", **settings)
+        with self.assertRaisesRegex(ValueError, "Cannot verify"):
+            self.prepare(current="")
+
     def test_reads_utf8_command_output(self):
         text = "更新 ✓"
         command = f"import sys; sys.stdout.buffer.write({text.encode('utf-8')!r})"
@@ -41,8 +88,13 @@ class VcpkgSubmissionTest(unittest.TestCase):
                 overlay = Path("overlay")
                 overlay.mkdir()
                 (overlay / "vcpkg.json").write_text('{"version-semver": "1.12.3"}', encoding="utf-8")
-                with patch.object(submitter, "run", side_effect=registry_command):
+                with patch.object(submitter, "run", side_effect=registry_command), \
+                     patch.object(submitter, "prepare_fork") as prepare:
+                    submitter.submit("v1.12.3", overlay, dry_run=True)
+                    prepare.assert_not_called()
+                    submitter.PORT.rename("dry-run-port")
                     submitter.submit("v1.12.3", overlay, dry_run=False)
+                    prepare.assert_called_once()
             finally:
                 os.chdir(previous)
         self.assertEqual(len(bodies), 1)
@@ -54,6 +106,7 @@ class VcpkgSubmissionTest(unittest.TestCase):
         calls = []
 
         def registry_command(*args):
+            self.assertNotIn("push", args)
             if args[:2] == ("git", "ls-remote"):
                 return "existing head"
             if args[:2] == ("git", "show"):
