@@ -1201,7 +1201,11 @@ if(BUILD_TESTING)
         set_tests_properties(test_pyside6_gallery_qmlplus PROPERTIES
             ENVIRONMENT "PYTHONPATH=${PROJECT_BINARY_DIR}/python;QT_QPA_PLATFORM=offscreen"
             LABELS "pyside;unit;ci_fast;lifetime" TIMEOUT 60)
-        foreach(_gallery_test IN ITEMS test_pyside6_gallery test_pyside6_gallery_routes)
+        set(_gallery_tests
+            test_pyside6_gallery
+            test_pyside6_gallery_routes
+            test_pyside6_gallery_single_instance)
+        foreach(_gallery_test IN LISTS _gallery_tests)
             add_test(
                 NAME ${_gallery_test}
                 COMMAND "${Python_EXECUTABLE}" -X faulthandler
@@ -1216,8 +1220,12 @@ if(BUILD_TESTING)
             "FLUENT_QT_GALLERY_TEST_GROUP=core")
         set_property(TEST test_pyside6_gallery_routes APPEND PROPERTY ENVIRONMENT
             "FLUENT_QT_GALLERY_TEST_GROUP=routes")
+        # Keep the cross-process activation probe out of concurrent route sweeps.
+        set_property(TEST test_pyside6_gallery_single_instance APPEND PROPERTY ENVIRONMENT
+            "FLUENT_QT_GALLERY_TEST_GROUP=single_instance")
+        set_tests_properties(test_pyside6_gallery_single_instance PROPERTIES RUN_SERIAL TRUE)
         if(TARGET FluentQtQmlBridge)
-            set_property(TEST test_pyside6_gallery test_pyside6_gallery_routes APPEND PROPERTY
+            set_property(TEST ${_gallery_tests} APPEND PROPERTY
                 ENVIRONMENT "QT_QUICK_BACKEND=software")
             add_test(NAME test_pyside6_gallery_qmlbridge
                 COMMAND "${Python_EXECUTABLE}" -X faulthandler
