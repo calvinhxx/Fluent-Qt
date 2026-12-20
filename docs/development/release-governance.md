@@ -448,6 +448,13 @@ Registry availability follows the upstream merge.
 Set the repository Actions secret `VCPKG_PR_TOKEN` once using a contributor
 credential that can push to `calvinhxx/vcpkg` and open or edit its PRs in
 `microsoft/vcpkg` (for a classic GitHub PAT, use the `public_repo` scope).
+Before pushing a new port revision, the submitter checks the fork parent,
+write access and `master` ancestry. When upstream workflow files changed on a
+fast-forward path, it syncs the fork without force and verifies the resulting
+commit against the checkout. A diverged branch or a concurrent upstream update
+stops submission. Inspect the fork before retrying. If GitHub denies the sync,
+use **Sync fork** on [calvinhxx/vcpkg](https://github.com/calvinhxx/vcpkg)
+and rerun **Submit vcpkg port**. A dry run leaves remote branches untouched.
 If the credential expires, replace it and rerun the failed registry job. To
 retry from scratch, dispatch `vcpkg-registry.yml` on `main` with the stable
 `release_tag` and `overlay_sha256` from its published `SHA256SUMS.txt`.
