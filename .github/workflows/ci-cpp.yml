@@ -856,11 +856,7 @@ jobs:
               uilib/CMakeLists.txt \
               plugin/CMakeLists.txt \
               plugin/plugin_extension/CMakeLists.txt \
-              plugin/ChartTools/CMakeLists.txt \
-              plugin/Spatial/CMakeLists.txt \
-              plugin/QmlBridge/CMakeLists.txt \
-              cmake/FluentQtPlugins.cmake \
-              cmake/FluentQtChartTools.cmake \
+              cmake/FluentQtPluginModules.cmake \
               cmake/FluentQtRuntime.cmake \
               cmake/FluentQtWasmAccessibility.cmake \
               cmake/wasm-accessibility/CMakeLists.txt \
@@ -870,9 +866,7 @@ jobs:
               tools/designer/templates/fluentqt_form_templates.rcc \
               tools/designer/templates/fluentqt_spatial_template.rcc \
               tools/gallery/export_control_images.py \
-              cmake/FluentQtSpatial.cmake \
               cmake/FluentQtInterfaceZoom.cmake \
-              cmake/FluentQtQmlBridge.cmake \
               cmake/FluentQtHelloWorldExamples.cmake \
               cmake/FluentQtPluginExtensionExample.cmake \
               cmake/FluentQtQmlBridgeExample.cmake \

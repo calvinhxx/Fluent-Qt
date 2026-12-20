@@ -70,24 +70,18 @@ file(GLOB_RECURSE SRC CONFIGURE_DEPENDS
 list(SORT SRC)
 # This adapter belongs to Gallery's optional zoom support, not the Widgets SDK.
 list(FILTER SRC EXCLUDE REGEX "/compatibility/private/InterfaceZoomRepaintCompat\\.cpp$")
-set(FLUENT_QT_SPATIAL_SOURCES ${SRC})
-list(FILTER FLUENT_QT_SPATIAL_SOURCES INCLUDE REGEX "/(components/spatial|compatibility/private/spatial)/")
+include(cmake/FluentQtPluginModules.cmake)
+foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
+    set(_sources FLUENT_QT_${FLUENT_QT_${_module}_KEY}_SOURCES)
+    set(${_sources} ${SRC})
+    list(FILTER ${_sources} INCLUDE REGEX "${FLUENT_QT_${_module}_SOURCE_PATTERN}")
+    list(FILTER SRC EXCLUDE REGEX "${FLUENT_QT_${_module}_SOURCE_PATTERN}")
+    include("cmake/FluentQt${_module}.cmake")
+endforeach()
 set(FLUENT_QT_SPATIAL_RENDERER_SOURCES ${FLUENT_QT_SPATIAL_SOURCES})
 list(FILTER FLUENT_QT_SPATIAL_RENDERER_SOURCES INCLUDE REGEX "/compatibility/private/spatial/renderer/")
 list(FILTER FLUENT_QT_SPATIAL_SOURCES EXCLUDE REGEX "/compatibility/private/spatial/renderer/")
-list(FILTER SRC EXCLUDE REGEX "/(components/spatial|compatibility/private/spatial)/")
-set(FLUENT_QT_QML_BRIDGE_SOURCES ${SRC})
-list(FILTER FLUENT_QT_QML_BRIDGE_SOURCES INCLUDE REGEX "/(components/qmlbridge|compatibility/private/quick)/")
-list(FILTER SRC EXCLUDE REGEX "/(components/qmlbridge|compatibility/private/quick)/")
-set(FLUENT_QT_PLUGIN_SOURCES ${SRC})
-list(FILTER FLUENT_QT_PLUGIN_SOURCES INCLUDE REGEX "/components/foundation/plugins/")
-list(FILTER SRC EXCLUDE REGEX "/components/foundation/plugins/")
-set(FLUENT_QT_PARTICLE_SOURCES ${SRC})
-list(FILTER FLUENT_QT_PARTICLE_SOURCES INCLUDE REGEX "/components/particles/")
-list(FILTER SRC EXCLUDE REGEX "/components/particles/")
-set(FLUENT_QT_CHART_TOOLS_SOURCES ${SRC})
-list(FILTER FLUENT_QT_CHART_TOOLS_SOURCES INCLUDE REGEX "/components/charttools/")
-list(FILTER SRC EXCLUDE REGEX "/components/charttools/")
+
 if(FLUENT_QT_BUILD_GALLERY OR (FLUENT_QT_BUILD_PYSIDE6_BINDINGS AND FLUENT_QT_BUILD_PYSIDE6_GALLERY))
     set(FLUENT_QT_BUILD_CHART_TOOLS ON)
 endif()
@@ -110,15 +104,17 @@ if(APPLE)
     include(cmake/FluentQtApplePlatformDependencies.cmake)
 endif()
 
-if(FLUENT_QT_BUILD_SPATIAL OR FLUENT_QT_BUILD_QML_BRIDGE OR FLUENT_QT_BUILD_PARTICLES OR FLUENT_QT_BUILD_CHART_TOOLS)
-    set(FLUENT_QT_BUILD_PLUGINS ON)
+set(FLUENT_QT_ENABLED_PLUGIN_MODULES "")
+foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
+    if(NOT _module STREQUAL "Plugins" AND FLUENT_QT_BUILD_${FLUENT_QT_${_module}_KEY})
+        list(APPEND FLUENT_QT_ENABLED_PLUGIN_MODULES ${_module})
+        set(FLUENT_QT_BUILD_PLUGINS ON)
+    endif()
+endforeach()
+if(FLUENT_QT_BUILD_PLUGINS)
+    list(PREPEND FLUENT_QT_ENABLED_PLUGIN_MODULES Plugins)
 endif()
-include(cmake/FluentQtPlugins.cmake)
-include(cmake/FluentQtChartTools.cmake)
-include(cmake/FluentQtParticles.cmake)
-include(cmake/FluentQtSpatial.cmake)
 include(cmake/FluentQtInterfaceZoom.cmake)
-include(cmake/FluentQtQmlBridge.cmake)
 # Imported Qt targets must be visible to sibling app, bindings, and tests.
 if(FLUENT_QT_BUILD_SPATIAL)
     fluent_qt_find_spatial_dependencies()
@@ -185,36 +181,17 @@ if(FLUENT_QT_INSTALL)
         NAMESPACE FluentQt::
         DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}"
         COMPONENT Development)
-    if(TARGET FluentQtChartTools)
-        install(TARGETS FluentQtChartTools EXPORT FluentQtChartToolsTargets
+    # Build exactly the libraries installed by the Development component.
+    add_custom_target(fluent_qt_development)
+    add_dependencies(fluent_qt_development ${_fluent_qt_install_targets})
+    foreach(_module IN LISTS FLUENT_QT_ENABLED_PLUGIN_MODULES)
+        set(_target FluentQt${_module})
+        add_dependencies(fluent_qt_development ${_target})
+        install(TARGETS ${_target} EXPORT ${_target}Targets
             ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT Development)
-        install(EXPORT FluentQtChartToolsTargets NAMESPACE FluentQt::
+        install(EXPORT ${_target}Targets NAMESPACE FluentQt::
             DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}" COMPONENT Development)
-    endif()
-    if(TARGET FluentQtParticles)
-        install(TARGETS FluentQtParticles EXPORT FluentQtParticlesTargets
-            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT Development)
-        install(EXPORT FluentQtParticlesTargets NAMESPACE FluentQt::
-            DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}" COMPONENT Development)
-    endif()
-    if(TARGET FluentQtSpatial)
-        install(TARGETS FluentQtSpatial EXPORT FluentQtSpatialTargets
-            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT Development)
-        install(EXPORT FluentQtSpatialTargets NAMESPACE FluentQt::
-            DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}" COMPONENT Development)
-    endif()
-    if(TARGET FluentQtPlugins)
-        install(TARGETS FluentQtPlugins EXPORT FluentQtPluginsTargets
-            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT Development)
-        install(EXPORT FluentQtPluginsTargets NAMESPACE FluentQt::
-            DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}" COMPONENT Development)
-    endif()
-    if(TARGET FluentQtQmlBridge)
-        install(TARGETS FluentQtQmlBridge EXPORT FluentQtQmlBridgeTargets
-            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT Development)
-        install(EXPORT FluentQtQmlBridgeTargets NAMESPACE FluentQt::
-            DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}" COMPONENT Development)
-    endif()
+    endforeach()
     install(FILES
         "${CMAKE_CURRENT_BINARY_DIR}/FluentQtConfig.cmake"
         "${CMAKE_CURRENT_BINARY_DIR}/FluentQtConfigVersion.cmake"
