@@ -158,13 +158,11 @@ def prepare_icons(records, directory, exporter, check):
 def main():
     import sys
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--check-catalog", action="store_true",
+                      help="Check Widget Box registrations without loading Qt or rendering icons.")
     args = parser.parse_args()
-    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-    from PySide6.QtGui import QGuiApplication
-    sys.path.insert(0, str(ROOT / "tools/gallery"))
-    import export_control_images
-    app = QGuiApplication.instance() or QGuiApplication([])
     gallery = json.loads(CATALOG.read_text(encoding="utf-8"))
     missing = (FORM_TEMPLATES | NON_WIDGETS | OVERLAYS.keys()) - {item["title"] for item in gallery["components"]}
     if missing:
@@ -172,14 +170,21 @@ def main():
     templates = {p.stem for p in (HERE / "templates").glob("*.ui")}
     if templates != FORM_TEMPLATES:
         raise SystemExit(f"Designer template inventory differs: {templates ^ FORM_TEMPLATES}")
-    prepare_templates(args.check)
     records = palette(gallery)
     data = "[\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r, _ in records) + "\n]\n"
     path = HERE / "widgets.json"
-    if args.check:
-        if path.read_text(encoding="utf-8") != data:
-            raise SystemExit("Designer catalog needs regeneration")
-    else:
+    if (args.check or args.check_catalog) and path.read_text(encoding="utf-8") != data:
+        raise SystemExit("Designer catalog needs regeneration")
+    if args.check_catalog:
+        print(f"{len(records)} Designer control registrations verified")
+        return
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtGui import QGuiApplication
+    sys.path.insert(0, str(ROOT / "tools/gallery"))
+    import export_control_images
+    app = QGuiApplication.instance() or QGuiApplication([])
+    prepare_templates(args.check)
+    if not args.check:
         path.write_text(data, encoding="utf-8")
     prepare_icons(records, HERE, Path(export_control_images.__file__), args.check)
     print(f"{len(records)} Designer controls, {len(FORM_TEMPLATES)} form templates")

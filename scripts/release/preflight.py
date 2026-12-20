@@ -159,6 +159,7 @@ def integration_checks(output_dir: Path) -> list[tuple[str, list[str]]]:
     return [
         compatibility_boundary_check(),
         ("CI component registration", [python, ".github/scripts/test_classify_ci_changes.py"]),
+        ("C++ build and install matrix", [python, ".github/scripts/validate-ci-cpp-matrix.py"]),
         ("WASM build cache", [python, ".github/scripts/test_wasm_build_cache.py"]),
         ("Python API policy", [python, "bindings/pyside6/tools/verify_api_policy.py"]),
         ("core wheel inventory", [python, "bindings/pyside6/tests/test_wheel_builder.py"]),
@@ -175,27 +176,46 @@ def integration_checks(output_dir: Path) -> list[tuple[str, list[str]]]:
         ("Gallery artwork validator", [python, "tools/gallery/test_validate_control_artwork.py"]),
         ("Gallery artwork source contracts", [python, "tools/gallery/test_export_control_images.py", "SourceContract"]),
         ("Gallery artwork inventory", [python, "tools/gallery/validate_control_artwork.py"]),
+        ("Designer registrations", [python, "tools/designer/prepare_catalog.py", "--check-catalog"]),
+        ("Studio metadata and translations", [python, "tools/site/generate_studio_metadata.py", "--check"]),
         ("native Gallery contract", [python, "bindings/pyside6/gallery/tools/generate_gallery_contract.py", "--project-root", ".", "--output", contract]),
         ("Gallery contract coverage", [python, "bindings/pyside6/gallery/tests/test_gallery_contract_generator.py", "--project-root", ".", "--contract", contract]),
     ]
 
 
 def lightweight_checks(
-    context: ReleaseContext, output_path: Path
+    context: ReleaseContext, output_path: Path, pyside_build_dir: Path | None = None
 ) -> list[tuple[str, list[str]]]:
     python = sys.executable
-    return integration_checks(output_path.parent) + [
+    checks = integration_checks(output_path.parent) + [
+        ("C++ matrix contracts", [python, ".github/scripts/test_validate_ci_cpp_matrix.py"]),
+        ("GitHub publication protocol", [python, "scripts/release/test_publish_github.py"]),
+        ("vcpkg submission protocol", [python, "scripts/release/test_submit_vcpkg_port.py"]),
         ("Gallery public header boundary", [python, ".github/scripts/validate-gallery-boundary.py"]),
         ("project metadata", [python, ".github/scripts/validate-project-metadata.py"]),
         ("desktop package matrix", [python, ".github/scripts/validate-package-matrix.py"]),
         ("Python wheel matrix", [python, ".github/scripts/validate-pyside-wheel-matrix.py"]),
         ("CI workflow boundaries", [python, ".github/scripts/validate-ci-workflow-boundaries.py"]),
+        ("Studio interactions", ["node", "--test", "tools/site/test_studio.mjs"]),
+        ("source ZIP and plugin inventory", [
+            "cmake", "-DFLUENT_QT_SOURCE_DIR=.",
+            f"-DFLUENT_QT_SOURCE_PACKAGE_DIR={output_path.parent}",
+            f"-DFLUENT_QT_SOURCE_PACKAGE_VERSION={context.version}",
+            "-P", "cmake/CreateSourcePackage.cmake",
+        ]),
         ("release preflight tests", [python, "scripts/release/test_preflight.py"]),
         ("release-branch freshness tests", [python, ".github/scripts/test_check_release_branch_freshness.py"]),
         ("AI assets", [python, "tools/ai/validate_ai_assets.py", "--project-root", "."]),
         ("onboarding doctor", [python, "tools/onboarding/test_fluentqt_doctor.py"]),
         ("onboarding create", [python, "tools/onboarding/test_fluentqt_create.py"]),
         ("onboarding trial", [python, "tools/onboarding/test_fluentqt_trial.py"]),
+    ]
+    if pyside_build_dir:
+        checks.append(("native Python snippet freshness", [
+            "ctest", "--test-dir", str(pyside_build_dir), "-C", "Release", "--no-tests=error", "--output-on-failure",
+            "-R", "^test_pyside6_gallery_python_snippet_catalog$",
+        ]))
+    return checks + [
         (
             "curated changelog",
             [
@@ -221,6 +241,8 @@ def parse_args() -> argparse.Namespace:
         description="Fail fast on stable-release mistakes without compiling Qt."
     )
     parser.add_argument("--base-ref", default="origin/main")
+    parser.add_argument("--pyside-build-dir", type=Path,
+                        help="Also check every teaching snippet with the built release PySide6 Gallery.")
     parser.add_argument(
         "--refresh",
         action="store_true",
@@ -239,20 +261,32 @@ def main() -> int:
 
     try:
         context = collect_release_context(ROOT, args.base_ref)
-    except PreflightError as error:
+        if args.pyside_build_dir:
+            cache = args.pyside_build_dir / "CMakeCache.txt"
+            source = next((line.partition("=")[2] for line in cache.read_text(encoding="utf-8").splitlines()
+                           if line.startswith("CMAKE_HOME_DIRECTORY:INTERNAL=")), "")
+            if not source or Path(source).resolve() != ROOT:
+                raise PreflightError(f"{cache} does not belong to this checkout")
+    except (OSError, PreflightError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
 
     with tempfile.TemporaryDirectory(prefix="fluentqt-release-preflight-") as temp:
         output_path = Path(temp) / "release-notes.md"
-        checks = lightweight_checks(context, output_path)
+        checks = lightweight_checks(context, output_path, args.pyside_build_dir)
         for index, (label, command) in enumerate(checks, start=1):
             print(f"[preflight {index}/{len(checks)}] {label}", flush=True)
-            result = run(command, root=ROOT)
+            try:
+                result = run(command, root=ROOT)
+            except OSError as error:
+                print(f"error: cannot run {label}: {error}", file=sys.stderr)
+                return 1
             if result.returncode != 0:
                 print(f"error: {label} failed", file=sys.stderr)
                 return result.returncode
 
+    if not args.pyside_build_dir:
+        print("Native Python snippets were not executed. Supply --pyside-build-dir to check the release build.")
     print(
         f"Release preflight passed for {context.target_tag} at "
         f"{context.head_sha[:12]} ({context.previous_tag}..HEAD)."
