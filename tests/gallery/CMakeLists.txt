@@ -280,12 +280,6 @@ if(WIN32)
     endforeach()
 endif()
 
-if(TARGET FluentQtSpatial)
-    foreach(_spatial_gallery_test test_gallery_zoom_restart test_gallery_shell_framework test_gallery_shell_motion_policy test_gallery_spatial test_gallery_content_pages)
-        target_link_libraries(${_spatial_gallery_test}_objects PRIVATE FluentQtSpatialRenderer FluentQt::Spatial)
-    endforeach()
-endif()
-
 if(TARGET FluentQtQmlBridge)
     add_qt_test_module(test_gallery_qml_bridge
         TestGalleryQmlBridge.cpp
@@ -293,13 +287,10 @@ if(TARGET FluentQtQmlBridge)
     )
     target_include_directories(test_gallery_qml_bridge_objects PRIVATE ${FLUENT_QT_GALLERY_SOURCE_DIR})
     target_link_libraries(test_gallery_qml_bridge_objects PRIVATE FluentQtGalleryCore
-        FluentQt::QmlBridge Qt${QT_VERSION_MAJOR}::Network
+        Qt${QT_VERSION_MAJOR}::Network
         Qt${QT_VERSION_MAJOR}::Svg Qt${QT_VERSION_MAJOR}::QuickWidgets)
     fluent_qt_link_test_objects(test_gallery_qml_bridge
         FluentQtGalleryCore FluentQtGalleryTestPlatform FluentQtGalleryTestResources)
-    if(TARGET FluentQtSpatial)
-        target_link_libraries(test_gallery_qml_bridge_objects PRIVATE FluentQtSpatialRenderer FluentQt::Spatial)
-    endif()
     if(QT_VERSION_MAJOR EQUAL 6)
         target_link_libraries(test_gallery_qml_bridge_objects PRIVATE Qt6::OpenGLWidgets Qt6::OpenGL)
     endif()
@@ -326,33 +317,6 @@ if(TARGET FluentQtQmlBridge)
                 set_property(TEST ${_qml_gallery_case} APPEND PROPERTY ENVIRONMENT
                     "QT_FONT_DPI=96")
             endif()
-        endif()
-    endforeach()
-    foreach(_qml_gallery_test test_gallery_zoom_restart test_gallery_shell_framework test_gallery_shell_motion_policy test_gallery_spatial test_gallery_content_pages)
-        if(TARGET ${_qml_gallery_test}_objects)
-            target_link_libraries(${_qml_gallery_test}_objects PRIVATE FluentQt::QmlBridge)
-        endif()
-    endforeach()
-endif()
-
-# GalleryCore keeps runtime dependencies private, so these tests link the
-# particle module and its feature definition directly.
-if(TARGET FluentQtParticles)
-    foreach(_particles_gallery_test
-            test_gallery_zoom_restart test_gallery_shell_framework test_gallery_shell_motion_policy
-            test_gallery_spatial test_gallery_content_pages test_gallery_qml_bridge)
-        if(TARGET ${_particles_gallery_test}_objects)
-            target_link_libraries(${_particles_gallery_test}_objects PRIVATE FluentQt::Particles)
-        endif()
-    endforeach()
-endif()
-
-if(TARGET FluentQtChartTools)
-    foreach(_chart_tools_gallery_test
-            test_gallery_zoom_restart test_gallery_shell_framework test_gallery_shell_motion_policy
-            test_gallery_spatial test_gallery_content_pages test_gallery_qml_bridge)
-        if(TARGET ${_chart_tools_gallery_test}_objects)
-            target_link_libraries(${_chart_tools_gallery_test}_objects PRIVATE FluentQt::ChartTools)
         endif()
     endforeach()
 endif()

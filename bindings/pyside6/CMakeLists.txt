@@ -274,7 +274,6 @@ set(FLUENTQT_PYSIDE6_BINDING_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/native/BindingA
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/native/typesystem_fluentqt.xml" FLUENTQT_PYSIDE6_TYPES)
 set(FLUENTQT_PYSIDE6_OPTIONAL_BINDING_HEADER "")
 if(TARGET FluentQtPlugins)
-    set_target_properties(FluentQtPlugins PROPERTIES POSITION_INDEPENDENT_CODE ON)
     list(APPEND FLUENTQT_PYSIDE6_GENERATED_SOURCES
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_plugins_plugin_wrapper.cpp"
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_plugins_widgetplugin_wrapper.cpp"
@@ -298,7 +297,6 @@ endif()
 string(APPEND FLUENTQT_PYSIDE6_OPTIONAL_BINDING_HEADER
     "#include \"${CMAKE_CURRENT_SOURCE_DIR}/native/BindingApi.h\"\n")
 if(TARGET FluentQtChartTools)
-    set_target_properties(FluentQtChartTools PROPERTIES POSITION_INDEPENDENT_CODE ON)
     list(APPEND FLUENTQT_PYSIDE6_GENERATED_SOURCES
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charttools_chartencode_wrapper.cpp"
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_charttools_chartdataset_wrapper.cpp"
@@ -310,7 +308,6 @@ if(TARGET FluentQtChartTools)
         "#include <FluentQt/ChartTools.h>\n")
 endif()
 if(TARGET FluentQtParticles)
-    set_target_properties(FluentQtParticles PROPERTIES POSITION_INDEPENDENT_CODE ON)
     list(APPEND FLUENTQT_PYSIDE6_GENERATED_SOURCES
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_particles_particlebackdrop_wrapper.cpp"
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_particles_particlesplugin_wrapper.cpp"
@@ -322,7 +319,6 @@ if(TARGET FluentQtParticles)
         "#include <FluentQt/Particles.h>\n")
 endif()
 if(TARGET FluentQtSpatial)
-    set_target_properties(FluentQtSpatial PROPERTIES POSITION_INDEPENDENT_CODE ON)
     list(APPEND FLUENTQT_PYSIDE6_GENERATED_SOURCES
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_spatial_particlelayer_wrapper.cpp"
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_spatial_spatialruntime_wrapper.cpp"
@@ -338,7 +334,6 @@ if(TARGET FluentQtSpatial)
         "#include <components/spatial/SpatialSession.h>\n#include <components/spatial/SpatialPlugin.h>\n#include <components/spatial/SpatialView.h>\n#include <components/spatial/SpatialItem.h>\n#include <components/spatial/SpatialRuntime.h>\n#include <components/spatial/ParticleLayer.h>\n#include <${PROJECT_SOURCE_DIR}/support/spatial/SpatialTextureHost.h>\n")
 endif()
 if(TARGET FluentQtQmlBridge)
-    set_target_properties(FluentQtQmlBridge PROPERTIES POSITION_INDEPENDENT_CODE ON)
     list(APPEND FLUENTQT_PYSIDE6_GENERATED_SOURCES
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_qmlbridge_qmlplugin_wrapper.cpp"
         "${FLUENTQT_PYSIDE6_GENERATED_DIR}/fluent_qmlbridge_qmlsession_wrapper.cpp"
@@ -540,27 +535,13 @@ target_include_directories(_fluentqt PRIVATE
     "${FLUENTQT_SHIBOKEN6_INCLUDE_DIR}"
     ${Python_INCLUDE_DIRS})
 target_link_libraries(_fluentqt PRIVATE
+    ${FLUENT_QT_PLUGIN_LIBRARIES}
     FluentQt
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
     "${FLUENTQT_PYSIDE6_LIBRARY}"
     "${FLUENTQT_SHIBOKEN6_LIBRARY}")
-if(TARGET FluentQtSpatial)
-    target_link_libraries(_fluentqt PRIVATE FluentQt::Spatial FluentQtSpatialRenderer)
-endif()
-if(TARGET FluentQtPlugins)
-    target_link_libraries(_fluentqt PRIVATE FluentQt::Plugins)
-endif()
-if(TARGET FluentQtChartTools)
-    target_link_libraries(_fluentqt PRIVATE FluentQt::ChartTools)
-endif()
-if(TARGET FluentQtParticles)
-    target_link_libraries(_fluentqt PRIVATE FluentQt::Particles)
-endif()
-if(TARGET FluentQtQmlBridge)
-    target_link_libraries(_fluentqt PRIVATE FluentQt::QmlBridge)
-endif()
 # The Python Gallery reaches the shared interface-zoom support through private
 # binding helpers. Only Gallery packaging requires the full repaint backend;
 # ordinary binding consumers keep the core library's dependency boundary.
