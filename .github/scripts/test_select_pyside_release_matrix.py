@@ -45,12 +45,23 @@ class PySideReleaseMatrixSelectorTest(unittest.TestCase):
             [scenario["id"] for scenario in matrix["include"]],
             [
                 "windows-arm64-qt693-cp311-abi3",
+                "windows-x64-qt693-cp311-abi3",
                 "macos-x64-qt693-cp311-abi3",
                 "linux-x64-qt693-cp311-abi3",
                 "linux-arm64-qt693-cp312-abi3",
-                "windows-x64-qt693-cp311-abi3",
             ],
         )
+
+    def test_reordering_catalog_preserves_every_dynamic_lane_and_its_checks(self):
+        catalog = copy.deepcopy(self.catalog)
+        catalog["scenarios"].reverse()
+        jobs = SELECTOR.select_release_matrix(catalog)["include"]
+        self.assertEqual(jobs, SELECTOR.select_release_matrix(self.catalog)["include"])
+        expected = [s for s in self.catalog["scenarios"] if s["release"] and not s["fast"]]
+        self.assertCountEqual([j["id"] for j in jobs], [s["id"] for s in expected])
+        for scenario in expected:
+            job = next(j for j in jobs if j["id"] == scenario["id"])
+            self.assertEqual({key: job[key] for key in scenario}, scenario)
 
     def test_every_lane_carries_its_interpreter_test_set(self):
         matrix = SELECTOR.select_release_matrix(self.catalog)

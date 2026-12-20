@@ -230,7 +230,6 @@ jobs:
       build_release_bundle: ${{ needs.plan.outputs.python_release_bundle == 'true' }}
       run_compatibility_validation: true
       run_macos_release_validation: ${{ needs.plan.outputs.release_candidate_expected != 'true' }}
-      release_max_parallel: 4
 
   wasm:
     name: WebAssembly validation

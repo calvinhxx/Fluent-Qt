@@ -290,8 +290,9 @@ def main(argv=None):
                 for name in ("PYTHONPATH", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH",
                              "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH"):
                     test_env.pop(name, None)
-                measurement.run(prefix + "-test", ["ctest", "--test-dir", str(build), "-L", "^pyside$",
-                                                  "--output-on-failure", "--no-tests=error"], test_env, required=False)
+                test = ["ctest", "--test-dir", str(build), "-L", "^pyside$", "--parallel", "2",
+                        "--output-on-failure", "--no-tests=error"]
+                measurement.run(prefix + "-test", test, test_env, required=False)
             measurement.persist()
     finally:
         subprocess.run(["git", "checkout", "--force", "--detach", original_head], cwd=root, check=True)
