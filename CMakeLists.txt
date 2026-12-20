@@ -132,12 +132,23 @@ if(FLUENT_QT_BUILD_PLUGINS)
     add_subdirectory(plugin)
 endif()
 
+# Gallery and the Python extension consume the same static archives. Link
+# dependents first so older CMake versions need not append duplicate archives.
+set(FLUENT_QT_PLUGIN_LIBRARIES "")
+foreach(_module IN LISTS FLUENT_QT_ENABLED_PLUGIN_MODULES)
+    list(PREPEND FLUENT_QT_PLUGIN_LIBRARIES FluentQt${_module})
+endforeach()
+if(TARGET FluentQtSpatialRenderer)
+    list(PREPEND FLUENT_QT_PLUGIN_LIBRARIES FluentQtSpatialRenderer)
+endif()
+
 if(FLUENT_QT_BUILD_PYSIDE6_BINDINGS)
     if(NOT QT_VERSION_MAJOR EQUAL 6)
         message(FATAL_ERROR
             "FLUENT_QT_BUILD_PYSIDE6_BINDINGS requires Qt 6.2 or newer")
     endif()
-    set_target_properties(FluentQt PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    set_target_properties(FluentQt ${FLUENT_QT_PLUGIN_LIBRARIES}
+        PROPERTIES POSITION_INDEPENDENT_CODE ON)
     add_subdirectory(bindings/pyside6)
 endif()
 
