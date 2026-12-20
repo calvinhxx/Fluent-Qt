@@ -18,12 +18,10 @@ DEFAULT_CATALOG = (
 )
 CRITICAL_RELEASE_ID = "windows-arm64-qt693-cp311-abi3"
 PLATFORM_QUEUE_PRIORITY = {
-    ("macos", "x64"): 0,
-    ("linux", "x64"): 1,
-    ("linux", "arm64"): 2,
-    ("windows", "arm64"): 3,
-    ("windows", "x64"): 4,
-    ("macos", "arm64"): 5,
+    ("windows", "x64"): 0,
+    ("macos", "x64"): 1,
+    ("linux", "x64"): 2,
+    ("linux", "arm64"): 3,
 }
 
 
@@ -79,9 +77,8 @@ def select_release_matrix(catalog: dict[str, Any]) -> dict[str, list[dict[str, A
             f"critical release lane {CRITICAL_RELEASE_ID!r} must run extended acceptance"
         )
 
-    # Each platform builds one stable-ABI wheel. Queue the critical lane,
-    # then the slowest platforms, so a lower max-parallel cap delays the
-    # cheapest lanes.
+    # Keep both long Windows builds at the front even for callers that
+    # choose a smaller concurrency limit. Hosted runner order can still vary.
     def queue_priority(scenario: dict[str, Any]) -> tuple[int, int, str]:
         platform_priority = PLATFORM_QUEUE_PRIORITY.get(
             (str(scenario.get("platform", "")), str(scenario.get("arch", ""))),

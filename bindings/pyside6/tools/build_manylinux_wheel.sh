@@ -116,7 +116,7 @@ if [[ "${FLUENTQT_CHECK_BACKDROP_CONVERTER:-true}" == "true" ]]; then
     verify_args+=(--check-backdrop-converter)
 fi
 "$python" "$repo_root/bindings/pyside6/tools/verify_generated_contracts.py" "${verify_args[@]}"
-ctest --test-dir "$build_dir" -C Release -L '^pyside$' --output-on-failure --no-tests=error
+ctest --test-dir "$build_dir" -C Release -L '^pyside$' --parallel 2 --output-on-failure --no-tests=error
 
 wheel_count="$(find "$build_dir/manylinux-wheelhouse" -maxdepth 1 -type f -name '*.whl' | wc -l)"
 if [[ "$wheel_count" -ne 1 ]]; then

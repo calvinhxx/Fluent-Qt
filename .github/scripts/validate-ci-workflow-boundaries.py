@@ -1843,6 +1843,32 @@ def site_generation_errors(contents: str) -> list[str]:
     return errors
 
 
+def validate_pyside_scheduling(contents: dict[str, str]) -> list[str]:
+    """Keep all wheel producers eligible to start in the first wave."""
+    errors: list[str] = []
+    python = "\n".join(uncommented_workflow_lines(contents["ci-python.yml"])) + "\n"
+    cap = re.search(r"^      release_max_parallel:\n(?:        .+\n)+", python, re.MULTILINE)
+    if not cap or "        default: 5\n" not in cap[0] or "        type: number\n" not in cap[0]:
+        errors.append("ci-python.yml must default to five dynamic wheel jobs")
+    for name, job_id in (
+        ("ci.yml", "python"),
+        ("release-candidate.yml", "python"),
+        ("release.yml", "python_candidate"),
+    ):
+        caller = uncommented_workflow_lines(job_section(contents[name], job_id))
+        if any(line.strip().startswith("release_max_parallel:") for line in caller):
+            errors.append(f"{name} must inherit the shared wheel concurrency limit")
+    release = job_section(python, "pyside6_release").splitlines()
+    for entry in (
+        "fail-fast: false",
+        "max-parallel: ${{ inputs.release_max_parallel }}",
+        "matrix: ${{ fromJson(needs.plan.outputs.pyside_release_matrix) }}",
+    ):
+        if f"      {entry}" not in release:
+            errors.append(f"ci-python.yml release matrix must keep {entry}")
+    return errors
+
+
 def validate_boundaries() -> list[str]:
     errors: list[str] = []
     contents: dict[str, str] = {}
@@ -1933,7 +1959,6 @@ def validate_boundaries() -> list[str]:
         "candidate_owns_linux_debs: ${{ needs.plan.outputs.release_candidate_expected == 'true' }}",
         'refs/tags/$tag^{tag}',
         'docs/releases/$tag.md',
-        "release_max_parallel: 4",
         "Require a current main base for release pull requests",
         ".github/scripts/check-release-branch-freshness.py",
         "RELEASE_PULL_REQUEST: ${{ github.event_name == 'pull_request' && "
@@ -2070,8 +2095,7 @@ def validate_boundaries() -> list[str]:
         errors.append("ci-python.yml must expose its representative compatibility lanes")
     if "run_macos_release_validation:" not in python:
         errors.append("ci-python.yml must expose its macOS representative lane")
-    if "release_max_parallel:" not in python:
-        errors.append("ci-python.yml must expose its release-wheel concurrency cap")
+    errors.extend(validate_pyside_scheduling(contents))
     if python.count("inputs.build_release_bundle") < 4:
         errors.append(
             "ci-python.yml must gate matrix selection, release jobs, bundle, and summary"
@@ -2087,10 +2111,6 @@ def validate_boundaries() -> list[str]:
                 "ci-python.yml release lanes must smoke-test each stable-ABI "
                 f"wheel on every catalog interpreter: {required}"
             )
-    if "max-parallel: ${{ inputs.release_max_parallel }}" not in pyside_release:
-        errors.append(
-            "ci-python.yml release matrix must honor release_max_parallel"
-        )
     release_bundle = job_section(python, "pyside6_release_bundle")
     for required in (
         "- pyside6_macos",
@@ -2228,7 +2248,6 @@ def validate_boundaries() -> list[str]:
         "build_release_bundle: true",
         "run_compatibility_validation: false",
         "run_macos_release_validation: true",
-        "release_max_parallel: 5",
         "name: Release Candidate ready",
         "refs/tags/$tag^{tag}",
         "docs/releases/$tag.md",

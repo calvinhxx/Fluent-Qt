@@ -108,9 +108,6 @@ jobs:
       # ARM64 lane stays because it supplies one publishable wheel.
       run_compatibility_validation: false
       run_macos_release_validation: true
-      # Five dynamic platform lanes run beside the fixed macOS ARM64 lane.
-      # This cap does not reserve hosted runners for concurrent CI jobs.
-      release_max_parallel: 5
 
   ready:
     name: Release Candidate ready
