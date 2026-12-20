@@ -402,6 +402,11 @@ inventory including the checksum file. If GitHub omits an asset digest, the
 publisher streams the asset to compute it. Only a verified inventory can be
 published. A requested draft stays private.
 
+After creating a draft, the publisher checks for it immediately and retries
+an absent result after 1, 2, 4 and 8 seconds. This loop only reads the release
+list. An API error, duplicate tag or unexpected publication state stops the
+job before any upload.
+
 If publication fails, rerun the failed job with the original candidate and
 `release-source` artifacts. Matching assets are reused. A draft can replace
 staged files with the same name. A public release can only receive missing
