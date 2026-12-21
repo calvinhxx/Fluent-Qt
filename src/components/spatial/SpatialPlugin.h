@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_SPATIAL_SPATIALPLUGIN_H
 #define FLUENTQT_SPATIAL_SPATIALPLUGIN_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include <QSurface>
 #include "../foundation/plugins/WidgetPlugin.h"
@@ -21,7 +22,7 @@ class SpatialView;
  * Deactivating switches attached views to 2D raster mode and releases GPU particle layers without deleting widgets; must run on the GUI thread.
  * zh_CN: 管理 3D 透视视图与粒子纹理层的插件。停用时将关联视图切回 2D 绘制并释放粒子 GPU 资源（不销毁控件），须在 GUI 线程使用。
  */
-class SpatialPlugin : public plugins::WidgetPlugin {
+class FLUENT_QT_SPATIAL_EXPORT SpatialPlugin : public plugins::WidgetPlugin {
     Q_OBJECT
     Q_INTERFACES(fluent::plugins::WidgetPluginInterface)
 public:

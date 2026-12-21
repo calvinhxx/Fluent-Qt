@@ -1,6 +1,7 @@
 #ifndef COLORPICKER_H
 #define COLORPICKER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QWidget>
 #include <QColor>
 #include "../foundation/FluentElement.h"
@@ -19,7 +20,7 @@ class Slider;
  * @brief Fluent color picker with spectrum, hue bar, RGB/HSV/Hex inputs, and optional alpha channel.
  * zh_CN: 支持色盘、色相条、RGB/HSV/Hex 输入及可选透明通道的 Fluent 颜色选择器。
  */
-class ColorPicker : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ColorPicker : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
 
     using Label = fluent::textfields::Label;

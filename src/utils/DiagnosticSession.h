@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_DIAGNOSTIC_SESSION_H
 #define FLUENTQT_DIAGNOSTIC_SESSION_H
 
+#include "../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QByteArray>
 #include <QVariantMap>
@@ -16,7 +17,7 @@ namespace fluent::diagnostics {
  * UI calls must run on the GUI thread; snapshots exclude widget text and paths, and log messages are only recorded when explicitly enabled.
  * zh_CN: 在内存中采集有限容量的界面状态与可选日志诊断会话。界面相关方法须在 GUI 线程调用；快照会自动过滤控件文本与路径，日志正文仅在显式开启时记录（不会自动脱敏）。
  */
-class DiagnosticSession final : public QObject {
+class FLUENT_QT_EXPORT DiagnosticSession final : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool recording READ isRecording NOTIFY recordingChanged)
 

@@ -1,6 +1,7 @@
 #ifndef TREEVIEW_H
 #define TREEVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QTreeView>
 #include <QPersistentModelIndex>
@@ -32,7 +33,7 @@ namespace fluent::collections {
  * Built on QTreeView with animated expand/collapse reveal, moving selection pill, header/placeholder text, and drag reordering.
  * zh_CN: 具备层级选中指示动效和复选状态同步的树形视图，支持展开/收起动画、标题/占位文本及拖拽重排。
  */
-class TreeView : public QTreeView, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT TreeView : public QTreeView, public FluentElement, public QMLPlus {
     Q_OBJECT
 
 public:

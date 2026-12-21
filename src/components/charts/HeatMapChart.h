@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_HEATMAPCHART_H
 #define FLUENTQT_HEATMAPCHART_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QGradient>
 #include <QImage>
 #include <QRectF>
@@ -25,7 +26,7 @@ struct HeatMapOption;
  * 通过颜色查找表和缓存位图渲染最高 1000 x 1000 单元格，支持矩阵与笛卡尔坐标系、可开关色阶条、自适应网格线、
  * 单元格间距以及动态局部缩放视图。
  */
-class HeatMapChart : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT HeatMapChart : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     Q_PROPERTY(QString subtitle READ subtitle WRITE setSubtitle NOTIFY subtitleChanged)

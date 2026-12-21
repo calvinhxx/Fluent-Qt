@@ -112,6 +112,7 @@ class SpatialPrivateHeadersContract(unittest.TestCase):
                 f"add_library(Qt{major}::OpenGLWidgets INTERFACE IMPORTED)",
                 "add_library(FluentQt::Plugins INTERFACE IMPORTED)",
                 "add_library(FluentQt::Particles INTERFACE IMPORTED)",
+                f'include("{(ROOT / "cmake/FluentQtTargetOptions.cmake").as_posix()}")',
                 "function(fluent_qt_configure_cpp_target target)",
                 "  set_target_properties(${target} PROPERTIES CXX_STANDARD 17)",
                 "endfunction()",

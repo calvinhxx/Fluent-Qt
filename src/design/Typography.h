@@ -1,6 +1,7 @@
 #ifndef TYPOGRAPHY_H
 #define TYPOGRAPHY_H
 
+#include "../compatibility/LibraryExport.h"
 #include <QFont>
 #include <QObject>
 #include <QString>
@@ -14,16 +15,16 @@
  * zh_CN: 定义 Fluent 字号样式、字体度量和图标字符 token。字号与行高采用 Windows UI Kit 的固定像素值，并内置 Text、Heading、Display 三组静态 Inter 字体以保持跨平台一致。
  */
 namespace Typography {
-Q_NAMESPACE
+Q_NAMESPACE_EXPORT(FLUENT_QT_EXPORT)
 
 // Font family tokens.
 // zh_CN: 字体家族 token。
 namespace FontFamily {
-extern const QString UI;
-extern const QString UIText;
-extern const QString UIHeading;
-extern const QString UIDisplay;
-extern const QString FluentIcons;
+extern FLUENT_QT_EXPORT const QString UI;
+extern FLUENT_QT_EXPORT const QString UIText;
+extern FLUENT_QT_EXPORT const QString UIHeading;
+extern FLUENT_QT_EXPORT const QString UIDisplay;
+extern FLUENT_QT_EXPORT const QString FluentIcons;
 } // namespace FontFamily
 
 // Font sizes in pixels, measured from Figma.
@@ -83,167 +84,167 @@ const int Bold = QFont::Bold; // 700; fallback not defined by current Figma styl
 // Icons::catalog() 或 Icons::glyph()（来源见 THIRD_PARTY_NOTICES.md）。
 namespace Icons {
 // Navigation & Window
-extern const QString GlobalNav;
-extern const QString ChevronDown;
-extern const QString ChevronUp;
-extern const QString ChevronLeft;
-extern const QString ChevronRight;
-extern const QString ChevronDownMed;
-extern const QString ChevronUpMed;
-extern const QString ChevronLeftMed;
-extern const QString ChevronRightMed;
+extern FLUENT_QT_EXPORT const QString GlobalNav;
+extern FLUENT_QT_EXPORT const QString ChevronDown;
+extern FLUENT_QT_EXPORT const QString ChevronUp;
+extern FLUENT_QT_EXPORT const QString ChevronLeft;
+extern FLUENT_QT_EXPORT const QString ChevronRight;
+extern FLUENT_QT_EXPORT const QString ChevronDownMed;
+extern FLUENT_QT_EXPORT const QString ChevronUpMed;
+extern FLUENT_QT_EXPORT const QString ChevronLeftMed;
+extern FLUENT_QT_EXPORT const QString ChevronRightMed;
 // FlipView-specific arrows, smaller and lighter than common chevrons.
 // zh_CN: FlipView 专用箭头，比常规 Chevron 更小更细。
-extern const QString FlipViewPrevH;
-extern const QString FlipViewNextH;
-extern const QString FlipViewPrevV;
-extern const QString FlipViewNextV;
-extern const QString Back;
-extern const QString Forward;
-extern const QString Home;
-extern const QString Menu;
-extern const QString Up;
-extern const QString Down;
-extern const QString FullScreen;
-extern const QString BackToWindow;
-extern const QString More;
-extern const QString AllApps;
-extern const QString TitleBarBack;
-extern const QString ChromeMinimize;
-extern const QString ChromeMaximize;
-extern const QString ChromeRestore;
-extern const QString ChromeClose;
+extern FLUENT_QT_EXPORT const QString FlipViewPrevH;
+extern FLUENT_QT_EXPORT const QString FlipViewNextH;
+extern FLUENT_QT_EXPORT const QString FlipViewPrevV;
+extern FLUENT_QT_EXPORT const QString FlipViewNextV;
+extern FLUENT_QT_EXPORT const QString Back;
+extern FLUENT_QT_EXPORT const QString Forward;
+extern FLUENT_QT_EXPORT const QString Home;
+extern FLUENT_QT_EXPORT const QString Menu;
+extern FLUENT_QT_EXPORT const QString Up;
+extern FLUENT_QT_EXPORT const QString Down;
+extern FLUENT_QT_EXPORT const QString FullScreen;
+extern FLUENT_QT_EXPORT const QString BackToWindow;
+extern FLUENT_QT_EXPORT const QString More;
+extern FLUENT_QT_EXPORT const QString AllApps;
+extern FLUENT_QT_EXPORT const QString TitleBarBack;
+extern FLUENT_QT_EXPORT const QString ChromeMinimize;
+extern FLUENT_QT_EXPORT const QString ChromeMaximize;
+extern FLUENT_QT_EXPORT const QString ChromeRestore;
+extern FLUENT_QT_EXPORT const QString ChromeClose;
 
 // Common Actions & Editing
-extern const QString Add;
-extern const QString Cancel;
-extern const QString Delete;
-extern const QString Save;
-extern const QString SaveAs;
-extern const QString Search;
-extern const QString View;
-extern const QString Hide;
-extern const QString Settings;
-extern const QString Edit;
-extern const QString Refresh;
-extern const QString Share;
-extern const QString Copy;
-extern const QString Cut;
-extern const QString Paste;
-extern const QString Filter;
-extern const QString Link;
-extern const QString FavoriteStar;
-extern const QString FavoriteStarFill;
-extern const QString Pin;
-extern const QString PinFill;
-extern const QString Unpin;
-extern const QString Flag;
-extern const QString Block;
-extern const QString Zoom;
-extern const QString ZoomIn;
-extern const QString ZoomOut;
-extern const QString Undo;
-extern const QString Redo;
-extern const QString SelectAll;
+extern FLUENT_QT_EXPORT const QString Add;
+extern FLUENT_QT_EXPORT const QString Cancel;
+extern FLUENT_QT_EXPORT const QString Delete;
+extern FLUENT_QT_EXPORT const QString Save;
+extern FLUENT_QT_EXPORT const QString SaveAs;
+extern FLUENT_QT_EXPORT const QString Search;
+extern FLUENT_QT_EXPORT const QString View;
+extern FLUENT_QT_EXPORT const QString Hide;
+extern FLUENT_QT_EXPORT const QString Settings;
+extern FLUENT_QT_EXPORT const QString Edit;
+extern FLUENT_QT_EXPORT const QString Refresh;
+extern FLUENT_QT_EXPORT const QString Share;
+extern FLUENT_QT_EXPORT const QString Copy;
+extern FLUENT_QT_EXPORT const QString Cut;
+extern FLUENT_QT_EXPORT const QString Paste;
+extern FLUENT_QT_EXPORT const QString Filter;
+extern FLUENT_QT_EXPORT const QString Link;
+extern FLUENT_QT_EXPORT const QString FavoriteStar;
+extern FLUENT_QT_EXPORT const QString FavoriteStarFill;
+extern FLUENT_QT_EXPORT const QString Pin;
+extern FLUENT_QT_EXPORT const QString PinFill;
+extern FLUENT_QT_EXPORT const QString Unpin;
+extern FLUENT_QT_EXPORT const QString Flag;
+extern FLUENT_QT_EXPORT const QString Block;
+extern FLUENT_QT_EXPORT const QString Zoom;
+extern FLUENT_QT_EXPORT const QString ZoomIn;
+extern FLUENT_QT_EXPORT const QString ZoomOut;
+extern FLUENT_QT_EXPORT const QString Undo;
+extern FLUENT_QT_EXPORT const QString Redo;
+extern FLUENT_QT_EXPORT const QString SelectAll;
 
 // Media & Sound
-extern const QString Play;
-extern const QString Pause;
-extern const QString Stop;
-extern const QString Volume;
-extern const QString Mute;
-extern const QString Microphone;
-extern const QString Video;
-extern const QString Camera;
-extern const QString Music;
-extern const QString Movie;
-extern const QString Headphones;
-extern const QString Speaker;
-extern const QString SkipBack;
-extern const QString SkipForward;
+extern FLUENT_QT_EXPORT const QString Play;
+extern FLUENT_QT_EXPORT const QString Pause;
+extern FLUENT_QT_EXPORT const QString Stop;
+extern FLUENT_QT_EXPORT const QString Volume;
+extern FLUENT_QT_EXPORT const QString Mute;
+extern FLUENT_QT_EXPORT const QString Microphone;
+extern FLUENT_QT_EXPORT const QString Video;
+extern FLUENT_QT_EXPORT const QString Camera;
+extern FLUENT_QT_EXPORT const QString Music;
+extern FLUENT_QT_EXPORT const QString Movie;
+extern FLUENT_QT_EXPORT const QString Headphones;
+extern FLUENT_QT_EXPORT const QString Speaker;
+extern FLUENT_QT_EXPORT const QString SkipBack;
+extern FLUENT_QT_EXPORT const QString SkipForward;
 
 // Communication & User
-extern const QString Mail;
-extern const QString People;
-extern const QString Phone;
-extern const QString Message;
-extern const QString Send;
-extern const QString Contact;
-extern const QString Group;
-extern const QString Emoji;
-extern const QString World;
-extern const QString ContactInfo;
-extern const QString Accounts;
+extern FLUENT_QT_EXPORT const QString Mail;
+extern FLUENT_QT_EXPORT const QString People;
+extern FLUENT_QT_EXPORT const QString Phone;
+extern FLUENT_QT_EXPORT const QString Message;
+extern FLUENT_QT_EXPORT const QString Send;
+extern FLUENT_QT_EXPORT const QString Contact;
+extern FLUENT_QT_EXPORT const QString Group;
+extern FLUENT_QT_EXPORT const QString Emoji;
+extern FLUENT_QT_EXPORT const QString World;
+extern FLUENT_QT_EXPORT const QString ContactInfo;
+extern FLUENT_QT_EXPORT const QString Accounts;
 
 // Files & Folders
-extern const QString Folder;
-extern const QString File;
-extern const QString Document;
-extern const QString Cloud;
-extern const QString Download;
-extern const QString Upload;
-extern const QString Sync;
-extern const QString Storage;
-extern const QString Calculator;
-extern const QString Calendar;
-extern const QString Clock;
-extern const QString History;
+extern FLUENT_QT_EXPORT const QString Folder;
+extern FLUENT_QT_EXPORT const QString File;
+extern FLUENT_QT_EXPORT const QString Document;
+extern FLUENT_QT_EXPORT const QString Cloud;
+extern FLUENT_QT_EXPORT const QString Download;
+extern FLUENT_QT_EXPORT const QString Upload;
+extern FLUENT_QT_EXPORT const QString Sync;
+extern FLUENT_QT_EXPORT const QString Storage;
+extern FLUENT_QT_EXPORT const QString Calculator;
+extern FLUENT_QT_EXPORT const QString Calendar;
+extern FLUENT_QT_EXPORT const QString Clock;
+extern FLUENT_QT_EXPORT const QString History;
 
 // System & Hardware
-extern const QString Wifi;
-extern const QString Bluetooth;
-extern const QString Battery;
-extern const QString Print;
-extern const QString Laptop;
-extern const QString Mobile;
-extern const QString Desktop;
-extern const QString AppIconDefault;
-extern const QString Mouse;
-extern const QString Keyboard;
-extern const QString Controller;
-extern const QString Power;
-extern const QString Brightness;
-extern const QString Airplane;
+extern FLUENT_QT_EXPORT const QString Wifi;
+extern FLUENT_QT_EXPORT const QString Bluetooth;
+extern FLUENT_QT_EXPORT const QString Battery;
+extern FLUENT_QT_EXPORT const QString Print;
+extern FLUENT_QT_EXPORT const QString Laptop;
+extern FLUENT_QT_EXPORT const QString Mobile;
+extern FLUENT_QT_EXPORT const QString Desktop;
+extern FLUENT_QT_EXPORT const QString AppIconDefault;
+extern FLUENT_QT_EXPORT const QString Mouse;
+extern FLUENT_QT_EXPORT const QString Keyboard;
+extern FLUENT_QT_EXPORT const QString Controller;
+extern FLUENT_QT_EXPORT const QString Power;
+extern FLUENT_QT_EXPORT const QString Brightness;
+extern FLUENT_QT_EXPORT const QString Airplane;
 
 // Feedback & Status
-extern const QString Warning;
-extern const QString ErrorIcon;
-extern const QString Info;
-extern const QString CheckMark;
-extern const QString Success;
-extern const QString AsteriskBadge12;
-extern const QString CheckmarkBadge12;
-extern const QString ErrorBadge12;
-extern const QString ImportantBadge12;
-extern const QString Hyphen;
-extern const QString Shield;
-extern const QString Lock;
-extern const QString Unlock;
-extern const QString PasswordKeyShow;
-extern const QString PasswordKeyHide;
-extern const QString RevealPasswordMedium;
-extern const QString Heart;
-extern const QString HeartFill;
-extern const QString Star;
-extern const QString Dismiss;
-extern const QString Clear;
+extern FLUENT_QT_EXPORT const QString Warning;
+extern FLUENT_QT_EXPORT const QString ErrorIcon;
+extern FLUENT_QT_EXPORT const QString Info;
+extern FLUENT_QT_EXPORT const QString CheckMark;
+extern FLUENT_QT_EXPORT const QString Success;
+extern FLUENT_QT_EXPORT const QString AsteriskBadge12;
+extern FLUENT_QT_EXPORT const QString CheckmarkBadge12;
+extern FLUENT_QT_EXPORT const QString ErrorBadge12;
+extern FLUENT_QT_EXPORT const QString ImportantBadge12;
+extern FLUENT_QT_EXPORT const QString Hyphen;
+extern FLUENT_QT_EXPORT const QString Shield;
+extern FLUENT_QT_EXPORT const QString Lock;
+extern FLUENT_QT_EXPORT const QString Unlock;
+extern FLUENT_QT_EXPORT const QString PasswordKeyShow;
+extern FLUENT_QT_EXPORT const QString PasswordKeyHide;
+extern FLUENT_QT_EXPORT const QString RevealPasswordMedium;
+extern FLUENT_QT_EXPORT const QString Heart;
+extern FLUENT_QT_EXPORT const QString HeartFill;
+extern FLUENT_QT_EXPORT const QString Star;
+extern FLUENT_QT_EXPORT const QString Dismiss;
+extern FLUENT_QT_EXPORT const QString Clear;
 
 // Design & Layout
-extern const QString Brush;
-extern const QString Color;
-extern const QString Font;
-extern const QString Grid;
-extern const QString List;
-extern const QString AlignLeft;
-extern const QString AlignCenter;
-extern const QString AlignRight;
-extern const QString MapPin;
+extern FLUENT_QT_EXPORT const QString Brush;
+extern FLUENT_QT_EXPORT const QString Color;
+extern FLUENT_QT_EXPORT const QString Font;
+extern FLUENT_QT_EXPORT const QString Grid;
+extern FLUENT_QT_EXPORT const QString List;
+extern FLUENT_QT_EXPORT const QString AlignLeft;
+extern FLUENT_QT_EXPORT const QString AlignCenter;
+extern FLUENT_QT_EXPORT const QString AlignRight;
+extern FLUENT_QT_EXPORT const QString MapPin;
 
 // Weather
-extern const QString Sunny;
-extern const QString CloudWeather;
-extern const QString Rain;
-extern const QString Snow;
+extern FLUENT_QT_EXPORT const QString Sunny;
+extern FLUENT_QT_EXPORT const QString CloudWeather;
+extern FLUENT_QT_EXPORT const QString Rain;
+extern FLUENT_QT_EXPORT const QString Snow;
 } // namespace Icons
 
 /**
@@ -295,15 +296,15 @@ struct FontStyle {
 // Predefined style instances mapped to each preset font tier.
 // zh_CN: 与各预设字号档位对应的预定义字体配置。
 namespace Styles {
-extern const FontStyle Caption;
-extern const FontStyle Body;
-extern const FontStyle BodyStrong;
-extern const FontStyle BodyLarge;
-extern const FontStyle BodyLargeStrong;
-extern const FontStyle Subtitle;
-extern const FontStyle Title;
-extern const FontStyle TitleLarge;
-extern const FontStyle Display;
+extern FLUENT_QT_EXPORT const FontStyle Caption;
+extern FLUENT_QT_EXPORT const FontStyle Body;
+extern FLUENT_QT_EXPORT const FontStyle BodyStrong;
+extern FLUENT_QT_EXPORT const FontStyle BodyLarge;
+extern FLUENT_QT_EXPORT const FontStyle BodyLargeStrong;
+extern FLUENT_QT_EXPORT const FontStyle Subtitle;
+extern FLUENT_QT_EXPORT const FontStyle Title;
+extern FLUENT_QT_EXPORT const FontStyle TitleLarge;
+extern FLUENT_QT_EXPORT const FontStyle Display;
 } // namespace Styles
 
 /**

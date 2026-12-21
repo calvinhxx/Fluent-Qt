@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_PARTICLES_PARTICLEBACKDROP_H
 #define FLUENTQT_COMPONENTS_PARTICLES_PARTICLEBACKDROP_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMarginsF>
 #include <QPointF>
 #include <QWidget>
@@ -19,7 +20,7 @@ class ParticleBackdropRenderAccess;
  * Supports normal child layouts on top and pauses automatically when hidden or when reduced motion is enabled.
  * zh_CN: 使用 CPU 绘制的动态粒子背景控件，可在上方正常布局子控件；隐藏或开启减弱动画时自动暂停。
  */
-class ParticleBackdrop : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_PARTICLES_EXPORT ParticleBackdrop : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(Effect effect READ effect WRITE setEffect NOTIFY effectChanged)
     Q_PROPERTY(bool animationEnabled READ isAnimationEnabled WRITE setAnimationEnabled NOTIFY animationEnabledChanged)

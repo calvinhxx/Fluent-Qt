@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_SETTINGGROUP_H
 #define FLUENTQT_COMPONENTS_LAYOUT_SETTINGGROUP_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMetaObject>
 #include <QPointer>
 #include <QString>
@@ -29,7 +30,7 @@ namespace fluent::layout {
  * another parent removes it from this group and transfers responsibility to its new host.
  * zh_CN: 卡片默认借用，也可指定 Owned 或 Reparented。更换父控件会解除旧分组的记录和清理责任。
  */
-class SettingGroup : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT SettingGroup : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     Q_PROPERTY(QString description READ description WRITE setDescription NOTIFY descriptionChanged)

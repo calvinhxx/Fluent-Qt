@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_BASICINPUT_FILEDROPZONE_H
 #define FLUENTQT_COMPONENTS_BASICINPUT_FILEDROPZONE_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QList>
 #include <QUrl>
@@ -34,7 +35,7 @@ class Button;
  * Accepts only local files (ignoring drags that include remote URLs); file dialogs and I/O are handled by the app.
  * zh_CN: 支持拖拽本地文件或点击按钮选择文件的区域。仅接受本地文件（混入网络 URL 时整批忽略），读写与弹窗由应用自己处理。
  */
-class FileDropZone : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT FileDropZone : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     Q_PROPERTY(QString description READ description WRITE setDescription NOTIFY descriptionChanged)

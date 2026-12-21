@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_MENUS_TOOLBARS_COMMANDPALETTE_H
 #define FLUENTQT_COMPONENTS_MENUS_TOOLBARS_COMMANDPALETTE_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QList>
 #include <QStringList>
 
@@ -18,7 +19,7 @@ class CommandPalettePrivate;
  * @brief In-window command search palette that binds existing menu or toolbar actions by label and keywords.
  * zh_CN: 窗口内快捷命令搜索面板，可直接绑定现有菜单或工具栏动作，按名称或关键词快速搜索执行。
  */
-class CommandPalette final : public dialogs_flyouts::Popup {
+class FLUENT_QT_EXPORT CommandPalette final : public dialogs_flyouts::Popup {
     Q_OBJECT
     Q_PROPERTY(QString query READ query WRITE setQuery NOTIFY queryChanged)
     Q_PROPERTY(QString placeholderText READ placeholderText WRITE setPlaceholderText NOTIFY placeholderTextChanged)

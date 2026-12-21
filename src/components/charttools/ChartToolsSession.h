@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../compatibility/LibraryExport.h"
 #include "../charts/ChartView.h"
 #include <QAbstractItemView>
 #include <memory>
@@ -11,7 +12,7 @@ namespace fluent::charttools {
  * Views, models and grid selections remain caller-owned. Deactivation drops all attachments.
  * zh_CN: 为现有折线图、面积图和散点图增加可选交互。在 GUI 线程使用，视图、模型与选择仍由调用方持有，停用即解除所有关联。
  */
-class ChartToolsSession : public QObject {
+class FLUENT_QT_CHART_TOOLS_EXPORT ChartToolsSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool active READ isActive NOTIFY activeChanged)
 public:

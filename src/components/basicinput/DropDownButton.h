@@ -1,6 +1,7 @@
 #ifndef DROPDOWNBUTTON_H
 #define DROPDOWNBUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "Button.h"
 #include <QMenu>
 #include <QPointer>
@@ -16,7 +17,7 @@ namespace fluent::basicinput {
  * @brief Fluent button with a trailing chevron that opens an attached menu or flyout.
  * zh_CN: 带右侧下拉箭头、可关联打开菜单或浮层的 Fluent 按钮。
  */
-class DropDownButton : public Button {
+class FLUENT_QT_EXPORT DropDownButton : public Button {
     Q_OBJECT
     /**
      * @brief Menu opened when clicking the button.

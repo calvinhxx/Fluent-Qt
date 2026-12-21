@@ -1,6 +1,7 @@
 #ifndef SCROLLBAR_H
 #define SCROLLBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QScrollBar>
 #include <QEvent>
@@ -22,7 +23,7 @@ namespace fluent::scrolling {
  * zh_CN: 带自动淡入淡出和可调厚度的 Fluent 覆盖式滚动条。
  * 基于 QScrollBar 实现紧凑自绘滑块，在交互或滚动值变化时淡入，空闲后自动淡出隐藏。
  */
-class ScrollBar : public QScrollBar, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ScrollBar : public QScrollBar, public FluentElement, public QMLPlus {
     Q_OBJECT
 
     /**

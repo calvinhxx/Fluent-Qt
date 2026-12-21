@@ -1,6 +1,7 @@
 #ifndef SPLITBUTTON_H
 #define SPLITBUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "Button.h"
 #include <QMenu>
 #include <QPointer>
@@ -14,7 +15,7 @@ namespace fluent::basicinput {
  * @brief Button split into a primary action area and a secondary dropdown menu trigger.
  * zh_CN: 分为主操作区和二级下拉菜单触发区的拆分按钮。
  */
-class SplitButton : public Button {
+class FLUENT_QT_EXPORT SplitButton : public Button {
     Q_OBJECT
     /**
      * @brief Menu opened by the secondary split-button region.

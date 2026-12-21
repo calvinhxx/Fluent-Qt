@@ -1,6 +1,7 @@
 #ifndef COACHMARK_H
 #define COACHMARK_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QElapsedTimer>
 #include <QPointer>
 #include <QSize>
@@ -34,7 +35,7 @@ namespace fluent::dialogs_flyouts {
  * zh_CN: 通过 contentHost() 承载内容，绘制带阴影和指向尾巴的卡片，支持淡入淡出及
  * 目标切换时的平移动效；始终作为所属顶层窗口的子控件显示。
  */
-class CoachMark : public QWidget, public fluent::FluentElement, public fluent::QMLPlus {
+class FLUENT_QT_EXPORT CoachMark : public QWidget, public fluent::FluentElement, public fluent::QMLPlus {
     Q_OBJECT
     Q_PROPERTY(double fadeOpacity READ fadeOpacity WRITE setFadeOpacity)
     Q_PROPERTY(QSize cardSize READ cardSize WRITE setCardSize)

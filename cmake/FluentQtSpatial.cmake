@@ -85,20 +85,12 @@ function(fluent_qt_spatial_widgets_private_available result)
 endfunction()
 
 function(fluent_qt_add_spatial_library)
-    add_library(FluentQtSpatial STATIC ${FLUENT_QT_SPATIAL_SOURCES})
-    add_library(FluentQt::Spatial ALIAS FluentQtSpatial)
-    fluent_qt_configure_cpp_target(FluentQtSpatial)
-    fluent_qt_enable_project_warnings(FluentQtSpatial)
-    fluent_qt_enable_sanitizers(FluentQtSpatial)
+    fluent_qt_add_sdk_library(FluentQtSpatial Spatial ${FLUENT_QT_SPATIAL_SOURCES})
     target_link_libraries(FluentQtSpatial PUBLIC FluentQt::Plugins FluentQt::Particles)
     target_compile_definitions(FluentQtSpatial PUBLIC FLUENT_QT_HAS_SPATIAL=1)
     if(QT_VERSION_MAJOR EQUAL 6)
         target_link_libraries(FluentQtSpatial PRIVATE Qt6::OpenGLWidgets)
     endif()
-    set_target_properties(FluentQtSpatial PROPERTIES
-        EXPORT_NAME Spatial OUTPUT_NAME FluentQtSpatial
-        ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"
-        AUTOGEN_BUILD_DIR "${PROJECT_BINARY_DIR}/FluentQtSpatial_autogen")
 
     # Shared native application infrastructure for C++ and Python Gallery. This is
     # deliberately not exported by the SDK or linked into the public Spatial target.

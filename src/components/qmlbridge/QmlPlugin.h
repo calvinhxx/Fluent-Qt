@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_QMLBRIDGE_QMLPLUGIN_H
 #define FLUENTQT_QMLBRIDGE_QMLPLUGIN_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include "../foundation/plugins/WidgetPlugin.h"
 
@@ -12,7 +13,7 @@ class QmlView;
  * Deactivating unloads QML scenes while keeping widgets and external models intact; must be called on the GUI thread.
  * zh_CN: 控制 QmlView 加载与卸载的插件。停用时卸载 QML 场景但保留控件和外部模型，须在 GUI 线程调用。
  */
-class QmlPlugin : public plugins::WidgetPlugin {
+class FLUENT_QT_QML_BRIDGE_EXPORT QmlPlugin : public plugins::WidgetPlugin {
     Q_OBJECT
 public:
     explicit QmlPlugin(QObject* parent = nullptr);

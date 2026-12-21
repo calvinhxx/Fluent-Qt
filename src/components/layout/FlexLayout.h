@@ -1,6 +1,7 @@
 #ifndef FLEXLAYOUT_H
 #define FLEXLAYOUT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QLayout>
 #include <QList>
 
@@ -30,7 +31,7 @@ struct FlexItemOptions {
  * @brief CSS Flexbox-inspired layout manager arranging child widgets across main and cross axes with optional wrapping.
  * zh_CN: 受 CSS Flexbox 启发的布局管理器，沿主轴与交叉轴排布子控件并支持自动换行与弹性伸缩。
  */
-class FlexLayout : public QLayout {
+class FLUENT_QT_EXPORT FlexLayout : public QLayout {
     Q_OBJECT
 
     /**

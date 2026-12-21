@@ -1,6 +1,7 @@
 #ifndef PROGRESSRING_H
 #define PROGRESSRING_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../foundation/FluentElement.h"
 #include "../foundation/QMLPlus.h"
 
@@ -18,7 +19,7 @@ namespace fluent::status_info {
  * and optional background track rendering.
  * zh_CN: 支持启停控制、数值范围、预设尺寸、线宽、状态切换与可选背景圆环绘制。
  */
-class ProgressRing : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ProgressRing : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Whether progress animation is active.

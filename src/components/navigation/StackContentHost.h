@@ -1,6 +1,7 @@
 #ifndef STACKCONTENTHOST_H
 #define STACKCONTENTHOST_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMetaObject>
 #include <QPoint>
 #include <QPointer>
@@ -23,7 +24,7 @@ namespace fluent::navigation {
  * Hosts page widgets independently of the navigation header or pane chrome.
  * zh_CN: 支持方向动画转场的堆叠页面容器，仅承载页面切换与过渡效果，不绑定外围导航栏样式。
  */
-class StackContentHost : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT StackContentHost : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Whether a transition or navigation operation is running.

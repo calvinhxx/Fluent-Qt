@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_PLUGINS_WIDGETPLUGIN_H
 #define FLUENTQT_PLUGINS_WIDGETPLUGIN_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include "Plugin.h"
 #include "WidgetPluginInterface.h"
 
@@ -17,7 +18,7 @@ namespace fluent::plugins {
  * zh_CN: 沿用 Plugin 由调用方管理生命周期的规则。子类实现元数据、启停回调及下列工厂方法
  *（本基类已声明 Q_INTERFACES，子类无需重复声明）。工厂创建的控件保留指定父对象，插件停用后仍归调用方管理。
  */
-class WidgetPlugin : public Plugin, public WidgetPluginInterface {
+class FLUENT_QT_PLUGINS_EXPORT WidgetPlugin : public Plugin, public WidgetPluginInterface {
     Q_OBJECT
     Q_INTERFACES(fluent::plugins::WidgetPluginInterface)
 public:

@@ -26,11 +26,7 @@ function(fluent_qt_find_qml_bridge_dependencies)
 endfunction()
 
 function(fluent_qt_add_qml_bridge_library)
-    add_library(FluentQtQmlBridge STATIC ${FLUENT_QT_QML_BRIDGE_SOURCES})
-    add_library(FluentQt::QmlBridge ALIAS FluentQtQmlBridge)
-    fluent_qt_configure_cpp_target(FluentQtQmlBridge)
-    fluent_qt_enable_project_warnings(FluentQtQmlBridge)
-    fluent_qt_enable_sanitizers(FluentQtQmlBridge)
+    fluent_qt_add_sdk_library(FluentQtQmlBridge QmlBridge ${FLUENT_QT_QML_BRIDGE_SOURCES})
     target_link_libraries(FluentQtQmlBridge
         PUBLIC FluentQt::Plugins
         PRIVATE
@@ -46,9 +42,5 @@ function(fluent_qt_add_qml_bridge_library)
         endif()
     endif()
     target_compile_definitions(FluentQtQmlBridge PUBLIC FLUENT_QT_HAS_QML_BRIDGE=1)
-    set_target_properties(FluentQtQmlBridge PROPERTIES
-        EXPORT_NAME QmlBridge OUTPUT_NAME FluentQtQmlBridge
-        ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"
-        AUTOGEN_BUILD_DIR "${PROJECT_BINARY_DIR}/FluentQtQmlBridge_autogen"
-        POSITION_INDEPENDENT_CODE ON)
+    set_property(TARGET FluentQtQmlBridge PROPERTY POSITION_INDEPENDENT_CODE ON)
 endfunction()

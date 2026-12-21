@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_COLLECTIONS_DATAGRID_H
 #define FLUENTQT_COMPONENTS_COLLECTIONS_DATAGRID_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMetaObject>
 #include <QByteArray>
 #include <QColor>
@@ -44,7 +45,7 @@ class DataGridPinnedView;
  * @brief Table view backed by a Qt item model with selection, sorting, optional alternating rows, interior grid lines, checkable cells, and on-demand editing.
  * zh_CN: 基于 Qt 数据模型的表格视图，支持行/单元格选择、排序、可选隔行底色、内部网格线、可勾选单元格与按需编辑。
  */
-class DataGrid : public QTableView, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT DataGrid : public QTableView, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(SelectionMode selectionMode READ selectionMode WRITE setSelectionMode NOTIFY selectionModeChanged)
     Q_PROPERTY(QString placeholderText READ placeholderText WRITE setPlaceholderText NOTIFY placeholderTextChanged)

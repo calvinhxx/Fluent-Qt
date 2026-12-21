@@ -24,6 +24,7 @@ else()
 endif()
 
 option(BUILD_TESTING "Enable testing and build tests" OFF)
+option(FLUENT_QT_BUILD_SHARED "Build the desktop Widgets SDK and its enabled modules as shared libraries" OFF)
 option(FLUENT_QT_BUILD_TESTS "Build Fluent-Qt test targets" OFF)
 option(FLUENT_QT_BUILD_GALLERY "Build the Fluent-Qt Gallery application" OFF)
 option(FLUENT_QT_BUILD_CHART_TOOLS "Build the optional ChartTools extension" OFF)
@@ -41,6 +42,21 @@ option(FLUENT_QT_ENABLE_WARNINGS "Enable strict compiler warnings for the Fluent
 option(FLUENT_QT_DEBUG_RELEASE_RUNTIME
     "Link Debug builds to release Qt and dependencies with a matching MSVC runtime"
     ${FLUENT_QT_IS_TOP_LEVEL})
+
+if(FLUENT_QT_BUILD_SHARED)
+    get_property(_fluent_qt_can_share GLOBAL PROPERTY TARGET_SUPPORTS_SHARED_LIBS)
+    if(EMSCRIPTEN OR NOT _fluent_qt_can_share)
+        message(FATAL_ERROR "This toolchain requires FLUENT_QT_BUILD_SHARED=OFF.")
+    endif()
+    # Published wheels and Gallery installers embed the SDK. Keep their
+    # self-contained artifact contracts independent of a desktop SDK build.
+    if(FLUENT_QT_BUILD_PYSIDE6_BINDINGS OR
+       (FLUENT_QT_BUILD_GALLERY AND FLUENT_QT_ENABLE_GALLERY_PACKAGING))
+        message(FATAL_ERROR
+            "PySide6 bindings and Gallery installers require FLUENT_QT_BUILD_SHARED=OFF. "
+            "Use a separate build directory for the shared C++ SDK.")
+    endif()
+endif()
 
 fluent_qt_configure_debug_runtime()
 
@@ -132,8 +148,8 @@ if(FLUENT_QT_BUILD_PLUGINS)
     add_subdirectory(plugin)
 endif()
 
-# Gallery and the Python extension consume the same static archives. Link
-# dependents first so older CMake versions need not append duplicate archives.
+# Link dependents first so older CMake versions need not append duplicate
+# archives in static builds.
 set(FLUENT_QT_PLUGIN_LIBRARIES "")
 foreach(_module IN LISTS FLUENT_QT_ENABLED_PLUGIN_MODULES)
     list(PREPEND FLUENT_QT_PLUGIN_LIBRARIES FluentQt${_module})
@@ -199,7 +215,9 @@ if(FLUENT_QT_INSTALL)
         set(_target FluentQt${_module})
         add_dependencies(fluent_qt_development ${_target})
         install(TARGETS ${_target} EXPORT ${_target}Targets
-            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT Development)
+            ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT Development
+            LIBRARY DESTINATION "${CMAKE_INSTALL_LIBDIR}" COMPONENT Development
+            RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Development)
         install(EXPORT ${_target}Targets NAMESPACE FluentQt::
             DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}" COMPONENT Development)
     endforeach()

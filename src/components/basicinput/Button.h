@@ -1,6 +1,7 @@
 #ifndef BUTTON_H
 #define BUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QPushButton>
 #include <QIcon>
@@ -26,7 +27,7 @@ class ButtonContentPainter;
  * Keeps QPushButton interaction behavior while custom-painting in paintEvent().
  * zh_CN: 基于 Fluent 设计 token 自绘的按钮，保留 QPushButton 原生交互并支持文本、图标字体和多种视觉状态。
  */
-class Button : public QPushButton, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Button : public QPushButton, public FluentElement, public QMLPlus {
     Q_OBJECT
     friend class ButtonContentPainter;
 

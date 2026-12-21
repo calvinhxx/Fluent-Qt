@@ -1,6 +1,7 @@
 #ifndef DRAWERVIEW_H
 #define DRAWERVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QFlags>
 #include <QMargins>
 #include <QPainterPath>
@@ -27,7 +28,7 @@ namespace fluent::collections {
  * Hosts a content widget and handles edge placement, light-dismiss, rounded corners, and slide animations.
  * zh_CN: 同窗口边缘抽屉浮层，支持模态遮罩、边缘拖拽滑出及轻点关闭。
  */
-class DrawerView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT DrawerView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Whether the drawer is open.

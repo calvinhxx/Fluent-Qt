@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_MENUS_TOOLBARS_COMMANDBAR_H
 #define FLUENTQT_COMPONENTS_MENUS_TOOLBARS_COMMANDBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QList>
 #include <QMetaType>
 #include <QWidget>
@@ -19,7 +20,7 @@ class CommandBarPrivate;
  * @brief Horizontal command bar showing primary actions inline and moving excess items to a right-side overflow menu.
  * zh_CN: 水平命令栏，宽裕时直接显示主操作按钮，宽度不足时自动收起到右侧溢出菜单。
  */
-class CommandBar : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT CommandBar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
 
     Q_PROPERTY(LabelPosition labelPosition READ labelPosition WRITE setLabelPosition NOTIFY labelPositionChanged)

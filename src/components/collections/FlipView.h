@@ -1,6 +1,7 @@
 #ifndef FLIPVIEW_H
 #define FLIPVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QElapsedTimer>
 #include <QMetaObject>
@@ -25,7 +26,7 @@ namespace fluent::collections {
  * Supports navigation buttons, horizontal/vertical slide transitions, wheel/trackpad gestures, and page dots.
  * zh_CN: 每次展示单个页面的 Fluent 轮播容器，支持前后翻页按钮、滑动切换动画、滚轮/触控板手势及页码指示点。
  */
-class FlipView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT FlipView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Index of the currently displayed page (-1 when empty).

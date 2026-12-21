@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_TEXTFIELDS_PROMPTCOMPOSER_H
 #define FLUENTQT_COMPONENTS_TEXTFIELDS_PROMPTCOMPOSER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include <QList>
 #include <QMetaType>
@@ -38,7 +39,7 @@ struct PromptAttachment;
  * 支持 Enter / Ctrl+Enter 提交、Shift+Enter 换行和本地文件拖入。输入法确认候选时保留草稿。
  * 生成期间可以继续编辑草稿，长度上限按 QString 的 UTF-16 码元计算。
  */
-class PromptComposer : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT PromptComposer : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Current plain-text prompt content inside the composer editor.

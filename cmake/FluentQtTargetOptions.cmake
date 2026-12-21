@@ -27,6 +27,44 @@ macro(fluent_qt_configure_debug_runtime)
     endif()
 endmacro()
 
+# One linkage policy for the public SDK. Never inherit or change a parent
+# project's BUILD_SHARED_LIBS, or turn private support archives into DLLs.
+function(fluent_qt_add_sdk_library target export_name)
+    if(FLUENT_QT_BUILD_SHARED)
+        add_library(${target} SHARED ${ARGN})
+        target_compile_definitions(${target} PUBLIC FLUENT_QT_SHARED=1)
+        set_target_properties(${target} PROPERTIES
+            LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"
+            CXX_VISIBILITY_PRESET default
+            VISIBILITY_INLINES_HIDDEN OFF
+            VERSION "${PROJECT_VERSION}"
+            SOVERSION "${PROJECT_VERSION}")
+        if(MSVC)
+            # Export functions from the object files. Data, including Qt
+            # metaobjects, also needs explicit import declarations in headers.
+            set_target_properties(${target} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
+        elseif(MINGW)
+            target_link_options(${target} PRIVATE "-Wl,--export-all-symbols")
+        elseif(APPLE)
+            set_property(TARGET ${target} PROPERTY INSTALL_RPATH "@loader_path")
+        elseif(UNIX)
+            set_property(TARGET ${target} PROPERTY INSTALL_RPATH "$ORIGIN")
+        endif()
+    else()
+        add_library(${target} STATIC ${ARGN})
+    endif()
+    add_library(FluentQt::${export_name} ALIAS ${target})
+    fluent_qt_configure_cpp_target(${target})
+    fluent_qt_enable_project_warnings(${target})
+    fluent_qt_enable_sanitizers(${target})
+    set_target_properties(${target} PROPERTIES
+        EXPORT_NAME "${export_name}"
+        OUTPUT_NAME "${target}"
+        ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"
+        AUTOGEN_BUILD_DIR "${PROJECT_BINARY_DIR}/${target}_autogen")
+endfunction()
+
 function(fluent_qt_configure_cpp_target target)
     if(NOT TARGET "${target}")
         message(FATAL_ERROR "Unknown FluentQt target: ${target}")
@@ -64,10 +102,12 @@ function(fluent_qt_configure_cpp_target target)
         # Do not override MSVC_RUNTIME_LIBRARY here. With CMP0091 enabled, each
         # target inherits CMAKE_MSVC_RUNTIME_LIBRARY from the caller/toolchain,
         # so vcpkg's VCPKG_CRT_LINKAGE choice remains effective.
+    endif()
+    if((MSVC AND FLUENT_QT_DEBUG_RELEASE_RUNTIME) OR
+       (WIN32 AND FLUENT_QT_BUILD_SHARED AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.21))
         get_target_property(_fluent_qt_target_type "${target}" TYPE)
-        if(FLUENT_QT_DEBUG_RELEASE_RUNTIME AND _fluent_qt_target_type STREQUAL "EXECUTABLE")
-            # Deploy the release dependency DLLs that the mapped imports load. Qt
-            # keeps loading from its kit, where it also finds its plugins.
+        if(_fluent_qt_target_type STREQUAL "EXECUTABLE")
+            # Keep project DLLs beside each executable. Qt loads from its kit.
             set(_fluent_qt_runtime_dlls
                 "$<FILTER:$<TARGET_RUNTIME_DLLS:${target}>,EXCLUDE,[/\\\\]Qt[56][^/\\\\]*\\.dll$>")
             add_custom_command(TARGET "${target}" POST_BUILD

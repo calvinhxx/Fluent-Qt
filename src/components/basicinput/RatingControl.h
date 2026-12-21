@@ -1,6 +1,7 @@
 #ifndef RATINGCONTROL_H
 #define RATINGCONTROL_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QWidget>
 #include "../foundation/FluentElement.h"
@@ -15,7 +16,7 @@ namespace fluent::basicinput {
  * @brief Star rating control supporting half-star precision, placeholder preview, and optional clearing.
  * zh_CN: 支持半星精度、占位预览及可选清空的星级评分控件。
  */
-class RatingControl : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT RatingControl : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Selected rating value committed by the user.

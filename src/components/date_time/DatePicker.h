@@ -1,6 +1,7 @@
 #ifndef DATEPICKER_H
 #define DATEPICKER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QDate>
 #include <QLocale>
 #include <QPointer>
@@ -21,7 +22,7 @@ class DatePickerFlyout;
  * wheel flyout for compact form entry.
  * zh_CN: 支持配置可选日期范围、字段显隐及年月日显示格式，通过下拉滚轮面板选择日期。
  */
-class DatePicker : public fluent::basicinput::Button {
+class FLUENT_QT_EXPORT DatePicker : public fluent::basicinput::Button {
     Q_OBJECT
     /**
      * @brief Current date value displayed by the picker.

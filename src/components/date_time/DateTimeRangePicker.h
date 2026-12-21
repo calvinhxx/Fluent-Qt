@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_DATE_TIME_DATETIMERANGEPICKER_H
 #define FLUENTQT_COMPONENTS_DATE_TIME_DATETIMERANGEPICKER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QDateTime>
 #include <QLocale>
 #include <QPair>
@@ -41,7 +42,7 @@ class DateTimeRangePickerPopup;
  * isRangeValid() 返回 false。默认文案内置简繁中文并优先使用 Qt 翻译（其余回退英文），
  * 手动设置的文案不会被覆盖。
  */
-class DateTimeRangePicker : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT DateTimeRangePicker : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QDateTime startDateTime
         READ startDateTime

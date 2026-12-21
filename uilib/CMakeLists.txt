@@ -11,14 +11,14 @@ add_custom_command(OUTPUT "${icon_index}"
         -P "${PROJECT_SOURCE_DIR}/cmake/GenerateIconIndex.cmake"
     DEPENDS "${icon_catalog}" "${icon_aliases}" "${PROJECT_SOURCE_DIR}/cmake/GenerateIconIndex.cmake"
     VERBATIM)
-add_library(FluentQt STATIC ${SRC} ${RESOURCES} "${icon_index}")
+fluent_qt_add_sdk_library(FluentQt FluentQt ${SRC} ${RESOURCES} "${icon_index}")
+# Hosts can override CMake's default list of macros that trigger moc.
+if(NOT "Q_NAMESPACE_EXPORT" IN_LIST CMAKE_AUTOMOC_MACRO_NAMES)
+    set_property(TARGET FluentQt APPEND PROPERTY AUTOMOC_MACRO_NAMES Q_NAMESPACE_EXPORT)
+endif()
 target_include_directories(FluentQt PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-add_library(FluentQt::FluentQt ALIAS FluentQt)
 # Backward-compatible build-tree alias for existing local tests and examples.
 add_library(fluent_qt_lib ALIAS FluentQt)
-fluent_qt_configure_cpp_target(FluentQt)
-fluent_qt_enable_project_warnings(FluentQt)
-fluent_qt_enable_sanitizers(FluentQt)
 target_link_libraries(FluentQt
     PUBLIC
     Qt${QT_VERSION_MAJOR}::Widgets
@@ -37,12 +37,6 @@ target_include_directories(FluentQt
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/src>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/FluentQt>
-)
-set_target_properties(FluentQt PROPERTIES
-    EXPORT_NAME FluentQt
-    OUTPUT_NAME FluentQt
-    ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"
-    AUTOGEN_BUILD_DIR "${PROJECT_BINARY_DIR}/FluentQt_autogen"
 )
 
 if(FLUENT_QT_BUILD_EXAMPLES)

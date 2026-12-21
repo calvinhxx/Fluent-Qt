@@ -1,6 +1,7 @@
 #ifndef CHECKBOX_H
 #define CHECKBOX_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QCheckBox>
 #include "../foundation/FluentElement.h"
 #include "../foundation/QMLPlus.h"
@@ -16,7 +17,7 @@ namespace fluent::basicinput {
  * @brief Fluent check box with animated check and mixed states.
  * zh_CN: 支持半选与选中态动画的 Fluent 复选框。
  */
-class CheckBox : public QCheckBox, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT CheckBox : public QCheckBox, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Normalized check-state animation progress.

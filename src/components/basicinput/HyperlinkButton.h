@@ -1,6 +1,7 @@
 #ifndef HYPERLINKBUTTON_H
 #define HYPERLINKBUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "Button.h"
 #include <QUrl>
 
@@ -14,7 +15,7 @@ class HyperlinkButtonAccessible;
  * @brief Text-styled navigation button with optional URL and hover underline.
  * zh_CN: 文本链接样式的导航按钮，支持关联 URL 与悬停下划线。
  */
-class HyperlinkButton : public Button {
+class FLUENT_QT_EXPORT HyperlinkButton : public Button {
     Q_OBJECT
     /**
      * @brief Target URL activated by the hyperlink button.

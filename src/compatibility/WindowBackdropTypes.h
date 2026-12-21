@@ -1,12 +1,13 @@
 #ifndef FLUENTWINDOWBACKDROPTYPES_H
 #define FLUENTWINDOWBACKDROPTYPES_H
 
+#include "LibraryExport.h"
 #include <QMetaType>
 #include <QString>
 
 namespace fluent::windowing {
 
-Q_NAMESPACE
+Q_NAMESPACE_EXPORT(FLUENT_QT_EXPORT)
 
 /**
  * @brief Logical background material requested for a Fluent window.

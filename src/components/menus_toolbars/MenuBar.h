@@ -1,6 +1,7 @@
 #ifndef FLUENT_MENUBAR_H
 #define FLUENT_MENUBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QHash>
 #include <QMenuBar>
 
@@ -29,7 +30,7 @@ class FluentMenu;
  * Actions that exceed the available bar width remain accessible from the overflow button.
  * zh_CN: 支持响应式溢出与字体角色配置的 Fluent 菜单栏；宽度不足时超出的菜单项会收起到溢出按钮中。
  */
-class FluentMenuBar : public QMenuBar, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT FluentMenuBar : public QMenuBar, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Fluent typography style used by menu text.

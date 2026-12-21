@@ -1,6 +1,7 @@
 #ifndef QMLPLUS_H
 #define QMLPLUS_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QWidget>
 #include <QLayout>
 #include <QString>
@@ -23,7 +24,7 @@ namespace fluent {
  * Stores per-child edge anchors and resolves widget geometries during layout passes.
  * zh_CN: 面向 QWidget 控件的轻量锚点布局，按子控件边缘锚定关系自动计算几何位置。
  */
-class AnchorLayout : public QLayout {
+class FLUENT_QT_EXPORT AnchorLayout : public QLayout {
     Q_OBJECT
 public:
     /**
@@ -99,7 +100,7 @@ private:
  * @brief Runtime link that synchronizes one QObject property into another.
  * zh_CN: 将一个 QObject 属性同步到另一个 QObject 属性的运行时绑定对象。
  */
-class PropertyLink : public QObject {
+class FLUENT_QT_EXPORT PropertyLink : public QObject {
     Q_OBJECT
 public:
     PropertyLink(QObject* from,
@@ -302,7 +303,7 @@ struct StateTransition {
  * Emits transitionFinished() once when a transition settles, including immediate switches, unless interrupted.
  * zh_CN: 由 QObject 宿主按需创建并管理的状态过渡观察对象。过渡稳定后（含立即完成的情况）发送一次 transitionFinished()，被打断时不发送。
  */
-class QMLPlusRuntime : public QObject {
+class FLUENT_QT_EXPORT QMLPlusRuntime : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString state READ state NOTIFY stateChanged)
     Q_PROPERTY(bool transitionRunning READ isTransitionRunning NOTIFY transitionRunningChanged)

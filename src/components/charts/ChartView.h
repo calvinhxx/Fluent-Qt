@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_CHARTVIEW_H
 #define FLUENTQT_CHARTVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QList>
 #include <QWidget>
@@ -20,7 +21,7 @@ struct ChartOption;
  * Automatically samples large series to keep rendering responsive.
  * zh_CN: 基于 ChartModel 的图表控件，支持折线、柱状、面积、饼/环图和散点图，大数据量时自动抽样显示。
  */
-class ChartView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ChartView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(ChartType chartType READ chartType WRITE setChartType NOTIFY chartTypeChanged)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)

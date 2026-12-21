@@ -1,6 +1,7 @@
 #ifndef CALENDARVIEW_H
 #define CALENDARVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QDate>
 #include <QLocale>
 #include <QRect>
@@ -32,7 +33,7 @@ class CalendarViewAccessible;
  * transitions, keyboard navigation, and outer frame painting.
  * zh_CN: 独立管理可见月份、选中日期、可选范围、周起始日、层级过渡动效、键盘导航与外框绘制。
  */
-class CalendarView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT CalendarView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Selected date; an invalid date represents no selection.

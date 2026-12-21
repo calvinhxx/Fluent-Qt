@@ -1,9 +1,5 @@
 function(fluent_qt_add_plugins_library)
-    add_library(FluentQtPlugins STATIC ${FLUENT_QT_PLUGINS_SOURCES})
-    add_library(FluentQt::Plugins ALIAS FluentQtPlugins)
-    fluent_qt_configure_cpp_target(FluentQtPlugins)
-    fluent_qt_enable_project_warnings(FluentQtPlugins)
-    fluent_qt_enable_sanitizers(FluentQtPlugins)
+    fluent_qt_add_sdk_library(FluentQtPlugins Plugins ${FLUENT_QT_PLUGINS_SOURCES})
     target_link_libraries(FluentQtPlugins PUBLIC FluentQt::FluentQt)
     target_compile_definitions(FluentQtPlugins PUBLIC FLUENT_QT_HAS_PLUGINS=1)
     if(EMSCRIPTEN)
@@ -12,8 +8,4 @@ function(fluent_qt_add_plugins_library)
         target_compile_options(FluentQtPlugins PUBLIC -fexceptions)
         target_link_options(FluentQtPlugins INTERFACE -fexceptions)
     endif()
-    set_target_properties(FluentQtPlugins PROPERTIES
-        EXPORT_NAME Plugins OUTPUT_NAME FluentQtPlugins
-        ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"
-        AUTOGEN_BUILD_DIR "${PROJECT_BINARY_DIR}/FluentQtPlugins_autogen")
 endfunction()

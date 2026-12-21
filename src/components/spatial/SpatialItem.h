@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_SPATIAL_SPATIALITEM_H
 #define FLUENTQT_COMPONENTS_SPATIAL_SPATIALITEM_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QPointF>
 #include <QPolygonF>
@@ -18,7 +19,7 @@ class SpatialView;
  * zh_CN: 控制 SpatialView 中单个子控件的 3D 位移、旋转（角度制）与缩放（0.05–8），Z 正方向朝向屏幕外。
  * 移除或销毁条目时会按创建时指定的销毁策略处理该控件。
  */
-class SpatialItem final : public QObject {
+class FLUENT_QT_SPATIAL_EXPORT SpatialItem final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVector3D position READ position WRITE setPosition NOTIFY positionChanged)
     Q_PROPERTY(QVector3D rotation READ rotation WRITE setRotation NOTIFY rotationChanged)

@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_SETTINGCARD_H
 #define FLUENTQT_COMPONENTS_LAYOUT_SETTINGCARD_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMetaObject>
 #include <QMetaType>
 #include <QPointer>
@@ -38,7 +39,7 @@ namespace fluent::layout {
  * zh_CN: 尾随控件的生命周期遵循 WidgetOwnership：Borrowed 在释放或销毁时解除挂载，
  * Reparented 恢复原父级，Owned 随卡片一起销毁。
  */
-class SettingCard : public Card {
+class FLUENT_QT_EXPORT SettingCard : public Card {
     Q_OBJECT
     Q_PROPERTY(QString iconGlyph READ iconGlyph WRITE setIconGlyph NOTIFY iconGlyphChanged)
     Q_PROPERTY(QString iconFontFamily READ iconFontFamily WRITE setIconFontFamily NOTIFY iconFontFamilyChanged)

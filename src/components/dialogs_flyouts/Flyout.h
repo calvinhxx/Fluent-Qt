@@ -1,6 +1,7 @@
 #ifndef FLYOUT_H
 #define FLYOUT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QPointer>
 #include "Popup.h"
 
@@ -15,7 +16,7 @@ namespace fluent::dialogs_flyouts {
  * zh_CN: 在 Popup 基础上增加锚点偏移和窗口内约束，适用于 ComboBox 下拉、
  * TeachingTip 与上下文命令栏。
  */
-class Flyout : public Popup {
+class FLUENT_QT_EXPORT Flyout : public Popup {
     Q_OBJECT
     /**
      * @brief Preferred flyout placement relative to its anchor.

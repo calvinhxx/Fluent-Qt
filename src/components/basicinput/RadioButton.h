@@ -1,6 +1,7 @@
 #ifndef RADIOBUTTON_H
 #define RADIOBUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QRadioButton>
 #include <QFont>
@@ -18,7 +19,7 @@ namespace fluent::basicinput {
  * @brief Fluent radio button with animated selection dot.
  * zh_CN: 带选中圆点动画的 Fluent 单选按钮。
  */
-class RadioButton : public QRadioButton, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT RadioButton : public QRadioButton, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Normalized check-state animation progress.
