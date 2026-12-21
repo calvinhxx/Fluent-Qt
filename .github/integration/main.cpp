@@ -3,7 +3,9 @@
 
 #include <QApplication>
 #include <QAction>
+#include <QFile>
 #include <QLocale>
+#include <QMetaEnum>
 
 bool verifyOverlayWindowHeaders(QWidget* child, QWidget* top);
 #ifdef FLUENT_QT_HAS_CHART_TOOLS
@@ -19,6 +21,10 @@ int main(int argc, char* argv[])
 {
     QApplication app(argc, argv);
     fluent::initializeResources();
+    if (!QFile::exists(QStringLiteral(":/res/icons/FluentQtIcons.ttf")) || Typography::Icons::Home.isEmpty()
+        || !ThemeColors::Light::Fill::AccentDefault.isValid()
+        || !QMetaEnum::fromType<fluent::WidgetOwnership>().isValid())
+        return 9;
 
     auto theme = fluent::ThemeRegistry::instance().snapshot();
     theme.fontScale = 1.0;
@@ -37,6 +43,11 @@ int main(int argc, char* argv[])
     calendar.resetFirstDayOfWeek();
 
     fluent::basicinput::Button button(QStringLiteral("FluentQt external integration"));
+    int changes = 0;
+    QObject::connect(&button, &fluent::basicinput::Button::fluentStyleChanged, &button, [&changes] { ++changes; });
+    button.setFluentStyle(fluent::basicinput::Button::Accent);
+    if (changes != 1 || qobject_cast<fluent::basicinput::Button*>(static_cast<QObject*>(&button)) != &button)
+        return 10;
     QWidget overlayAnchor(&button);
     if (!verifyOverlayWindowHeaders(&overlayAnchor, &button))
         return 6;
@@ -63,6 +74,12 @@ int main(int argc, char* argv[])
 #ifdef FLUENT_QT_HAS_CHART_TOOLS
     if (!verifyChartToolsModule())
         return 8;
+#endif
+#ifdef FLUENT_QT_HAS_QML_BRIDGE
+    fluent::qmlbridge::QmlSession::prepareApplication();
+    fluent::qmlbridge::QmlSession session;
+    if (!session.activate() || !session.isActive() || !session.deactivate())
+        return 11;
 #endif
     fluent::status_info::Avatar avatar(QStringLiteral("Ada Lovelace"));
 #ifdef FLUENT_QT_HAS_SPATIAL
