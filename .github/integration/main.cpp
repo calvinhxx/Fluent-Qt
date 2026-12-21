@@ -19,9 +19,11 @@ bool verifyParticlesModule();
 // CI builds this target but does not start its event loop.
 int main(int argc, char* argv[])
 {
+    fluent::prepareHighDpiApplication();
     QApplication app(argc, argv);
     fluent::initializeResources();
     if (!QFile::exists(QStringLiteral(":/res/icons/FluentQtIcons.ttf")) || Typography::Icons::Home.isEmpty()
+        || Typography::Icons::catalog().isEmpty() || Typography::Icons::catalog().front().glyph().isEmpty()
         || !ThemeColors::Light::Fill::AccentDefault.isValid()
         || !QMetaEnum::fromType<fluent::WidgetOwnership>().isValid())
         return 9;
