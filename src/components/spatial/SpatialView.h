@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_SPATIAL_SPATIALVIEW_H
 #define FLUENTQT_COMPONENTS_SPATIAL_SPATIALVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QList>
 #include <QPointF>
 #include <QVector3D>
@@ -17,7 +18,7 @@ namespace fluent::spatial {
  * Falls back to a flat 2D vertical layout when perspective is disabled or Tab / Esc is pressed for input and accessibility.
  * zh_CN: 支持 3D 透视变换的控件容器，提供 OpenGL 与 CPU 两种绘制方式；关闭透视或按下 Tab / Esc 时切回普通 2D 纵向布局以保证输入与无障碍正常。
  */
-class SpatialView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_SPATIAL_EXPORT SpatialView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(bool spatialEnabled READ isSpatialEnabled WRITE setSpatialEnabled NOTIFY spatialEnabledChanged)
     Q_PROPERTY(qreal cameraDistance READ cameraDistance WRITE setCameraDistance NOTIFY cameraDistanceChanged)

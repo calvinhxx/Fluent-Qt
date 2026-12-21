@@ -1,6 +1,7 @@
 #ifndef SPLITVIEW_H
 #define SPLITVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QPointer>
 #include <QWidget>
@@ -38,7 +39,7 @@ struct SplitViewPaneOptions {
  * Manages pane ordering, size bounds, fill-pane stretching, orientation, and state serialization.
  * zh_CN: 带可拖拽分隔手柄的多窗格容器，支持窗格尺寸约束、填充拉伸、方向切换及布局状态序列化。
  */
-class SplitView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT SplitView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Primary layout or motion orientation.

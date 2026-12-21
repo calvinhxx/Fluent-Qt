@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_FORMCONTROLLER_H
 #define FLUENTQT_FORMCONTROLLER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
@@ -18,7 +19,7 @@ namespace fluent {
  * Respond to validationRequested() with completeValidation(), and call markFieldChanged() on every value update.
  * zh_CN: 协调一组 Field 控件的修改状态、异步校验与提交流程（须在 GUI 线程使用）。收到 validationRequested() 后需调用 completeValidation() 回传结果，值发生变更时需调用 markFieldChanged()。
  */
-class FormController : public QObject {
+class FLUENT_QT_EXPORT FormController : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool dirty READ isDirty NOTIFY stateChanged)
     Q_PROPERTY(bool touched READ isTouched NOTIFY stateChanged)

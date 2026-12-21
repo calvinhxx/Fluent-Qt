@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_QMLBRIDGE_QMLTHEME_H
 #define FLUENTQT_QMLBRIDGE_QMLTHEME_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QObject>
 
@@ -13,7 +14,7 @@ class QmlView;
  * zh_CN: 通过只读的 fluentTheme 上下文对象向 QML 提供宿主的 Fluent 颜色与字体设置。
  * 仅对显式绑定这些属性的 QML 内容生效，不会自动修改标准 Qt Quick 控件样式。
  */
-class QmlTheme : public QObject {
+class FLUENT_QT_QML_BRIDGE_EXPORT QmlTheme : public QObject {
     Q_OBJECT
     Q_PROPERTY(QColor background READ background NOTIFY changed)
     Q_PROPERTY(QColor surface READ surface NOTIFY changed)

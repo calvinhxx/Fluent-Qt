@@ -1,6 +1,7 @@
 #ifndef TEACHINGTIP_H
 #define TEACHINGTIP_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMargins>
 #include <QPointer>
 #include <QSize>
@@ -22,7 +23,7 @@ namespace fluent::dialogs_flyouts {
  * margin, light-dismiss control, and pointer tail rendering.
  * zh_CN: 在 Popup 基础上增加相对目标的方位策略、间距、轻点关闭与指向尾巴绘制。
  */
-class TeachingTip : public Popup {
+class FLUENT_QT_EXPORT TeachingTip : public Popup {
     Q_OBJECT
     /**
      * @brief Target widget used for teaching-tip anchoring.

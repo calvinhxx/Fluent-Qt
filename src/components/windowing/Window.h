@@ -1,6 +1,7 @@
 #ifndef FLUENTWINDOW_H
 #define FLUENTWINDOW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 
 #include <QPoint>
@@ -38,7 +39,7 @@ class WindowResizeSession;
  * @brief Application shell window with title-bar and content hosting; uses native window management by default and client-side frames where unsupported.
  * zh_CN: 带标题栏和内容区的应用主窗口；优先使用系统原生窗口管理，不支持时自动改用自绘边框与拖拽缩放。
  */
-class Window : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Window : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Widget hosted in the window content area.

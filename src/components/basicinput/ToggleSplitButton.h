@@ -1,6 +1,7 @@
 #ifndef TOGGLESPLITBUTTON_H
 #define TOGGLESPLITBUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "SplitButton.h"
 
 namespace fluent::basicinput {
@@ -9,7 +10,7 @@ namespace fluent::basicinput {
  * @brief SplitButton whose primary region toggles checked state.
  * zh_CN: 主操作区可切换选中状态的拆分按钮。
  */
-class ToggleSplitButton : public SplitButton {
+class FLUENT_QT_EXPORT ToggleSplitButton : public SplitButton {
     Q_OBJECT
 public:
     explicit ToggleSplitButton(const QString& text = "", QWidget* parent = nullptr);

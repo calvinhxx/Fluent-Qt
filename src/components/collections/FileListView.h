@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_COLLECTIONS_FILELISTVIEW_H
 #define FLUENTQT_COMPONENTS_COLLECTIONS_FILELISTVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 
 #include "ListView.h"
@@ -14,7 +15,7 @@ class FileListItemDelegate;
  * Driven by a Qt item model without disk I/O; Delete requests removal and Ctrl/Cmd+R requests retry.
  * zh_CN: 展示文件名、进度状态及移除/重试按钮的列表视图。通过数据模型驱动（不读写磁盘文件），Delete 请求移除、Ctrl/Cmd+R 请求重试。
  */
-class FileListView : public ListView {
+class FLUENT_QT_EXPORT FileListView : public ListView {
     Q_OBJECT
     Q_PROPERTY(bool animationEnabled READ isAnimationEnabled WRITE setAnimationEnabled NOTIFY animationEnabledChanged)
 

@@ -127,12 +127,14 @@ target_include_directories(FluentQtGalleryCore
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(FluentQtGalleryCore
     PRIVATE ${_fluent_qt_gallery_link_libraries})
-if(TARGET FluentQtSpatial AND QT_VERSION_MAJOR EQUAL 6)
-    target_link_libraries(FluentQtGalleryCore PRIVATE Qt6::OpenGLWidgets)
-endif()
-# Gallery tests consume the same optional archives and feature definitions.
+# Gallery tests consume the same optional modules and feature definitions.
 # Keep the core and logging archives private to avoid duplicate links on Apple.
 set_property(TARGET FluentQtGalleryCore PROPERTY INTERFACE_LINK_LIBRARIES "${FLUENT_QT_PLUGIN_LIBRARIES}")
+if(TARGET FluentQtSpatial AND QT_VERSION_MAJOR EQUAL 6)
+    # GallerySpatialController uses QOpenGLWidget directly. Every executable
+    # consuming these objects must link it, even with a shared Spatial module.
+    target_link_libraries(FluentQtGalleryCore PUBLIC Qt6::OpenGLWidgets)
+endif()
 
 if(COMMAND qt_add_executable)
     qt_add_executable(${FLUENT_QT_GALLERY_EXECUTABLE_NAME}

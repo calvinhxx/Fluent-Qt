@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COLLECTIONS_TRANSFER_H
 #define FLUENTQT_COLLECTIONS_TRANSFER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QWidget>
 #include <QStringList>
 #include <memory>
@@ -18,7 +19,7 @@ class ListView;
  * Column 0's keyRole must provide unique non-empty keys; only selected keys are tracked without editing the source model.
  * zh_CN: 双栏穿梭框，支持搜索并在两侧间移动条目。要求模型第 0 列的 keyRole 为非空唯一值，组件只记录已选键不改动源模型。
  */
-class Transfer : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Transfer : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel* model READ model WRITE setModel NOTIFY modelChanged)
     Q_PROPERTY(int keyRole READ keyRole WRITE setKeyRole NOTIFY keyRoleChanged)

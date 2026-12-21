@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_SPLASHSCREEN_H
 #define FLUENTQT_SPLASHSCREEN_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QIcon>
 #include <QImage>
 #include <QPixmap>
@@ -27,7 +28,7 @@ class ProgressBar;
  * Blocks input only inside the covered area; dismiss() hides it and emits dismissed() without deleting it.
  * zh_CN: 可复用的启动遮罩，覆盖父控件以展示图标与加载进度并拦截区域内输入；dismiss() 仅隐藏并发出 dismissed()，不会销毁自身。
  */
-class SplashScreen : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT SplashScreen : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(Presentation presentation READ presentation WRITE setPresentation NOTIFY presentationChanged)
     Q_PROPERTY(QIcon icon READ icon WRITE setIcon NOTIFY iconChanged)

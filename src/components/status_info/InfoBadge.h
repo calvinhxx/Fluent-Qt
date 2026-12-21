@@ -1,6 +1,7 @@
 #ifndef INFOBADGE_H
 #define INFOBADGE_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QPoint>
 #include <QString>
@@ -22,7 +23,7 @@ namespace fluent::status_info {
  * Supports numeric values, icon glyphs, dot mode, status colors, custom colors, and opacity.
  * zh_CN: 紧凑的 Fluent 徽标控件，支持数字计数、图标字符、状态点、状态配色、自定义颜色及不透明度。
  */
-class InfoBadge : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT InfoBadge : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Numeric badge value shown when display mode resolves to Value.

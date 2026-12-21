@@ -1,6 +1,7 @@
 #ifndef STACKVIEW_H
 #define STACKVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMetaObject>
 #include <QPointer>
 #include <QStackedWidget>
@@ -22,7 +23,7 @@ namespace fluent::collections {
  * Extends QStackedWidget with a navigation stack, transition animations, and per-page WidgetOwnership disposal.
  * zh_CN: 支持压栈/出栈导航和转场动画的堆叠页面容器，可为每个页面指定销毁方式。
  */
-class StackView : public QStackedWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT StackView : public QStackedWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Number of pages currently in the stack.

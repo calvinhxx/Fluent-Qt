@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_FOUNDATION_MOTIONPOLICY_H
 #define FLUENTQT_COMPONENTS_FOUNDATION_MOTIONPOLICY_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 
 namespace fluent {
@@ -16,7 +17,7 @@ namespace fluent {
  * zh_CN: 控件自身的 animationEnabled 开关仍具有更高优先级：关闭后不受全局策略
  * 影响。Reduced 保留缩短后的状态过渡并停止持续动画，Disabled 停止全部动画。
  */
-class MotionPolicy final : public QObject {
+class FLUENT_QT_EXPORT MotionPolicy final : public QObject {
     Q_OBJECT
     Q_PROPERTY(Mode mode READ mode WRITE setMode NOTIFY modeChanged)
 

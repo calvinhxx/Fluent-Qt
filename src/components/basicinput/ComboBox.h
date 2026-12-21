@@ -1,6 +1,7 @@
 #ifndef COMBOBOX_H
 #define COMBOBOX_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include "../../compatibility/QtFeatures.h"
 #include <QComboBox>
@@ -36,7 +37,7 @@ class ComboBoxAccessible;
  * @brief Item delegate that renders ComboBox popup rows with Fluent metrics and theme colors.
  * zh_CN: 按 Fluent 尺寸与主题色绘制 ComboBox 下拉列表行的委托。
  */
-class ComboBoxItemDelegate : public QStyledItemDelegate {
+class FLUENT_QT_EXPORT ComboBoxItemDelegate : public QStyledItemDelegate {
     Q_OBJECT
 public:
     explicit ComboBoxItemDelegate(FluentElement* themeHost, QAbstractItemView* view, QObject* parent = nullptr);
@@ -53,7 +54,7 @@ private:
  * @brief Fluent combo box with a custom popup list, optional editable input, and trailing slot.
  * zh_CN: 带自定义下拉列表、可选编辑框和尾部内容插槽的 Fluent 组合框。
  */
-class ComboBox : public QComboBox, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ComboBox : public QComboBox, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Fluent Typography preset used for text.

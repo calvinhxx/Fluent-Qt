@@ -1,6 +1,7 @@
 #ifndef CALENDARDATEPICKER_H
 #define CALENDARDATEPICKER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QDate>
 #include <QLocale>
 #include <QPointer>
@@ -21,7 +22,7 @@ class CalendarView;
  * first day of week while delegating calendar rendering to CalendarView.
  * zh_CN: 管理占位文本、选中日期、可选范围、显示格式与周起始日，日历绘制交给 CalendarView。
  */
-class CalendarDatePicker : public fluent::basicinput::Button {
+class FLUENT_QT_EXPORT CalendarDatePicker : public fluent::basicinput::Button {
     Q_OBJECT
     /**
      * @brief Text shown on the button when no date has been selected.

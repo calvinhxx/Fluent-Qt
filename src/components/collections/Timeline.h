@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_COLLECTIONS_TIMELINE_H
 #define FLUENTQT_COMPONENTS_COLLECTIONS_TIMELINE_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include "ListView.h"
 
@@ -12,7 +13,7 @@ class TimelineAccessible;
  * Reads DisplayRole for titles, DecorationRole for optional icons, and DataRole for details.
  * zh_CN: 按时间顺序展示事件节点与状态的时间线视图，数据通过模型提供。
  */
-class Timeline : public ListView {
+class FLUENT_QT_EXPORT Timeline : public ListView {
     Q_OBJECT
     Q_PROPERTY(NodeAlignment nodeAlignment READ nodeAlignment WRITE setNodeAlignment NOTIFY nodeAlignmentChanged)
     Q_PROPERTY(bool animationEnabled READ isAnimationEnabled WRITE setAnimationEnabled NOTIFY animationEnabledChanged)

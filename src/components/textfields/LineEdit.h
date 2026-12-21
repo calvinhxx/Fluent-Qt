@@ -1,6 +1,7 @@
 #ifndef LINEEDIT_H
 #define LINEEDIT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QLineEdit>
 #include <QMargins>
@@ -33,7 +34,7 @@ namespace fluent::textfields {
  * Wraps QLineEdit with token-driven margins, typography, frame visibility, and border widths.
  * zh_CN: 带清除按钮、焦点下划线和尾部插槽的 Fluent 单行输入框，在 QLineEdit 基础上提供主题字号、边距和边框样式。
  */
-class LineEdit : public QLineEdit, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT LineEdit : public QLineEdit, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Content margins around the text (horizontal values include Qt's internal text inset).

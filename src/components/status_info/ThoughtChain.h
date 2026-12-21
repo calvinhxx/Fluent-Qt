@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_STATUS_INFO_THOUGHTCHAIN_H
 #define FLUENTQT_COMPONENTS_STATUS_INFO_THOUGHTCHAIN_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include <QMetaType>
 #include <QString>
@@ -28,7 +29,7 @@ struct ThoughtStep;
  * embedded CodeBlock payloads without blocking interactive UI threads.
  * zh_CN: 顶部展示带运行进度环与汇总胶囊的可折叠标题栏；主体以纵向连接线展示各推理/工具步骤的等待、运行、完成、警告、错误与跳过状态，支持流式增量追加 Markdown/纯文本详情及内嵌代码块。
  */
-class ThoughtChain : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ThoughtChain : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Header title displayed for the reasoning chain.

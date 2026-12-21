@@ -1,6 +1,7 @@
 #ifndef SELECTORBAR_H
 #define SELECTORBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QRect>
 #include <QString>
@@ -52,7 +53,7 @@ struct SelectorBarItem {
  * Manages selection, overflow behavior, and activation signals while page widgets remain managed by the caller.
  * zh_CN: 水平互斥导航选择栏，管理选中项、横向溢出与激活信号，页面控件由外部管理。
  */
-class SelectorBar : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT SelectorBar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Number of items in the selector bar.

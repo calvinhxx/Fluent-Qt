@@ -1,6 +1,7 @@
 #ifndef REPEATBUTTON_H
 #define REPEATBUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "Button.h"
 
 namespace fluent::basicinput {
@@ -9,7 +10,7 @@ namespace fluent::basicinput {
  * @brief Button that emits repeated click signals while pressed.
  * zh_CN: 按住时持续触发点击信号的按钮。
  */
-class RepeatButton : public Button {
+class FLUENT_QT_EXPORT RepeatButton : public Button {
     Q_OBJECT
     /**
      * @brief Initial delay before repeat clicks start.

@@ -1,6 +1,7 @@
 #ifndef DIALOG_H
 #define DIALOG_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QDialog>
 #include <QFlags>
 #include <QPointer>
@@ -39,7 +40,7 @@ namespace fluent::dialogs_flyouts {
  * separate native window; used as the base for ContentDialog and related dialogs.
  * zh_CN: 作为所属顶层窗口的子控件显示（不创建独立原生窗口），供 ContentDialog 等模态对话框复用。
  */
-class Dialog : public QDialog, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Dialog : public QDialog, public FluentElement, public QMLPlus {
     Q_OBJECT
 
 public:

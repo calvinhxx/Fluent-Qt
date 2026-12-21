@@ -1,11 +1,12 @@
 #ifndef FLUENTQT_COMPONENTS_COLLECTIONS_SELECTIONMODE_H
 #define FLUENTQT_COMPONENTS_COLLECTIONS_SELECTIONMODE_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 
 namespace fluent::collections {
 
-Q_NAMESPACE
+Q_NAMESPACE_EXPORT(FLUENT_QT_EXPORT)
 
 /**
  * @brief Shared item-selection behavior for Fluent collection views.

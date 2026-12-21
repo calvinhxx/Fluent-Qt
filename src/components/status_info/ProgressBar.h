@@ -1,6 +1,7 @@
 #ifndef PROGRESSBAR_H
 #define PROGRESSBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../foundation/FluentElement.h"
 #include "../foundation/QMLPlus.h"
 
@@ -19,7 +20,7 @@ namespace fluent::status_info {
  * and indeterminate animation.
  * zh_CN: 支持数值范围、暂停/错误状态、轨道显隐、轨道粗细以及不确定进度动画。
  */
-class ProgressBar : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ProgressBar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Whether the progress indicator uses indeterminate motion.

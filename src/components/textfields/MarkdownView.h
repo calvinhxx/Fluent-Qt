@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_TEXTFIELDS_MARKDOWNVIEW_H
 #define FLUENTQT_COMPONENTS_TEXTFIELDS_MARKDOWNVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include <QString>
 #include <QUrl>
@@ -20,7 +21,7 @@ namespace fluent::textfields {
  * streaming) into native Fluent widgets without WebEngine.
  * zh_CN: 无需 WebEngine，即可将标题、段落、引用、无序/有序/任务列表、表格、分割线与围栏代码块（含流式未闭合代码块）渲染为原生 Fluent 控件。
  */
-class MarkdownView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT MarkdownView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Raw Markdown source displayed by the view.

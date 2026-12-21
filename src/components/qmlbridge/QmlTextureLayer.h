@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_QMLBRIDGE_QMLTEXTURELAYER_H
 #define FLUENTQT_QMLBRIDGE_QMLTEXTURELAYER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QRectF>
 #include <QSize>
@@ -18,7 +19,7 @@ namespace fluent::qmlbridge {
  * zh_CN: 将指定页面下的 QmlView 渲染为 OpenGL 纹理并叠加合成到控件层上（供 Spatial 等合成器使用）。
  * 须在 GUI 线程调用，GPU 操作需当前 OpenGL 上下文有效，不接管控件或上下文生命周期。
  */
-class QmlTextureLayer : public QObject {
+class FLUENT_QT_QML_BRIDGE_EXPORT QmlTextureLayer : public QObject {
     Q_OBJECT
 public:
     explicit QmlTextureLayer(QObject* parent = nullptr);

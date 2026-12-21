@@ -1,6 +1,7 @@
 #ifndef MULTISELECTCOMBOBOX_H
 #define MULTISELECTCOMBOBOX_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QAbstractItemModel>
 #include <QItemSelectionModel>
 #include <QList>
@@ -32,7 +33,7 @@ class MultiSelectComboBoxAccessible;
  * Uses a built-in QItemSelectionModel by default; external data and selection models remain managed by the caller.
  * zh_CN: 基于数据模型的多选 Fluent 下拉框，默认内置选择模型，外部传入的数据模型与选择模型由调用方自行管理。
  */
-class MultiSelectComboBox : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT MultiSelectComboBox : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
 
     /**

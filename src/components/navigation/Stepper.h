@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_NAVIGATION_STEPPER_H
 #define FLUENTQT_COMPONENTS_NAVIGATION_STEPPER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include <QVariant>
 #include <QVector>
@@ -17,7 +18,7 @@ class StepperAccessible;
  * Clicks only emit stepRequested(); update the current step and completion or error states via methods.
  * zh_CN: 多步骤进度指示条，点击仅发出 stepRequested()，当前步骤与完成/错误状态由调用方通过接口更新。
  */
-class Stepper : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Stepper : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(int itemCount READ itemCount NOTIFY itemCountChanged)
     Q_PROPERTY(int currentIndex READ currentIndex WRITE setCurrentIndex NOTIFY currentIndexChanged)

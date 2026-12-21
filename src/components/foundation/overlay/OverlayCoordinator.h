@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_FOUNDATION_OVERLAY_OVERLAYCOORDINATOR_H
 #define FLUENTQT_COMPONENTS_FOUNDATION_OVERLAY_OVERLAYCOORDINATOR_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QPoint>
 #include <QPointer>
@@ -23,7 +24,7 @@ class OverlayInputFilter;
  * zh_CN: 统一管理顶层窗口挂载、宿主尺寸跟踪、遮罩生命周期与几何、层叠顺序，
  * 以及共享背景配置与模态输入拦截；具体浮层组件各自保留定位、动画和关闭逻辑。
  */
-class OverlayCoordinator final : public QObject {
+class FLUENT_QT_EXPORT OverlayCoordinator final : public QObject {
     Q_OBJECT
 
 public:

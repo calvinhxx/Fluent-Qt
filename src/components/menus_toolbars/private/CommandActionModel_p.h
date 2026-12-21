@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_MENUS_TOOLBARS_PRIVATE_COMMANDACTIONMODEL_P_H
 #define FLUENTQT_COMPONENTS_MENUS_TOOLBARS_PRIVATE_COMMANDACTIONMODEL_P_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include <QHash>
 #include <QList>
 #include <QMetaObject>
@@ -14,7 +15,7 @@ class QWidget;
 namespace fluent::menus_toolbars::detail {
 
 // Shared action registry for CommandBar surfaces; never reparents or deletes actions.
-class CommandActionModel final : public QObject {
+class FLUENT_QT_EXPORT CommandActionModel final : public QObject {
     Q_OBJECT
 
 public:

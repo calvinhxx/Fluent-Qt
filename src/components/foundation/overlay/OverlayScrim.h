@@ -1,6 +1,7 @@
 #ifndef OVERLAYSCRIM_H
 #define OVERLAYSCRIM_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QImage>
 #include <QPointer>
@@ -25,7 +26,7 @@ namespace fluent::overlay {
  * zh_CN: OverlayScrim 直接在所属顶层窗口内以 SourceOver 绘制压暗和背景模糊
  *（不创建独立透明子表面），支持指针拦截、圆角边界和聚光灯挖空。
  */
-class OverlayScrim : public QWidget, public FluentElement {
+class FLUENT_QT_EXPORT OverlayScrim : public QWidget, public FluentElement {
     Q_OBJECT
     /**
      * @brief Shared blur and dim fade progress from 0 (clear) to 1 (fully shown).

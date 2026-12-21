@@ -1,6 +1,7 @@
 #ifndef TOGGLEBUTTON_H
 #define TOGGLEBUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "Button.h"
 
 namespace fluent::basicinput {
@@ -9,7 +10,7 @@ namespace fluent::basicinput {
  * @brief Checkable Fluent button supporting two-state or tri-state toggling.
  * zh_CN: 支持两态或三态切换的 Fluent 按钮。
  */
-class ToggleButton : public Button {
+class FLUENT_QT_EXPORT ToggleButton : public Button {
     Q_OBJECT
     /**
      * @brief Whether the toggle button supports partially checked state.

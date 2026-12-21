@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_SPATIAL_PARTICLELAYER_H
 #define FLUENTQT_COMPONENTS_SPATIAL_PARTICLELAYER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QSize>
 #include <memory>
@@ -17,7 +18,7 @@ namespace fluent::spatial {
  * zh_CN: 将开启 gpuAccelerationEnabled 的 ParticleBackdrop 渲染为 OpenGL 纹理，供 SpatialView 等合成器叠加显示。
  * 须在 GUI 线程且 OpenGL 上下文激活时调用，不接管背景控件的生命周期。
  */
-class ParticleLayer : public QObject {
+class FLUENT_QT_SPATIAL_EXPORT ParticleLayer : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool active READ isActive NOTIFY activeChanged)
 public:

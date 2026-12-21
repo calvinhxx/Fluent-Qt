@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../../compatibility/LibraryExport.h"
 #include "components/foundation/WidgetOwnership.h"
 #include <QObject>
 #include <QPointer>
@@ -13,7 +14,7 @@ class Label;
 namespace fluent::detail {
 
 // Manages an optional trailing text or widget adornment for a field control.
-class FieldTrailingContent final : public QObject {
+class FLUENT_QT_EXPORT FieldTrailingContent final : public QObject {
     Q_OBJECT
 public:
     explicit FieldTrailingContent(QWidget* host);

@@ -1,6 +1,7 @@
 #ifndef PIVOT_H
 #define PIVOT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QRect>
 #include <QString>
@@ -49,7 +50,7 @@ struct PivotItem {
  * Manages item selection and horizontal overflow while page widgets remain managed by the caller.
  * zh_CN: 水平分段导航栏，用于切换内容区并处理横向溢出，页面控件由外部管理。
  */
-class Pivot : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Pivot : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Number of items in the pivot.

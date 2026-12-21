@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_FIELD_H
 #define FLUENTQT_COMPONENTS_LAYOUT_FIELD_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QMetaObject>
 #include <QMetaType>
@@ -29,7 +30,7 @@ namespace fluent::layout {
  * Hosts an externally provided editor according to WidgetOwnership without reading or modifying its value.
  * zh_CN: 按 WidgetOwnership 承载外部传入的输入控件，不读取或修改控件内部的值。
  */
-class Field : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Field : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QString labelText READ labelText WRITE setLabelText NOTIFY labelTextChanged)
     Q_PROPERTY(LabelPosition labelPosition READ labelPosition WRITE setLabelPosition NOTIFY labelPositionChanged)

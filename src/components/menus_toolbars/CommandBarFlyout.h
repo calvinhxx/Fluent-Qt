@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_MENUS_TOOLBARS_COMMANDBARFLYOUT_H
 #define FLUENTQT_COMPONENTS_MENUS_TOOLBARS_COMMANDBARFLYOUT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QList>
 #include <QMetaType>
 #include <QPoint>
@@ -18,7 +19,7 @@ class CommandBarFlyoutPrivate;
  * @brief Contextual floating command bar shown near a target widget, with expandable secondary actions that closes automatically when a command triggers.
  * zh_CN: 在目标控件附近弹出的快捷命令栏，可展开次要操作，点击具体命令后自动关闭。
  */
-class CommandBarFlyout final : public dialogs_flyouts::Flyout {
+class FLUENT_QT_EXPORT CommandBarFlyout final : public dialogs_flyouts::Flyout {
     Q_OBJECT
 
     Q_PROPERTY(ShowMode showMode READ showMode WRITE setShowMode NOTIFY showModeChanged)

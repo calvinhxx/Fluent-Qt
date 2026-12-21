@@ -1,6 +1,7 @@
 #ifndef CONTENTDIALOG_H
 #define CONTENTDIALOG_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "Dialog.h"
 
 #include <QPointer>
@@ -22,7 +23,7 @@ namespace fluent::dialogs_flyouts {
  * properties, default-button accent highlighting, and anchored content layout.
  * zh_CN: 在 Dialog 基础上增加主按钮、次按钮、关闭按钮及其文本配置、默认按钮强调样式和内容区布局。
  */
-class ContentDialog : public Dialog {
+class FLUENT_QT_EXPORT ContentDialog : public Dialog {
     Q_OBJECT
     /**
      * @brief Title text shown in the dialog header.

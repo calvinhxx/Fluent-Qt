@@ -1,6 +1,7 @@
 #ifndef SLIDER_H
 #define SLIDER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QSlider>
 #include <QPropertyAnimation>
@@ -25,7 +26,7 @@ namespace fluent::basicinput {
  * ends, including when the slider is hidden or disabled.
  * zh_CN: 关闭跟踪后，提示跟随滑块，拖动结束时才提交数值。隐藏或禁用滑块也会结束拖动。
  */
-class Slider : public QSlider, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Slider : public QSlider, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Slider handle size in pixels.

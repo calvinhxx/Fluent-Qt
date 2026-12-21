@@ -1,6 +1,7 @@
 #ifndef PASSWORDBOX_H
 #define PASSWORDBOX_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include "LineEdit.h"
 
@@ -24,7 +25,7 @@ namespace fluent::textfields {
  * Exposes the password text, header label, and reveal policy (peek, hidden, or visible).
  * zh_CN: 提供密码文本、顶部标题和显示策略（按住显示、始终隐藏或始终可见）。
  */
-class PasswordBox : public LineEdit {
+class FLUENT_QT_EXPORT PasswordBox : public LineEdit {
     Q_OBJECT
     /**
      * @brief Password text stored by the password box.

@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_TEXTFIELDS_CODEBLOCK_H
 #define FLUENTQT_COMPONENTS_TEXTFIELDS_CODEBLOCK_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../layout/Expander.h"
 
 namespace fluent::basicinput {
@@ -21,7 +22,7 @@ class CodeScroll;
  * zh_CN: 支持 C++、Python 和 QML 语法高亮（其余语言按纯文本显示）；复制时保留原始空白与换行；
  * 默认展开，继承自 Expander 以支持折叠。
  */
-class CodeBlock : public layout::Expander {
+class FLUENT_QT_EXPORT CodeBlock : public layout::Expander {
     Q_OBJECT
     Q_PROPERTY(QString code READ code WRITE setCode NOTIFY codeChanged)
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)

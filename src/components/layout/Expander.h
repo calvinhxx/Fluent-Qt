@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_EXPANDER_H
 #define FLUENTQT_COMPONENTS_LAYOUT_EXPANDER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMetaObject>
 #include <QPointer>
 #include <QString>
@@ -40,7 +41,7 @@ namespace fluent::layout {
  * zh_CN: 正文控件的生命周期由 WidgetOwnership 控制：Borrowed 仅解除父子关系，Reparented 恢复原父对象，
  * Owned 随 Expander 一起销毁。
  */
-class Expander : public Card {
+class FLUENT_QT_EXPORT Expander : public Card {
     Q_OBJECT
     Q_PROPERTY(QString headerText READ headerText WRITE setHeaderText NOTIFY headerTextChanged)
     Q_PROPERTY(QWidget* contentWidget READ contentWidget WRITE setContentWidget NOTIFY contentWidgetChanged)

@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_BASICINPUT_COMPOUNDBUTTON_H
 #define FLUENTQT_COMPONENTS_BASICINPUT_COMPOUNDBUTTON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QString>
 
 #include "Button.h"
@@ -11,7 +12,7 @@ namespace fluent::basicinput {
  * @brief Push button with a primary label and a display-only secondary description.
  * zh_CN: 带主标题和次级说明文字（仅展示，不单独交互）的按钮。
  */
-class CompoundButton : public Button {
+class FLUENT_QT_EXPORT CompoundButton : public Button {
     Q_OBJECT
     Q_PROPERTY(QString secondaryText READ secondaryText WRITE setSecondaryText NOTIFY secondaryTextChanged)
 

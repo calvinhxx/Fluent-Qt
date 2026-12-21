@@ -1,6 +1,7 @@
 #ifndef NAVIGATIONVIEW_H
 #define NAVIGATIONVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMetaObject>
 #include <QPointer>
 #include <QRect>
@@ -26,7 +27,7 @@ class StackContentHost;
  * Manages pane geometry, top/side layout transitions, compact widths, and responsive breakpoints while callers supply the navigation pane widgets and pages.
  * zh_CN: 自适应导航外壳控件，管理窗格几何布局、顶部/侧边切换过渡、紧凑宽度及响应式断点，导航项控件与页面内容由调用方提供。
  */
-class NavigationView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT NavigationView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Requested navigation layout mode before responsive constraints are applied.

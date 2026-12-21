@@ -1,6 +1,7 @@
 #ifndef SHIMMER_H
 #define SHIMMER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QBasicTimer>
 #include <QColor>
 #include <QRectF>
@@ -103,7 +104,7 @@ public:
  * the widget once data is ready.
  * zh_CN: 用于内容加载期间的骨架占位；数据就绪后将 active 设为 false 或隐藏控件即可。
  */
-class Shimmer : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Shimmer : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Whether the loading skeleton is active.

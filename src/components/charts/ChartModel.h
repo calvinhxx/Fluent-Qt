@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_CHARTMODEL_H
 #define FLUENTQT_CHARTMODEL_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "ChartValidation.h"
 #include <QAbstractTableModel>
 #include <QPointF>
@@ -82,7 +83,7 @@ private:
  * zh_CN: 支持索引查询和批量追加的 XY 表格模型。
  * 第 0 列为 X、第 1 列为 Y、垂直表头为点标签；大数据量可在工作线程构建 ChartData，再回模型线程调用 setDataSnapshot()。
  */
-class ChartModel : public QAbstractTableModel {
+class FLUENT_QT_EXPORT ChartModel : public QAbstractTableModel {
     Q_OBJECT
     Q_PROPERTY(quint64 revision READ revision NOTIFY revisionChanged)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
