@@ -1,6 +1,7 @@
 #ifndef FLUENTWINDOWCHROMEFRAME_H
 #define FLUENTWINDOWCHROMEFRAME_H
 
+#include "compatibility/private/TestExport_p.h"
 #include <QColor>
 #include <QPoint>
 #include <QRect>
@@ -39,7 +40,7 @@ struct ClientSideFramePaintOptions {
     WindowBackdropMaterialOptions material;
 };
 
-void paintClientSideFrame(QPainter& painter, const ClientSideFramePaintOptions& options);
+FLUENT_QT_TEST_EXPORT void paintClientSideFrame(QPainter& painter, const ClientSideFramePaintOptions& options);
 
 Qt::Edges resizeEdgesForHitTest(compatibility::WindowChromeCompat::HitTest hit);
 Qt::CursorShape cursorShapeForResizeEdges(Qt::Edges edges);
@@ -63,7 +64,7 @@ private:
     Qt::Edges m_edges = Qt::Edges();
 };
 
-class ClientSideFrameEdgeOverlay : public QWidget {
+class FLUENT_QT_TEST_EXPORT ClientSideFrameEdgeOverlay : public QWidget {
 public:
     using MouseEventHandler = std::function<bool(QWidget*, QMouseEvent*)>;
 

@@ -1,6 +1,7 @@
 #ifndef OVERLAYWINDOW_H
 #define OVERLAYWINDOW_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include <QApplication>
 #include <QPointer>
 #include <QVariant>
@@ -29,7 +30,7 @@ inline QWidget* enclosingOverlaySurface(QWidget* widget)
  * @brief Resolves the native top-level overlay host, including embedded widget presentations.
  * zh_CN: 解析浮层所属的原生顶层窗口（兼容嵌入场景中的控件宿主）。
  */
-QWidget* resolveOwningTopLevel(const QPointer<QWidget>& originalParent, QWidget* currentParent);
+FLUENT_QT_EXPORT QWidget* resolveOwningTopLevel(const QPointer<QWidget>& originalParent, QWidget* currentParent);
 
 inline void attachToTopLevel(QWidget* overlay, QWidget* topLevel)
 {
@@ -54,13 +55,13 @@ inline void raiseOverlayStack(QWidget* scrim, QWidget* overlay)
  * @brief Resolves the event receiver's native top-level host, falling back to the focused widget for non-widget targets.
  * zh_CN: 解析事件接收者所属的顶层窗口；若接收者不是控件，则改用当前焦点控件所属窗口。
  */
-QWidget* eventTopLevel(QObject* watched);
+FLUENT_QT_EXPORT QWidget* eventTopLevel(QObject* watched);
 
 /**
  * @brief Refreshes descendant Fluent widgets after an overlay inherits a local theme override.
  * zh_CN: 当浮层继承局部主题覆盖时，递归刷新其内部的 Fluent 控件。
  */
-void refreshFluentDescendants(QWidget* root);
+FLUENT_QT_EXPORT void refreshFluentDescendants(QWidget* root);
 
 } // namespace fluent::overlay
 

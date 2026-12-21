@@ -29,7 +29,7 @@ namespace detail {
 class SelectorBarAccessible;
 }
 
-struct SelectorBarItem {
+struct FLUENT_QT_EXPORT SelectorBarItem {
     QString text;
     QString iconGlyph;
     bool enabled = true;

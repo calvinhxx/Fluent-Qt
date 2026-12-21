@@ -1,5 +1,6 @@
 #pragma once
 
+#include "compatibility/private/TestExport_p.h"
 #include <QObject>
 #include <QPointer>
 #include <functional>
@@ -13,7 +14,7 @@ namespace detail {
 
 // One visible automatic hint per QApplication. Widgets retain their own bubbles,
 // text, placement and theme. Qt supplies the hover delay through QEvent::ToolTip.
-class ToolTipService final : public QObject {
+class FLUENT_QT_TEST_EXPORT ToolTipService final : public QObject {
 public:
     enum class Trigger { Hover, Elision, Drag };
     using Reposition = std::function<void()>;

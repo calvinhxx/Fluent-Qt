@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_MENUS_TOOLBARS_PRIVATE_COMMANDPRESENTER_P_H
 #define FLUENTQT_COMPONENTS_MENUS_TOOLBARS_PRIVATE_COMMANDPRESENTER_P_H
 
+#include "compatibility/private/TestExport_p.h"
 #include <QIcon>
 #include <QPointer>
 
@@ -18,7 +19,7 @@ namespace fluent::menus_toolbars::detail {
 void updateCommandFocusVisual(basicinput::Button* button, const QEvent* event);
 
 // Private QAction presenter shared by inline and overflow rows; QAction remains the source of truth.
-class CommandPresenter final : public basicinput::Button {
+class FLUENT_QT_TEST_EXPORT CommandPresenter final : public basicinput::Button {
 public:
     enum class Mode {
         Primary,

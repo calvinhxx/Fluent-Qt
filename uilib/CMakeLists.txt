@@ -12,6 +12,10 @@ add_custom_command(OUTPUT "${icon_index}"
     DEPENDS "${icon_catalog}" "${icon_aliases}" "${PROJECT_SOURCE_DIR}/cmake/GenerateIconIndex.cmake"
     VERBATIM)
 fluent_qt_add_sdk_library(FluentQt FluentQt ${SRC} ${RESOURCES} "${icon_index}")
+if(FLUENT_QT_BUILD_SHARED AND BUILD_TESTING AND FLUENT_QT_BUILD_TESTS)
+    # Only the in-tree tests link private implementation probes.
+    target_compile_definitions(FluentQt PUBLIC "$<BUILD_INTERFACE:FLUENT_QT_ENABLE_TEST_EXPORTS>")
+endif()
 # Hosts can override CMake's default list of macros that trigger moc.
 if(NOT "Q_NAMESPACE_EXPORT" IN_LIST CMAKE_AUTOMOC_MACRO_NAMES)
     set_property(TARGET FluentQt APPEND PROPERTY AUTOMOC_MACRO_NAMES Q_NAMESPACE_EXPORT)

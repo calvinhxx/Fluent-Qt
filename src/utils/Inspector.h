@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_INSPECTOR_H
 #define FLUENTQT_INSPECTOR_H
 
+#include "../compatibility/LibraryExport.h"
 #include <QJsonObject>
 #include <QSize>
 
@@ -30,7 +31,7 @@ struct InspectorOptions {
  * Call after the window is shown and pending layout events have settled (schema in inspector-report.schema.json).
  * zh_CN: 为 QWidget 树生成只读的 JSON 检查报告。请在窗口显示且待处理的布局事件完成后调用（字段格式见 inspector-report.schema.json）。
  */
-class Inspector final {
+class FLUENT_QT_EXPORT Inspector final {
 public:
     static constexpr int ReportSchemaVersion = 1;
 

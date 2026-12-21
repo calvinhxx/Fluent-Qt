@@ -1,13 +1,14 @@
 #ifndef FLUENT_IMAGEVIEWERPIXMAPCACHE_P_H
 #define FLUENT_IMAGEVIEWERPIXMAPCACHE_P_H
 
+#include "compatibility/private/TestExport_p.h"
 #include <QPixmap>
 
 namespace fluent::scrolling::detail {
 
 // Caches up to two power-of-two downscaled levels (at most half source dimensions;
 // smaller level bounded by byte budget) for GUI-thread rendering.
-class ImageViewerPixmapCache {
+class FLUENT_QT_TEST_EXPORT ImageViewerPixmapCache {
 public:
     explicit ImageViewerPixmapCache(qint64 smallerLevelBudget = 16 * 1024 * 1024);
 

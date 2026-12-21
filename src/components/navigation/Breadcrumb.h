@@ -25,7 +25,7 @@ namespace detail {
 class BreadcrumbAccessible;
 }
 
-struct BreadcrumbItem {
+struct FLUENT_QT_EXPORT BreadcrumbItem {
     QString text;
     QVariant data;
     bool enabled = true;

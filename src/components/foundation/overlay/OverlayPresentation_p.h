@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_OVERLAYPRESENTATION_P_H
 #define FLUENTQT_OVERLAYPRESENTATION_P_H
 
+#include "compatibility/private/TestExport_p.h"
 #include <QMenu>
 #include <QPointer>
 #include <QTransform>
@@ -29,11 +30,11 @@ inline const QWidget* presentationRoot(const QWidget* source)
     return nullptr;
 }
 
-QPoint presentedPointInTopLevel(const QWidget* source, const QPoint& localPoint);
-QRect presentedRectInTopLevel(const QWidget* source);
-QPoint presentedPointToGlobal(const QWidget* source, const QPoint& localPoint);
-QPoint localPointFromPresentedGlobal(const QWidget* source, const QPoint& globalPoint);
-bool hasPresentedTransform(const QWidget* source);
+FLUENT_QT_TEST_EXPORT QPoint presentedPointInTopLevel(const QWidget* source, const QPoint& localPoint);
+FLUENT_QT_TEST_EXPORT QRect presentedRectInTopLevel(const QWidget* source);
+FLUENT_QT_TEST_EXPORT QPoint presentedPointToGlobal(const QWidget* source, const QPoint& localPoint);
+FLUENT_QT_TEST_EXPORT QPoint localPointFromPresentedGlobal(const QWidget* source, const QPoint& globalPoint);
+FLUENT_QT_TEST_EXPORT bool hasPresentedTransform(const QWidget* source);
 
 inline QWidget* presentedTopLevel(const QWidget* source)
 {

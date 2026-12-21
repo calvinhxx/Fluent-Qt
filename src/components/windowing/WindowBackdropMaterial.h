@@ -1,6 +1,7 @@
 #ifndef FLUENTWINDOWBACKDROPMATERIAL_H
 #define FLUENTWINDOWBACKDROPMATERIAL_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QRectF>
 
@@ -15,7 +16,7 @@ namespace fluent::windowing {
  * @brief Options for software-painted Fluent window backdrop effects; always draws an opaque base layer first.
  * zh_CN: 软件绘制的 Fluent 窗口背景参数；绘制时会先铺设不透明底色，即使无系统模糊支持也可安全使用。
  */
-struct WindowBackdropMaterialOptions {
+struct FLUENT_QT_EXPORT WindowBackdropMaterialOptions {
     BackdropEffect effect = BackdropEffect::Solid;
     QColor normalColor;
     QColor accentColor;
@@ -42,7 +43,7 @@ struct WindowBackdropMaterialOptions {
  * @brief Software renderer for opaque Normal, Mica, and Acrylic window backdrop gradients.
  * zh_CN: 软件绘制的不透明窗口背景效果渲染器，支持纯色、Mica 和 Acrylic 渐变效果。
  */
-class WindowBackdropMaterial final {
+class FLUENT_QT_EXPORT WindowBackdropMaterial final {
 public:
     /**
      * @brief Renders the Normal, Mica, or Acrylic backdrop gradient in rect.

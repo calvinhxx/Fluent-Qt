@@ -279,7 +279,7 @@ private:
  * @brief Data record describing one reasoning, planning, or tool-call step in a ThoughtChain.
  * zh_CN: 描述 ThoughtChain 中单个推理、规划或工具调用步骤的值类型数据结构。
  */
-struct ThoughtStep {
+struct FLUENT_QT_EXPORT ThoughtStep {
     QString id;
     QString title;
     QString description;

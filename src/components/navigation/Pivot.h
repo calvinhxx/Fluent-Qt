@@ -29,7 +29,7 @@ namespace detail {
 class PivotAccessible;
 }
 
-struct PivotItem {
+struct FLUENT_QT_EXPORT PivotItem {
     QString header;
     QString iconGlyph;
     bool enabled = true;

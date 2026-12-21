@@ -41,7 +41,7 @@ Q_ENUM_NS(BackdropSurfaceMode)
  * @brief Per-effect backdrop capabilities detected for the current platform session.
  * zh_CN: 当前平台环境探测到的各项背景支持能力。
  */
-struct BackdropCapabilities {
+struct FLUENT_QT_EXPORT BackdropCapabilities {
     bool alphaSurfaceSupported = false;
     bool nativeMica = false;
     bool nativeAcrylic = false;
@@ -81,7 +81,7 @@ struct BackdropApplyResult {
  * @brief Requested and effective backdrop state published by a Fluent window.
  * zh_CN: Fluent 窗口上记录的请求背景效果与实际生效状态。
  */
-struct BackdropState {
+struct FLUENT_QT_EXPORT BackdropState {
     BackdropEffect requestedEffect = BackdropEffect::Solid;
     BackdropEffect effectiveEffect = BackdropEffect::Solid;
     BackdropBackend backend = BackdropBackend::Solid;
