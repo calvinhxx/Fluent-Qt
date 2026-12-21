@@ -36,12 +36,16 @@ function(fluent_qt_add_interface_zoom_support target)
             file(SHA256 "${_zoom_root}/src/compatibility/private/InterfaceZoomRepaintQueues_p.h" _zoom_queue_probe_hash)
             file(SHA256 "${_zoom_root}/cmake/FluentQtInterfaceZoom.cmake" _zoom_repaint_probe_hash)
             file(SHA256 "${_zoom_root}/src/compatibility/private/InterfaceZoomLowDprCompat_p.h" _zoom_low_dpr_probe_hash)
-            set(_zoom_repaint_kit "${_zoom_widgets_includes};cxx17;${_zoom_queue_probe_hash};${_zoom_repaint_probe_hash};${_zoom_low_dpr_probe_hash}")
+            file(SHA256 "${_zoom_root}/src/compatibility/private/NativePaintDeviceCompat.cpp" _zoom_device_impl_hash)
+            file(SHA256 "${_zoom_root}/src/compatibility/private/NativePaintDeviceCompat_p.h" _zoom_device_header_hash)
+            set(_zoom_repaint_kit "${_zoom_widgets_includes};cxx17;${_zoom_queue_probe_hash};${_zoom_repaint_probe_hash};${_zoom_low_dpr_probe_hash};${_zoom_device_impl_hash};${_zoom_device_header_hash}")
             if(NOT "${FLUENT_QT_INTERFACE_ZOOM_REPAINT_KIT}" STREQUAL "${_zoom_repaint_kit}")
                 unset(FLUENT_QT_INTERFACE_ZOOM_HAS_REPAINT_QUEUES CACHE)
                 set(FLUENT_QT_INTERFACE_ZOOM_REPAINT_KIT "${_zoom_repaint_kit}" CACHE INTERNAL "Qt kit used by the repaint capability probe" FORCE)
             endif()
-            check_cxx_source_compiles("#include \"src/compatibility/private/InterfaceZoomLowDprCompat_p.h\"
+            # This standalone link probe runs before the Widgets library is built.
+            check_cxx_source_compiles("#include \"src/compatibility/private/NativePaintDeviceCompat.cpp\"
+                #include \"src/compatibility/private/InterfaceZoomLowDprCompat_p.h\"
                 int main(int argc, char**) {
                     auto *widget = reinterpret_cast<QWidget*>(quintptr(argc));
                     auto *manager = QWidgetPrivate::get(widget)->maybeRepaintManager();

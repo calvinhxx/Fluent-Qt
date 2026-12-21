@@ -1061,6 +1061,38 @@ TEST_F(WindowTest, IntermediateNativePaintIsPublishedOnlyOnCommit)
     }
 }
 
+TEST_F(WindowTest, Contract_NestedRasterScopesRestoreTheDeviceAndCommitOnlyLiveCallbacks)
+{
+    using compatibility::detail::ScopedNativeRasterDevice;
+    QImage first(8, 8, QImage::Format_ARGB32_Premultiplied);
+    QImage second(8, 8, QImage::Format_ARGB32_Premultiplied);
+    QObject owner;
+    int calls = 0;
+    const auto record = [&calls] { ++calls; };
+    EXPECT_EQ(ScopedNativeRasterDevice::currentDevice(), nullptr);
+    {
+        ScopedNativeRasterDevice outer(&first);
+        ASSERT_TRUE(ScopedNativeRasterDevice::afterCommit(&first, &owner, record));
+        {
+            ScopedNativeRasterDevice inner(nullptr);
+            EXPECT_FALSE(ScopedNativeRasterDevice::afterCommit(nullptr, &owner, record));
+            inner.setDevice(&second);
+            EXPECT_FALSE(ScopedNativeRasterDevice::afterCommit(&first, &owner, record));
+            ASSERT_TRUE(ScopedNativeRasterDevice::afterCommit(&second, &owner, record));
+        }
+        EXPECT_EQ(ScopedNativeRasterDevice::currentDevice(), &first);
+        EXPECT_EQ(calls, 0);
+        {
+            QObject temporary;
+            ASSERT_TRUE(ScopedNativeRasterDevice::afterCommit(&first, &temporary, record));
+        }
+        outer.commit();
+        outer.commit();
+        EXPECT_EQ(calls, 1);
+    }
+    EXPECT_EQ(ScopedNativeRasterDevice::currentDevice(), nullptr);
+}
+
 TEST_F(WindowTest, BackdropCapabilityHelpersResolvePerEffect)
 {
     BackdropCapabilities nativeMica;
