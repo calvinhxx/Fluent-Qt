@@ -417,8 +417,11 @@ The full Windows x64 and Linux x64 Qt 6.2 jobs also run
 [`verify_shared_sdk.py`](../../tools/quality/verify_shared_sdk.py).
 It checks the default static targets in a shared-library host project, builds
 the shared SDK with all five modules, relocates its installation, and runs
-separate Widgets-only and all-module applications. To repeat this with a
-desktop Qt kit, run `python3 tools/quality/verify_shared_sdk.py --qt-prefix /path/to/Qt`.
+separate Widgets-only and all-module applications. The Windows fixture enables
+automatic exports in the host and verifies that each SDK DLL keeps its explicit
+exports. With Visual Studio 2022 or newer the fixture treats duplicate exports
+(`LNK4197`) as errors. To repeat this with a desktop Qt kit, run
+`python3 tools/quality/verify_shared_sdk.py --qt-prefix /path/to/Qt`.
 
 External actions use full commit SHAs with readable version comments;
 container actions use image digests. Concrete revisions live in workflow YAML,

@@ -6,6 +6,10 @@ bool verifyChartToolsModule()
     fluent::charts::ChartModel series;
     if (!series.setPoints({{0, 10}, {1, 20}, {2, 15}}))
         return false;
+    // Exercise a value type returned by ChartTools and consumed by the core library.
+    const auto dataset = fluent::charttools::ChartDataset::fromModel(&series, {});
+    if (!dataset.isValid() || dataset.toChartData().size() != series.rowCount())
+        return false;
     fluent::charts::LineChart line;
     fluent::charts::ScatterChart scatter;
     line.setModel(&series);
