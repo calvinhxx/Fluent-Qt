@@ -54,6 +54,32 @@ toolchain: `vcpkg-osx` for macOS arm64, `vcpkg-windows` for Windows x64, or
 `vcpkg-linux` for Linux x64. Architecture variants are listed in
 `CMakePresets.json`; use `cmake --list-presets` to see those available locally.
 
+### Static and shared desktop libraries
+
+FluentQt builds static libraries by default. Set `FLUENT_QT_BUILD_SHARED=ON`
+when configuring the SDK to build the Widgets library and each enabled module
+as a separate shared library. For example, build Widgets, Plugins and ChartTools
+in a clean directory and install them together.
+
+```bash
+cmake -S . -B build/sdk-shared -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH=/path/to/Qt -DFLUENT_QT_BUILD_SHARED=ON \
+  -DFLUENT_QT_BUILD_CHART_TOOLS=ON -DFLUENT_QT_BUILD_EXAMPLES=OFF
+python3 tools/dev/fluent_qt_build.py build/sdk-shared --config Release --target fluent_qt_development
+cmake --install build/sdk-shared --config Release --component Development --prefix /path/to/sdk-shared
+```
+
+Use separate build and install directories for the two variants. To embed the
+source, set the option before `add_subdirectory()` or `FetchContent_MakeAvailable()`.
+The host's `BUILD_SHARED_LIBS` setting, Qt linkage and MSVC runtime remain independent.
+Link the same targets in either mode, such as `FluentQt::FluentQt` or
+`FluentQt::ChartTools`. An [installed SDK](packaging-workflow.md#using-an-installed-sdk)
+already has a fixed library type.
+
+The desktop Gallery can run against the shared SDK. Keep the default static
+configuration for Gallery installers, PySide6 bindings and WebAssembly.
+The repository's vcpkg port and Conan recipe still package static libraries.
+
 ### Debug builds with release Qt
 
 Top-level builds and the standard desktop presets enable

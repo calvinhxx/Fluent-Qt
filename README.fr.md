@@ -273,11 +273,13 @@ Voir [`examples/hello_world`](examples/hello_world/) pour le projet complet, ou 
 
 ### Bibliothèque
 
+Le SDK C++ pour les applications de bureau produit par défaut des bibliothèques statiques. Avec `-DFLUENT_QT_BUILD_SHARED=ON`, le cœur et chaque module activé sont compilés en bibliothèques dynamiques distinctes.
+
 ```bash
 cmake -S . -B build/fluentqt \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt
-python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target FluentQt
+python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target fluent_qt_development
 cmake --install build/fluentqt --config Release \
   --component Development --prefix /path/to/install
 ```
