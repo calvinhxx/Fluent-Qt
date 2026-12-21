@@ -582,7 +582,7 @@ TEST(InterfaceZoomRepaintTest, HalfDprKeepsDamageRaisedDuringEffectPainting)
         void draw(QPainter* painter) override
         {
             drawSource(painter);
-            if (pending && compatibility::detail::nativeRasterDevice == painter->device()) {
+            if (pending && compatibility::detail::ScopedNativeRasterDevice::currentDevice() == painter->device()) {
                 pending = false;
                 other->background = Qt::red;
                 other->update();
