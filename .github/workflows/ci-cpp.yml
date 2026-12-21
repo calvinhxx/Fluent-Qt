@@ -613,6 +613,14 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - name: Verify shared SDK and relocated plugin consumers
+        if: ${{ matrix.id == 'win-x64-qt62-platform' || matrix.id == 'linux-x64-qt62-full' }}
+        shell: pwsh
+        run: |
+          # Keep the separately compiled shared objects out of the static SDK cache.
+          Remove-Item Env:CMAKE_C_COMPILER_LAUNCHER, Env:CMAKE_CXX_COMPILER_LAUNCHER -ErrorAction SilentlyContinue
+          python tools/quality/verify_shared_sdk.py --jobs "${{ matrix.build_parallel || 'auto' }}"
+
       - name: Report compiler cache usage
         if: ${{ !cancelled() && env.CCACHE_DIR != '' }}
         continue-on-error: true
