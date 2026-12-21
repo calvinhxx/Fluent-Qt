@@ -485,8 +485,8 @@ GUIDES = [
         ['src/components/foundation/plugins/Plugin.h', 'src/components/foundation/plugins/PluginContext.h',
          'src/components/foundation/plugins/PluginManager.h', 'src/components/foundation/plugins/WidgetPlugin.h'], [
             section('Register and activate', '注册与启动',
-                'Link FluentQt::Plugins, register Plugin objects on PluginManager, and call activate() with metadata().id. Dependencies start first and roll back automatically if any plugin fails (PluginManager manages C++/Python objects in-process; it does not load external DLLs/SOs).',
-                '链接 FluentQt::Plugins 后，向 PluginManager 注册插件对象并用 metadata().id 调用 activate()。管理器会自动先启动前置依赖，任一步失败时整体回滚。它只管理当前进程内的模块对象，不负责加载外部 DLL/SO 动态库。',
+                'The desktop C++ SDK builds static libraries by default. Set -DFLUENT_QT_BUILD_SHARED=ON to build the core and each enabled module as a shared library. Link FluentQt::Plugins, register Plugin objects on PluginManager, and call activate() with metadata().id. Dependencies start first and roll back automatically if any plugin fails (PluginManager manages C++/Python objects in-process; it does not load external DLLs/SOs).',
+                '桌面 C++ SDK 默认生成静态库。配置时加上 -DFLUENT_QT_BUILD_SHARED=ON，即可将核心库和每个已启用的模块分别编译成动态库。链接 FluentQt::Plugins 后，向 PluginManager 注册插件对象并用 metadata().id 调用 activate()。管理器会自动先启动前置依赖，任一步失败时整体回滚。它只管理当前进程内的模块对象，不负责加载外部 DLL/SO 动态库。',
                 '#include <FluentQt/Plugins.h>\n\n// greetingPlugin.metadata().id == "example.greeting"\nfluent::plugins::PluginManager manager(host);\nif (manager.registerPlugin(&greetingPlugin))\n    manager.activate(QStringLiteral("example.greeting"));',
                 'from fluentqt.plugins import PluginManager\n\n# greeting_plugin.metadata() returns PluginMetadata("example.greeting", ...)\nmanager = PluginManager(host, host)\nif manager.registerPlugin(greeting_plugin):\n    manager.activate("example.greeting")'),
             section('Cleanup and threads', '释放与线程要求',

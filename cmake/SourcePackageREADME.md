@@ -14,7 +14,7 @@ requires a full checkout with the native Gallery catalogs and artwork.
 
 The archive preserves the CMake module tree: `uilib/` owns the Widgets library
 and its minimal example; `plugin/` owns the lifecycle framework and the
-`plugin_extension`, `Particles`, `Spatial`, and `QmlBridge` subdirectories. Library
+`plugin_extension`, `ChartTools`, `Particles`, `Spatial`, and `QmlBridge` subdirectories. Library
 implementations remain under `src/`, and example sources and standalone
 projects remain under `examples/`. The full checkout also has `app/` for
 Gallery, which is excluded here.
@@ -25,9 +25,18 @@ Requirements:
 - CMake 3.16+
 - Qt Widgets 5.15+ or 6.2+
 - Optional Plugins: enable `FLUENT_QT_BUILD_PLUGINS=ON` and link `FluentQt::Plugins`; uses the existing Qt Widgets dependencies
+- Optional ChartTools: enable `FLUENT_QT_BUILD_CHART_TOOLS=ON` and link `FluentQt::ChartTools`. This also builds Plugins.
 - Optional Particles: enable `FLUENT_QT_BUILD_PARTICLES=ON` and link `FluentQt::Particles`; includes Plugins automatically
 - Optional Spatial: enable `FLUENT_QT_BUILD_SPATIAL=ON` and link `FluentQt::Spatial`; includes Plugins automatically; Qt 6 requires OpenGLWidgets, Qt 5 requires QOpenGLWidget support
 - Optional QmlBridge: enable `FLUENT_QT_BUILD_QML_BRIDGE=ON` and link `FluentQt::QmlBridge`; includes Plugins automatically and requires Qt Qml, Quick, and QuickWidgets
+
+The desktop C++ SDK defaults to static libraries. Configure with
+`-DFLUENT_QT_BUILD_SHARED=ON` for shared Widgets and module libraries.
+Build the `fluent_qt_development` target to include every enabled module before
+installing the `Development` component. The same targets work with either
+variant. Deploy the shared libraries with the application, including the DLLs
+from the SDK's `bin` directory on Windows. Keep the static default for
+PySide6 and WebAssembly.
 
 WebAssembly consumers use Qt 6.9.3 `wasm_singlethread` with Emscripten
 3.1.70. Prepare the matching Qt accessibility sources before configuring:

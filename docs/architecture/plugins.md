@@ -28,11 +28,17 @@ applications compile the shared C++ module into their browser executable.
 the linked modules in dependency order. Each entry identifies the component,
 build option suffix and source directory. CMake uses this list to separate
 sources from Widgets, build the enabled targets, export their headers and
-archives, and link Gallery, its tests and the PySide6 extension. The source
+libraries, and link Gallery, its tests and the PySide6 extension. The source
 ZIP includes every module so consumers can choose their own configuration.
 Add public headers to
 [the install allowlist](../../cmake/FluentQtInstallHeaders.cmake) and keep any
 extra Qt dependency discovery scoped to the requesting module.
+
+For desktop C++, [`FLUENT_QT_BUILD_SHARED=ON`](../development/build-workflow.md#static-and-shared-desktop-libraries)
+builds a shared library for the core and each enabled module. The default is
+static. Both variants use the same link targets and explicit registration
+with `PluginManager`. The switch does not enable any additional module or
+introduce a runtime plugin discovery mechanism.
 
 ```mermaid
 flowchart TD

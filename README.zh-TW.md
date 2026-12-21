@@ -273,11 +273,13 @@ int main(int argc, char* argv[])
 
 ### 函式庫
 
+桌面 C++ SDK 預設產生靜態函式庫。設定 `-DFLUENT_QT_BUILD_SHARED=ON`，即可將核心與每個已啟用的模組分別編譯成動態函式庫。
+
 ```bash
 cmake -S . -B build/fluentqt \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt
-python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target FluentQt
+python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target fluent_qt_development
 cmake --install build/fluentqt --config Release \
   --component Development --prefix /path/to/install
 ```

@@ -273,11 +273,13 @@ int main(int argc, char* argv[])
 
 ### 라이브러리
 
+데스크톱 C++ SDK는 기본적으로 정적 라이브러리를 만듭니다. `-DFLUENT_QT_BUILD_SHARED=ON`을 설정하면 코어와 활성화된 각 모듈이 별도의 공유 라이브러리로 빌드됩니다.
+
 ```bash
 cmake -S . -B build/fluentqt \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt
-python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target FluentQt
+python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target fluent_qt_development
 cmake --install build/fluentqt --config Release \
   --component Development --prefix /path/to/install
 ```
