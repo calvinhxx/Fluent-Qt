@@ -1,6 +1,8 @@
 #ifndef FLUENT_RUNTIMEPLATFORMCAPABILITIES_P_H
 #define FLUENT_RUNTIMEPLATFORMCAPABILITIES_P_H
 
+#include "TestExport_p.h"
+
 namespace compatibility::detail {
 
 // Runtime-selected platform capabilities set once before widget creation.
@@ -15,8 +17,8 @@ struct RuntimePlatformCapabilities {
     bool cachePaintedWindowSurfaces = false;
 };
 
-const RuntimePlatformCapabilities& runtimePlatformCapabilities();
-void setRuntimePlatformCapabilities(const RuntimePlatformCapabilities& capabilities);
+FLUENT_QT_TEST_EXPORT const RuntimePlatformCapabilities& runtimePlatformCapabilities();
+FLUENT_QT_TEST_EXPORT void setRuntimePlatformCapabilities(const RuntimePlatformCapabilities& capabilities);
 
 inline bool effectiveWindowActivation(bool nativeActive)
 {

@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_SPATIALRUNTIME_H
 #define FLUENTQT_SPATIALRUNTIME_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QString>
 #include <QSurface>
 
@@ -13,7 +14,7 @@ namespace fluent::spatial {
  * @brief Static GUI-thread helpers for configuring and probing 3D graphics backends in FluentQt::Spatial.
  * zh_CN: 用于预配置窗口与探测 OpenGL 环境的静态工具类（须在 GUI 线程调用）。
  */
-class SpatialRuntime {
+class FLUENT_QT_SPATIAL_EXPORT SpatialRuntime {
 public:
     /** @brief Installs native style adapters before creating pages, without creating a GPU context. zh_CN: 在创建界面前初始化原生样式适配，不创建 GPU 上下文。 */
     static void prepareApplication();

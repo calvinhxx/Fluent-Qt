@@ -19,7 +19,7 @@ class HeatMapDataPrivate;
  * Stores values in row-major order; NaN marks an empty/missing cell while infinities are rejected.
  * zh_CN: 可在工作线程构建的共享二维矩阵数据快照。按行优先顺序存储；NaN 表示空单元格，不接受无穷大值。
  */
-class HeatMapData {
+class FLUENT_QT_EXPORT HeatMapData {
 public:
     HeatMapData();
     HeatMapData(const HeatMapData& other);

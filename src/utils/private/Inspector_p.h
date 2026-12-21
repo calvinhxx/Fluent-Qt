@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_INSPECTOR_P_H
 #define FLUENTQT_INSPECTOR_P_H
 
+#include "compatibility/private/TestExport_p.h"
 #include <utils/Inspector.h>
 
 #include <QJsonObject>
@@ -42,8 +43,7 @@ struct InspectorFinding {
     QJsonObject toJson() const;
 };
 
-QVector<InspectorFinding> inspectFindings(
-    QWidget* root,
+FLUENT_QT_TEST_EXPORT QVector<InspectorFinding> inspectFindings(QWidget* root,
     const InspectorOptions& options = InspectorOptions{});
 
 } // namespace fluent::diagnostics

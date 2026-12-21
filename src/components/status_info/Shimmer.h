@@ -28,7 +28,7 @@ namespace fluent::status_info {
  * without creating child widgets.
  * zh_CN: 供列表项委托等轻量绘制场景复用，无需创建子控件即可画出与 Shimmer 一致的骨架元素。
  */
-class ShimmerPainter {
+class FLUENT_QT_EXPORT ShimmerPainter {
 public:
     /**
      * @brief Shape used by a skeleton element.

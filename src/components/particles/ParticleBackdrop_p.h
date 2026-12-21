@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_PARTICLES_PARTICLEBACKDROP_P_H
 #define FLUENTQT_COMPONENTS_PARTICLES_PARTICLEBACKDROP_P_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QtGlobal>
 #include <functional>
 
@@ -11,7 +12,7 @@ namespace fluent::particles {
 class ParticleBackdrop;
 
 // Internal bridge for optional GPU compositors; simulation and visibility policy stay in ParticleBackdrop.
-class ParticleBackdropRenderAccess {
+class FLUENT_QT_PARTICLES_EXPORT ParticleBackdropRenderAccess {
 public:
     static bool claim(ParticleBackdrop* backdrop, QObject* owner, std::function<void()> requestFrame);
     static void release(ParticleBackdrop* backdrop, QObject* owner);

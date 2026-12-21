@@ -40,12 +40,10 @@ function(fluent_qt_add_sdk_library target export_name)
             VISIBILITY_INLINES_HIDDEN OFF
             VERSION "${PROJECT_VERSION}"
             SOVERSION "${PROJECT_VERSION}")
-        if(MSVC)
-            # Export functions from the object files. Data, including Qt
-            # metaobjects, also needs explicit import declarations in headers.
-            set_target_properties(${target} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
-        elseif(MINGW)
-            target_link_options(${target} PRIVATE "-Wl,--export-all-symbols")
+        if(WIN32)
+            # LibraryExport.h owns the DLL boundary. An auto-generated .def
+            # would export the same vtables again, even in an embedding build.
+            set_target_properties(${target} PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS OFF)
         elseif(APPLE)
             set_property(TARGET ${target} PROPERTY INSTALL_RPATH "@loader_path")
         elseif(UNIX)

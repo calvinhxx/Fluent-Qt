@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_MENUS_TOOLBARS_PRIVATE_COMMANDOVERFLOWPROJECTION_P_H
 #define FLUENTQT_COMPONENTS_MENUS_TOOLBARS_PRIVATE_COMMANDOVERFLOWPROJECTION_P_H
 
+#include "compatibility/private/TestExport_p.h"
 #include <QList>
 #include <QSet>
 
@@ -31,11 +32,13 @@ struct CommandOverflowProjection {
     QList<QAction*> overflowActions;
 };
 
-QList<QAction*> visiblePresentableActions(const CommandActionModel& model, CommandActionModel::Section section);
+FLUENT_QT_TEST_EXPORT QList<QAction*> visiblePresentableActions(const CommandActionModel& model,
+    CommandActionModel::Section section);
 
-QSet<QAction*> nonSeparatorSet(const QList<QAction*>& actions);
+FLUENT_QT_TEST_EXPORT QSet<QAction*> nonSeparatorSet(const QList<QAction*>& actions);
 
-QList<QAction*> normalizedProjection(const QList<QAction*>& source, const QSet<QAction*>& includedCommands);
+FLUENT_QT_TEST_EXPORT QList<QAction*> normalizedProjection(const QList<QAction*>& source,
+    const QSet<QAction*>& includedCommands);
 
 bool hasCommandRows(const QList<QAction*>& actions);
 
@@ -45,7 +48,7 @@ int projectedCommandWidth(const QList<QAction*>& projection,
     int itemSpacing,
     const CommandWidthResolver& widthResolver);
 
-CommandOverflowProjection projectCommandOverflow(const QList<QAction*>& source,
+FLUENT_QT_TEST_EXPORT CommandOverflowProjection projectCommandOverflow(const QList<QAction*>& source,
     const CommandOverflowProjectionOptions& options,
     const CommandWidthResolver& widthResolver);
 

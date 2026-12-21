@@ -1,6 +1,8 @@
 #ifndef FLUENTQT_FLUENTQT_H
 #define FLUENTQT_FLUENTQT_H
 
+#include "compatibility/LibraryExport.h"
+
 namespace fluent {
 
 /**
@@ -15,7 +17,7 @@ namespace fluent {
  * 系统的缩放比例（如 125%、150%、200%）。必须在创建 QApplication 之前调用；
  * 重复调用无副作用，创建之后再调用则会打印警告且不生效。
  */
-void prepareHighDpiApplication();
+FLUENT_QT_EXPORT void prepareHighDpiApplication();
 
 /**
  * @brief Loads FluentQt's bundled fonts and icon resources.
@@ -28,7 +30,7 @@ void prepareHighDpiApplication();
  * 依赖系统字体匹配。若在 QApplication 创建前调用，会先注册编译资源并
  * 返回 false；创建后请再调用一次以初始化字体。
  */
-bool initializeResources();
+FLUENT_QT_EXPORT bool initializeResources();
 
 } // namespace fluent
 
