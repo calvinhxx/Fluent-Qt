@@ -94,7 +94,7 @@ private:
  * @brief Text, icon, state and application data for a step.
  * zh_CN: 步骤文字、图标、状态和应用数据。
  */
-struct StepperItem {
+struct FLUENT_QT_EXPORT StepperItem {
     QString text;
     QString description;
     QString iconGlyph;

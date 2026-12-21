@@ -1,6 +1,7 @@
 #ifndef OVERLAYGEOMETRY_H
 #define OVERLAYGEOMETRY_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include <QEvent>
 #include <QDynamicPropertyChangeEvent>
 #include <QMargins>
@@ -117,13 +118,13 @@ visibleCardContains(const QRect& outerRect, const QPoint& localPoint, int shadow
  * @brief Returns whether an application event can change an anchor's mapped geometry.
  * zh_CN: 判断应用事件是否可能改变锚点映射后的几何位置。
  */
-bool anchorGeometryMayChange(QObject* watched, QEvent* event, QWidget* anchor);
+FLUENT_QT_EXPORT bool anchorGeometryMayChange(QObject* watched, QEvent* event, QWidget* anchor);
 
 /**
  * @brief Returns whether any part of an anchor remains visible through its ancestor chain.
  * zh_CN: 判断锚点经过祖先裁剪后是否仍有可见区域。
  */
-bool isAnchorVisibleInTopLevel(QWidget* anchor);
+FLUENT_QT_EXPORT bool isAnchorVisibleInTopLevel(QWidget* anchor);
 
 inline QVariant inheritedThemeOverride(const QWidget* source)
 {

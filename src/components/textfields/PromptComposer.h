@@ -358,7 +358,7 @@ private:
  * @brief Value record describing an attached file or context chip inside PromptComposer.
  * zh_CN: 描述 PromptComposer 中单个文件附件或上下文标签的值类型数据结构。
  */
-struct PromptAttachment {
+struct FLUENT_QT_EXPORT PromptAttachment {
     QString id;
     QString label;
     QString detail;

@@ -6,6 +6,7 @@
 // zh_CN: 按操作系统分发的轻量适配层，具体实现位于 WindowChromeCompat_{win,mac,linux,fallback}.cpp；
 // 标题栏与内容区背景由 Window/TitleBar/NavigationView 负责绘制。
 
+#include "LibraryExport.h"
 #include <QByteArray>
 #include <QAbstractButton>
 #include <QPoint>
@@ -86,7 +87,7 @@ struct WindowChromeOptions {
  * @brief Cross-platform adapter for window chrome behavior, hit-testing, and system backdrops.
  * zh_CN: 窗口标题栏、命中测试与系统背景的跨平台适配器。
  */
-class WindowChromeCompat {
+class FLUENT_QT_EXPORT WindowChromeCompat {
 public:
     /**
      * @brief Runtime platform family used for window-chrome policy decisions.

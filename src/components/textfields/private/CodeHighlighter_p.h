@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_CODEHIGHLIGHTER_P_H
 #define FLUENTQT_CODEHIGHLIGHTER_P_H
 
+#include "compatibility/private/TestExport_p.h"
 #include <QString>
 #include <QVector>
 
@@ -24,7 +25,8 @@ using CodeSourceMap = QVector<CodeSourceSpan>;
  * zh_CN: 输出适合 QLabel 的富文本：关键字、类型、函数、字符串、注释、数字、预处理行分别上色；
  * 空白用 &nbsp;/<br> 保留。配色在明/暗两套 VSCode 风格之间切换。
  */
-QString highlightCppToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap = nullptr);
+FLUENT_QT_TEST_EXPORT QString
+highlightCppToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap = nullptr);
 
 /** @brief Highlights a QML file without treating it as a host-language string.
  * zh_CN: 对独立 QML 文件进行高亮，不将其视为宿主语言字符串。 */
@@ -34,10 +36,11 @@ QString highlightQmlToHtml(const QString& code, bool darkTheme, CodeSourceMap* s
  * @brief Renders a Python snippet with the same light/dark token palette.
  * zh_CN: 使用同一套明暗 token 配色渲染 Python 片段。
  */
-QString highlightPythonToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap = nullptr);
+FLUENT_QT_TEST_EXPORT QString
+highlightPythonToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap = nullptr);
 
 QString highlightPlainToHtml(const QString& code, const QString& color, CodeSourceMap* sourceMap = nullptr);
-QString
+FLUENT_QT_TEST_EXPORT QString
 highlightCodeToHtml(const QString& code, const QString& language, bool dark, CodeSourceMap* sourceMap = nullptr);
 
 } // namespace fluent::textfields::detail

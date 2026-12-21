@@ -18,7 +18,7 @@ class ChartDataPrivate;
  * X is finite and nondecreasing by default. InputOrder preserves arbitrary finite X. NaN Y marks a gap.
  * zh_CN: 可在工作线程构建的共享 XY 数据快照。默认要求 X 有限非递减，InputOrder 保留任意有限 X 的输入顺序。Y 为 NaN 表示断点。
  */
-class ChartData {
+class FLUENT_QT_EXPORT ChartData {
 public:
     enum Order { SortedX, InputOrder };
     ChartData();

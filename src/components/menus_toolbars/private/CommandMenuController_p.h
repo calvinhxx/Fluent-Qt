@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_MENUS_TOOLBARS_PRIVATE_COMMANDMENUCONTROLLER_P_H
 #define FLUENTQT_COMPONENTS_MENUS_TOOLBARS_PRIVATE_COMMANDMENUCONTROLLER_P_H
 
+#include "compatibility/private/TestExport_p.h"
 #include <QList>
 #include <QMetaObject>
 #include <QObject>
@@ -20,7 +21,7 @@ class CommandPresenter;
 
 // Bridges a QMenu cascade to a command surface without copying actions or
 // overriding QMenu navigation and submenu behavior.
-class CommandMenuController final : public QObject {
+class FLUENT_QT_TEST_EXPORT CommandMenuController final : public QObject {
 public:
     explicit CommandMenuController(QWidget* owner);
     ~CommandMenuController() override;

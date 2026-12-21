@@ -150,7 +150,7 @@ struct BindingOptions {
  * Copying or destroying the handle does not unbind; call unbind() to remove the binding permanently.
  * zh_CN: 用于操作属性绑定的可复制控制对象（绑定由目标对象管理）。复制或销毁该控制对象不会解除绑定，需显式调用 unbind() 才会移除。
  */
-class BindingHandle {
+class FLUENT_QT_EXPORT BindingHandle {
 public:
     BindingHandle() = default;
     /**
@@ -205,7 +205,7 @@ private:
  * A valid replacement invalidates the old binding handle; an invalid request leaves the existing binding intact.
  * zh_CN: 通过 Qt 元属性与 NOTIFY 信号同步属性值。新绑定通过校验后会替换原绑定，旧句柄随之失效；校验失败则保留原绑定。
  */
-class PropertyBinder {
+class FLUENT_QT_EXPORT PropertyBinder {
 public:
     /**
      * @brief Binding direction.
@@ -343,7 +343,7 @@ private:
  * States and runtime() require a QObject host; anchor and host-targeted binding helpers require QWidget.
  * zh_CN: 为 QWidget 控件提供锚点布局、属性绑定与简单状态切换能力的 mixin。状态与 runtime() 需要 QObject 宿主，锚点及面向宿主的绑定接口需要 QWidget。
  */
-class QMLPlus {
+class FLUENT_QT_EXPORT QMLPlus {
 public:
     QMLPlus();
     virtual ~QMLPlus();

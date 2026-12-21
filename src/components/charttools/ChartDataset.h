@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../../compatibility/LibraryExport.h"
 #include "../charts/ChartModel.h"
 
 namespace fluent::charttools {
@@ -20,7 +21,7 @@ struct ChartEncode {
  * @brief A detached series. Each transform returns a value without editing the source or the chart.
  * zh_CN: 与输入分离的序列。每次变换都返回新值，不改动源模型或图表。
  */
-class ChartDataset {
+class FLUENT_QT_CHART_TOOLS_EXPORT ChartDataset {
 public:
     enum Reduction { Mean, Sum, Minimum, Maximum, Count };
 

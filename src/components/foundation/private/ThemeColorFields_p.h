@@ -1,10 +1,11 @@
 #pragma once
 
+#include "compatibility/private/TestExport_p.h"
 #include "components/foundation/FluentElement.h"
 
 namespace fluent::detail {
 QColor parseColor(const QString& text);
-QString colorToHex(const QColor& color);
+FLUENT_QT_TEST_EXPORT QString colorToHex(const QColor& color);
 
 // Single source of truth so JSON parsing (applyColorSpec) and template export (colorsToJson) stay in sync.
 template <typename Colors, typename Fn> void forEachColorField(Colors& c, Fn&& fn)

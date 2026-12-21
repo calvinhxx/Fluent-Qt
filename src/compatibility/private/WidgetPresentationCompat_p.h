@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TestExport_p.h"
 #include <QTransform>
 
 class QWidget;
@@ -15,8 +16,8 @@ struct WidgetPresentationBridge {
     bool visible = false;
 };
 
-WidgetPresentationBridge widgetPresentationBridge(const QWidget* source);
-QWidget* widgetPresentationWindow(const QWidget* source);
-void prepareNativeWidgetPopup(QWidget* popup);
+FLUENT_QT_TEST_EXPORT WidgetPresentationBridge widgetPresentationBridge(const QWidget* source);
+FLUENT_QT_TEST_EXPORT QWidget* widgetPresentationWindow(const QWidget* source);
+FLUENT_QT_TEST_EXPORT void prepareNativeWidgetPopup(QWidget* popup);
 
 } // namespace compatibility::detail

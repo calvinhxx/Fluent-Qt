@@ -1,6 +1,7 @@
 #ifndef FLUENTELEMENT_H
 #define FLUENTELEMENT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QColor>
 #include <QFont>
@@ -29,7 +30,7 @@ class FluentElementPrivate;
  * zh_CN: FluentElement 作为 mixin 被组件继承，用于集中访问主题色、字体、圆角、
  * 间距、动效、材质和阴影等设计元素，并通过 PImpl 隐藏全局主题管理细节。
  */
-class FluentElement {
+class FLUENT_QT_EXPORT FluentElement {
 public:
     /**
      * @brief Global visual theme used when resolving design tokens.

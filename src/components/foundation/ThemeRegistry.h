@@ -1,6 +1,7 @@
 #ifndef THEMEREGISTRY_H
 #define THEMEREGISTRY_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QString>
 #include <QtGlobal>
 
@@ -13,7 +14,7 @@ namespace fluent {
  * Initialized with built-in defaults and updated atomically when applications or UserTheme apply overrides.
  * zh_CN: 供 FluentElement 使用的运行时设计 token 存储。初始化为内置默认值，可通过应用代码或 UserTheme 原子更新。
  */
-class ThemeRegistry {
+class FLUENT_QT_EXPORT ThemeRegistry {
 public:
     /**
      * @brief Legacy Light/Dark palettes and shared runtime theme state.
