@@ -273,11 +273,13 @@ int main(int argc, char* argv[])
 
 ### ライブラリ
 
+デスクトップ向け C++ SDK は既定で静的ライブラリを生成します。`-DFLUENT_QT_BUILD_SHARED=ON` を指定すると、コアと有効な各モジュールがそれぞれ共有ライブラリになります。
+
 ```bash
 cmake -S . -B build/fluentqt \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt
-python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target FluentQt
+python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target fluent_qt_development
 cmake --install build/fluentqt --config Release \
   --component Development --prefix /path/to/install
 ```

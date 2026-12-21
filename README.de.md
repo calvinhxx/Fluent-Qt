@@ -273,11 +273,13 @@ Das vollständige Projekt findest du unter [`examples/hello_world`](examples/hel
 
 ### Bibliothek
 
+Das C++-SDK für Desktop-Anwendungen erstellt standardmäßig statische Bibliotheken. Mit `-DFLUENT_QT_BUILD_SHARED=ON` werden der Kern und jedes aktivierte Modul als eigene dynamische Bibliothek erstellt.
+
 ```bash
 cmake -S . -B build/fluentqt \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt
-python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target FluentQt
+python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target fluent_qt_development
 cmake --install build/fluentqt --config Release \
   --component Development --prefix /path/to/install
 ```

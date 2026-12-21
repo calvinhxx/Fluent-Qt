@@ -273,11 +273,13 @@ int main(int argc, char* argv[])
 
 ### 组件库
 
+桌面 C++ SDK 默认生成静态库。配置时加上 `-DFLUENT_QT_BUILD_SHARED=ON`，即可将核心库和每个已启用的模块分别编译成动态库。
+
 ```bash
 cmake -S . -B build/fluentqt \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt
-python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target FluentQt
+python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target fluent_qt_development
 cmake --install build/fluentqt --config Release \
   --component Development --prefix /path/to/install
 ```

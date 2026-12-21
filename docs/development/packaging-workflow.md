@@ -82,6 +82,20 @@ ID or display name in those templates.
 
 ## Using an installed SDK
 
+`find_package(FluentQt CONFIG REQUIRED)` exposes `FluentQt_BUILD_SHARED` and
+selects the library type installed in that prefix. Link through the imported
+targets to inherit the correct DLL declarations. For an alternative build,
+see [static and shared desktop libraries](build-workflow.md#static-and-shared-desktop-libraries).
+
+For shared builds, deploy the core and each linked module alongside their Qt
+runtime dependencies. On Windows, the SDK installs DLLs in `bin` and import
+libraries in `lib`. Copy the DLLs beside the application or add that SDK's
+`bin` to the process search path. On Linux and macOS, configure the application's
+runtime search path to find the SDK library directory. The installed modules
+can resolve sibling libraries relative to their own location. Rebuild the
+application and SDK together when upgrading, following the
+[C++ ABI policy](compatibility-policy.md#binary-abi).
+
 The default Debug SDK uses release Qt dependencies. On Windows its code retains
 Debug information and optimization settings while using the release CRT. A
 consumer must use the same runtime across its executable and business libraries.

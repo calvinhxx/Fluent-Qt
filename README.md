@@ -275,11 +275,13 @@ See [`examples/hello_world`](examples/hello_world/) for the complete project, or
 
 ### Library
 
+The desktop C++ SDK builds static libraries by default. Set `-DFLUENT_QT_BUILD_SHARED=ON` to build the core and each enabled module as a shared library.
+
 ```bash
 cmake -S . -B build/fluentqt \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt
-python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target FluentQt
+python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target fluent_qt_development
 cmake --install build/fluentqt --config Release \
   --component Development --prefix /path/to/install
 ```

@@ -273,11 +273,13 @@ int main(int argc, char* argv[])
 
 ### Библиотека
 
+По умолчанию настольный SDK для C++ создаёт статические библиотеки. С параметром `-DFLUENT_QT_BUILD_SHARED=ON` ядро и каждый включённый модуль собираются как отдельные динамические библиотеки.
+
 ```bash
 cmake -S . -B build/fluentqt \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH=/path/to/Qt
-python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target FluentQt
+python3 tools/dev/fluent_qt_build.py build/fluentqt --config Release --target fluent_qt_development
 cmake --install build/fluentqt --config Release \
   --component Development --prefix /path/to/install
 ```
