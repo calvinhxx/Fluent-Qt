@@ -20,7 +20,7 @@ inline QRegion graphicsEffectDirtyRegion(const QPainter* painter, const QPaintDe
     if (!painter || !painter->isActive())
         return {};
     const QPaintDevice* paintDevice = painter->device();
-    if (!paintDevice || (paintDevice != backingStoreDevice && paintDevice != nativeRasterDevice))
+    if (!paintDevice || (paintDevice != backingStoreDevice && paintDevice != ScopedNativeRasterDevice::currentDevice()))
         return {};
     const QPaintEngine* engine = painter->paintEngine();
     const QTransform world = painter->worldTransform();

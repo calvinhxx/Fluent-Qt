@@ -709,7 +709,8 @@ void Window::paintEvent(QPaintEvent*)
         } else if (painter.paintEngine()) {
             // Low-DPR tiles count only after committing to the backing store; render()/grab() captures do not.
             // zh_CN: 低 DPR 图块写回绘制缓冲后才标记为已绘制；render()/grab() 截图不计入。
-            compatibility::detail::afterNativeRasterCommit(painter.paintEngine()->paintDevice(), this, painted);
+            compatibility::detail::ScopedNativeRasterDevice::afterCommit(painter.paintEngine()->paintDevice(), this,
+                painted);
         }
     }
 
