@@ -48,7 +48,7 @@ class FLUENT_QT_EXPORT RadioButton : public QRadioButton, public FluentElement, 
     Q_PROPERTY(QFont textFont READ textFont WRITE setTextFont NOTIFY textFontChanged)
 
 public:
-    explicit RadioButton(const QString& text = "", QWidget* parent = nullptr);
+    explicit RadioButton(const QString& text, QWidget* parent = nullptr);
     explicit RadioButton(QWidget* parent = nullptr);
 
     void onThemeUpdated() override;
