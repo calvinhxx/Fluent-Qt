@@ -21,6 +21,12 @@ static_assert(std::is_base_of<QWidget, fluent::basicinput::Button>::value,
     "BasicInput.h must expose the basic-input widgets");
 static_assert(std::is_base_of<QWidget, fluent::basicinput::CompoundButton>::value,
     "BasicInput.h must expose CompoundButton");
+// MSVC generates a default constructor closure when exporting these classes.
+// The text and parent overloads must leave exactly one no-argument call.
+static_assert(std::is_default_constructible_v<fluent::basicinput::CheckBox>);
+static_assert(std::is_default_constructible_v<fluent::basicinput::RadioButton>);
+static_assert(std::is_default_constructible_v<fluent::basicinput::RepeatButton>);
+static_assert(std::is_default_constructible_v<fluent::basicinput::ToggleButton>);
 static_assert(std::is_base_of<QWidget, fluent::collections::ListView>::value,
     "Collections.h must expose the collection widgets");
 static_assert(std::is_base_of<QWidget, fluent::date_time::CalendarView>::value,

@@ -24,7 +24,7 @@ class FLUENT_QT_EXPORT RepeatButton : public Button {
     Q_PROPERTY(int interval READ interval WRITE setInterval NOTIFY intervalChanged)
 
 public:
-    explicit RepeatButton(const QString& text = "", QWidget* parent = nullptr);
+    explicit RepeatButton(const QString& text, QWidget* parent = nullptr);
     explicit RepeatButton(QWidget* parent = nullptr);
 
     int delay() const { return autoRepeatDelay(); }

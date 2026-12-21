@@ -24,7 +24,7 @@ class FLUENT_QT_EXPORT ToggleButton : public Button {
     Q_PROPERTY(Qt::CheckState checkState READ checkState WRITE setCheckState NOTIFY checkStateChanged)
 
 public:
-    explicit ToggleButton(const QString& text = "", QWidget* parent = nullptr);
+    explicit ToggleButton(const QString& text, QWidget* parent = nullptr);
     explicit ToggleButton(QWidget* parent = nullptr);
 
     bool isThreeState() const { return m_threeState; }

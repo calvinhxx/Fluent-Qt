@@ -49,7 +49,7 @@ class FLUENT_QT_EXPORT CheckBox : public QCheckBox, public FluentElement, public
         NOTIFY hoverBackgroundEnabledChanged)
 
 public:
-    explicit CheckBox(const QString& text = "", QWidget* parent = nullptr);
+    explicit CheckBox(const QString& text, QWidget* parent = nullptr);
     explicit CheckBox(QWidget* parent = nullptr);
 
     void onThemeUpdated() override;
