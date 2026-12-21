@@ -413,6 +413,13 @@ can be reused. A source change requires validation of the new commit.
 
 ## Validate CI changes
 
+The full Windows x64 and Linux x64 Qt 6.2 jobs also run
+[`verify_shared_sdk.py`](../../tools/quality/verify_shared_sdk.py).
+It checks the default static targets in a shared-library host project, builds
+the shared SDK with all five modules, relocates its installation, and runs
+separate Widgets-only and all-module applications. To repeat this with a
+desktop Qt kit, run `python3 tools/quality/verify_shared_sdk.py --qt-prefix /path/to/Qt`.
+
 External actions use full commit SHAs with readable version comments;
 container actions use image digests. Concrete revisions live in workflow YAML,
 where Dependabot can update them and their version comments. Do not duplicate
