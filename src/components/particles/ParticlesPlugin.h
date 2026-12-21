@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_PARTICLES_PARTICLESPLUGIN_H
 #define FLUENTQT_PARTICLES_PARTICLESPLUGIN_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include "../foundation/plugins/WidgetPlugin.h"
 #include "ParticleBackdrop.h"
@@ -12,7 +13,7 @@ namespace fluent::particles {
  * Deactivating pauses attached backdrops without deleting them; must be used on the GUI thread.
  * zh_CN: 管理粒子背景暂停与恢复的插件。停用时统一暂停关联的动画（不销毁控件），须在 GUI 线程使用。
  */
-class ParticlesPlugin : public plugins::WidgetPlugin {
+class FLUENT_QT_PARTICLES_EXPORT ParticlesPlugin : public plugins::WidgetPlugin {
     Q_OBJECT
 public:
     explicit ParticlesPlugin(QObject* parent = nullptr);

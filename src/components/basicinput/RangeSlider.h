@@ -1,6 +1,7 @@
 #ifndef RANGESLIDER_H
 #define RANGESLIDER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QSlider>
 #include <QWidget>
 
@@ -27,7 +28,7 @@ namespace fluent::basicinput {
  * zh_CN: RangeSlider 与 Slider 使用相同的轨道、手柄和数值提示。范围、步长、刻度、方向与
  * tracking 属性与 QSlider 一致；两个值不会交叉，且间距不小于 minimumRange。
  */
-class RangeSlider : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT RangeSlider : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Track orientation; vertical sliders place the minimum at the bottom.

@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_LISTDETAILVIEW_H
 #define FLUENTQT_COMPONENTS_LAYOUT_LISTDETAILVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QPointer>
 #include <QWidget>
 
@@ -20,7 +21,7 @@ class Divider;
  * zh_CN: 请直接在 listPane() 和 detailPane() 内添加子控件与布局（两个容器由本视图管理生命周期，请勿删除或重设父对象）；
  * 模式切换仅控制显隐，不会重建或重设子控件父对象。
  */
-class ListDetailView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ListDetailView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(bool compact READ isCompact NOTIFY compactChanged)
     Q_PROPERTY(int compactThreshold READ compactThreshold WRITE setCompactThreshold NOTIFY compactThresholdChanged)

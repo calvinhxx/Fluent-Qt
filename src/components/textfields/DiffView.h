@@ -1,6 +1,7 @@
 #ifndef DIFFVIEW_H
 #define DIFFVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../foundation/FluentElement.h"
 #include "../foundation/QMLPlus.h"
 
@@ -22,7 +23,7 @@ class Label;
  * @brief Fluent syntax-highlighted text diff viewer supporting Side-by-Side and Unified views with inline word diffs and hunk navigation.
  * zh_CN: 支持并排与统一视图、词级行内高亮、语法着色、上下文折叠与变更块跳转的 Fluent 文本差异对比组件。
  */
-class DiffView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT DiffView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
 
     /**

@@ -1,6 +1,7 @@
 #ifndef NUMBERBOX_H
 #define NUMBERBOX_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include "LineEdit.h"
 
@@ -33,7 +34,7 @@ namespace fluent::textfields {
  * spin-button placement, compact metrics, and display precision.
  * zh_CN: 基于 LineEdit 扩展数值格式化、大小步进、步进按钮布局模式、紧凑尺寸参数与显示精度。
  */
-class NumberBox : public LineEdit {
+class FLUENT_QT_EXPORT NumberBox : public LineEdit {
     Q_OBJECT
     /**
      * @brief Current numeric value committed by the input.

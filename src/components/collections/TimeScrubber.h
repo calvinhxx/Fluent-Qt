@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_TIMESCRUBBER_H
 #define FLUENTQT_TIMESCRUBBER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 #include <QWidget>
 #include "../foundation/FluentElement.h"
@@ -12,7 +13,7 @@ namespace fluent::collections {
  * @brief Horizontal replay control. All positions are milliseconds relative to the start of the recording.
  * zh_CN: 横向回放控件，所有时间均以录制起点为零，单位为毫秒。
  */
-class TimeScrubber : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT TimeScrubber : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(int duration READ duration WRITE setDuration NOTIFY durationChanged)
     Q_PROPERTY(int position READ position WRITE setPosition NOTIFY positionChanged)

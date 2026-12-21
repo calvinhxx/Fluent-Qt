@@ -1,6 +1,7 @@
 #ifndef FLUENT_MENU_H
 #define FLUENT_MENU_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QMenu>
 #include <QHash>
@@ -21,7 +22,7 @@ namespace fluent::menus_toolbars {
  * @brief Menu item action styled with a Fluent font role while keeping standard QAction behavior.
  * zh_CN: 使用 Fluent 字号样式的菜单动作项，在保留标准 QAction 行为的同时按主题字号解析文本样式。
  */
-class FluentMenuItem : public QWidgetAction, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT FluentMenuItem : public QWidgetAction, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Fluent font style used by menu text.
@@ -51,7 +52,7 @@ private:
  * @brief Fluent-styled QMenu with token-driven typography and custom shadow painting.
  * zh_CN: Fluent 样式菜单，支持主题字号样式以及圆角与阴影绘制。
  */
-class FluentMenu : public QMenu, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT FluentMenu : public QMenu, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Fluent font style used by menu text.

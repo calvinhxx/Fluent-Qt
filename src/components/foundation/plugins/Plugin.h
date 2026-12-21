@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_PLUGINS_PLUGIN_H
 #define FLUENTQT_PLUGINS_PLUGIN_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QStringList>
 #include <QVersionNumber>
@@ -36,7 +37,7 @@ struct PluginMetadata {
  * zh_CN: 插件同时只能注册到一个管理器，所有权不发生转移。回调在管理器线程同步执行，
  * 期间会拒绝嵌套修改管理器状态。正常销毁前应先停用；若意外销毁，管理器会移除注册并停用仍存活的依赖方。
  */
-class Plugin : public QObject {
+class FLUENT_QT_PLUGINS_EXPORT Plugin : public QObject {
     Q_OBJECT
 public:
     explicit Plugin(QObject* parent = nullptr);

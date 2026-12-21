@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_PLUGINS_PLUGINMANAGER_H
 #define FLUENTQT_PLUGINS_PLUGINMANAGER_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <memory>
 
@@ -16,7 +17,7 @@ namespace fluent::plugins {
  * Plugins and the optional host remain owned by the caller on the manager's thread; do not mutate registrations or delete the manager inside plugin hooks or direct signal handlers.
  * zh_CN: 注册可选插件并按依赖顺序管理启停。插件与可选宿主仍由应用管理生命周期且须与管理器同线程；请勿在插件回调或直接连接的信号槽中修改注册状态或销毁管理器。
  */
-class PluginManager : public QObject {
+class FLUENT_QT_PLUGINS_EXPORT PluginManager : public QObject {
     Q_OBJECT
 public:
     explicit PluginManager(QObject* host = nullptr, QObject* parent = nullptr);

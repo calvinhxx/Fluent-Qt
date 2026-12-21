@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_PROPERTYPANEL_H
 #define FLUENTQT_PROPERTYPANEL_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QVariant>
 #include <QVector>
 #include <QWidget>
@@ -24,7 +25,7 @@ class PropertyPanelPrivate;
  * Choice uses strings from choices, Number is bounded by minimum/maximum/step, and a valid defaultValue enables reset.
  * zh_CN: PropertyPanel 的单个属性定义。Choice 从 choices 取值，Number 受 minimum/maximum/step 约束，提供有效 defaultValue 时显示重置按钮。
  */
-class PropertyDefinition {
+class FLUENT_QT_EXPORT PropertyDefinition {
     Q_GADGET
 public:
     enum Type { Text, Number, Boolean, Choice, Color };
@@ -47,7 +48,7 @@ public:
  * Emits valueEdited() only on user edits; programmatic setValue() updates do not emit it.
  * zh_CN: 根据最多 128 项属性定义自动生成分组编辑表单，支持搜索、筛选与恢复默认值。仅在用户编辑时发出 valueEdited()，代码调用 setValue() 不会触发。
  */
-class PropertyPanel : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT PropertyPanel : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY searchTextChanged)
     Q_PROPERTY(bool readOnly READ isReadOnly WRITE setReadOnly NOTIFY readOnlyChanged)

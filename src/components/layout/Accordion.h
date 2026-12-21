@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_ACCORDION_H
 #define FLUENTQT_COMPONENTS_LAYOUT_ACCORDION_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QMetaObject>
 #include <QMetaType>
 #include <QPointer>
@@ -23,7 +24,7 @@ class Expander;
  * Items default to WidgetOwnership::Borrowed; pass WidgetOwnership to restore or transfer item cleanup.
  * zh_CN: 纵向排列多个 Expander 并协调展开与键盘焦点的容器；条目默认按 WidgetOwnership::Borrowed 管理，也可传入其他销毁方式。
  */
-class Accordion : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Accordion : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(ExpansionMode expansionMode READ expansionMode WRITE setExpansionMode NOTIFY expansionModeChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)

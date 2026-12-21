@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_HEATMAPMODEL_H
 #define FLUENTQT_HEATMAPMODEL_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "ChartValidation.h"
 #include <QAbstractTableModel>
 #include <QSharedDataPointer>
@@ -93,7 +94,7 @@ private:
  * zh_CN: 由调用方持有生命周期的二维热力图表格模型。通过 QAbstractTableModel 暴露有限数值与行列标签；大数据量请在后台构建
  * HeatMapData 快照后回到模型线程调用 setDataSnapshot()。
  */
-class HeatMapModel : public QAbstractTableModel {
+class FLUENT_QT_EXPORT HeatMapModel : public QAbstractTableModel {
     Q_OBJECT
     Q_PROPERTY(quint64 revision READ revision NOTIFY revisionChanged)
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)

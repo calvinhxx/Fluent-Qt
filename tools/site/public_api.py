@@ -23,7 +23,7 @@ SKIP_MACROS = {'Q_OBJECT', 'Q_GADGET', 'Q_DISABLE_COPY', 'Q_DISABLE_COPY_MOVE',
                'Q_ENUM', 'Q_ENUMS', 'Q_FLAG', 'Q_FLAGS', 'Q_CLASSINFO',
                'Q_DECLARE_METATYPE', 'Q_DECLARE_OPERATORS_FOR_FLAGS',
                'Q_INTERFACES', 'Q_DECLARE_INTERFACE', 'Q_ENUM_NS', 'Q_FLAG_NS', 'Q_NAMESPACE',
-               'Q_DECLARE_PRIVATE', 'Q_DECLARE_PUBLIC'}
+               'Q_NAMESPACE_EXPORT', 'Q_DECLARE_PRIVATE', 'Q_DECLARE_PUBLIC'}
 ACCESS = {'public', 'protected', 'private', 'signals', 'Q_SIGNALS'}
 CJK = re.compile(r'[一-鿿]')
 
@@ -82,6 +82,10 @@ class Scanner:
         value = self.source[tokens[0].start:tokens[-1].end]
         pieces, cursor = [], 0
         for match in LEXER.finditer(value):
+            # Keep linkage annotations out of displayed signatures.
+            if match.lastgroup == 'word' and re.fullmatch(r'FLUENT_QT_(?:[A-Z_]+_)?EXPORT', match.group()):
+                cursor = match.end()
+                continue
             pieces.append(re.sub(r'\s+', ' ', value[cursor:match.start()]))
             pieces.append(' ' if match.lastgroup in ('comment', 'directive') else match.group())
             cursor = match.end()

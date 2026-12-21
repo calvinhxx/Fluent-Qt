@@ -1,6 +1,7 @@
 #ifndef POPUP_H
 #define POPUP_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QWidget>
 #include <QPropertyAnimation>
 #include <QPointer>
@@ -22,7 +23,7 @@ namespace fluent::dialogs_flyouts {
  * Centralizes modality, scrim dimming, fade animation, light-dismiss behavior, and content hosting.
  * zh_CN: 具备打开状态与关闭策略控制的同窗口弹层基类，统一管理模态、背景遮罩、淡入淡出动画、轻点关闭与内容承载。
  */
-class Popup : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Popup : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
 
 public:

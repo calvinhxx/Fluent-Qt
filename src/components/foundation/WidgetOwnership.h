@@ -1,11 +1,12 @@
 #ifndef WIDGETOWNERSHIP_H
 #define WIDGETOWNERSHIP_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 
 namespace fluent {
 
-Q_NAMESPACE
+Q_NAMESPACE_EXPORT(FLUENT_QT_EXPORT)
 
 /**
  * @brief Defines how a container handles a caller-supplied QWidget when removing or destroying it.

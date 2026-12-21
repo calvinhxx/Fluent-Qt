@@ -1,6 +1,7 @@
 #ifndef FLUENT_SCROLLING_OVERSCROLLCONTROLLER_H
 #define FLUENT_SCROLLING_OVERSCROLLCONTROLLER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <functional>
 
 #include <QObject>
@@ -19,7 +20,7 @@ namespace fluent::scrolling {
  * Views forward wheelEvent() to handleWheel() with range/scroll hooks and offset rendering by value().
  * zh_CN: 滚动视图共享的单轴弹性过冲与回弹状态机；视图将 wheelEvent() 交给 handleWheel() 并按 value() 渲染偏移。
  */
-class OverscrollController : public QObject {
+class FLUENT_QT_EXPORT OverscrollController : public QObject {
     Q_OBJECT
 public:
     /**

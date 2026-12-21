@@ -1,6 +1,7 @@
 #ifndef DEBUGOVERLAY_H
 #define DEBUGOVERLAY_H
 
+#include "../compatibility/LibraryExport.h"
 #include <QWidget>
 #include <QPointer>
 #include <QColor>
@@ -13,7 +14,7 @@
  * the target geometry can be reused directly.
  * zh_CN: DebugOverlay 假设与目标控件共用同一父控件，因此可直接复用目标控件的 geometry。
  */
-class DebugOverlay : public QWidget {
+class FLUENT_QT_EXPORT DebugOverlay : public QWidget {
     Q_OBJECT
 public:
     /**

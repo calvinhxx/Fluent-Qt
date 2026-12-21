@@ -1,6 +1,7 @@
 #ifndef AUTOSUGGESTBOX_H
 #define AUTOSUGGESTBOX_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include "LineEdit.h"
 
@@ -41,7 +42,7 @@ class AutoSuggestBoxAccessible;
  * Supports static suggestion lists, external models, and asynchronous search loading states.
  * zh_CN: 基于 LineEdit 的搜索输入框，带查询与清除按钮及候选弹层，支持静态列表、外部模型与异步搜索状态。
  */
-class AutoSuggestBox : public LineEdit {
+class FLUENT_QT_EXPORT AutoSuggestBox : public LineEdit {
     Q_OBJECT
     /**
      * @brief Suggestion strings displayed by the suggestion popup.

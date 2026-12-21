@@ -1,6 +1,7 @@
 #ifndef FLUENTELEMENT_P_H
 #define FLUENTELEMENT_P_H
 
+#include "../../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QSet>
 #include <QTimer>
@@ -11,7 +12,7 @@
 namespace fluent {
 
 // Internal singleton broadcasting global Fluent theme changes to live FluentElement instances.
-class FluentThemeManager : public QObject {
+class FLUENT_QT_EXPORT FluentThemeManager : public QObject {
     Q_OBJECT
 public:
     static FluentThemeManager* instance()

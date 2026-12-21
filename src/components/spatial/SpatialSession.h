@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_SPATIAL_SPATIALSESSION_H
 #define FLUENTQT_SPATIAL_SPATIALSESSION_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <QSurface>
 #include <memory>
@@ -21,7 +22,7 @@ class ParticleLayer;
  * Activate before creating or attaching SpatialView, and deactivate before destroying the host; must be called on the GUI thread.
  * zh_CN: 管理 3D 透视模块启停的会话类；在创建或关联 SpatialView 前激活，宿主销毁前先停用，须在 GUI 线程调用。
  */
-class SpatialSession : public QObject {
+class FLUENT_QT_SPATIAL_EXPORT SpatialSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool active READ isActive NOTIFY activeChanged)
 public:

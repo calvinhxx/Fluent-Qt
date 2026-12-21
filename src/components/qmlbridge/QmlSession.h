@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_QMLBRIDGE_QMLSESSION_H
 #define FLUENTQT_QMLBRIDGE_QMLSESSION_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <memory>
 class QWidget;
@@ -13,7 +14,7 @@ class QmlView;
  * Deactivating or destroying unloads QML scenes; clean up on the GUI thread before tearing down the host.
  * zh_CN: 用于启停 QmlBridge 的会话类（兼容 C++/PySide6/WASM），停用或销毁会卸载 QML 场景，须在宿主销毁前清理（仅限 GUI 线程）。
  */
-class QmlSession : public QObject {
+class FLUENT_QT_QML_BRIDGE_EXPORT QmlSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool active READ isActive NOTIFY activeChanged)
 public:

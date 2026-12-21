@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_DIVIDER_H
 #define FLUENTQT_COMPONENTS_LAYOUT_DIVIDER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QWidget>
 
@@ -13,7 +14,7 @@ namespace fluent::layout {
  * @brief DPI-aligned horizontal or vertical Fluent separator.
  * zh_CN: 支持 DPI 对齐的横向或纵向 Fluent 分隔线。
  */
-class Divider : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Divider : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(Qt::Orientation orientation READ orientation WRITE setOrientation NOTIFY orientationChanged)
     Q_PROPERTY(int leadingInset READ leadingInset WRITE setLeadingInset NOTIFY leadingInsetChanged)

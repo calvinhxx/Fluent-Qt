@@ -1,6 +1,7 @@
 #ifndef IMAGEVIEWER_H
 #define IMAGEVIEWER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <memory>
 
 #include <QElapsedTimer>
@@ -35,7 +36,7 @@ class ImageViewerPixmapCache;
  * Supports wheel/pinch zoom, drag panning, and keyboard shortcuts; passes wheel input to an enclosing container when no pan range remains.
  * zh_CN: 单张图片查看器，支持鼠标滚轮/双指捏合缩放、拖拽平移以及快捷键放大缩小；边缘无余量时把滚动交给外层容器。
  */
-class ImageViewer : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ImageViewer : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
 
     /**

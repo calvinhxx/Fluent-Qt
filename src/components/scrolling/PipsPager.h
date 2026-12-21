@@ -1,6 +1,7 @@
 #ifndef PIPSPAGER_H
 #define PIPSPAGER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QRect>
 #include <QSize>
@@ -33,7 +34,7 @@ class PipsPagerAccessible;
  * Supports horizontal or vertical layout, windowed scrolling past maxVisiblePips, and animated selection transitions.
  * zh_CN: 分页圆点指示器，支持可点击圆点、可选上一页/下一页按钮、横纵方向切换、滑动窗口及指示器动画。
  */
-class PipsPager : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT PipsPager : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Total number of pages represented by the pager.

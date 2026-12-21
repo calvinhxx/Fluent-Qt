@@ -1,6 +1,7 @@
 #ifndef SCROLLVIEW_H
 #define SCROLLVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QScrollArea>
 #include <QPropertyAnimation>
 #include <QElapsedTimer>
@@ -36,7 +37,7 @@ public:
  * @brief Scrollable content container with Fluent scroll bars and optional zoom support.
  * zh_CN: 带 Fluent 滚动条与可选缩放能力的可滚动内容容器。
  */
-class ScrollView : public QScrollArea, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ScrollView : public QScrollArea, public FluentElement, public QMLPlus {
     Q_OBJECT
 
     /**

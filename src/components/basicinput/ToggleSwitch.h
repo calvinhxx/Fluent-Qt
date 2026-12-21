@@ -1,6 +1,7 @@
 #ifndef TOGGLESWITCH_H
 #define TOGGLESWITCH_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QFont>
 #include <QWidget>
@@ -17,7 +18,7 @@ namespace fluent::basicinput {
  * Renders only the track, knob, and optional state text; place field labels externally (for example with Field).
  * zh_CN: Fluent 开关控件，仅绘制轨道、滑块和开关状态文案；字段标题请通过 Field 等外部组件组合。
  */
-class ToggleSwitch : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ToggleSwitch : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Current on/off state of the switch.

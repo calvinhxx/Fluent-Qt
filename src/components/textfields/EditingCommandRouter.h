@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_TEXTFIELDS_EDITINGCOMMANDROUTER_H
 #define FLUENTQT_COMPONENTS_TEXTFIELDS_EDITINGCOMMANDROUTER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QList>
 #include <QMetaType>
 #include <QObject>
@@ -22,7 +23,7 @@ class EditingCommandRouterPrivate;
  * zh_CN: 内部管理地址稳定的 QAction，随当前顶层窗口内聚焦的 LineEdit 或 TextEdit 的
  * 选区、撤销历史、只读状态和剪贴板变化自动更新可用性（不暴露 TextEdit 内部编辑器）。
  */
-class EditingCommandRouter final : public QObject {
+class FLUENT_QT_EXPORT EditingCommandRouter final : public QObject {
     Q_OBJECT
 
 public:

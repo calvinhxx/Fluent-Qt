@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_FOUNDATION_FONTICON_H
 #define FLUENTQT_COMPONENTS_FOUNDATION_FONTICON_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QString>
 #include <QWidget>
@@ -16,7 +17,7 @@ namespace fluent {
  * Accepts an icon name or glyph for bundled icons, or paints directly with fontFamily when set.
  * zh_CN: 支持主题颜色的图标控件，可使用内置 Fluent 图标或应用自定义字体。传入图标名称或内置字形时会自动匹配对应尺寸；显式设置 fontFamily 后则直接按 iconSize 绘制给定字形。
  */
-class FontIcon : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT FontIcon : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QString glyph READ glyph WRITE setGlyph NOTIFY glyphChanged)
     Q_PROPERTY(QString fontFamily READ fontFamily WRITE setFontFamily NOTIFY fontFamilyChanged)

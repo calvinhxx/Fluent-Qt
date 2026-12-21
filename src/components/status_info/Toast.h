@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_STATUS_INFO_TOAST_H
 #define FLUENTQT_COMPONENTS_STATUS_INFO_TOAST_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QAction>
 #include <QMargins>
@@ -53,7 +54,7 @@ namespace fluent::status_info {
  * Managed toasts stack per placement up to `maximumVisible()` inside the anchor's top-level window.
  * zh_CN: 锚定在应用窗口边缘的同窗口短暂通知浮层；通过 showToast() 创建的托管通知会按位置堆叠，上限为 `maximumVisible()`。
  */
-class Toast : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Toast : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     Q_PROPERTY(QString message READ message WRITE setMessage NOTIFY messageChanged)

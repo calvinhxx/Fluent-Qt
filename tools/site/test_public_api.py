@@ -7,6 +7,22 @@ from public_api import ROOT, documentation, parse_header, inventory, resolve_typ
 
 
 class PublicApiTest(unittest.TestCase):
+    def test_shared_library_exports_preserve_the_static_reference(self):
+        source = '''namespace example {
+Q_NAMESPACE
+enum class Role { Body, Heading };
+extern const QString Title;
+class Surface : public QObject {
+    Q_OBJECT
+public:
+    void show(QString text = "FLUENT_QT_EXPORT");
+};
+}'''
+        exported = source.replace('Q_NAMESPACE', 'Q_NAMESPACE_EXPORT(FLUENT_QT_EXPORT)')
+        exported = exported.replace('extern const', 'extern FLUENT_QT_EXPORT const')
+        exported = exported.replace('class Surface', 'class FLUENT_QT_QML_BRIDGE_EXPORT Surface')
+        self.assertEqual(parse_header(source), parse_header(exported))
+
     def test_scope_comments_do_not_replace_type_documentation(self):
         records = parse_header('''namespace fluent {
 namespace detail { class Helper; } // namespace detail

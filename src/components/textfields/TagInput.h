@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_TAGINPUT_H
 #define FLUENTQT_TAGINPUT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "AutoSuggestBox.h"
 #include <QVariantList>
 #include <QVector>
@@ -19,7 +20,7 @@ namespace fluent::textfields {
  * 允许显示文本重名）；候选项可通过 Qt::UserRole 传入同结构 map 或字符串 key。
  * 已选列表保存值快照，不会随候选模型替换或筛选丢失。
  */
-class TagInput : public AutoSuggestBox {
+class FLUENT_QT_EXPORT TagInput : public AutoSuggestBox {
     Q_OBJECT
     Q_PROPERTY(QVariantList selectedItems READ selectedItems WRITE setSelectedItems NOTIFY selectionChanged)
     Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectionChanged)

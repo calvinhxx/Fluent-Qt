@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_STATUS_INFO_AVATAR_H
 #define FLUENTQT_COMPONENTS_STATUS_INFO_AVATAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QMetaType>
 #include <QPixmap>
@@ -22,7 +23,7 @@ class InfoBadge;
  * Uses name for accessibility and automatic initials when no image or explicit initials are set.
  * zh_CN: Fluent 身份头像控件，无图片时自动显示姓名首字母，并支持右下角在线状态角标；显式设置的图片或首字母会覆盖自动生成内容。
  */
-class Avatar : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Avatar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QString name READ name WRITE setName NOTIFY nameChanged)
     Q_PROPERTY(QString initials READ initials WRITE setInitials NOTIFY initialsChanged)

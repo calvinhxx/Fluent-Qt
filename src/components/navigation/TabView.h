@@ -1,6 +1,7 @@
 #ifndef TABVIEW_H
 #define TABVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QString>
 #include <QHash>
@@ -73,7 +74,7 @@ struct TabViewItem {
  * Handles hit-testing, drag reordering, and indicator animations separately from TabView's page coordination.
  * zh_CN: TabView 内部的标签栏控件，负责标签布局、按钮命中、拖拽重排与指示器动画绘制。
  */
-class TabStrip : public QWidget, public FluentElement {
+class FLUENT_QT_EXPORT TabStrip : public QWidget, public FluentElement {
     Q_OBJECT
     /**
      * @brief Current animated indicator rectangle in TabStrip coordinates.
@@ -327,7 +328,7 @@ private:
  * Manages tab items and selection via TabStrip while callers compose the associated content pages.
  * zh_CN: Fluent 标签页控件，支持关闭、拖拽重排、横向溢出与键盘快捷键；仅管理标签项与选中索引，内容页由调用方组合管理。
  */
-class TabView : public QWidget, public FluentElement, public fluent::QMLPlus {
+class FLUENT_QT_EXPORT TabView : public QWidget, public FluentElement, public fluent::QMLPlus {
     Q_OBJECT
     /**
      * @brief Number of tabs currently managed by TabView.

@@ -1,6 +1,7 @@
 #ifndef LABEL_H
 #define LABEL_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QLabel>
 #include <Qt>
@@ -19,7 +20,7 @@ namespace fluent::textfields {
  * Preserves standard QLabel alignment, content, and widget behavior.
  * zh_CN: 支持预设字号样式与文本省略的 Fluent 文本标签，保留 QLabel 的对齐与标准控件行为。
  */
-class Label : public QLabel, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Label : public QLabel, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Full, non-elided label text.

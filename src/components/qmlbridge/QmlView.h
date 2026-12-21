@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_QMLBRIDGE_QMLVIEW_H
 #define FLUENTQT_QMLBRIDGE_QMLVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QStringList>
 #include <QPointer>
 #include <QUrl>
@@ -20,7 +21,7 @@ class QmlPlugin;
  * Attach to an active QmlSession before use; load only trusted QML (scenes unload automatically when the session deactivates).
  * zh_CN: 在 QWidget 中嵌入并显示应用 QML 页面的控件。使用前须先关联已激活的 QmlSession；仅加载受信任的 QML，停用会话时会自动卸载场景。
  */
-class QmlView : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_QML_BRIDGE_EXPORT QmlView : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QUrl source READ source NOTIFY sourceChanged)
     Q_PROPERTY(Status status READ status NOTIFY statusChanged)

@@ -1,6 +1,7 @@
 #ifndef LISTVIEW_H
 #define LISTVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QListView>
 #include <QHash>
@@ -37,7 +38,7 @@ namespace fluent::collections {
  * Uses Qt item models and delegates, providing Fluent selection styling, placeholder text, and drag reordering.
  * zh_CN: 支持头尾部区域、分组标题和选中指示器动效的 Fluent 列表视图，提供占位提示、拖拽重排与覆盖式滚动条。
  */
-class ListView : public QListView, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ListView : public QListView, public FluentElement, public QMLPlus {
     Q_OBJECT
 
 public:

@@ -1,6 +1,7 @@
 #ifndef FLOWVIEW_H
 #define FLOWVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include "../../compatibility/WidgetCompat.h"
 #include <QAbstractItemView>
@@ -34,7 +35,7 @@ namespace fluent::collections {
  * Supports configurable item size bounds, spacing, margins, selection, and drag reordering.
  * zh_CN: 自动换行排列条目的流式集合视图，支持自定义条目尺寸上下限、间距、选择和拖拽重排。
  */
-class FlowView : public QAbstractItemView, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT FlowView : public QAbstractItemView, public FluentElement, public QMLPlus {
     Q_OBJECT
 
 public:

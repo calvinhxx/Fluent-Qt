@@ -1,6 +1,7 @@
 #ifndef TEXTEDIT_H
 #define TEXTEDIT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QMargins>
 #include <QRect>
@@ -27,7 +28,7 @@ namespace fluent::textfields {
  * Provides QTextEdit editing with Fluent framing, typography, margins, and min/max visible lines.
  * zh_CN: 支持按可见行数自适应高度的 Fluent 多行文本输入框，提供统一的外框、字号样式、边距及最小/最大行数控制。
  */
-class TextEdit : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT TextEdit : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Minimum insets around the editable text; vertical margins fit inside

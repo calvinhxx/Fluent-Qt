@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_PARTICLES_PARTICLESSESSION_H
 #define FLUENTQT_PARTICLES_PARTICLESSESSION_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QObject>
 #include <memory>
 #include "ParticleBackdrop.h"
@@ -12,7 +13,7 @@ namespace fluent::particles {
  * Call activate() before use; deactivating pauses attached backdrops. Must be used on the GUI thread.
  * zh_CN: 管理粒子插件生命周期的会话工具；使用前先调用 activate()，停用时暂停已关联的背景，须在 GUI 线程操作。
  */
-class ParticlesSession : public QObject {
+class FLUENT_QT_PARTICLES_EXPORT ParticlesSession : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool active READ isActive NOTIFY activeChanged)
 public:

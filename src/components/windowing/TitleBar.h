@@ -1,6 +1,7 @@
 #ifndef TITLEBAR_H
 #define TITLEBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QPointer>
 #include <QWidget>
 
@@ -13,7 +14,7 @@ namespace fluent::windowing {
  * @brief Custom title bar container with leading and trailing regions reserved for system window controls.
  * zh_CN: 为系统窗口按钮预留两侧空间的自定义标题栏容器，用于承载自定义标题内容。
  */
-class TitleBar : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT TitleBar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Widget hosted in the title-bar content area.

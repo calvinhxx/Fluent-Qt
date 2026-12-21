@@ -1,6 +1,7 @@
 #ifndef ANNOTATEDSCROLLBAR_H
 #define ANNOTATEDSCROLLBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <functional>
 
 #include <QColor>
@@ -64,7 +65,7 @@ inline bool operator!=(const AnnotatedScrollBarLabel& lhs, const AnnotatedScroll
  * zh_CN: 带分组定位标签和可选详情提示的垂直 Fluent 滚动条。
  * 可绑定 ScrollView 同步联动，也可直接通过 minimum、maximum 与 value 属性驱动。
  */
-class AnnotatedScrollBar : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT AnnotatedScrollBar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Minimum scroll value mirrored from the connected ScrollView or set directly.

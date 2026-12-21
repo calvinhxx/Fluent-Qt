@@ -1,6 +1,7 @@
 #ifndef TOOLTIP_H
 #define TOOLTIP_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QPointer>
 #include <QWidget>
 #include "../foundation/FluentElement.h"
@@ -27,7 +28,7 @@ class ToolTipService;
  * theme animations.
  * zh_CN: 用于显示简短提示文案，统一使用浮层圆角、间距和主题动效。
  */
-class ToolTip : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT ToolTip : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Margins around tooltip content.

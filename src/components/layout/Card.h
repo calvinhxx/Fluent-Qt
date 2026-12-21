@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_CARD_H
 #define FLUENTQT_COMPONENTS_LAYOUT_CARD_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QFrame>
 
 #include "../foundation/FluentElement.h"
@@ -12,7 +13,7 @@ namespace fluent::layout {
  * @brief Rounded Fluent container frame for grouping child widgets with standard layouts.
  * zh_CN: 圆角 Fluent 容器卡片，直接使用常规 QWidget 布局组织子控件。
  */
-class Card : public QFrame, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Card : public QFrame, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(Appearance appearance READ appearance WRITE setAppearance NOTIFY appearanceChanged)
     Q_PROPERTY(bool borderVisible READ isBorderVisible WRITE setBorderVisible NOTIFY borderVisibleChanged)

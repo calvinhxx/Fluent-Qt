@@ -1,6 +1,7 @@
 #ifndef GRIDVIEW_H
 #define GRIDVIEW_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QListView>
 
@@ -29,7 +30,7 @@ namespace fluent::collections {
  * Supports Fluent selection visuals, optional header/placeholder text, overscroll, and drag reordering.
  * zh_CN: 支持自定义单元格尺寸、间距和最大列数的网格视图，内置 Fluent 选中样式、标题/占位文本、边界回弹及拖拽重排。
  */
-class GridView : public QListView, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT GridView : public QListView, public FluentElement, public QMLPlus {
     Q_OBJECT
 
 public:

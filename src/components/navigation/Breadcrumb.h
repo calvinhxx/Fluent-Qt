@@ -1,6 +1,7 @@
 #ifndef BREADCRUMB_H
 #define BREADCRUMB_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../../compatibility/InputEventCompat.h"
 #include <QRect>
 #include <QString>
@@ -43,7 +44,7 @@ struct BreadcrumbItem {
  * Emits activation signals on item click or keyboard trigger and collapses excess segments when width is limited.
  * zh_CN: 路径面包屑控件，按顺序展示路径并在点击或按键时发出激活信号，宽度不足时按所选模式折叠多余层级。
  */
-class Breadcrumb : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT Breadcrumb : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Number of items in the breadcrumb.

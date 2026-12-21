@@ -24,7 +24,7 @@
   ],
   "summary": {
     "components": 109,
-    "public_headers": 196,
+    "public_headers": 197,
     "categories": 17
   },
   "categories": [
@@ -7147,6 +7147,13 @@
         "FluentWheelInputKind"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/compatibility/InputEventCompat.h"
+    },
+    {
+      "include": "<FluentQt/compatibility/LibraryExport.h>",
+      "source": "src/compatibility/LibraryExport.h",
+      "summary": "Public declarations provided by LibraryExport.",
+      "declarations": [],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/compatibility/LibraryExport.h"
     },
     {
       "include": "<FluentQt/compatibility/MetaPropertyCompat.h>",

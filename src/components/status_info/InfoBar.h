@@ -1,6 +1,7 @@
 #ifndef INFOBAR_H
 #define INFOBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QColor>
 #include <QMargins>
 #include <QMetaObject>
@@ -35,7 +36,7 @@ class InfoBarAccessible;
  * Displays a title and message with status styling and open/close state.
  * zh_CN: Fluent 内联通知栏，支持严重级别样式、标题与正文、可选操作控件及关闭按钮。
  */
-class InfoBar : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT InfoBar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     /**
      * @brief Whether the info bar is open.

@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_COMPONENTS_LAYOUT_DATAGRIDTOOLBAR_H
 #define FLUENTQT_COMPONENTS_LAYOUT_DATAGRIDTOOLBAR_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QPointer>
 #include <QVariantMap>
 #include <QWidget>
@@ -31,7 +32,7 @@ namespace fluent::layout {
  * Emits signals when search text or filters change; data filtering stays handled by the application.
  * zh_CN: 为 DataGrid 提供搜索框、多选筛选器和列可见性菜单的工具栏。搜索与筛选变更通过信号通知，实际数据过滤由应用自行处理。
  */
-class DataGridToolBar : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT DataGridToolBar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(fluent::collections::DataGrid* dataGrid READ dataGrid WRITE setDataGrid NOTIFY dataGridChanged)
     Q_PROPERTY(QString searchText READ searchText WRITE setSearchText NOTIFY searchTextChanged)

@@ -1,6 +1,7 @@
 #ifndef TIMEPICKER_H
 #define TIMEPICKER_H
 
+#include "../../compatibility/LibraryExport.h"
 #include <QTime>
 #include <QLocale>
 #include <QPointer>
@@ -21,7 +22,7 @@ class TimePickerFlyout;
  * 12/24-hour clock mode, and a wheel flyout.
  * zh_CN: 在紧凑按钮上格式化显示时间，支持配置分钟步长、12/24 小时制以及下拉滚轮面板。
  */
-class TimePicker : public fluent::basicinput::Button {
+class FLUENT_QT_EXPORT TimePicker : public fluent::basicinput::Button {
     Q_OBJECT
     /**
      * @brief Selected time if valid; otherwise the default time used to initialize the wheel.

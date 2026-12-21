@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_TREESELECT_H
 #define FLUENTQT_TREESELECT_H
 
+#include "../../compatibility/LibraryExport.h"
 #include "../foundation/FluentElement.h"
 #include "../foundation/QMLPlus.h"
 #include <QAbstractItemModel>
@@ -30,7 +31,7 @@ class TreeSelectProxy;
  * Reads labels from column 0 DisplayRole and unique string keys from keyRole (UserRole by default); items select independently.
  * zh_CN: 支持搜索的树形单选/多选下拉控件。以第 0 列 DisplayRole 为文本、keyRole（默认 UserRole）为唯一非空字符串键，各节点独立选择。
  */
-class TreeSelect : public QWidget, public FluentElement, public QMLPlus {
+class FLUENT_QT_EXPORT TreeSelect : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel* model READ model WRITE setModel NOTIFY modelChanged)
     Q_PROPERTY(int keyRole READ keyRole WRITE setKeyRole NOTIFY keyRoleChanged)
