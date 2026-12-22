@@ -1,4 +1,7 @@
 {
+"9e87cf58":"Mit `-DFLUENT_QT_BUILD_SHARED=ON` lassen sich der Kern und die aktivierten Module für Desktop-C++ als dynamische Bibliotheken bauen. Statische Bibliotheken bleiben der Standard.",
+"124f434f":"Beide Varianten verwenden dieselben CMake-Targets. Prüfe nach `find_package()` den Wert von `FluentQt_BUILD_SHARED`. Liefere bei dynamischer Bindung den Kern und die benötigten Module mit der Anwendung aus.",
+"0a090b8c":"Unter Wayland behalten Gallery-Fenster ihre Größe, wenn du den Zoom der Oberfläche änderst oder ein anderes Fenster aktivierst.",
 "0550d09d":"Diagrammdarstellung mit `option()` und `setOption()` aktualisieren, stabile Datensatz-IDs verfolgen und das optionale `FluentQt::ChartTools` in C++ und PySide6 nutzen.",
 "4e524357":"Das optionale `FluentQt::ChartTools` verknüpft Diagramme und Tabellen, erstellt Schnappschüsse und exportiert Punktfarben, Schwellenlinien, Anmerkungen und Trends als Teil des Bildes.",
 "4a71bc0d":"Unter Plugins → ChartTools lassen sich Markierungen und gekoppelter Zoom für Ofenmesswerte umschalten und Rohdaten mit Ergebnissen vergleichen. Die Vorschau bietet einen Regler für die Punktzahl.",

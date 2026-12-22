@@ -1,4 +1,7 @@
 {
+"9e87cf58":"En C++ sur ordinateur, `-DFLUENT_QT_BUILD_SHARED=ON` permet de compiler le cœur et les modules activés en bibliothèques dynamiques. La compilation reste statique par défaut.",
+"124f434f":"Les deux variantes utilisent les mêmes cibles CMake. Vérifiez `FluentQt_BUILD_SHARED` après `find_package()`. Pour la version dynamique, distribuez le cœur et les modules requis avec votre application.",
+"0a090b8c":"Sous Wayland, les fenêtres de Gallery conservent leur taille lorsque vous modifiez le zoom de l’interface ou activez une autre fenêtre.",
 "0550d09d":"Mettez à jour la présentation des graphiques avec `option()` et `setOption()`, suivez des identifiants d'enregistrement stables et activez le module optionnel `FluentQt::ChartTools` en C++ et PySide6.",
 "4e524357":"Le module facultatif `FluentQt::ChartTools` relie graphiques et tableaux, crée des instantanés et conserve les couleurs des points, seuils, annotations et tendances dans les images exportées.",
 "4a71bc0d":"Dans Plugins → ChartTools, activez les annotations et le zoom lié des relevés du four ou comparez les données brutes et traitées. Essayez le curseur d’échantillonnage de l’aperçu.",

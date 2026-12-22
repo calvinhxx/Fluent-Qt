@@ -1,4 +1,7 @@
 {
+"9e87cf58":"En C++ de escritorio, `-DFLUENT_QT_BUILD_SHARED=ON` permite compilar el núcleo y los módulos habilitados como bibliotecas compartidas. El valor predeterminado sigue siendo estático.",
+"124f434f":"Ambas variantes usan los mismos objetivos de CMake. Consulta `FluentQt_BUILD_SHARED` después de `find_package()`. En la versión compartida, distribuye el núcleo y los módulos necesarios con la aplicación.",
+"0a090b8c":"En Wayland, las ventanas de Gallery conservan su tamaño al cambiar el zoom de la interfaz o activar otra ventana.",
 "0550d09d":"Actualiza la presentación de gráficos con `option()` y `setOption()`, rastrea IDs de registro estables y activa el módulo opcional `FluentQt::ChartTools` en C++ y PySide6.",
 "4e524357":"El módulo opcional `FluentQt::ChartTools` vincula gráficos y tablas, crea instantáneas y conserva los colores de los puntos, umbrales, anotaciones y tendencias al exportar imágenes.",
 "4a71bc0d":"En Plugins → ChartTools activa las anotaciones y el zoom vinculado del horno o compara los datos originales y procesados. Prueba el deslizador de muestreo en la vista previa.",
