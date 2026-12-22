@@ -1709,7 +1709,6 @@ def verify_date_time_pickers(generated_dir):
 
 
 def verify_contracts(generated_dir, check_backdrop_converter):
-    verify_no_protected_hack(generated_dir)
     verify_no_namespace_enum_helpers(generated_dir)
     verify_drawer_view(generated_dir)
     verify_popup(generated_dir)
@@ -3510,6 +3509,9 @@ def verify_contracts(generated_dir, check_backdrop_converter):
             )
         verified_contracts.append("BackdropEffect")
 
+    # Reject malformed wrappers before opening every generated source and header.
+    # A successful verification still requires the complete directory scan.
+    verify_no_protected_hack(generated_dir)
     print(
         "Verified generated {0} contracts in {1}".format(
             " and ".join(verified_contracts),
