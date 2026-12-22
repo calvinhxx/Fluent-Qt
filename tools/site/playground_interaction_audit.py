@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import io
 import importlib.util
+import re
 import traceback
 from pathlib import Path
 from playwright.sync_api import expect
@@ -21,10 +22,16 @@ def run(browser, base_url, output, screenshots=False, routes=None, exhaustive=Tr
     page.on('console', lambda e: console.append(e.text) if e.type in ('error','warning') else None)
     for spec in specs:
         route=spec['component']; checked=[]; seen=set(); start_errors=len(errors)
+        frame = None
+        console.clear()
         try:
             page.goto(base_url+'zh-CN/api/'+route+'/')
-            page.locator('[data-component]').scroll_into_view_if_needed()
-            expect(page.locator('[data-component]')).to_have_attribute('data-live-state','ready',timeout=90000)
+            component = page.locator('[data-component]')
+            component.scroll_into_view_if_needed()
+            # The error state requires manual retry. Waiting longer cannot start the preview.
+            expect(component).to_have_attribute('data-live-state', re.compile(r'^(ready|error)$'), timeout=90000)
+            if component.get_attribute('data-live-state') != 'ready':
+                raise AssertionError(f'{route} live preview failed to load: {console[-3:]}')
             original=page.locator('.live-stage iframe').element_handle().content_frame()
             original.wait_for_function('document.documentElement.dataset.fluentQtComponentState')
             before=original.evaluate('JSON.parse(document.documentElement.dataset.fluentQtComponentState)')
@@ -684,8 +691,15 @@ def run(browser, base_url, output, screenshots=False, routes=None, exhaustive=Tr
             assert not errors[start_errors:],errors[start_errors:]
             results.append({'route':route,'status':'pass','fields':sorted(seen),'checks':checked})
         except Exception as error:
-            try:(output/(route+'-failure.json')).write_text(json.dumps({'console':console[-30:],'status':page.locator('.playground-status').text_content(),'state':state()},ensure_ascii=False,indent=2),encoding='utf-8')
-            except Exception:pass
+            # Startup errors can occur before the editor frame or its status exists.
+            details = {'error': str(error), 'console': console[-30:], 'pageErrors': errors[start_errors:]}
+            try:
+                details['status'] = page.evaluate("document.querySelector('.playground-status')?.textContent")
+                if frame and not frame.is_detached():
+                    details['state'] = frame.evaluate(STATE)
+            except Exception as capture_error:
+                details['captureError'] = str(capture_error)
+            (output/(route+'-failure.json')).write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding='utf-8')
             try:page.screenshot(path=str(output/(route+'-failure.png')))
             except Exception:pass
             results.append({'route':route,'status':'fail','error':traceback.format_exc(),'fields':sorted(seen),'checks':checked})
