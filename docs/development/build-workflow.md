@@ -56,10 +56,10 @@ toolchain: `vcpkg-osx` for macOS arm64, `vcpkg-windows` for Windows x64, or
 
 ### Static and shared desktop libraries
 
-FluentQt builds static libraries by default. Set `FLUENT_QT_BUILD_SHARED=ON`
-when configuring the SDK to build the Widgets library and each enabled module
-as a separate shared library. For example, build Widgets, Plugins and ChartTools
-in a clean directory and install them together.
+FluentQt builds static libraries by default. Set `-DFLUENT_QT_BUILD_SHARED=ON`
+when configuring the SDK to build the Widgets library and each enabled optional
+module as a separate shared library. For example, build shared Widgets, Plugins
+and ChartTools in a clean directory and install them together:
 
 ```bash
 cmake -S . -B build/sdk-shared -DCMAKE_BUILD_TYPE=Release \
@@ -69,12 +69,19 @@ python3 tools/dev/fluent_qt_build.py build/sdk-shared --config Release --target 
 cmake --install build/sdk-shared --config Release --component Development --prefix /path/to/sdk-shared
 ```
 
-Use separate build and install directories for the two variants. To embed the
-source, set the option before `add_subdirectory()` or `FetchContent_MakeAvailable()`.
-The host's `BUILD_SHARED_LIBS` setting, Qt linkage and MSVC runtime remain independent.
-Link the same targets in either mode, such as `FluentQt::FluentQt` or
-`FluentQt::ChartTools`. An [installed SDK](packaging-workflow.md#using-an-installed-sdk)
-already has a fixed library type.
+Use separate build and install directories for static and shared variants. When
+embedding the source, pass `-DFLUENT_QT_BUILD_SHARED=ON` to the application's
+CMake configure command or call `set(FLUENT_QT_BUILD_SHARED ON)` before
+`add_subdirectory()` or `FetchContent_MakeAvailable()`. The host's
+`BUILD_SHARED_LIBS` setting, Qt linkage and MSVC runtime remain independent.
+
+Both modes expose the same link targets, such as `FluentQt::FluentQt` and
+`FluentQt::ChartTools`; shared builds require deploying the core and linked
+module libraries (`.dll`, `.dylib`, or `.so`) alongside the application. With an
+[installed SDK](packaging-workflow.md#using-an-installed-sdk),
+`find_package(FluentQt CONFIG REQUIRED)` reports the variant through
+`FluentQt_BUILD_SHARED`; point `FluentQt_DIR` at the other installation's CMake
+package directory to switch.
 
 The desktop Gallery can run against the shared SDK. Keep the default static
 configuration for Gallery installers, PySide6 bindings and WebAssembly.
