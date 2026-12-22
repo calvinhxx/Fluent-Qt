@@ -15,6 +15,10 @@
 #include <QWindow>
 #include <numeric>
 
+#ifdef FLUENT_QT_HAS_INTERFACE_ZOOM
+#include "InterfaceZoomCompat_p.h"
+#endif
+
 #ifdef Q_OS_MACOS
 #include <objc/message.h>
 #include <objc/runtime.h>
@@ -59,6 +63,10 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
         const auto type = event->type();
+#ifdef FLUENT_QT_HAS_INTERFACE_ZOOM
+        if (type == QEvent::WindowStateChange && event->spontaneous() && !waylandZoomGeometries().isEmpty())
+            reconcileWaylandActivation(qobject_cast<QWindow*>(watched), static_cast<QWindowStateChangeEvent*>(event));
+#endif
         if (type != QEvent::UpdateRequest && type != QEvent::Expose
             && !(type == QEvent::Paint && (m_nativePass || !m_lowDprWindows.isEmpty())))
             return false;

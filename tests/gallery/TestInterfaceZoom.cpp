@@ -809,6 +809,39 @@ TEST(InterfaceZoomBackendTest, LiveBackendPreservesGeometryAndRejectsInvalidOrNe
     EXPECT_FALSE(nestedResult);
 }
 
+TEST(InterfaceZoomBackendTest, LiveZoomPreservesAnApplicationResizeDuringGeometryDelivery)
+{
+    ASSERT_TRUE(zoom::apply(1.0));
+    struct Restore {
+        ~Restore() { zoom::apply(1.0); }
+    } restore;
+    QWidget window;
+    window.resize(600, 400);
+    window.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&window));
+    const QSize requested(370, 230);
+    bool resized = false;
+    const auto connection = QObject::connect(window.windowHandle(), &QWindow::widthChanged, &window, [&](int) {
+        if (!resized) {
+            resized = true;
+            window.resize(requested);
+        }
+    });
+    ASSERT_TRUE(zoom::apply(2.0));
+    QObject::disconnect(connection);
+    ASSERT_TRUE(resized);
+    EXPECT_EQ(window.size(), requested);
+
+    // Showing another window lets the compositor deliver pending activation and resize events.
+    QWidget other;
+    other.show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(&other));
+    EXPECT_EQ(window.size(), requested);
+    ASSERT_TRUE(zoom::apply(1.0));
+    EXPECT_NEAR(window.width(), requested.width() * 2, 1);
+    EXPECT_NEAR(window.height(), requested.height() * 2, 1);
+}
+
 TEST(InterfaceZoomBackendTest, RestartBackendAppliesSavedScaleBeforeApplicationCreation)
 {
     qreal defaultDpr = 0;
