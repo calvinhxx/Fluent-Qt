@@ -578,9 +578,12 @@ TEST_F(GalleryShellFrameworkTest, IntroTourExposesStepTextAndTrapsActionFocus)
 #if !QT_CONFIG(accessibility)
     GTEST_SKIP() << "Qt accessibility support is disabled";
 #else
+    // The test supplies its own tour. Do not start a second one when the splash closes.
+    GallerySettingsRestorer restore(GallerySettings::instance());
+    GallerySettings::instance().setIntroCompleted(true);
     GalleryWindow window;
     window.resize(900, 700);
-    window.show();
+    ASSERT_TRUE(showInteractiveGallery(window));
     ASSERT_TRUE(QTest::qWaitForWindowExposed(&window));
     // Native compositors may reject foreground activation for a test launched
     // from a background terminal.  Give this logical focus-contract test a
@@ -635,8 +638,11 @@ TEST_F(GalleryShellFrameworkTest, IntroTourExposesStepTextAndTrapsActionFocus)
 
     QTest::keyClick(nextButton, Qt::Key_Tab);
     EXPECT_EQ(QApplication::focusWidget(), closeButton);
+    QSignalSpy finished(&tour, &GalleryIntroTour::finished);
     QTest::keyClick(closeButton, Qt::Key_Escape);
-    ASSERT_TRUE(QTest::qWaitFor([&] { return window.isChromeInteractive(); }, 1000));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !finished.isEmpty(); }, 1000));
+    EXPECT_EQ(finished.size(), 1);
+    EXPECT_TRUE(window.isChromeInteractive());
     ASSERT_TRUE(QTest::qWaitFor(
         [&] { return window.findChild<OverlayScrim*>(QStringLiteral("GalleryIntroTour.Scrim")) == nullptr; }, 1500));
 
