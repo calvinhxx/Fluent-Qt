@@ -6861,14 +6861,14 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             main_tree = window.findChild(
                 fluentqt.TreeView, "galleryMainNavigationTreeView"
             )
-            window.navigate("foundation-typography", animated=False)
-            _qwait(250)
-            self.assertEqual(main_tree.selectionIndicatorInset(), 36.0)
-            self.assertEqual(main_tree.selectedIndicatorRect().x(), 36.0)
-            window.navigate("home", animated=False)
-            _qwait(250)
-            self.assertEqual(main_tree.selectionIndicatorInset(), 7.0)
-            self.assertEqual(main_tree.selectedIndicatorRect().x(), 7.0)
+            for route, inset in (("foundation-typography", 36.0), ("home", 7.0)):
+                window.navigate(route, animated=False)
+                self.assertEqual(main_tree.selectionIndicatorInset(), inset)
+                # The tree reveals its selected row independently of page transitions.
+                self.assertTrue(
+                    _wait_until(lambda: main_tree.selectedIndicatorRect().x() == inset),
+                    f"{route}: expected x={inset}, got {main_tree.selectedIndicatorRect()}",
+                )
 
             _index, home = window._pages["home"]
             self.assertEqual(home._gallery_hero._particles.effect(), launch_effect)
