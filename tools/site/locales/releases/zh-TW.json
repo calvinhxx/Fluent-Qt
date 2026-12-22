@@ -1,4 +1,7 @@
 {
+"9e87cf58":"桌面 C++ 專案可使用 `-DFLUENT_QT_BUILD_SHARED=ON` 將核心與已啟用的模組各自建置為動態函式庫。預設仍建置靜態函式庫。",
+"124f434f":"兩種方式都使用相同的 CMake 目標。呼叫 `find_package()` 後可透過 `FluentQt_BUILD_SHARED` 確認函式庫類型。動態版需隨應用程式一併散布核心與必要模組。",
+"0a090b8c":"在 Wayland 下調整介面縮放比例或啟用其他視窗時，Gallery 視窗會維持原來的大小。",
 "0550d09d":"在 C++ 與 PySide6 中使用 `option()` 和 `setOption()` 更新圖表配置、追蹤穩定記錄 ID，並依需求啟用 `FluentQt::ChartTools` 外掛。",
 "4e524357":"選用的 `FluentQt::ChartTools` 可連動圖表與表格、建立資料快照，並在匯出影像時保留散點配色、臨界線、標註與趨勢線。",
 "4a71bc0d":"在 Plugins → ChartTools 切換烤箱讀數的標註和連動縮放，或比較原始資料與處理結果。也可試用互動預覽中的取樣滑桿。",

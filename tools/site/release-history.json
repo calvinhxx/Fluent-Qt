@@ -2,6 +2,44 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.14.0",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "7593c310bf2a12783d48e62616261dece1af44a7804b650446468c909d4d2e23",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "Desktop C++ builds now support shared libraries for the core and enabled modules with `-DFLUENT_QT_BUILD_SHARED=ON`. Static libraries remain the default.",
+            "zh": "桌面 C++ 项目可用 `-DFLUENT_QT_BUILD_SHARED=ON` 将核心库和已启用的模块分别编译为动态库。默认仍生成静态库。"
+          },
+          "changes": [
+            {
+              "en": "Both variants use the same CMake targets. Check `FluentQt_BUILD_SHARED` after `find_package()` and ship the shared core and required modules with your application.",
+              "zh": "两种方式使用相同的 CMake 目标。调用 `find_package()` 后可通过 `FluentQt_BUILD_SHARED` 查看库类型。动态版需随应用分发核心库和所需模块。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "foundation",
+            "module-plugins"
+          ],
+          "headers": []
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "On Wayland, Gallery windows keep their size when you change the interface zoom or activate another window.",
+            "zh": "在 Wayland 下调整界面缩放或激活其他窗口时，Gallery 窗口会保持原有大小。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.13.5",
       "status": "published",
       "published_at": "2026-12-19T16:26:01Z",
