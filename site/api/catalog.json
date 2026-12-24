@@ -1917,7 +1917,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/collections/TestDataGrid.cpp"
         }
       ],
-      "sample_count": 9,
+      "sample_count": 10,
       "documentation": {
         "name": {
           "en": "DataGrid",
@@ -2588,7 +2588,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/collections/TestTreeView.cpp"
         }
       ],
-      "sample_count": 7,
+      "sample_count": 8,
       "documentation": {
         "name": {
           "en": "TreeView",

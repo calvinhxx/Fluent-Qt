@@ -16,6 +16,7 @@
 #include "design/Typography.h"
 #include "CollectionSampleDelegates.h"
 #include "ProjectTreeSample.h"
+#include "TreeCopySample.h"
 #include "SampleBuilders.h"
 
 namespace fluent::gallery::detail {
@@ -406,7 +407,32 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 tree->expandAll();
                 tree->setSelectedItem(model->index(0, 0));
                 return tree;
-            })};
+            }),
+        [] {
+            QFile copySource(QStringLiteral(":/app/samples/TreeCopySample.h"));
+            copySource.open(QIODevice::ReadOnly);
+            auto copy = makeSample(
+                QStringLiteral("tree-view-copy"), QStringLiteral("Copy nested rows"),
+                QStringLiteral(
+                    "Shift-click to select rows across the tree. Right-click a cell to copy just its value "
+                    "or the entire row. Copy with headers includes the column names."),
+                QString::fromUtf8(copySource.readAll()),
+                [](QWidget* parent) {
+                    auto* panel = createTreeCopySample(parent);
+                    flatPreviewSurface(panel->findChild<TreeView*>());
+                    return panel;
+                },
+                true);
+            copy.usageSnippet = QStringLiteral(
+                "tree->setHeaderHidden(false);\n"
+                "tree->setSelectionMode(fluent::collections::SelectionMode::Extended);\n"
+                "tree->setCopyMenuEnabled(true);\n"
+                "connect(copy, &QAbstractButton::clicked, tree, [tree] { tree->copySelection(true); });\n"
+                "connect(tree, &fluent::collections::TreeView::copyCompleted, this, showCopyResult);");
+            copy.sourceFiles = {
+                {QStringLiteral("TreeCopySample.h"), QStringLiteral("cpp"), copy.codeSnippet, copy.usageSnippet}};
+            return copy;
+        }()};
 }
 
 } // namespace fluent::gallery::detail

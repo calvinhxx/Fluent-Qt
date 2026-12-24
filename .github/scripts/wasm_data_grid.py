@@ -9,6 +9,45 @@ from pathlib import Path
 from wasm_gallery_ready import wait_for_gallery_ready
 
 
+def check_collection_copy(page: object, base_url: str, artifact_dir: Path) -> None:
+    """Read Chromium's clipboard after real button and keyboard input in each read-only sample."""
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base_url)
+    page.set_viewport_size({"width": 760, "height": 430})
+    page.bring_to_front()
+
+    def expect_text(expected: str) -> None:
+        page.wait_for_function(
+            r"""async expected => (await navigator.clipboard.readText()).replaceAll("\r\n", "\n") === expected""",
+            arg=expected, timeout=5_000,
+        )
+
+    cases = (
+        ("data-grid", "DataGrid", "gridCopyWithHeaders",
+         "Service\tVersion\nGateway\t2.8.1\nSearch\t4.2.0", "Gateway"),
+        ("tree-view", "TreeView", "treeCopyWithHeaders",
+         "Name\tOwner\tSize\nBrief.pdf\tMaya\t84 KB\nLogo.svg\tKai\t12 KB", "Design\tMaya\t96 KB"),
+    )
+    for route, widget, button_name, block, first in cases:
+        sample = route + "-copy"
+        page.goto(f"{base_url}/app/index.html?preview=component&route={route}&sample={sample}",
+                  wait_until="domcontentloaded")
+        page.wait_for_function(
+            """name => JSON.parse(document.documentElement.dataset.fluentQtComponentState || '{}')
+                .controls?.some(button => button.name === name && button.width > 0)""",
+            arg=button_name, timeout=60_000,
+        )
+        state = page.evaluate("JSON.parse(document.documentElement.dataset.fluentQtComponentState)")
+        button = next(item for item in state["controls"] if item["name"] == button_name)
+        view = next(item for item in state["focusTargets"] if item["class"].endswith(widget))
+        page.mouse.click(button["x"] + button["width"] / 2, button["y"] + button["height"] / 2)
+        expect_text(block)
+        # The first cell is below the header and beyond the tree chevron.
+        page.mouse.click(view["x"] + 90, view["y"] + 53)
+        page.keyboard.press("ControlOrMeta+c")
+        expect_text(first)
+        page.screenshot(path=str(artifact_dir / f"{sample}.png"))
+
+
 def run_data_grid_contract(browser: object, base_url: str, artifact_dir: Path) -> None:
     from playwright.sync_api import expect
 
@@ -363,10 +402,11 @@ def run_data_grid_contract(browser: object, base_url: str, artifact_dir: Path) -
             "([bar, before]) => Number(bar.getAttribute('aria-valuenow')) > before",
             arg=[outer.element_handle(), before], timeout=5000,
         )
+        check_collection_copy(page, base_url, artifact_dir)
         if errors:
             raise RuntimeError("DataGrid browser errors: " + "; ".join(errors))
         (artifact_dir / "result.json").write_text(json.dumps({
-            "status": "pass", "checks": ["header-click-sort-both-directions", "search", "combined-facets", "clear", "save-restore", "column-menu", "pin-column", "hide-column", "move-column", "restore-columns", "reopened-menu-accessibility", "atomic-table-route", "wheel-containment-main-and-pinned", "leading-alignment", "text-editor-clear-and-cancel", "fluent-editor-keyboard-cancel"],
+            "status": "pass", "checks": ["data-grid-copy", "tree-view-copy", "header-click-sort-both-directions", "search", "combined-facets", "clear", "save-restore", "column-menu", "pin-column", "hide-column", "move-column", "restore-columns", "reopened-menu-accessibility", "atomic-table-route", "wheel-containment-main-and-pinned", "leading-alignment", "text-editor-clear-and-cancel", "fluent-editor-keyboard-cancel"],
             "accessibility_openings": accessibility_checks,
             "toolbar_geometry": toolbar_geometry,
             "facet_geometry": facet_geometry,

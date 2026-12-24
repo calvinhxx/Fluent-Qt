@@ -681,9 +681,14 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
             # QFile locals belong to their sample function. Two functions may
             # both call the variable "source" without sharing teaching code.
             local_expressions = dict(source_expressions)
+            # Separate sample lambdas share this parser's function scope. Reject
+            # ambiguous names instead of silently displaying the last file twice.
+            local_files: dict[str, str] = {}
             for variable, filename in re.findall(
                 r'QFile\s+(\w+)\(QStringLiteral\(":/app/samples/([\w.]+)"\)\)', bodies[function_name]
             ):
+                if local_files.setdefault(variable, filename) != filename:
+                    raise ValueError(f"{function_name} uses QFile {variable} for different sample files")
                 local_expressions[f"QString::fromUtf8({variable}.readAll())"] = (
                     samples_root / filename
                 ).read_text(encoding="utf-8")
@@ -816,7 +821,7 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
             .format(", ".join(missing_bindings))
         )
     support_types = sorted(manifest_classes - routed_types)
-    expected_counts = (109, 329, 136) if include_cpp_only else (103, 302, 125)
+    expected_counts = (109, 331, 136) if include_cpp_only else (103, 304, 125)
     for name, actual, expected in zip(
         ("component", "sample", "route"),
         (component_count, sample_count, len(routes)),

@@ -652,12 +652,9 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
     for (const auto& sample : samples) {
         SCOPED_TRACE(sample.id.toStdString());
         std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
-        auto* grid =
-            (sample.id == QStringLiteral("data-grid-advanced-options")
-                || sample.id == QStringLiteral("data-grid-order-totals")
-                || sample.id == QStringLiteral("data-grid-batch-edit"))
-            ? preview->findChild<fluent::collections::DataGrid*>()
-            : qobject_cast<fluent::collections::DataGrid*>(preview.get());
+        auto* grid = qobject_cast<fluent::collections::DataGrid*>(preview.get());
+        if (!grid)
+            grid = preview->findChild<fluent::collections::DataGrid*>();
         ASSERT_NE(grid, nullptr);
         EXPECT_FALSE(grid->isScrollChainingEnabled());
         EXPECT_TRUE(preview->findChildren<fluent::layout::DataGridToolBar*>().isEmpty());
@@ -727,6 +724,45 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
     std::unique_ptr<QWidget> workspace(toolbar.createPreview(nullptr));
     ASSERT_NE(workspace->findChild<fluent::layout::DataGridToolBar*>(), nullptr);
     ASSERT_NE(workspace->findChild<fluent::collections::DataGrid*>(), nullptr);
+}
+
+TEST_F(GalleryContentPagesTest, Contract_ReadOnlyCopySamplesKeepSelectionsAndReportCompletion)
+{
+    using fluent::status_info::Toast;
+    const auto check = [](auto* view, QWidget* panel, int selectedCells) {
+        ASSERT_NE(view, nullptr);
+        EXPECT_EQ(view->editTriggers(), QAbstractItemView::NoEditTriggers);
+        EXPECT_EQ(view->selectionMode(), fluent::collections::SelectionMode::Extended);
+        EXPECT_TRUE(view->isCopyMenuEnabled());
+        const auto selected = view->selectionModel()->selectedIndexes();
+        ASSERT_EQ(selected.size(), selectedCells);
+        view->copyCompleted(true);
+        auto* toast = panel->findChild<Toast*>();
+        ASSERT_NE(toast, nullptr);
+        EXPECT_EQ(toast->severity(), Toast::Success);
+        EXPECT_EQ(toast->message(), QStringLiteral("Copied to clipboard"));
+        view->copyCompleted(false);
+        EXPECT_EQ(panel->findChildren<Toast*>().size(), 1);
+        EXPECT_EQ(toast->severity(), Toast::Warning);
+        EXPECT_EQ(view->selectionModel()->selectedIndexes(), selected);
+    };
+    for (const auto& route : {QStringLiteral("data-grid"), QStringLiteral("tree-view")}) {
+        SCOPED_TRACE(route.toStdString());
+        fluent::gallery::GallerySample sample;
+        ASSERT_TRUE(findSampleById(route, route + QStringLiteral("-copy"), &sample));
+        ASSERT_EQ(sample.sourceFiles.size(), 1);
+        EXPECT_EQ(sample.sourceFiles.first().code, sample.codeSnippet);
+        EXPECT_TRUE(sample.usageSnippet.contains(QStringLiteral("copySelection(true)")));
+        std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+        panel->resize(560, 300);
+        panel->show();
+        QApplication::processEvents();
+        ASSERT_NE(buttonWithText(panel.get(), QStringLiteral("Copy with headers")), nullptr);
+        if (route == QStringLiteral("data-grid"))
+            check(panel->findChild<fluent::collections::DataGrid*>(), panel.get(), 4);
+        else
+            check(panel->findChild<TreeView*>(), panel.get(), 6);
+    }
 }
 
 TEST_F(GalleryContentPagesTest, OrderTotalsRejectUnrepresentableEditsAndUpdateOncePerLine)
