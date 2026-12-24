@@ -6,6 +6,7 @@
 #include <QLayout>
 #include <QSignalSpy>
 #include <QStandardItemModel>
+#include <QVBoxLayout>
 #include <QtTest/QTest>
 #include "components/layout/DataGridToolBar.h"
 #include "components/collections/DataGrid.h"
@@ -124,6 +125,163 @@ TEST(DataGridToolBarTest, Contract_GridIsBorrowedAndModelIsUntouched)
     EXPECT_EQ(changed.count(), 2);
 }
 
+TEST(DataGridToolBarTest, Contract_NamedViewsRoundTripSearchFacetsAndColumnLayout)
+{
+    QStandardItemModel model(3, 3);
+    model.setHorizontalHeaderLabels({"Project", "Owner", "Status"});
+    DataGrid grid;
+    grid.setModel(&model);
+    DataGridToolBar bar;
+    QSignalSpy views(&bar, &DataGridToolBar::viewsChanged);
+    EXPECT_FALSE(bar.saveView("Unbound"));
+    bar.setDataGrid(&grid);
+    bar.addFilter("owner", "Owner", {"A", "B"});
+    bar.addFilter("status", "Status", {"Active", "Review"});
+    EXPECT_FALSE(bar.saveView("  "));
+    EXPECT_FALSE(bar.restoreView("Missing"));
+    EXPECT_FALSE(bar.removeView("Missing"));
+    ASSERT_TRUE(bar.saveView("  All  "));
+    ASSERT_TRUE(bar.saveView("All"));
+    EXPECT_EQ(views.count(), 1);
+    grid.setColumnWidth(1, 152);
+    grid.setColumnPinned(1, true);
+    grid.setColumnVisible(2, false);
+    grid.setSortingEnabled(true);
+    grid.sortByColumn(0, Qt::DescendingOrder);
+    const auto columns = grid.saveColumnState();
+    bar.setSearchText("old");
+    bar.setFilterValues("owner", {"B"});
+    bar.setFilterValues("status", {"Review"});
+    ASSERT_TRUE(bar.saveView("Review"));
+    bar.setSearchText("needle");
+    ASSERT_TRUE(bar.saveView("Review"));
+    EXPECT_EQ(views.count(), 3);
+    EXPECT_EQ(bar.viewNames(), (QStringList{"All", "Review"}));
+    ASSERT_TRUE(bar.restoreView("All"));
+    EXPECT_TRUE(bar.searchText().isEmpty());
+    EXPECT_TRUE(bar.filters().isEmpty());
+    EXPECT_FALSE(grid.isColumnPinned(1));
+    EXPECT_TRUE(grid.isColumnVisible(2));
+    EXPECT_FALSE(grid.isSortingEnabled());
+
+    const auto bytes = bar.saveViews();
+    DataGridToolBar copy;
+    QSignalSpy imports(&copy, &DataGridToolBar::viewsChanged);
+    ASSERT_TRUE(copy.restoreViews(bytes));
+    ASSERT_TRUE(copy.restoreViews(bytes));
+    EXPECT_EQ(copy.saveViews(), bytes);
+    EXPECT_EQ(imports.count(), 1);
+    EXPECT_FALSE(copy.restoreView("Review"));
+    copy.setDataGrid(&grid);
+    copy.addFilter("owner", "Owner", {"B", "A"});
+    copy.addFilter("status", "Status", {"Review", "Active"});
+    QSignalSpy search(&copy, &DataGridToolBar::searchTextChanged);
+    QSignalSpy filters(&copy, &DataGridToolBar::filtersChanged);
+    QObject::connect(&copy, &DataGridToolBar::searchTextChanged, &copy, [&] {
+        EXPECT_EQ(copy.filters().value("owner").toStringList(), QStringList{"B"});
+        EXPECT_EQ(copy.filters().value("status").toStringList(), QStringList{"Review"});
+    });
+    ASSERT_TRUE(copy.restoreView(" Review "));
+    ASSERT_TRUE(copy.restoreView("Review"));
+    EXPECT_EQ(grid.saveColumnState(), columns);
+    EXPECT_EQ(copy.searchText(), "needle");
+    EXPECT_EQ(search.count(), 1);
+    EXPECT_EQ(filters.count(), 1);
+    EXPECT_TRUE(copy.removeView("Review"));
+    EXPECT_FALSE(copy.removeView("Review"));
+    EXPECT_EQ(imports.count(), 2);
+    EXPECT_EQ(copy.viewNames(), QStringList{"All"});
+    EXPECT_EQ(copy.searchText(), "needle");
+    EXPECT_EQ(grid.saveColumnState(), columns);
+    EXPECT_EQ(grid.model(), &model);
+}
+
+TEST(DataGridToolBarTest, Contract_InvalidArchivesAndIncompatibleViewsPreserveCurrentState)
+{
+    QStandardItemModel model(1, 2);
+    model.setHorizontalHeaderLabels({"A", "B"});
+    DataGrid grid;
+    grid.setModel(&model);
+    DataGridToolBar bar;
+    bar.setDataGrid(&grid);
+    bar.addFilter("status", "Status", {"Active", "Review"});
+    bar.setFilterValues("status", {"Review"});
+    ASSERT_TRUE(bar.saveView("Review"));
+    const auto bytes = bar.saveViews();
+    bar.setSearchText("current");
+    grid.setColumnVisible(1, false);
+    const auto columns = grid.saveColumnState();
+    QSignalSpy views(&bar, &DataGridToolBar::viewsChanged);
+    EXPECT_FALSE(bar.restoreViews("not JSON"));
+    EXPECT_FALSE(bar.restoreViews(bytes.left(bytes.size() - 1)));
+    EXPECT_FALSE(bar.restoreViews(R"({"version":2,"views":{}})"));
+    EXPECT_FALSE(bar.restoreViews(R"({"version":1,"views":{"Broken":{}}})"));
+    auto malformed = bytes;
+    malformed.replace("\"column\":1", "\"column\":0");
+    ASSERT_NE(malformed, bytes);
+    EXPECT_FALSE(bar.restoreViews(malformed));
+    EXPECT_EQ(bar.saveViews(), bytes);
+    EXPECT_EQ(views.count(), 0);
+    bar.removeFilter("status");
+    EXPECT_FALSE(bar.restoreView("Review"));
+    bar.addFilter("status", "Status", {"Active"});
+    EXPECT_FALSE(bar.restoreView("Review"));
+    EXPECT_EQ(grid.saveColumnState(), columns);
+    bar.removeFilter("status");
+    bar.addFilter("status", "Status", {"Active", "Review"});
+    bar.setFilterValues("status", {"Active"});
+    model.setHorizontalHeaderLabels({"A", "Different"});
+    EXPECT_FALSE(bar.restoreView("Review"));
+    EXPECT_EQ(bar.searchText(), "current");
+    EXPECT_EQ(bar.filters().value("status").toStringList(), QStringList{"Active"});
+    EXPECT_FALSE(grid.isColumnVisible(1));
+}
+
+TEST(DataGridToolBarTest, Contract_ExcessiveColumnLayoutCannotReplaceSavedViews)
+{
+    QStandardItemModel model(1, 1);
+    model.setHorizontalHeaderLabels({"Short header"});
+    DataGrid grid;
+    grid.setModel(&model);
+    DataGridToolBar bar;
+    bar.setDataGrid(&grid);
+    ASSERT_TRUE(bar.saveView("Original"));
+    const auto saved = bar.saveViews();
+    QSignalSpy changes(&bar, &DataGridToolBar::viewsChanged);
+    const QByteArray largeTitle(1024 * 1024, 'x');
+    auto imported = saved;
+    imported.replace("Short header", largeTitle);
+    ASSERT_GT(imported.size(), largeTitle.size());
+    EXPECT_FALSE(bar.restoreViews(imported));
+    model.setHeaderData(0, Qt::Horizontal, QString::fromLatin1(largeTitle));
+    EXPECT_FALSE(bar.saveView("Original"));
+    EXPECT_EQ(changes.count(), 0);
+    EXPECT_EQ(bar.saveViews(), saved);
+}
+
+TEST(DataGridToolBarTest, Contract_RestoreCallbacksMayDeleteSavedViewOrToolbar)
+{
+    QStandardItemModel model(1, 2);
+    DataGrid grid;
+    grid.setModel(&model);
+    QPointer<DataGridToolBar> bar = new DataGridToolBar;
+    bar->setDataGrid(&grid);
+    bar->setSearchText("saved");
+    ASSERT_TRUE(bar->saveView("One"));
+    grid.setColumnVisible(1, false);
+    bar->setSearchText("another");
+    QObject::connect(&grid, &DataGrid::columnLayoutChanged, bar, [bar] {
+        EXPECT_FALSE(bar->restoreView("One"));
+        EXPECT_TRUE(bar->removeView("One"));
+    });
+    QObject::connect(bar, &DataGridToolBar::searchTextChanged, bar, [bar] {
+        EXPECT_EQ(bar->searchText(), "saved");
+        delete bar.data();
+    });
+    EXPECT_TRUE(bar->restoreView("One"));
+    EXPECT_TRUE(bar.isNull());
+}
+
 TEST(DataGridToolBarTest, Contract_AccessibilityAndNarrowLayoutUseNativeControls)
 {
     DataGridToolBar bar;
@@ -145,6 +303,39 @@ TEST(DataGridToolBarTest, Contract_AccessibilityAndNarrowLayoutUseNativeControls
     bar.setLayoutDirection(Qt::RightToLeft);
     QApplication::processEvents();
     EXPECT_GE(bar.searchField()->x(), 0);
+}
+
+TEST(DataGridToolBarTest, Contract_ParentLayoutLeavesAllWrappedControlsVisible)
+{
+    QWidget host;
+    auto* body = new QVBoxLayout(&host);
+    body->setContentsMargins(24, 24, 24, 24);
+    auto* bar = new DataGridToolBar(&host);
+    auto* status = bar->addFilter("status", "Status", {"Active", "Review"});
+    auto* owner = bar->addFilter("owner", "Owner", {"Maya", "Noah"});
+    auto* grid = new DataGrid(&host);
+    grid->setMinimumHeight(220);
+    bar->setDataGrid(grid);
+    body->addWidget(bar);
+    body->addWidget(grid, 1);
+    host.resize(806, 580);
+    host.show();
+    for (int width : {806, 399, 300, 806}) {
+        SCOPED_TRACE(width);
+        host.resize(width, host.height());
+        QApplication::processEvents();
+        EXPECT_GE(bar->height(), bar->heightForWidth(bar->width()));
+        EXPECT_TRUE(host.rect().contains(bar->geometry()));
+        EXPECT_FALSE(grid->geometry().intersects(bar->geometry()));
+        const QList<QWidget*> controls{bar->searchField(), status, owner, bar->clearButton(), bar->columnsButton()};
+        for (const auto* control : controls) {
+            ASSERT_NE(control, nullptr);
+            SCOPED_TRACE(control->objectName().toStdString());
+            EXPECT_TRUE(control->isVisible());
+            EXPECT_FALSE(control->geometry().isEmpty());
+            EXPECT_TRUE(bar->rect().contains(control->geometry()));
+        }
+    }
 }
 
 TEST(DataGridToolBarTest, Contract_ControlEdgesAndWrapGapsStayAligned)

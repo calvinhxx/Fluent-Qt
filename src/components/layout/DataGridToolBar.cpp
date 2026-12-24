@@ -3,6 +3,8 @@
 
 #include <QFontMetrics>
 #include <QHeaderView>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QLayout>
 #include <QSet>
 #include <QSignalBlocker>
@@ -11,12 +13,42 @@
 #include "components/basicinput/DropDownButton.h"
 #include "components/basicinput/MultiSelectComboBox.h"
 #include "components/collections/DataGrid.h"
+#include "components/collections/private/DataGridColumnState_p.h"
 #include "components/menus_toolbars/Menu.h"
 #include "components/textfields/LineEdit.h"
 #include "design/Spacing.h"
 
 namespace fluent::layout {
 namespace {
+constexpr int maxViewsBytes = 8 * 1024 * 1024;
+
+QByteArray encodeViews(const QJsonObject& views)
+{
+    return QJsonDocument(QJsonObject{{"version", 1}, {"views", views}}).toJson(QJsonDocument::Compact);
+}
+
+bool validSavedView(const QJsonObject& view)
+{
+    if (!view.value("search").isString() || !view.value("filters").isObject() || !view.value("layout").isObject())
+        return false;
+    // DataGrid owns column schema validation. Importing a collection does not require a live grid.
+    // zh_CN: 列结构由 DataGrid 在应用视图时验证，导入视图集合不要求已绑定表格。
+    const auto layout = view.value("layout").toObject();
+    if (QJsonDocument(layout).toJson(QJsonDocument::Compact).size() > collections::detail::maxColumnStateBytes
+        || !collections::detail::validColumnState(layout))
+        return false;
+    const auto filters = view.value("filters").toObject();
+    for (auto it = filters.constBegin(); it != filters.constEnd(); ++it) {
+        if (it.key().isEmpty() || !it.value().isArray())
+            return false;
+        for (const auto& option : it.value().toArray()) {
+            if (!option.isString())
+                return false;
+        }
+    }
+    return true;
+}
+
 void prepareToolBarControl(QWidget* control)
 {
     auto policy = control->sizePolicy();
@@ -134,7 +166,9 @@ private:
 DataGridToolBar::DataGridToolBar(QWidget* parent) : QWidget(parent)
 {
     setObjectName(QStringLiteral("FluentQtDataGridToolBar"));
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
+    // The preferred height is measured at one width. Wrapped rows may need more vertical space.
+    // zh_CN: 首选高度只对应一个参考宽度，窄屏换行时允许布局分配更多高度。
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     m_controls = new ToolBarLayout(this);
     m_search = new fluent::textfields::LineEdit(this);
     m_search->setObjectName(QStringLiteral("dataGridSearch"));
@@ -294,18 +328,31 @@ void DataGridToolBar::clearFilters()
 {
     if (m_resetting)
         return;
+    applyCriteria({}, {});
+}
+
+void DataGridToolBar::applyCriteria(const QString& search, const QVariantMap& values)
+{
     const QString previousSearch = searchText();
     QPointer<DataGridToolBar> guard(this);
-    // Filter callbacks can mutate m_filters while clearing; iterate over a QPointer snapshot.
-    const auto controls = m_filters.values();
+    // A child callback can remove another filter. Only update controls from the original set.
+    // zh_CN: 子控件的回调可能移除其他筛选器，只更新原有控件。
+    const auto controls = m_filters;
     m_resetting = true;
-    for (const auto& control : controls) {
-        if (control)
-            control->clearSelection();
+    for (auto it = controls.cbegin(); it != controls.cend(); ++it) {
+        if (!it.value())
+            continue;
+        if (values.contains(it.key()))
+            setFilterValues(it.key(), values.value(it.key()).toStringList());
+        else
+            it.value()->clearSelection();
         if (!guard)
             return;
     }
-    m_search->clear();
+    if (search.isEmpty())
+        m_search->clear();
+    else if (searchText() != search)
+        setSearchText(search);
     if (!guard)
         return;
     m_resetting = false;
@@ -316,6 +363,102 @@ void DataGridToolBar::clearFilters()
         emit searchTextChanged(currentSearch);
     if (guard)
         notifyFiltersChanged();
+}
+
+QStringList DataGridToolBar::viewNames() const
+{
+    return m_views.keys();
+}
+
+bool DataGridToolBar::saveView(const QString& name)
+{
+    const auto key = name.trimmed();
+    if (key.isEmpty() || !m_grid || !m_grid->model() || m_resetting)
+        return false;
+    const auto columns = m_grid->saveColumnState();
+    if (columns.isEmpty() || columns.size() > collections::detail::maxColumnStateBytes)
+        return false;
+    const auto layout = QJsonDocument::fromJson(columns).object();
+    if (!collections::detail::validColumnState(layout))
+        return false;
+    const QJsonObject view{{"search", searchText()}, {"filters", QJsonObject::fromVariantMap(filters())},
+        {"layout", layout}};
+    if (m_views.value(key) == view)
+        return true;
+    auto next = m_views;
+    next.insert(key, view);
+    if (encodeViews(next).size() > maxViewsBytes)
+        return false;
+    m_views = next;
+    emit viewsChanged();
+    return true;
+}
+
+bool DataGridToolBar::restoreView(const QString& name)
+{
+    const auto view = m_views.value(name.trimmed()).toObject();
+    if (view.isEmpty() || !m_grid || !m_grid->model() || m_resetting)
+        return false;
+    const auto values = view.value("filters").toObject().toVariantMap();
+    for (auto it = values.cbegin(); it != values.cend(); ++it) {
+        const auto filter = m_filters.value(it.key());
+        if (!filter || !filter->model())
+            return false;
+        QSet<QString> available;
+        for (int row = 0; row < filter->model()->rowCount(); ++row)
+            available.insert(filter->model()->index(row, 0).data().toString());
+        for (const auto& value : it.value().toStringList()) {
+            if (!available.contains(value))
+                return false;
+        }
+    }
+    const QPointer<DataGridToolBar> guard(this);
+    const auto grid = m_grid;
+    const QPointer<QAbstractItemModel> model(grid->model());
+    const auto layout = QJsonDocument(view.value("layout").toObject()).toJson(QJsonDocument::Compact);
+    m_resetting = true;
+    const bool restored = grid->restoreColumnState(layout);
+    if (!guard)
+        return false;
+    m_resetting = false;
+    if (!restored || !grid || grid != m_grid || !model || grid->model() != model)
+        return false;
+    applyCriteria(view.value("search").toString(), values);
+    return true;
+}
+
+bool DataGridToolBar::removeView(const QString& name)
+{
+    const auto key = name.trimmed();
+    if (!m_views.contains(key))
+        return false;
+    m_views.remove(key);
+    emit viewsChanged();
+    return true;
+}
+
+QByteArray DataGridToolBar::saveViews() const
+{
+    return encodeViews(m_views);
+}
+
+bool DataGridToolBar::restoreViews(const QByteArray& state)
+{
+    if (state.size() > maxViewsBytes)
+        return false;
+    const auto doc = QJsonDocument::fromJson(state).object();
+    if (doc.value("version").toInt() != 1 || !doc.value("views").isObject())
+        return false;
+    const auto next = doc.value("views").toObject();
+    for (auto it = next.constBegin(); it != next.constEnd(); ++it) {
+        if (it.key().isEmpty() || it.key() != it.key().trimmed() || !validSavedView(it.value().toObject()))
+            return false;
+    }
+    if (m_views != next) {
+        m_views = next;
+        emit viewsChanged();
+    }
+    return true;
 }
 
 void DataGridToolBar::notifyFiltersChanged()
