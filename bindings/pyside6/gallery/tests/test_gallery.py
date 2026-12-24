@@ -222,6 +222,7 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "ChartOption",
         "ChartValidationResult",
         "CornerRadius",
+        "DataGridEditModel",
         "DiagnosticSession",
         "EditingCommandRouter",
         "FluentMenuItem",
@@ -1128,6 +1129,92 @@ class PythonGalleryTest(unittest.TestCase):
                     self.assertEqual(summary.text(), before)
                 self.assertIn("showOrUpdateToast", result.preview_source or result.source)
                 delete_qobject(panel)
+
+    def test_order_drafts_validate_hidden_rows_and_commit_only_on_apply(self):
+        result = build_sample("data-grid", "data-grid-batch-edit")
+        panel = result.widget
+        self.addCleanup(delete_qobject, panel)
+        grid = panel.findChild(fluentqt.DataGrid, "batchGrid")
+        scope = panel.findChild(fluentqt.ComboBox, "batchScope")
+        apply = panel.findChild(fluentqt.Button, "batchApply")
+        paste = panel.findChild(fluentqt.Button, "batchPaste")
+        drafts = panel.findChild(fluentqt.DataGridEditModel)
+        source = drafts.sourceModel()
+        paste.click()
+        self.assertEqual(drafts.pendingCount(), 3)
+        scope.setCurrentIndex(1)
+        self.assertEqual(grid.model().rowCount(), 2)
+        self.assertFalse(apply.isEnabled())
+        panel.findChild(fluentqt.Button, "batchDiscard").click()
+        self.assertEqual(source.index(1, 3).data(), "10")
+        self.assertEqual(drafts.pendingCount(), 0)
+        paste.click()
+        scope.setCurrentIndex(1)
+        panel.findChild(fluentqt.Button, "batchFindError").click()
+        self.assertEqual(grid.currentIndex(), grid.model().index(1, 3))
+        self.assertTrue(grid.model().setData(grid.currentIndex(), "11"))
+        self.assertEqual(source.index(1, 3).data(), "10")
+        self.assertTrue(apply.isEnabled())
+        apply.click()
+        self.assertEqual(source.index(1, 3).data(), "11")
+        self.assertEqual(drafts.pendingCount(), 0)
+
+    def test_order_drafts_close_without_applying_or_refreshing_the_panel(self):
+        panel = build_sample("data-grid", "data-grid-batch-edit").widget
+        drafts = panel.findChild(fluentqt.DataGridEditModel)
+        writes = QSignalSpy(drafts.sourceModel().dataChanged)
+        panel.show()
+        panel.findChild(fluentqt.Button, "batchPaste").click()
+        self.assertEqual(drafts.pendingCount(), 3)
+        changes = QSignalSpy(drafts.pendingChangesChanged)
+        delete_qobject(panel)
+        self.assertEqual(writes.count(), 0)
+        self.assertEqual(changes.count(), 0)
+
+    def test_project_views_switch_columns_and_filters_by_name(self):
+        panel = build_sample("data-grid-tool-bar", "data-grid-tool-bar-basic").widget
+        self.addCleanup(delete_qobject, panel)
+        bar = panel.findChild(fluentqt.DataGridToolBar)
+        views = panel.findChild(fluentqt.ComboBox, "dataGridViews")
+        grid = panel.findChild(fluentqt.DataGrid, "workspaceDataGrid")
+        views.setCurrentIndex(views.findText("In review"))
+        self.assertEqual(grid.model().rowCount(), 3)
+        bar.setSearchText("Aurora")
+        grid.setColumnVisible(3, False)
+        panel.findChild(fluentqt.LineEdit, "dataGridViewName").setText("待复核")
+        panel.findChild(fluentqt.Button, "dataGridSaveView").click()
+        views.setCurrentIndex(views.findText("All projects"))
+        self.assertEqual(grid.model().rowCount(), 8)
+        self.assertTrue(grid.isColumnVisible(3))
+        views.setCurrentIndex(views.findText("待复核"))
+        self.assertFalse(grid.isColumnVisible(3))
+        self.assertEqual(grid.model().rowCount(), 1)
+        self.assertEqual(bar.searchText(), "Aurora")
+        panel.findChild(fluentqt.Button, "dataGridDeleteView").click()
+        self.assertNotIn("待复核", bar.viewNames())
+
+    def test_palette_steps_return_and_choose_export_options(self):
+        panel = build_sample("command-palette", "command-palette-steps").widget
+        self.addCleanup(delete_qobject, panel)
+        palette = panel.findChild(fluentqt.CommandPalette, "commandStepsPalette")
+        palette.setAnimationEnabled(False)
+        label = panel.findChild(fluentqt.Label, "commandStepsResult")
+        panel.resize(720, 500)
+        panel.show()
+        self.assertTrue(QTest.qWaitForWindowExposed(panel))
+        panel.findChild(fluentqt.Button, "commandStepsOpen").click()
+        self.assertTrue(palette.triggerCurrent())
+        palette.setQuery("json")
+        self.assertTrue(palette.triggerCurrent())
+        self.assertEqual(len(palette.currentPath()), 2)
+        self.assertEqual(label.text(), "Choose a format and scope.")
+        self.assertTrue(palette.goBack())
+        self.assertEqual(palette.query(), "json")
+        self.assertTrue(palette.triggerCurrent())
+        palette.setQuery("All rows")
+        self.assertTrue(palette.triggerCurrent())
+        self.assertEqual(label.text(), "JSON / All rows")
+        self.assertFalse(palette.isOpen())
 
     def test_save_view_toast_preserves_project_counts(self):
         panel = build_sample("data-grid-tool-bar", "data-grid-tool-bar-basic").widget

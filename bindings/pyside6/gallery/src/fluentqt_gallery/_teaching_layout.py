@@ -7,6 +7,22 @@ from ._teaching import _source, focused
 
 def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
+    if key == ("data-grid", "data-grid-batch-edit"):
+        return focused(
+            """
+            from PySide6.QtCore import QSortFilterProxyModel
+
+            drafts = fluentqt.DataGridEditModel(panel)
+            drafts.setSourceModel(orders)
+            visible = QSortFilterProxyModel(panel)
+            visible.setSourceModel(drafts)
+            grid.setModel(visible)
+            # Validate pendingIndexes() on the unfiltered draft model.
+            drafts.pendingChangesChanged.connect(review)
+            discard.clicked.connect(drafts.discardChanges)
+            apply_button.clicked.connect(drafts.applyChanges)
+            """
+        )
     if key == ("field", "field-connection-form"):
         return focused(
             """
@@ -46,7 +62,10 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             # Apply searchText() and filters() in the application's proxy model.
             toolbar.searchTextChanged.connect(apply_filters)
             toolbar.filtersChanged.connect(apply_filters)
-            # Full example includes the proxy and Save view / Restore wiring.
+            toolbar.saveView("My view")
+            # Restore a saved view without replacing the application model.
+            toolbar.restoreView("My view")
+            # Applications can persist saveViews() and load it with restoreViews().
             """
         )
     if key == ("list-detail-view", "list-detail-file-browser"):

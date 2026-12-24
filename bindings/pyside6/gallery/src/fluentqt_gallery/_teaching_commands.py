@@ -350,6 +350,37 @@ def display_source(route_id: str, sample_id: str) -> str | None:
                 "from PySide6.QtWidgets import QVBoxLayout"
             ),
         )
+    if key == ("command-palette", "command-palette-steps"):
+        return focused(
+            """
+            layout = QVBoxLayout(window)
+            open_button = fluentqt.Button("Choose export options", window)
+            open_button.setFluentStyle(fluentqt.Button.ButtonStyle.Accent)
+            result = fluentqt.Label("Choose a format and scope.", window)
+            result.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
+            palette = fluentqt.CommandPalette(window)
+            palette.setPlaceholderText("Search this step...")
+            start = QAction("Export", window)
+            palette.addCommand(start, "1/3 · Command")
+            for fmt in ("CSV", "JSON"):
+                option = QAction(fmt, window)
+                palette.addSubcommand(start, option, "2/3 · Format")
+                for scope in ("Current view", "All rows"):
+                    choice = QAction(scope, window)
+                    palette.addSubcommand(option, choice, "3/3 · Scope")
+                    choice.triggered.connect(
+                        lambda checked=False, label=fmt + " / " + scope: result.setText(label)
+                    )
+            open_button.clicked.connect(palette.open)
+            layout.addWidget(open_button, 0, Qt.AlignmentFlag.AlignLeft)
+            layout.addWidget(result)
+            """,
+            imports=(
+                "from PySide6.QtCore import Qt\n"
+                "from PySide6.QtGui import QAction\n"
+                "from PySide6.QtWidgets import QVBoxLayout"
+            ),
+        )
     if key == ("command-palette", "command-palette-shared-actions"):
         return focused(
             """

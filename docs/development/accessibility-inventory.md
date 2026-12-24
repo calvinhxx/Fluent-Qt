@@ -261,9 +261,14 @@ alignment, and hidden-item skipping.
 Fluent menus. Its column menu provides keyboard alternatives to header drag
 reordering, exposes checked visibility/pinning state, and prevents hiding the
 last visible column. The Columns trigger describes the visible column order and
-pinned columns to assistive technology. `TestDataGridToolBar.cpp` covers search
-semantics, repeated menu actions, borrowed-grid lifetime, filter notifications
-and narrow/RTL layout. Toolbar controls share a 32 px height, growing together
+pinned columns to assistive technology. The Gallery's view-name editor and
+saved-view selector expose separate accessible names. Save, Restore and
+Delete use named buttons. The Qt 6.9.3 WebAssembly adapter mirrors a button's
+disabled state to its HTML element on show and on state changes. The browser
+test checks that Restore becomes available after saving a view and is disabled
+again after deleting it. `TestDataGridToolBar.cpp` covers search semantics,
+named view round trips, repeated menu actions, borrowed-grid lifetime,
+filter notifications and narrow/RTL layout. Toolbar controls share a 32 px height, growing together
 for larger text, and keep their state when wrapping. Multi-select popups align
 their visible card to the trigger's leading edge with an 8 px gap; RTL, upward
 placement, and window-edge clamping are covered by geometry tests. DataGrid's
@@ -276,6 +281,11 @@ NumberBox's inherited `frameVisible`
 switch controls its whole surface. Numeric text and editors leave clearance for
 the shared overlay scrollbar. The validation example starts with valid data and
 uses a single error underline after a rejected edit.
+The batch editing example lists the original and draft quantities in text.
+Invalid values include the allowed range. Apply stays disabled while any
+draft is invalid, even when a filter hides its row. Find error clears the
+filter, selects the cell and returns keyboard focus to the grid.
+
 Selected cells use the shared neutral collection surface. During inline editing the
 selected row continues around the input, including in pinned columns. The leading accent
 indicator marks the row, and the focused input draws its own underline.
@@ -743,9 +753,12 @@ current enabled command and its accessible selection when still available.
 `CommandPalette` composes the native accessible search editor and model-backed
 `ListView` rows inside a same-window `Popup`. Row names include the command group
 and shortcut; enabled and checked states follow the borrowed `QAction`.
-Up/Down select available commands, Enter executes once, and Escape restores
-the invoking focus. Tab cycles between search and results; the search editor
-provides an accessible keyboard description. Search does not replace the
+Parent rows expose an accessible description for the next step. Up/Down
+select available commands. Enter opens a parent or executes a leaf once.
+Tab cycles through search, results and the named Back button at nested
+levels. Alt+Left goes back one level. Escape cancels the flow and restores
+the invoking focus. The search editor provides an accessible keyboard
+description. Search does not replace the
 `EditingCommandRouter` target. Optional backdrop blur is suppressed in High Contrast.
 `TestCommandPalette.cpp` covers these semantics and Light/Dark, narrow and RTL
 geometry. `TestCommandPaletteSamples.cpp` also covers the full Gallery surface,

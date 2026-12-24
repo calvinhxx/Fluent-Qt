@@ -247,6 +247,7 @@
       "evidence": [
         "src/components/menus_toolbars/CommandPalette.cpp",
         "tests/components/menus_toolbars/TestCommandPalette.cpp",
+        "app/view/widgets/samples/MenusToolbarsSamples.cpp",
         "tests/gallery/TestCommandPaletteSamples.cpp"
       ],
       "gap": ""
@@ -277,7 +278,9 @@
       "risk": "high",
       "status": "covered",
       "evidence": [
-        "tests/components/collections/TestDataGrid.cpp"
+        "tests/components/collections/TestDataGrid.cpp",
+        "tests/components/collections/TestDataGridEditModel.cpp",
+        "app/view/widgets/samples/DataGridBatchSample.h"
       ],
       "gap": ""
     },
@@ -288,6 +291,7 @@
       "status": "covered",
       "evidence": [
         "src/components/layout/DataGridToolBar.h",
+        "src/components/layout/DataGridToolBar.cpp",
         "tests/components/layout/TestDataGridToolBar.cpp",
         "app/view/widgets/samples/DataGridWorkspaceSample.h"
       ],

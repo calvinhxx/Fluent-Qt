@@ -64,6 +64,7 @@
 #include "components/basicinput/FileDropZone.h"
 #include "components/collections/FileListView.h"
 #include "components/collections/DataGrid.h"
+#include "components/collections/DataGridEditModel.h"
 #include "components/layout/DataGridToolBar.h"
 #include "components/layout/PropertyPanel.h"
 #include "components/basicinput/ColorPicker.h"
@@ -110,6 +111,7 @@
 #include "components/layout/Divider.h"
 #include "components/layout/Expander.h"
 #include "components/menus_toolbars/CommandBar.h"
+#include "components/menus_toolbars/CommandPalette.h"
 #include "components/menus_toolbars/CommandBarFlyout.h"
 #include "components/menus_toolbars/Menu.h"
 #include "components/navigation/SelectorBar.h"
@@ -652,7 +654,8 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
         std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
         auto* grid =
             (sample.id == QStringLiteral("data-grid-advanced-options")
-                || sample.id == QStringLiteral("data-grid-order-totals"))
+                || sample.id == QStringLiteral("data-grid-order-totals")
+                || sample.id == QStringLiteral("data-grid-batch-edit"))
             ? preview->findChild<fluent::collections::DataGrid*>()
             : qobject_cast<fluent::collections::DataGrid*>(preview.get());
         ASSERT_NE(grid, nullptr);
@@ -4120,6 +4123,132 @@ TEST_F(GalleryContentPagesTest, CopyFeedbackUsesOneToastWithoutAddingResultRows)
     EXPECT_EQ(QApplication::focusWidget(), focus);
     EXPECT_EQ(preview->layout()->count(), rows);
     EXPECT_TRUE(sample.codeSnippet.contains("showOrUpdateToast"));
+}
+
+TEST_F(GalleryContentPagesTest, BatchEditValidatesHiddenOrdersBeforeApply)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid", "data-grid-batch-edit", &sample));
+    ASSERT_EQ(sample.sourceFiles.size(), 1);
+    EXPECT_EQ(sample.sourceFiles.first().code, sample.codeSnippet);
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* grid = panel->findChild<fluent::collections::DataGrid*>("batchGrid");
+    auto* scope = panel->findChild<ComboBox*>("batchScope");
+    auto* paste = panel->findChild<Button*>("batchPaste");
+    auto* apply = panel->findChild<Button*>("batchApply");
+    auto* discard = panel->findChild<Button*>("batchDiscard");
+    auto* error = panel->findChild<Button*>("batchFindError");
+    auto* review = panel->findChild<fluent::textfields::Label*>("batchReview");
+    auto* drafts = panel->findChild<fluent::collections::DataGridEditModel*>();
+    ASSERT_TRUE(grid && scope && paste && apply && discard && error && review && drafts);
+    ASSERT_NE(drafts->sourceModel(), nullptr);
+    const auto dock = drafts->sourceModel()->index(1, 3);
+    QSignalSpy writes(drafts->sourceModel(), &QAbstractItemModel::dataChanged);
+    paste->click();
+    EXPECT_EQ(drafts->pendingCount(), 3);
+    EXPECT_TRUE(review->text().contains("10 → 21"));
+    scope->setCurrentIndex(1);
+    EXPECT_EQ(grid->model()->rowCount(), 2);
+    EXPECT_FALSE(apply->isEnabled());
+    EXPECT_TRUE(error->isEnabled());
+    discard->click();
+    EXPECT_EQ(writes.count(), 0);
+    EXPECT_EQ(drafts->pendingCount(), 0);
+    EXPECT_EQ(dock.data().toString(), "10");
+    paste->click();
+    scope->setCurrentIndex(1);
+    error->click();
+    EXPECT_EQ(scope->currentIndex(), 0);
+    EXPECT_EQ(grid->currentIndex(), grid->model()->index(1, 3));
+    ASSERT_TRUE(grid->model()->setData(grid->currentIndex(), "11"));
+    EXPECT_EQ(writes.count(), 0);
+    EXPECT_TRUE(apply->isEnabled());
+    apply->click();
+    EXPECT_EQ(dock.data().toString(), "11");
+    EXPECT_EQ(drafts->pendingCount(), 0);
+    EXPECT_FALSE(discard->isEnabled());
+}
+
+TEST_F(GalleryContentPagesTest, BatchEditClosingWithPendingChangesReleasesModelsQuietly)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid", "data-grid-batch-edit", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    ASSERT_NE(panel, nullptr);
+    QPointer<fluent::collections::DataGridEditModel> drafts =
+        panel->findChild<fluent::collections::DataGridEditModel*>();
+    auto* paste = panel->findChild<Button*>("batchPaste");
+    ASSERT_TRUE(drafts && paste);
+    QPointer<QAbstractItemModel> source = drafts->sourceModel();
+    ASSERT_FALSE(source.isNull());
+    QSignalSpy writes(source.data(), &QAbstractItemModel::dataChanged);
+    panel->show();
+    paste->click();
+    ASSERT_EQ(drafts->pendingCount(), 3);
+    QSignalSpy changes(drafts.data(), &fluent::collections::DataGridEditModel::pendingChangesChanged);
+    panel.reset();
+    EXPECT_TRUE(drafts.isNull());
+    EXPECT_TRUE(source.isNull());
+    EXPECT_EQ(writes.count(), 0);
+    EXPECT_EQ(changes.count(), 0);
+}
+
+TEST_F(GalleryContentPagesTest, NamedProjectViewsRestoreSearchAndColumns)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid-tool-bar", "data-grid-tool-bar-basic", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* bar = panel->findChild<fluent::layout::DataGridToolBar*>();
+    auto* views = panel->findChild<ComboBox*>("dataGridViews");
+    auto* name = panel->findChild<LineEdit*>("dataGridViewName");
+    auto* save = panel->findChild<Button*>("dataGridSaveView");
+    auto* remove = panel->findChild<Button*>("dataGridDeleteView");
+    ASSERT_TRUE(bar && bar->dataGrid() && views && name && save && remove);
+    views->setCurrentIndex(views->findText("In review"));
+    EXPECT_EQ(bar->dataGrid()->model()->rowCount(), 3);
+    bar->setSearchText("Aurora");
+    bar->dataGrid()->setColumnVisible(3, false);
+    name->setText("待复核");
+    save->click();
+    ASSERT_TRUE(bar->viewNames().contains("待复核"));
+    views->setCurrentIndex(views->findText("All projects"));
+    EXPECT_EQ(bar->dataGrid()->model()->rowCount(), 8);
+    EXPECT_TRUE(bar->dataGrid()->isColumnVisible(3));
+    views->setCurrentIndex(views->findText("待复核"));
+    EXPECT_EQ(bar->searchText(), "Aurora");
+    EXPECT_EQ(bar->dataGrid()->model()->rowCount(), 1);
+    EXPECT_FALSE(bar->dataGrid()->isColumnVisible(3));
+    remove->click();
+    EXPECT_FALSE(bar->viewNames().contains("待复核"));
+    EXPECT_EQ(bar->dataGrid()->model()->rowCount(), 1);
+}
+
+TEST_F(GalleryContentPagesTest, CommandStepsOnlyRunTheSelectedLeaf)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("command-palette", "command-palette-steps", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* open = panel->findChild<Button*>("commandStepsOpen");
+    auto* palette = panel->findChild<fluent::menus_toolbars::CommandPalette*>("commandStepsPalette");
+    auto* result = panel->findChild<fluent::textfields::Label*>("commandStepsResult");
+    ASSERT_TRUE(open && palette && result);
+    palette->setAnimationEnabled(false);
+    panel->resize(740, 520);
+    panel->show();
+    ASSERT_TRUE(QTest::qWaitForWindowExposed(panel.get()));
+    open->click();
+    ASSERT_TRUE(palette->triggerCurrent());
+    palette->setQuery("json");
+    ASSERT_TRUE(palette->triggerCurrent());
+    EXPECT_EQ(palette->currentPath().size(), 2);
+    EXPECT_EQ(result->text(), "Choose a format and scope.");
+    ASSERT_TRUE(palette->goBack());
+    EXPECT_EQ(palette->query(), "json");
+    ASSERT_TRUE(palette->triggerCurrent());
+    palette->setQuery("All rows");
+    ASSERT_TRUE(palette->triggerCurrent());
+    EXPECT_EQ(result->text(), "JSON / All rows");
+    EXPECT_FALSE(palette->isOpen());
 }
 
 TEST_F(GalleryContentPagesTest, SaveViewFeedbackPreservesTheSelectionSummary)

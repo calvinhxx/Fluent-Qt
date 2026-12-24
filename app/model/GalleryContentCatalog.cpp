@@ -158,8 +158,8 @@ const QHash<QString, QString>& routeDescriptions()
             QStringLiteral("Presents caller-owned model rows as a timeline with text, time labels and "
                            "node states.")},
         {QStringLiteral("data-grid"),
-            QStringLiteral("Presents large model-backed rows and columns with "
-                           "headers, sorting, selection, and delegate editing.")},
+            QStringLiteral("Sort, select and edit model-backed rows. Add DataGridEditModel to review edits "
+                           "and pasted values before applying them.")},
         {QStringLiteral("drawer-view"), QStringLiteral("A panel that slides in from a window edge over the content.")},
         {QStringLiteral("flip-view"), QStringLiteral("Lets people flip through a collection of pages one at a time.")},
         {QStringLiteral("flow-view"),
@@ -223,7 +223,8 @@ const QHash<QString, QString>& routeDescriptions()
             QStringLiteral("A disclosure surface that reveals caller-supplied "
                            "content with an optional animation.")},
         {QStringLiteral("data-grid-tool-bar"),
-            QStringLiteral("Search and combine filters, then show, pin or reorder DataGrid columns.")},
+            QStringLiteral("Search and filter rows, then arrange DataGrid columns. Save named views to switch between "
+                           "different criteria and layouts.")},
         {QStringLiteral("list-detail-view"),
             QStringLiteral("Shows a list and detail side by side, or one pane at a time in a narrow space. "
                            "The same content widgets stay alive across layout changes.")},
@@ -242,8 +243,8 @@ const QHash<QString, QString>& routeDescriptions()
                            "using Windows 11 4px card spacing.")},
         // Menus & toolbars
         {QStringLiteral("command-palette"),
-            QStringLiteral(
-                "Find and run an action by typing its name. Use the keyboard to choose a result and press Enter to execute it.")},
+            QStringLiteral("Search for a command and press Enter to run it or open the next step. "
+                           "Only the final choice triggers an action.")},
         {QStringLiteral("menu"), QStringLiteral("A list of commands shown in a transient surface.")},
         {QStringLiteral("menu-bar"), QStringLiteral("A horizontal bar of top-level menus, each hosting commands.")},
         {QStringLiteral("command-bar"),

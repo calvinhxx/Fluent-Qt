@@ -14,6 +14,7 @@
         <file alias="samples/ConnectionForm.h">view/widgets/samples/ConnectionForm.h</file>
         <file alias="samples/DataGridCustomCellsSample.h">view/widgets/samples/DataGridCustomCellsSample.h</file>
         <file alias="samples/DataGridOptionsSample.h">view/widgets/samples/DataGridOptionsSample.h</file>
+        <file alias="samples/DataGridBatchSample.h">view/widgets/samples/DataGridBatchSample.h</file>
         <file alias="samples/DataGridOrderTotalsSample.h">view/widgets/samples/DataGridOrderTotalsSample.h</file>
         <file alias="samples/ReportingPeriodsSample.h">view/widgets/samples/ReportingPeriodsSample.h</file>
         <file alias="samples/CabinetDoorSample.h">view/widgets/samples/CabinetDoorSample.h</file>
