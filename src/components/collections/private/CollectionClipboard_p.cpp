@@ -267,20 +267,23 @@ bool CollectionClipboard::showMenu(const QPoint& point, bool keyboard) const
     auto* menu = new menus_toolbars::FluentMenu(QString(), m_view);
     menu->setObjectName(QStringLiteral("fluentCollectionCopyMenu"));
     const QPersistentModelIndex anchor(index);
-    const auto add = [&](const QString& name, const QString& label, Scope scope, bool headers = false) {
-        auto* action = menu->addAction(label);
-        action->setObjectName(name);
-        if (scope == Selection && !headers) {
-            action->setShortcut(QKeySequence::Copy);
-            action->setShortcutContext(Qt::WidgetShortcut);
-        }
-        QObject::connect(action, &QAction::triggered, m_view, [request = *this, anchor, scope, headers] {
-            if (anchor.isValid() && anchor.model() == request.m_view->model())
-                request.copy(scope, anchor, headers);
-            else
-                request.m_completed(false);
-        });
-    };
+    // Each action keeps its own copy after the temporary menu request expires.
+    const auto& request = *this;
+    const auto add =
+        [menu, &request, &anchor](const QString& name, const QString& label, Scope scope, bool headers = false) {
+            auto* action = menu->addAction(label);
+            action->setObjectName(name);
+            if (scope == Selection && !headers) {
+                action->setShortcut(QKeySequence::Copy);
+                action->setShortcutContext(Qt::WidgetShortcut);
+            }
+            QObject::connect(action, &QAction::triggered, request.m_view, [request, anchor, scope, headers] {
+                if (anchor.isValid() && anchor.model() == request.m_view->model())
+                    request.copy(scope, anchor, headers);
+                else
+                    request.m_completed(false);
+            });
+        };
     add(QStringLiteral("copyCell"), QCoreApplication::translate("FluentCollectionCopy", "Copy cell"), Cell);
     add(QStringLiteral("copyRow"), QCoreApplication::translate("FluentCollectionCopy", "Copy row"), Row);
     if (m_view->selectionModel() && m_view->selectionModel()->isSelected(index)) {
