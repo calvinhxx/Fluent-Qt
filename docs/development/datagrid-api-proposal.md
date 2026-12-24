@@ -1,6 +1,7 @@
 # DataGrid API Contract
 
-> **Status:** Accepted contract, shipped in FluentQt 1.7.0
+> **Status:** Accepted contract. The original DataGrid shipped in FluentQt 1.7.0.
+> This document also covers additions on the current branch.
 
 <!-- docs-nav:top:start -->
 [Documentation](../README.md) › [Development](README.md) › Accepted component contracts
@@ -46,6 +47,7 @@ FluentQt adds:
 - the shared `fluent::collections::SelectionMode`;
 - `placeholderText` and `isShowingPlaceholder()`;
 - border and background visibility;
+- selection, row and cell copying, an optional copy menu and rectangular paste;
 - scroll chaining; and
 - borrowed horizontal and vertical Fluent overlay scroll bars.
 
@@ -132,6 +134,36 @@ models. These APIs are exposed in C++, PySide6 and the shared WebAssembly build.
 - Model-provided accessible text and descriptions do not replace display or
   edit values.
 
+## Copying read-only data
+
+Press Ctrl+C (Command+C on macOS) to copy the selection. By default,
+selecting one cell and pressing the shortcut copies that cell's text.
+With `QAbstractItemView::SelectRows`, the same command copies the selected
+rows. An active editor keeps its own text selection and copy shortcut.
+Copying works independently of editing and `clipboardPasteEnabled`.
+
+DataGrid and multi-column TreeView share three copy operations.
+
+- `copyCell(index)` copies the displayed value at a model index.
+- `copyRow(index)` copies that row across the visible columns.
+- `copySelection()` copies the selection or the current cell if nothing is
+  selected. Use `copySelection(true)` or `copyRow(index, true)` to include
+  column headers.
+
+Use indexes from the view's model, including when a proxy filters or sorts
+the data. Copy reads `Qt::DisplayRole` in display order. Multiple cells use
+tab-separated values with one record per row. Only rows and columns that
+contain selected cells participate. For example, selecting A1 and C3 yields
+two rows and two columns. The positions for C1 and A3 stay empty. Hidden rows
+and columns are omitted. Pinned columns appear once. TreeView skips descendants
+of collapsed nodes.
+
+The built-in context menu is off by default. To enable it, keep Qt's default
+context menu policy and call `setCopyMenuEnabled(true)`. Applications that
+supply a custom menu can connect its actions to the same methods. Connect to
+`copyCompleted(bool success)` before requesting a copy. A browser may report
+the clipboard result asynchronously.
+
 ## Editing and validation
 
 DataGrid is read-only until the caller enables inherited edit triggers, and an
@@ -205,7 +237,7 @@ and WebAssembly gates protect the public delivery boundary.
 ## Deferred from the MVP
 
 - Spreadsheet formulas, merged cells, pivoting, grouping, and tree tables
-- Frozen panes, batch clipboard, fill handles, and Excel-style range editing
+- Frozen rows, fill handles, and Excel-style range editing
 - Built-in filtering UI, pagination, remote-data adapters, CSV import/export,
   and application persistence
 - A FluentQt-owned column schema duplicating model header roles

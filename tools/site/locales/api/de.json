@@ -1,4 +1,9 @@
 {
+"32f84b1a":"Aktiviert das integrierte Kopiermenü, wenn die Standardrichtlinie für Kontextmenüs von Qt gilt. Standardmäßig deaktiviert.",
+"4cd08979":"Kopiert den angezeigten Text einer sichtbaren Zelle, ohne die Auswahl zu ändern.",
+"a11a0824":"Kopiert die sichtbaren Spalten einer Zeile in der angezeigten Reihenfolge. Wahlweise stehen die Spaltennamen in der ersten Zeile.",
+"02d9ed7a":"Kopiert die Auswahl in der angezeigten Reihenfolge als tabulatorgetrennten Text. Ohne Auswahl wird die aktuelle Zelle kopiert. Ausgeblendete Elemente werden übersprungen. Nicht ausgewählte Zellen an den Schnittpunkten bleiben leer. Die Spaltennamen können einbezogen werden.",
+"2aa45b6b":"Meldet das Ergebnis des Kopiervorgangs. Im Browser kann der Schreibvorgang in die Zwischenablage asynchron abgeschlossen werden.",
 "f4a63538":"Bestimmt, ob der Fokus gezeichnet wird, ohne den tatsächlichen Fokus oder die Einstellung focusVisual zu ändern.",
 "25f3c140":"Liest numerische X-Werte oder QDateTime und numerische Y-Werte im Modellthread. NaN in Y kennzeichnet Lücken. IDs müssen eindeutig und nicht leer sein.",
 "cdb8ca47":"Behält Lücken sowie Punkte im geschlossenen Y-Intervall bei.",

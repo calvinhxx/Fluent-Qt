@@ -2,13 +2,17 @@
 
 #include <QAbstractTableModel>
 #include <QAccessible>
+#include <QAction>
 #include <QApplication>
+#include <QClipboard>
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QFocusEvent>
 #include <QHeaderView>
 #include <QImage>
 #include <QItemSelectionModel>
+#include <QKeySequence>
 #include <QLineEdit>
 #include <QLinearGradient>
 #include <QPainter>
@@ -31,6 +35,7 @@
 #include "components/basicinput/Button.h"
 #include "components/collections/DataGrid.h"
 #include "components/dialogs_flyouts/Dialog.h"
+#include "components/menus_toolbars/Menu.h"
 #include "components/scrolling/ScrollBar.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
@@ -2855,6 +2860,378 @@ TEST_F(DataGridTest, Contract_ColumnWidthBoundsClampResizeRestoreAndPinnedSync)
     EXPECT_EQ(view.columnMaximumWidth(1), 0);
     view.setColumnWidth(1, 240);
     EXPECT_EQ(view.columnWidth(1), 240);
+}
+
+namespace {
+
+void requestGridContextMenu(QWidget* viewport, const QPoint& pos)
+{
+    QContextMenuEvent event(QContextMenuEvent::Mouse, pos, viewport->mapToGlobal(pos));
+    QApplication::sendEvent(viewport, &event);
+    processEvents();
+}
+
+fluent::menus_toolbars::FluentMenu* gridCopyMenu(DataGrid& view)
+{
+    return view.findChild<fluent::menus_toolbars::FluentMenu*>(QStringLiteral("fluentCollectionCopyMenu"));
+}
+
+class DataGridClipboardTest : public DataGridTest {
+protected:
+    void SetUp() override
+    {
+        DataGridTest::SetUp();
+        if (!tests::support::isHeadlessPlatform())
+            GTEST_SKIP() << "Use the offscreen clipboard to leave the desktop clipboard untouched";
+        ASSERT_NE(QApplication::clipboard(), nullptr);
+    }
+
+    void expectCopy(QSignalSpy& completed, const QString& expected)
+    {
+        ASSERT_TRUE(QTest::qWaitFor([&] { return !completed.isEmpty(); }, 1000));
+        ASSERT_EQ(completed.count(), 1);
+        EXPECT_TRUE(completed.takeFirst().at(0).toBool());
+        EXPECT_EQ(QApplication::clipboard()->text(), expected);
+    }
+};
+
+} // namespace
+
+TEST_F(DataGridTest, Contract_CopyMenuIsOptInAndPreservesCallerContextMenus)
+{
+    QStandardItemModel model(2, 2);
+    DataGrid view;
+    view.setModel(&model);
+    showOffscreen(&view, QSize(420, 220));
+    const QPoint point = view.visualRect(model.index(0, 1)).center();
+    QSignalSpy changed(&view, &DataGrid::copyMenuEnabledChanged);
+    EXPECT_FALSE(view.isCopyMenuEnabled());
+    requestGridContextMenu(view.viewport(), point);
+    EXPECT_EQ(gridCopyMenu(view), nullptr);
+
+    view.setContextMenuPolicy(Qt::CustomContextMenu);
+    QSignalSpy custom(&view, &QWidget::customContextMenuRequested);
+    view.setCopyMenuEnabled(true);
+    view.setCopyMenuEnabled(true);
+    EXPECT_EQ(view.contextMenuPolicy(), Qt::CustomContextMenu);
+    requestGridContextMenu(view.viewport(), point);
+    ASSERT_EQ(custom.count(), 1);
+    EXPECT_EQ(custom.first().first().toPoint(), point);
+    EXPECT_EQ(gridCopyMenu(view), nullptr);
+    view.setContextMenuPolicy(Qt::PreventContextMenu);
+    requestGridContextMenu(view.viewport(), point);
+    EXPECT_EQ(gridCopyMenu(view), nullptr);
+    view.setCopyMenuEnabled(false);
+    view.setCopyMenuEnabled(false);
+    ASSERT_EQ(changed.count(), 2);
+    EXPECT_TRUE(changed.first().first().toBool());
+    EXPECT_FALSE(changed.last().first().toBool());
+}
+
+TEST_F(DataGridTest, Contract_CopyMenuForwardsPinnedCustomRequestsExactlyOnce)
+{
+    QStandardItemModel model(2, 3);
+    DataGrid view;
+    view.setModel(&model);
+    view.setColumnPinned(0, true);
+    view.setContextMenuPolicy(Qt::CustomContextMenu);
+    showOffscreen(&view, QSize(360, 220));
+    auto* pinned = view.findChild<QTableView*>("fluentDataGridPinnedColumns");
+    ASSERT_NE(pinned, nullptr);
+    const auto cell = model.index(1, 0);
+    const auto point = pinned->visualRect(cell).center();
+    QSignalSpy custom(&view, &QWidget::customContextMenuRequested);
+    for (bool enabled : {false, true}) {
+        view.setCopyMenuEnabled(enabled);
+        requestGridContextMenu(pinned->viewport(), point);
+        ASSERT_EQ(custom.count(), 1);
+        EXPECT_EQ(view.indexAt(custom.takeFirst().first().toPoint()), cell);
+        EXPECT_EQ(gridCopyMenu(view), nullptr);
+    }
+    pinned->setContextMenuPolicy(Qt::CustomContextMenu);
+    QSignalSpy local(pinned, &QWidget::customContextMenuRequested);
+    requestGridContextMenu(pinned->viewport(), point);
+    EXPECT_EQ(local.count(), 1);
+    EXPECT_TRUE(custom.isEmpty());
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyShortcutRespectsReadOnlySelectionAndFallsBackToCurrentCell)
+{
+    class DisplayModel final : public QStandardItemModel {
+    public:
+        QVariant data(const QModelIndex& index, int role) const override
+        {
+            if (role == Qt::EditRole)
+                return QStringLiteral("private edit value");
+            return QStandardItemModel::data(index, role);
+        }
+    } model;
+    model.appendRow({new QStandardItem("Aurora"), new QStandardItem("Maya"), new QStandardItem("Active")});
+    for (int column = 0; column < model.columnCount(); ++column)
+        model.item(0, column)->setEditable(false);
+    DataGrid view;
+    view.setModel(&model);
+    view.setSelectionBehavior(QAbstractItemView::SelectRows);
+    showOffscreen(&view);
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    QSignalSpy writes(&model, &QAbstractItemModel::dataChanged);
+    const auto owner = model.index(0, 1);
+    QTest::mouseClick(view.viewport(), Qt::LeftButton, Qt::NoModifier, view.visualRect(owner).center());
+    ASSERT_EQ(view.currentIndex(), owner);
+    ASSERT_EQ(view.selectionModel()->selectedIndexes().size(), 3);
+    QTest::keySequence(&view, QKeySequence(QKeySequence::Copy));
+    expectCopy(completed, QStringLiteral("Aurora\tMaya\tActive"));
+    view.copyCell(model.index(0, 2));
+    expectCopy(completed, QStringLiteral("Active"));
+    EXPECT_EQ(view.currentIndex(), owner);
+    EXPECT_EQ(view.selectionModel()->selectedIndexes().size(), 3);
+    view.clearSelection();
+    view.copySelection();
+    expectCopy(completed, QStringLiteral("Maya"));
+    EXPECT_TRUE(writes.isEmpty());
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyUsesProxyAndVisibleHeaderOrderWithoutLeakingUnselectedCells)
+{
+    QStandardItemModel source;
+    source.setHorizontalHeaderLabels({"Name", "Hidden", "Note", "Status"});
+    for (const QString& name : QStringList{"C", "B", "A", "D"}) {
+        source.appendRow({new QStandardItem(name), new QStandardItem("secret"), new QStandardItem("note-" + name),
+            new QStandardItem("ok-" + name)});
+    }
+    QSortFilterProxyModel proxy;
+    proxy.setSourceModel(&source);
+    proxy.sort(0);
+    DataGrid view;
+    view.setModel(&proxy);
+    view.setSelectionMode(DataGrid::SelectionMode::Extended);
+    view.setColumnPinned(3, true);
+    view.setColumnVisible(1, false);
+    showOffscreen(&view);
+    auto* columns = view.horizontalHeader();
+    columns->moveSection(columns->visualIndex(2), 1);
+    view.verticalHeader()->moveSection(3, 0);
+    view.setRowHidden(1, true);
+    processEvents();
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    view.copyRow(proxy.index(3, 0), true);
+    expectCopy(completed, QStringLiteral("Status\tNote\tName\nok-D\tnote-D\tD"));
+    QItemSelection selection;
+    for (const auto& index : {proxy.index(2, 0), proxy.index(1, 2), proxy.index(0, 1), proxy.index(3, 3)})
+        selection.select(index, index);
+    view.selectionModel()->select(selection, QItemSelectionModel::ClearAndSelect);
+    view.copySelection(true);
+    expectCopy(completed, QStringLiteral("Status\tName\nok-D\t\n\tC"));
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopySparseRowsReadsOnlySelectedValues)
+{
+    CountingTableModel model(100000, 8);
+    DataGrid view;
+    view.setModel(&model);
+    view.setSelectionMode(DataGrid::SelectionMode::Extended);
+    view.selectionModel()->select(model.index(0, 1), QItemSelectionModel::Select);
+    view.selectionModel()->select(model.index(99999, 7), QItemSelectionModel::Select);
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    model.resetObservations();
+    view.copySelection();
+    EXPECT_EQ(model.uniqueQueriedCellCount(), 2);
+    expectCopy(completed, QStringLiteral("R0 C1\t\n\tR99999 C7"));
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyEscapesTabularFieldsAndPasteShortcutRoundTrips)
+{
+    const QString special = QStringLiteral("甲\t乙\n\"Qt\"");
+    QStandardItemModel model(4, 2);
+    model.setData(model.index(0, 0), special);
+    model.setData(model.index(0, 1), "A");
+    model.setData(model.index(1, 0), "B");
+    model.setData(model.index(1, 1), "C");
+    DataGrid view;
+    view.setModel(&model);
+    view.setSelectionMode(DataGrid::SelectionMode::Extended);
+    showOffscreen(&view);
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    view.copyCell(model.index(0, 0));
+    expectCopy(completed, special);
+    view.selectionModel()->select(QItemSelection(model.index(0, 0), model.index(1, 1)),
+        QItemSelectionModel::ClearAndSelect);
+    view.copySelection();
+    expectCopy(completed, QStringLiteral("\"甲\t乙\n\"\"Qt\"\"\"\tA\nB\tC"));
+    view.setCurrentIndex(model.index(2, 0));
+    QSignalSpy pasted(&view, &DataGrid::pasteCompleted);
+    QTest::keySequence(&view, QKeySequence(QKeySequence::Paste));
+    EXPECT_TRUE(pasted.isEmpty());
+    view.setClipboardPasteEnabled(true);
+    QTest::keySequence(&view, QKeySequence(QKeySequence::Paste));
+    ASSERT_EQ(pasted.count(), 1);
+    EXPECT_EQ(pasted.first(), (QVariantList{4, 0, 0}));
+    for (int row = 0; row < 2; ++row)
+        for (int column = 0; column < 2; ++column)
+            EXPECT_EQ(model.index(row + 2, column).data(), model.index(row, column).data());
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyRectangleSkipsHiddenSectionsAndLeavesDisabledHoles)
+{
+    QStandardItemModel model(3, 3);
+    model.setHorizontalHeaderLabels({"First", "Hidden", "Last"});
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c)
+            model.setData(model.index(r, c), QString::number(r * 10 + c));
+    }
+    model.item(2, 0)->setEnabled(false);
+    DataGrid view;
+    view.setModel(&model);
+    view.setSelectionMode(DataGrid::SelectionMode::Extended);
+    view.setColumnHidden(1, true);
+    view.setRowHidden(1, true);
+    view.horizontalHeader()->moveSection(2, 0);
+    view.verticalHeader()->moveSection(2, 0);
+    view.selectionModel()->select(QItemSelection(model.index(0, 0), model.index(2, 2)),
+        QItemSelectionModel::ClearAndSelect);
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    view.copySelection(true);
+    expectCopy(completed, QStringLiteral("Last\tFirst\n22\t\n2\t0"));
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyExcludesEntirelyUnselectableAxesFromRectangles)
+{
+    QStandardItemModel model(3, 3);
+    model.setHorizontalHeaderLabels({"Name", "Private", "Value"});
+    for (int i = 0; i < 3; ++i) {
+        model.setItem(i, 0, new QStandardItem(QStringLiteral("Item %1").arg(i)));
+        model.setItem(i, 1, new QStandardItem("secret"));
+        model.setItem(i, 2, new QStandardItem(QString::number(i)));
+        model.item(i, 1)->setSelectable(false);
+    }
+    for (int column = 0; column < 3; ++column)
+        model.item(1, column)->setEnabled(false);
+    DataGrid view;
+    view.setModel(&model);
+    view.setSelectionMode(DataGrid::SelectionMode::Extended);
+    view.selectionModel()->select(QItemSelection(model.index(0, 0), model.index(2, 2)),
+        QItemSelectionModel::ClearAndSelect);
+    ASSERT_EQ(view.selectionModel()->selectedIndexes().size(), 4);
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    view.copySelection(true);
+    expectCopy(completed, QStringLiteral("Name\tValue\nItem 0\t0\nItem 2\t2"));
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyOneColumnRoundTripsCommasAndFinalEmptyValue)
+{
+    QStandardItemModel model(4, 1);
+    model.setData(model.index(0, 0), QStringLiteral("3,500"));
+    model.setData(model.index(1, 0), QStringLiteral(""));
+    model.setData(model.index(3, 0), QStringLiteral("replace"));
+    DataGrid view;
+    view.setModel(&model);
+    view.setSelectionMode(DataGrid::SelectionMode::Extended);
+    view.selectionModel()->select(QItemSelection(model.index(0, 0), model.index(1, 0)),
+        QItemSelectionModel::ClearAndSelect);
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    view.copySelection();
+    expectCopy(completed, QStringLiteral("\"3,500\"\n\"\""));
+    EXPECT_EQ(view.pasteText(QApplication::clipboard()->text(), model.index(2, 0)), 2);
+    EXPECT_EQ(model.index(2, 0).data().toString(), QStringLiteral("3,500"));
+    EXPECT_TRUE(model.index(3, 0).data().toString().isEmpty());
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyInvalidForeignAndHiddenCellsKeepClipboardUntouched)
+{
+    QStandardItemModel model(2, 2);
+    QStandardItemModel other(1, 1);
+    DataGrid view;
+    view.setModel(&model);
+    view.setColumnVisible(1, false);
+    view.setRowHidden(1, true);
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    QApplication::clipboard()->setText(QStringLiteral("unchanged"));
+    for (const auto& index : {QModelIndex(), other.index(0, 0), model.index(0, 1), model.index(1, 0)}) {
+        view.copyCell(index);
+        ASSERT_EQ(completed.count(), 1);
+        EXPECT_FALSE(completed.takeFirst().first().toBool());
+        EXPECT_EQ(QApplication::clipboard()->text(), QStringLiteral("unchanged"));
+    }
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyMenuTargetsPinnedCellAndKeepsExistingRange)
+{
+    QStandardItemModel model;
+    model.appendRow({new QStandardItem("Aurora"), new QStandardItem("Maya"), new QStandardItem("Active")});
+    model.appendRow({new QStandardItem("Beacon"), new QStandardItem("Noah"), new QStandardItem("Review")});
+    DataGrid view;
+    view.setModel(&model);
+    view.setCopyMenuEnabled(true);
+    view.setSelectionMode(DataGrid::SelectionMode::Extended);
+    view.setColumnPinned(0, true);
+    for (int column = 0; column < 3; ++column)
+        view.setColumnWidth(column, 180);
+    showOffscreen(&view, QSize(360, 220));
+    auto* pinned = view.findChild<QTableView*>("fluentDataGridPinnedColumns");
+    ASSERT_NE(pinned, nullptr);
+    view.setCurrentIndex(model.index(0, 1));
+    view.selectionModel()->select(QItemSelection(model.index(0, 0), model.index(1, 1)),
+        QItemSelectionModel::ClearAndSelect);
+    view.horizontalScrollBar()->setValue(150);
+    processEvents();
+    const auto pos = pinned->visualRect(model.index(1, 0)).center();
+    QTest::mouseClick(pinned->viewport(), Qt::RightButton, Qt::NoModifier, pos);
+    if (!gridCopyMenu(view))
+        requestGridContextMenu(pinned->viewport(), pos);
+    QPointer<QMenu> menu = gridCopyMenu(view);
+    ASSERT_NE(menu, nullptr);
+    ASSERT_TRUE(menu->isVisible());
+    EXPECT_EQ(view.selectionModel()->selectedIndexes().size(), 4);
+    for (const auto* name : {"copyCell", "copyRow", "copySelection", "copyWithHeaders"}) {
+        auto* action = menu->findChild<QAction*>(QString::fromLatin1(name));
+        ASSERT_NE(action, nullptr) << name;
+        EXPECT_TRUE(action->isEnabled()) << name;
+    }
+    QSignalSpy completed(&view, &DataGrid::copyCompleted);
+    menu->findChild<QAction*>("copyCell")->trigger();
+    expectCopy(completed, QStringLiteral("Beacon"));
+    if (menu)
+        menu->close();
+    processEvents();
+    view.setCurrentIndex(model.index(0, 1));
+    QTest::keyClick(&view, Qt::Key_F10, Qt::ShiftModifier);
+    processEvents();
+    QPointer<QMenu> keyboardMenu = gridCopyMenu(view);
+    ASSERT_NE(keyboardMenu, nullptr);
+    auto* row = keyboardMenu->findChild<QAction*>("copyRow");
+    ASSERT_NE(row, nullptr);
+    row->trigger();
+    expectCopy(completed, QStringLiteral("Aurora\tMaya\tActive"));
+    if (keyboardMenu)
+        keyboardMenu->close();
+}
+
+TEST_F(DataGridClipboardTest, Contract_CopyInsideEditorUsesOnlySelectedTextIncludingPinnedColumns)
+{
+    for (bool pinned : {false, true}) {
+        SCOPED_TRACE(pinned);
+        QStandardItemModel model(1, 2);
+        model.setData(model.index(0, 0), QStringLiteral("Original"));
+        DataGrid view;
+        view.setModel(&model);
+        view.setColumnPinned(0, pinned);
+        view.setEditTriggers(QAbstractItemView::EditKeyPressed);
+        view.setCopyMenuEnabled(true);
+        showOffscreen(&view);
+        view.setCurrentIndex(model.index(0, 0));
+        QTest::keyClick(&view, Qt::Key_F2);
+        processEvents();
+        auto* editor = view.findChild<QLineEdit*>();
+        ASSERT_NE(editor, nullptr);
+        editor->setText(QStringLiteral("Unsaved value"));
+        editor->setSelection(2, 5);
+        QSignalSpy completed(&view, &DataGrid::copyCompleted);
+        QTest::keySequence(editor, QKeySequence(QKeySequence::Copy));
+        EXPECT_EQ(QApplication::clipboard()->text(), QStringLiteral("saved"));
+        EXPECT_TRUE(completed.isEmpty());
+        EXPECT_EQ(model.index(0, 0).data().toString(), QStringLiteral("Original"));
+        QTest::keyClick(editor, Qt::Key_Escape);
+    }
 }
 
 TEST_F(DataGridTest, Contract_RectangularClipboardPasteRespectsTypesReadOnlyAndAppendHook)

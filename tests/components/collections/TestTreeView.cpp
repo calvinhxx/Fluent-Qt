@@ -2,7 +2,9 @@
 #include <QAbstractAnimation>
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QClipboard>
 #include <QColor>
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QImage>
 #include <QItemSelectionModel>
@@ -22,6 +24,8 @@
 #include "components/basicinput/Button.h"
 
 #include "FluentTreeItemDelegate.h"
+#include "QtTestEnvironment.h"
+#include "components/menus_toolbars/Menu.h"
 #include "components/collections/TreeView.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/ThemeRegistry.h"
@@ -1475,6 +1479,112 @@ TEST_F(TreeViewTest, Contract_ColumnHeaderRemainsAboveRowsAfterLayoutChanges)
     processEvents();
     EXPECT_EQ(tree.header()->y(), 0);
     EXPECT_EQ(tree.viewport()->y(), tree.header()->height());
+}
+
+TEST_F(TreeViewTest, Contract_CopySelectionUsesTreeOrderAndSkipsCollapsedOrHiddenRows)
+{
+    if (!tests::support::isHeadlessPlatform())
+        GTEST_SKIP() << "Uses the isolated test clipboard";
+    QStandardItemModel model;
+    model.setHorizontalHeaderLabels({"Item", "Private", "Owner"});
+    auto append = [](QStandardItem* parent, const QString& name, const QString& owner) {
+        auto* item = new QStandardItem(name);
+        parent->appendRow({item, new QStandardItem("not visible"), new QStandardItem(owner)});
+        return item;
+    };
+    auto* folder = append(model.invisibleRootItem(), "Folder", "Maya");
+    auto* file = append(folder, "Report", "Kai");
+    auto* hidden = append(folder, "Hidden", "Sam");
+    auto* other = append(model.invisibleRootItem(), "Other", "Noah");
+    TreeView tree;
+    tree.setModel(&model);
+    tree.setSelectionMode(SelectionMode::Extended);
+    tree.setHeaderHidden(false);
+    tree.expandAll();
+    tree.setColumnHidden(1, true);
+    tree.header()->moveSection(2, 1);
+    tree.setRowHidden(hidden->row(), folder->index(), true);
+    showOffscreen(&tree);
+    tree.setCurrentIndex(other->index());
+    for (const auto* item : {hidden, file, folder})
+        tree.selectionModel()->select(item->index(), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+    QSignalSpy completed(&tree, &TreeView::copyCompleted);
+    auto* clipboard = QApplication::clipboard();
+    QTest::keySequence(&tree, QKeySequence(QKeySequence::Copy));
+    EXPECT_EQ(clipboard->text(), QStringLiteral("Folder\tMaya\nReport\tKai\nOther\tNoah"));
+    tree.copyRow(file->index(), true);
+    EXPECT_EQ(clipboard->text(), QStringLiteral("Item\tOwner\nReport\tKai"));
+    tree.setRootIndex(folder->index());
+    tree.copySelection(true);
+    EXPECT_EQ(clipboard->text(), QStringLiteral("Item\tOwner\nReport\tKai"));
+    tree.copyCell(other->index());
+    ASSERT_EQ(completed.count(), 4);
+    EXPECT_FALSE(completed.last().at(0).toBool());
+    tree.setRootIndex({});
+    tree.collapseAll();
+    tree.selectionModel()->select(file->index(), QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    clipboard->setText("unchanged");
+    tree.copySelection();
+    EXPECT_FALSE(completed.last().at(0).toBool());
+    EXPECT_EQ(clipboard->text(), QStringLiteral("unchanged"));
+    tree.copyCell(file->index());
+    EXPECT_FALSE(completed.last().at(0).toBool());
+    EXPECT_EQ(clipboard->text(), QStringLiteral("unchanged"));
+}
+
+TEST_F(TreeViewTest, Contract_CopyMenuRejectsStaleTargetsAndPreservesCustomPolicy)
+{
+    QStandardItemModel model(2, 2);
+    TreeView tree;
+    tree.setModel(&model);
+    showOffscreen(&tree);
+    QSignalSpy changed(&tree, &TreeView::copyMenuEnabledChanged);
+    EXPECT_FALSE(tree.isCopyMenuEnabled());
+    tree.setCopyMenuEnabled(true);
+    tree.setCopyMenuEnabled(true);
+    EXPECT_EQ(changed.count(), 1);
+    const QPoint pos = tree.visualRect(model.index(0, 1)).center();
+    const auto open = [&] {
+        QContextMenuEvent event(QContextMenuEvent::Mouse, pos, tree.viewport()->mapToGlobal(pos));
+        QApplication::sendEvent(tree.viewport(), &event);
+        return tree.findChild<menus_toolbars::FluentMenu*>("fluentCollectionCopyMenu");
+    };
+    tree.setContextMenuPolicy(Qt::CustomContextMenu);
+    QSignalSpy custom(&tree, &QWidget::customContextMenuRequested);
+    EXPECT_EQ(open(), nullptr);
+    EXPECT_EQ(custom.count(), 1);
+    tree.setContextMenuPolicy(Qt::DefaultContextMenu);
+    QPointer<QMenu> menu = open();
+    ASSERT_TRUE(menu);
+    auto* action = menu->findChild<QAction*>("copyCell");
+    ASSERT_NE(action, nullptr);
+    QSignalSpy completed(&tree, &TreeView::copyCompleted);
+    model.removeRow(0);
+    action->trigger();
+    ASSERT_EQ(completed.count(), 1);
+    EXPECT_FALSE(completed.first().at(0).toBool());
+    if (menu)
+        menu->close();
+}
+
+TEST_F(TreeViewTest, Contract_CopyLeavesSingleColumnKeyboardBehaviorIntact)
+{
+    if (!tests::support::isHeadlessPlatform())
+        GTEST_SKIP() << "Uses the isolated test clipboard";
+    QStandardItemModel model;
+    model.appendRow(new QStandardItem("First"));
+    model.appendRow(new QStandardItem("Second"));
+    TreeView tree;
+    tree.setModel(&model);
+    tree.setSelectionMode(SelectionMode::Extended);
+    tree.setCurrentIndex(model.index(1, 0));
+    tree.selectionModel()->select(model.index(0, 0), QItemSelectionModel::Select);
+    QSignalSpy completed(&tree, &TreeView::copyCompleted);
+    QTest::keySequence(&tree, QKeySequence(QKeySequence::Copy));
+    EXPECT_TRUE(completed.isEmpty());
+    EXPECT_EQ(QApplication::clipboard()->text(), QStringLiteral("Second"));
+    tree.copySelection();
+    EXPECT_EQ(QApplication::clipboard()->text(), QStringLiteral("First\nSecond"));
 }
 
 TEST_F(TreeViewTest, Contract_MultiColumnSelectionSpansIndentAndColumnSeams)

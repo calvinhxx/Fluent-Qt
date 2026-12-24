@@ -182,6 +182,14 @@ dividers for default and custom delegates in both panes. The default delegate pa
 `Qt.BackgroundRole` brush and uses `Qt.ItemIsUserCheckable` and `Qt.CheckStateRole` for check indicators.
 Custom delegates can read their host colors with `fluentqt.widget_theme_tokens(grid).colors`.
 
+`DataGrid` and multi-column `TreeView` can copy read-only data. Use
+`view.copyCell(index)` for one value, `view.copyRow(index)` for the visible
+columns in a row, or `view.copySelection(True)` for the selection with column
+headers. These calls return `None`. Connect `view.copyCompleted` to a slot
+that accepts a Boolean to check the clipboard result. To enable the built-in
+copy menu, keep Qt's default context menu policy and call
+`view.setCopyMenuEnabled(True)`.
+
 ## Gates
 
 On Qt/PySide6 6.2.4, use `QObject.deleteLater()` for application object teardown.

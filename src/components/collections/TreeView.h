@@ -171,6 +171,12 @@ public:
     bool isStickyParentEnabled() const { return m_stickyParentEnabled; }
     void setStickyParentEnabled(bool enabled);
 
+    /**
+     * @brief Enables the built-in copy menu under Qt's default context menu policy. Off by default.
+     * zh_CN: 在 Qt 默认上下文菜单策略下启用内置复制菜单，默认关闭。
+     */
+    Q_PROPERTY(bool copyMenuEnabled READ isCopyMenuEnabled WRITE setCopyMenuEnabled NOTIFY copyMenuEnabledChanged)
+
     explicit TreeView(QWidget* parent = nullptr);
     ~TreeView() override;
 
@@ -220,6 +226,25 @@ public:
     QModelIndex selectedItem() const;
     QModelIndexList selectedItems() const;
     void setSelectedItem(const QModelIndex& index);
+
+    bool isCopyMenuEnabled() const { return m_copyMenuEnabled; }
+    void setCopyMenuEnabled(bool enabled);
+    /**
+     * @brief Copies the display text of one visible cell without changing the selection.
+     * zh_CN: 复制一个可见单元格的显示文本，保持选区不变。
+     */
+    Q_INVOKABLE void copyCell(const QModelIndex& index);
+    /**
+     * @brief Copies the visible columns of one row in display order, optionally preceded by column names.
+     * zh_CN: 按显示顺序复制一行的可见列，可在首行附上列名。
+     */
+    Q_INVOKABLE void copyRow(const QModelIndex& index, bool includeHeaders = false);
+    /**
+     * @brief Copies the selection in display order as tab-separated text, or the current cell if nothing is selected.
+     * Hidden items are omitted. Unselected intersections stay blank. Optionally includes column names.
+     * zh_CN: 按显示顺序复制制表符分隔的选区文本，无选区时复制当前单元格。跳过隐藏项，未选中的交叉单元格留空，可附带列名。
+     */
+    Q_INVOKABLE void copySelection(bool includeHeaders = false);
 
     qreal indicatorMotionProgress() const { return m_indicatorMotionProgress; }
     IndicatorVerticalDirection indicatorMotionDirection() const { return m_indicatorMotionDirection; }
@@ -286,6 +311,12 @@ public:
     void refreshFluentScrollChrome();
 
 signals:
+    void copyMenuEnabledChanged(bool enabled);
+    /**
+     * @brief Reports the result of a copy request. Web clipboard writes may complete asynchronously.
+     * zh_CN: 报告复制请求是否成功。浏览器剪贴板写入可能异步完成。
+     */
+    void copyCompleted(bool success);
     void selectionModeChanged();
     void fontRoleChanged();
     void viewportHoveredChanged();
@@ -323,6 +354,8 @@ protected:
 
     void enterEvent(FluentEnterEvent* event) override;
     void leaveEvent(QEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -398,6 +431,7 @@ private:
     QString m_placeholderText;
     QLabel* m_headerLabel = nullptr;
     StickyParentButton* m_stickyButton = nullptr;
+    bool m_copyMenuEnabled = false;
     bool m_stickyParentEnabled = false;
 
     ::fluent::scrolling::ScrollBar* m_vScrollBar = nullptr;

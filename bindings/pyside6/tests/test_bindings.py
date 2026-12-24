@@ -9204,6 +9204,39 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertIsNone(edits.sourceModel())
         self.assertIsNone(second_ref())
 
+    def test_collection_clipboard_exports_visible_values_and_signals(self):
+        if QApplication.platformName() not in ("offscreen", "minimal"):
+            self.skipTest("Requires the isolated test clipboard")
+        clipboard = QApplication.clipboard()
+        for view_type in (fluentqt.DataGrid, fluentqt.TreeView):
+            with self.subTest(view=view_type.__name__):
+                view = view_type()
+                model = QStandardItemModel(view)
+                model.setHorizontalHeaderLabels(["Name", "Owner", "Private"])
+                model.appendRow([QStandardItem(value) for value in ("File", "Maya", "secret")])
+                view.setModel(model)
+                view.setColumnHidden(2, True)
+                self.assertFalse(view.isCopyMenuEnabled())
+                changed = QSignalSpy(view.copyMenuEnabledChanged)
+                view.setCopyMenuEnabled(True)
+                view.setCopyMenuEnabled(True)
+                self.assertEqual(changed.count(), 1)
+                completed = QSignalSpy(view.copyCompleted)
+                owner = model.index(0, 1)
+                view.copyCell(owner)
+                self.assertEqual(clipboard.text(), "Maya")
+                view.copyRow(owner, True)
+                self.assertEqual(clipboard.text(), "Name\tOwner\nFile\tMaya")
+                view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+                view.setCurrentIndex(owner)
+                view.copySelection()
+                self.assertEqual(clipboard.text(), "File\tMaya")
+                view.copyCell(model.index(0, 2))
+                self.assertEqual(clipboard.text(), "File\tMaya")
+                self.assertEqual([completed.at(i)[0] for i in range(completed.count())],
+                                 [True, True, True, False])
+                view.deleteLater()
+
     def test_data_grid_public_surface_and_caller_owned_dependencies(self):
         self.assertTrue(issubclass(fluentqt.DataGrid, QTableView))
         self.assertIs(collections.DataGrid, fluentqt.DataGrid)
