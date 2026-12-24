@@ -4204,8 +4204,13 @@ TEST_F(GalleryContentPagesTest, NamedProjectViewsRestoreSearchAndColumns)
     auto* save = panel->findChild<Button*>("dataGridSaveView");
     auto* remove = panel->findChild<Button*>("dataGridDeleteView");
     ASSERT_TRUE(bar && bar->dataGrid() && views && name && save && remove);
+    panel->resize(758, 614);
+    panel->show();
+    QApplication::processEvents();
     views->setCurrentIndex(views->findText("In review"));
     EXPECT_EQ(bar->dataGrid()->model()->rowCount(), 3);
+    EXPECT_EQ(bar->dataGrid()->horizontalScrollBar()->maximum(), 0);
+    bar->dataGrid()->setColumnWidth(1, 148);
     bar->setSearchText("Aurora");
     bar->dataGrid()->setColumnVisible(3, false);
     name->setText("待复核");
@@ -4217,6 +4222,7 @@ TEST_F(GalleryContentPagesTest, NamedProjectViewsRestoreSearchAndColumns)
     views->setCurrentIndex(views->findText("待复核"));
     EXPECT_EQ(bar->searchText(), "Aurora");
     EXPECT_EQ(bar->dataGrid()->model()->rowCount(), 1);
+    EXPECT_EQ(bar->dataGrid()->columnWidth(1), 148);
     EXPECT_FALSE(bar->dataGrid()->isColumnVisible(3));
     remove->click();
     EXPECT_FALSE(bar->viewNames().contains("待复核"));

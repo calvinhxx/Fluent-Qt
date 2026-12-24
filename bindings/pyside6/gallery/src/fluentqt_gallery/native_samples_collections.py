@@ -2153,7 +2153,10 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             self.filters = {}
 
         def setCriteria(self, search, filters):
-            self.search = search.strip().casefold()
+            query = search.strip().casefold()
+            if query == self.search and filters == self.filters:
+                return
+            self.search = query
             self.filters = filters
             self.invalidateFilter()
 
@@ -2191,8 +2194,10 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             body.addWidget(description)
             self.toolbar = fluentqt.DataGridToolBar(self)
             self.toolbar.searchField().setPlaceholderText("Search projects…")
-            self.toolbar.addFilter("status", "Status", ["Active", "Review"])
-            self.toolbar.addFilter("owner", "Owner", ["Maya", "Noah", "Priya", "Riley"])
+            status = self.toolbar.addFilter("status", "Status", ["Active", "Review"])
+            owner = self.toolbar.addFilter("owner", "Owner", ["Maya", "Noah", "Priya", "Riley"])
+            status.setMaximumWidth(144)
+            owner.setMaximumWidth(144)
             body.addWidget(self.toolbar)
             self.model = make_project_data_grid_model(self, True)
             self.model.setHeaderData(3, Qt.Orientation.Horizontal,
@@ -2212,8 +2217,9 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             self.grid.setSortingEnabled(True)
             self.grid.sortByColumn(0, Qt.SortOrder.AscendingOrder)
             self.grid.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
-            for column, width in enumerate((272, 164, 152, 152)):
+            for column, width in enumerate((184, 124, 116, 118)):
                 self.grid.setColumnWidth(column, width)
+            self.grid.horizontalHeader().setStretchLastSection(True)
             self.grid.setMinimumHeight(220)
             self.toolbar.setDataGrid(self.grid)
             body.addWidget(self.grid, 1)

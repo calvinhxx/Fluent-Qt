@@ -18,7 +18,10 @@ public:
     using QSortFilterProxyModel::QSortFilterProxyModel;
     void setCriteria(const QString& search, const QVariantMap& filters)
     {
-        m_search = search.trimmed();
+        const auto query = search.trimmed();
+        if (query == m_search && filters == m_filters)
+            return;
+        m_search = query;
         m_filters = filters;
         invalidateFilter();
     }
@@ -27,8 +30,8 @@ protected:
     bool filterAcceptsRow(int row, const QModelIndex& parent) const override
     {
         bool matchesText = m_search.isEmpty();
-        for (int c = 0; c < sourceModel()->columnCount(parent); ++c)
-            matchesText |=
+        for (int c = 0; !matchesText && c < sourceModel()->columnCount(parent); ++c)
+            matchesText =
                 sourceModel()->index(row, c, parent).data().toString().contains(m_search, Qt::CaseInsensitive);
         if (!matchesText)
             return false;
@@ -69,10 +72,12 @@ public:
 
         m_toolbar = new layout::DataGridToolBar(this);
         m_toolbar->searchField()->setPlaceholderText(QStringLiteral("Search projects…"));
-        m_toolbar->addFilter(QStringLiteral("status"), QStringLiteral("Status"),
+        auto* status = m_toolbar->addFilter(QStringLiteral("status"), QStringLiteral("Status"),
             {QStringLiteral("Active"), QStringLiteral("Review")});
-        m_toolbar->addFilter(QStringLiteral("owner"), QStringLiteral("Owner"),
+        auto* owner = m_toolbar->addFilter(QStringLiteral("owner"), QStringLiteral("Owner"),
             {QStringLiteral("Maya"), QStringLiteral("Noah"), QStringLiteral("Priya"), QStringLiteral("Riley")});
+        status->setMaximumWidth(144);
+        owner->setMaximumWidth(144);
         body->addWidget(m_toolbar);
 
         m_model = new QStandardItemModel(this);
@@ -104,10 +109,11 @@ public:
         m_grid->setSortingEnabled(true);
         m_grid->sortByColumn(0, Qt::AscendingOrder);
         m_grid->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
-        m_grid->setColumnWidth(0, 272);
-        m_grid->setColumnWidth(1, 164);
-        m_grid->setColumnWidth(2, 152);
-        m_grid->setColumnWidth(3, 152);
+        m_grid->setColumnWidth(0, 184);
+        m_grid->setColumnWidth(1, 124);
+        m_grid->setColumnWidth(2, 116);
+        m_grid->setColumnWidth(3, 118);
+        m_grid->horizontalHeader()->setStretchLastSection(true);
         m_grid->setMinimumHeight(220);
         m_toolbar->setDataGrid(m_grid);
         body->addWidget(m_grid, 1);
