@@ -89,6 +89,7 @@
 #include "components/collections/Transfer.h"
 #include "components/collections/CollectionViewBackdrop_p.h"
 #include "components/dialogs_flyouts/Popup.h"
+#include "components/dialogs_flyouts/Flyout.h"
 #include "components/collections/TreeView.h"
 #include "components/collections/Timeline.h"
 #include "components/collections/TimeScrubber.h"
@@ -2711,6 +2712,8 @@ TEST_F(GalleryContentPagesTest, ChangedSampleSnippetsMatchPreviewSemantics)
              QStringLiteral("navigationViewChromeSlotsPreview"), 340),
             std::make_tuple(QStringLiteral("navigation-view-display-modes"),
                 QStringLiteral("navigationViewDisplayModesPreview"), 340),
+            std::make_tuple(QStringLiteral("navigation-view-nested-menu"),
+                QStringLiteral("navigationViewNestedMenuPreview"), 232),
             std::make_tuple(QStringLiteral("navigation-view-content-host"),
                 QStringLiteral("navigationViewContentHostPreview"), 320)}) {
         fluent::gallery::GallerySample sample;
@@ -4916,6 +4919,126 @@ TEST_F(GalleryContentPagesTest, AddressBarSampleValidatesTypedAndChildLocations)
     EXPECT_EQ(bar->address(), "Workspace/Pictures");
     EXPECT_EQ(field->validationState(), fluent::layout::Field::ValidationState::None);
     EXPECT_EQ(bar->childItems(1), QStringList{"Travel"});
+}
+
+TEST_F(GalleryContentPagesTest, NavigationViewSampleIconsFollowPaneWidth)
+{
+    struct MotionModeRestore {
+        fluent::MotionPolicy::Mode previous = fluent::MotionPolicy::instance().mode();
+        ~MotionModeRestore() { fluent::MotionPolicy::instance().setMode(previous); }
+    } restore;
+    fluent::MotionPolicy::instance().setMode(fluent::MotionPolicy::Mode::Full);
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("navigation-view", "navigation-view-display-modes", &sample));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    preview->resize(740, 580);
+    preview->show();
+    QApplication::processEvents();
+    auto* nav = preview->findChild<fluent::navigation::NavigationView*>();
+    ASSERT_NE(nav, nullptr);
+    auto* animation = nav->findChild<QPropertyAnimation*>(QString(), Qt::FindDirectChildrenOnly);
+    ASSERT_NE(animation, nullptr);
+    auto* pane = nav->mainChromeWidget();
+    ASSERT_NE(pane, nullptr);
+    auto* home = pane->layout()->itemAt(0)->widget();
+    ASSERT_NE(home, nullptr);
+    for (const auto& mode : {"Compact", "Left"}) {
+        nav->setAnimationEnabled(false);
+        nav->setAnimationEnabled(true);
+        auto* button = buttonWithText(preview.get(), QString::fromLatin1(mode));
+        ASSERT_NE(button, nullptr);
+        button->click();
+        ASSERT_EQ(animation->state(), QAbstractAnimation::Running);
+        animation->pause();
+        for (qreal progress : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+            SCOPED_TRACE(::testing::Message() << mode << " " << progress);
+            ASSERT_TRUE(nav->setProperty("layoutTransitionProgress", progress));
+            pane->layout()->activate();
+            // Exclude the selection gutter, label and rounded corners. A centered icon on a wide
+            // compacting row misses this area completely.
+            const QRect slot(12, 8, qMin(40, home->width() - 18), 24);
+            ASSERT_TRUE(slot.isValid());
+            auto image = home->grab(slot).toImage();
+            ASSERT_FALSE(image.isNull());
+            const int background = qGray(image.pixel(0, 0));
+            int left = image.width();
+            int right = -1;
+            for (int y = 0; y < image.height(); ++y) {
+                for (int x = 0; x < image.width(); ++x) {
+                    if (qAbs(qGray(image.pixel(x, y)) - background) > 60) {
+                        left = qMin(left, x);
+                        right = qMax(right, x);
+                    }
+                }
+            }
+            ASSERT_LE(left, right);
+            const auto center = home->x() + slot.x() + (left + right + 1) / (2 * image.devicePixelRatio());
+            const qreal expanded = qstrcmp(mode, "Compact") == 0 ? 1.0 - progress : progress;
+            EXPECT_NEAR(center, 26.0 + 14.0 * expanded, 2.0);
+        }
+    }
+}
+
+TEST_F(GalleryContentPagesTest, NavigationViewNestedMenuSharesSelection)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("navigation-view", "navigation-view-nested-menu", &sample));
+    ASSERT_TRUE(sample.codeSnippet.contains("m_flyout->showAt(m_library)"));
+    ASSERT_EQ(sample.sourceFiles.size(), 1);
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    preview->resize(600, 280);
+    preview->show();
+    QApplication::processEvents();
+    auto* nav = preview->findChild<fluent::navigation::NavigationView*>();
+    ASSERT_NE(nav, nullptr);
+    nav->setAnimationEnabled(false);
+    auto* flyout = preview->findChild<fluent::dialogs_flyouts::Flyout*>();
+    ASSERT_NE(flyout, nullptr);
+    flyout->setAnimationEnabled(false);
+    auto* toggle = buttonWithText(preview.get(), "Collapse pane");
+    ASSERT_NE(toggle, nullptr);
+    Button* library = nullptr;
+    Button* documents = nullptr;
+    Button* downloads = nullptr;
+    for (auto* button : nav->mainChromeWidget()->findChildren<Button*>()) {
+        if (button->accessibleName() == "Home" || button->accessibleName() == "Library") {
+            const auto* label = button->findChild<fluent::textfields::Label*>(QString(), Qt::FindDirectChildrenOnly);
+            ASSERT_NE(label, nullptr);
+            EXPECT_EQ(label->textColorRole(), fluent::textfields::Label::TextColorRole::Primary);
+        }
+        if (button->accessibleName() == "Library")
+            library = button;
+        if (button->isVisible() && button->text() == "Documents")
+            documents = button;
+        if (button->isVisible() && button->text() == "Downloads")
+            downloads = button;
+    }
+    ASSERT_NE(library, nullptr);
+    ASSERT_NE(documents, nullptr);
+    ASSERT_NE(downloads, nullptr);
+    library->click();
+    EXPECT_FALSE(documents->isVisible());
+    library->click();
+    EXPECT_TRUE(documents->isVisible());
+    documents->click();
+    EXPECT_EQ(nav->contentHost()->currentIndex(), 1);
+    toggle->click();
+    EXPECT_FALSE(nav->isPaneOpen());
+    EXPECT_FALSE(documents->isVisible());
+    library->click();
+    ASSERT_TRUE(flyout->isOpen());
+    EXPECT_EQ(flyout->anchor(), library);
+    auto* selected = buttonWithText(flyout, "Documents");
+    auto* target = buttonWithText(flyout, "Downloads");
+    ASSERT_NE(selected, nullptr);
+    ASSERT_NE(target, nullptr);
+    EXPECT_EQ(selected->fluentStyle(), Button::Accent);
+    target->click();
+    EXPECT_FALSE(flyout->isOpen());
+    EXPECT_EQ(nav->contentHost()->currentIndex(), 2);
+    toggle->click();
+    EXPECT_TRUE(downloads->isVisible());
+    EXPECT_EQ(downloads->fluentStyle(), Button::Accent);
 }
 
 TEST_F(GalleryContentPagesTest, NavigationViewDisplayModeButtonsKeepContentScrollPosition)

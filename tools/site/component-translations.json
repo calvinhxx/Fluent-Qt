@@ -548,7 +548,7 @@
   },
   "navigation-view": {
     "name": "导航视图",
-    "description": "提供左侧（或顶部）导航面板与右侧内容区的页面框架。",
+    "description": "布局应用提供的导航与内容区域。分级示例在展开时内联显示子项，收起后通过浮层切换子页。",
     "example": "页头、主区与页脚",
     "usage": "用 setHeaderChromeWidget()、setMainChromeWidget() 与 setFooterChromeWidget() 放入导航控件，主区域页面通过 contentHost() 切换。",
     "capture_size": "920x720"

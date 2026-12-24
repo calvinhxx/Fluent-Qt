@@ -87,6 +87,8 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             nav.setCompactPaneWidth(52)
             nav.setTopBarHeight(48)
 
+            # Interpolate side icons using the current pane width.
+            # Only top rows center icons in the full row.
             def apply_display_mode(mode):
                 top = mode == fluentqt.NavigationView.DisplayMode.Top
                 compact = mode != fluentqt.NavigationView.DisplayMode.Left
@@ -144,6 +146,29 @@ def display_source(route_id: str, sample_id: str) -> str | None:
                 "from PySide6.QtCore import Qt\n"
                 "from PySide6.QtWidgets import QSizePolicy"
             ),
+        )
+    if key == ("navigation-view", "navigation-view-nested-menu"):
+        return focused(
+            """
+            def toggle_library():
+                global expanded
+                if not nav.isPaneOpen():
+                    flyout.showAt(library)
+                    return
+                expanded = not expanded
+                refresh()
+
+            library.clicked.connect(toggle_library)
+
+            # Both sets of child buttons call navigate(index).
+            def navigate(index):
+                global expanded
+                host.setCurrentIndex(index, 1 if index >= host.currentIndex() else -1, True)
+                if index:
+                    expanded = True
+                flyout.close()
+                refresh()
+            """
         )
     if key == ("navigation-view", "navigation-view-content-host"):
         return focused(

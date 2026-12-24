@@ -1,6 +1,7 @@
 #include "view/support/GalleryToast.h"
 #include "NavigationSamples.h"
 #include "AddressBarSample.h"
+#include "NestedNavigationSample.h"
 #include "SequenceSamples.h"
 
 #include <functional>
@@ -96,8 +97,8 @@ QString navigationDisplayModeName(NavigationView::DisplayMode mode)
 
 class NavigationDemoRow : public QWidget, public fluent::FluentElement {
 public:
-    NavigationDemoRow(const QString& iconGlyph, const QString& text, QWidget* parent = nullptr)
-        : QWidget(parent), m_iconGlyph(iconGlyph), m_text(text)
+    NavigationDemoRow(const QString& iconGlyph, const QString& text, NavigationView* nav, QWidget* parent)
+        : QWidget(parent), m_iconGlyph(iconGlyph), m_text(text), m_nav(nav)
     {
         setMouseTracking(true);
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -158,7 +159,16 @@ protected:
             painter.drawRoundedRect(indicator, 1.5, 1.5);
         }
 
-        const int iconX = m_compact ? (width() - 20) / 2 : 22;
+        // Derive the icon position from the actual pane width, including interrupted transitions.
+        // zh_CN: 按当前窗格宽度插值，动画中途反向时图标仍然连续。
+        const int centered = (width() - 20) / 2;
+        const int compact = m_nav->compactPaneWidth();
+        const int span = qMax(1, m_nav->expandedPaneWidth() - compact);
+        const qreal expanded = qBound(0.0, (parentWidget()->width() - compact) / qreal(span), 1.0);
+        const int start = (compact - 20) / 2 - x();
+        const int iconX = m_nav->displayMode() == NavigationView::DisplayMode::Top
+            ? centered
+            : qMin(centered, qRound(start + (22 - start) * expanded));
         QFont iconFont(Typography::FontFamily::FluentIcons);
         iconFont.setPixelSize(16);
         painter.setFont(iconFont);
@@ -216,6 +226,7 @@ protected:
 private:
     QString m_iconGlyph;
     QString m_text;
+    NavigationView* m_nav;
     bool m_selected = false;
     bool m_compact = false;
     bool m_hovered = false;
@@ -230,14 +241,14 @@ public:
         int pageIndex = -1;
     };
 
-    explicit NavigationDemoSection(const QVector<Entry>& entries, QWidget* parent = nullptr)
-        : QWidget(parent), m_layout(new QBoxLayout(QBoxLayout::TopToBottom, this)), m_entries(entries)
+    NavigationDemoSection(const QVector<Entry>& entries, NavigationView* nav)
+        : QWidget(nav), m_layout(new QBoxLayout(QBoxLayout::TopToBottom, this)), m_entries(entries)
     {
         setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         m_layout->setContentsMargins(8, 8, 8, 8);
         m_layout->setSpacing(4);
         for (int i = 0; i < m_entries.size(); ++i) {
-            auto* row = new NavigationDemoRow(m_entries.at(i).icon, m_entries.at(i).text, this);
+            auto* row = new NavigationDemoRow(m_entries.at(i).icon, m_entries.at(i).text, nav, this);
             row->onActivated = [this, i]() {
                 setSelectedIndex(i);
                 if (onActivated)
@@ -912,8 +923,29 @@ QVector<GallerySample> breadcrumbSamples()
             QString::fromUtf8(source.readAll()), [](QWidget* parent) { return new AddressBarSample(parent); }, true))};
 }
 
+GallerySample withNestedNavigationSource(GallerySample sample)
+{
+    sample.usageSnippet = QStringLiteral(R"(connect(m_library, &Button::clicked, this, [this] {
+    if (!m_nav->isPaneOpen()) {
+        m_flyout->showAt(m_library);
+        return;
+    }
+    m_expanded = !m_expanded;
+    refresh();
+});
+// Both sets of child buttons call navigate(index).
+auto* host = m_nav->contentHost();
+host->setCurrentIndex(index, index >= host->currentIndex() ? 1 : -1, true);
+m_flyout->close();)");
+    sample.sourceFiles = {
+        {QStringLiteral("NestedNavigationSample.h"), QStringLiteral("cpp"), sample.codeSnippet, sample.usageSnippet}};
+    return sample;
+}
+
 QVector<GallerySample> navigationViewSamples()
 {
+    QFile source(QStringLiteral(":/app/samples/NestedNavigationSample.h"));
+    source.open(QIODevice::ReadOnly);
     return {
         makeSample(QStringLiteral("navigation-view-chrome-slots"), QStringLiteral("Chrome slots"),
             QStringLiteral("Header, main, and footer chrome are caller-owned widgets; "
@@ -1000,6 +1032,8 @@ QVector<GallerySample> navigationViewSamples()
                 "navView->setExpandedPaneWidth(180);\n"
                 "navView->setCompactPaneWidth(52);\n"
                 "navView->setTopBarHeight(48);\n"
+                "// Side rows interpolate the icon from the compact center to its expanded inset\n"
+                "// using the current pane width. Only top rows center it in the full row.\n"
                 "auto applyDisplayMode = [navView, headerSection, mainSection, footerSection](\n"
                 "                            NavigationView::DisplayMode mode) {\n"
                 "    const bool top = mode == NavigationView::DisplayMode::Top;\n"
@@ -1147,6 +1181,12 @@ QVector<GallerySample> navigationViewSamples()
                 group->layout()->addWidget(surface);
                 return group;
             }),
+
+        withNestedNavigationSource(makeSample(QStringLiteral("navigation-view-nested-menu"),
+            QStringLiteral("Nested navigation and compact flyout"),
+            QStringLiteral("Choose a page under Library. Collapse the pane and select the folder icon "
+                           "to open the same pages in a flyout."),
+            QString::fromUtf8(source.readAll()), [](QWidget* parent) { return new NestedNavigationSample(parent); })),
 
         makeSample(QStringLiteral("navigation-view-content-host"), QStringLiteral("StackContentHost page routing"),
             QStringLiteral("Navigation rows are app-owned; item activation selects pages inserted "

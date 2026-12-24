@@ -24,6 +24,7 @@
         <file alias="samples/ChartWorkbenchSample.h">view/widgets/samples/ChartWorkbenchSample.h</file>
         <file alias="samples/ChartMarksSample.h">view/widgets/samples/ChartMarksSample.h</file>
         <file alias="samples/ChartLinksSample.h">view/widgets/samples/ChartLinksSample.h</file>
+        <file alias="samples/NestedNavigationSample.h">view/widgets/samples/NestedNavigationSample.h</file>
         <file alias="samples/ChartDatasetSample.h">view/widgets/samples/ChartDatasetSample.h</file>
         <file alias="samples/ChartOvenSample.h">view/widgets/samples/ChartOvenSample.h</file>
         <file alias="samples/ChartIdentitySample.h">view/widgets/samples/ChartIdentitySample.h</file>

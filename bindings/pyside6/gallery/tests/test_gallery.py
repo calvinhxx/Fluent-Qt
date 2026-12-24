@@ -556,6 +556,84 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertEqual(field.validationState(), fluentqt.Field.ValidationState.None_)
         self.assertEqual(bar.childItems(1), ["Travel"])
 
+    def test_navigation_sample_icons_follow_pane_width(self):
+        self.addCleanup(fluentqt.set_motion_mode, fluentqt.current_motion_mode())
+        fluentqt.set_motion_mode(fluentqt.MotionMode.Full)
+        root = build_sample("navigation-view", "navigation-view-display-modes").widget
+        self.addCleanup(root.deleteLater)
+        self.addCleanup(root.close)
+        root.resize(740, 580)
+        root.show()
+        QApplication.processEvents()
+        nav = root.findChild(fluentqt.NavigationView)
+        animation = next(a for a in nav.findChildren(QPropertyAnimation)
+                         if bytes(a.propertyName()) == b"layoutTransitionProgress")
+        pane = nav.mainChromeWidget()
+        home = pane.layout().itemAt(0).widget()
+        buttons = {button.text(): button for button in root.findChildren(fluentqt.Button)}
+        for mode in ("Compact", "Left"):
+            nav.setAnimationEnabled(False)
+            nav.setAnimationEnabled(True)
+            buttons[mode].click()
+            self.assertEqual(animation.state(), QPropertyAnimation.State.Running)
+            animation.pause()
+            for progress in (0.0, 0.25, 0.5, 0.75, 1.0):
+                with self.subTest(mode=mode, progress=progress):
+                    self.assertTrue(nav.setProperty("layoutTransitionProgress", progress))
+                    pane.layout().activate()
+                    # Exclude the selection gutter, label and rounded corners.
+                    slot = QRect(12, 8, min(40, home.width() - 18), 24)
+                    self.assertTrue(slot.isValid())
+                    image = home.grab(slot).toImage()
+                    background = image.pixelColor(0, 0).lightness()
+                    ink = [x for y in range(image.height()) for x in range(image.width())
+                           if abs(image.pixelColor(x, y).lightness() - background) > 60]
+                    self.assertTrue(ink)
+                    center = home.x() + slot.x() + (min(ink) + max(ink) + 1) / (2 * image.devicePixelRatio())
+                    expanded = 1.0 - progress if mode == "Compact" else progress
+                    self.assertAlmostEqual(center, 26.0 + 14.0 * expanded, delta=2.0)
+
+    def test_navigation_nested_menu_shares_selection(self):
+        result = build_sample("navigation-view", "navigation-view-nested-menu")
+        self.assertIn("flyout.showAt(library)", result.source)
+        root = result.widget
+        self.addCleanup(root.deleteLater)
+        self.addCleanup(root.close)
+        root.resize(600, 280)
+        root.show()
+        QApplication.processEvents()
+        nav = root.findChild(fluentqt.NavigationView)
+        nav.setAnimationEnabled(False)
+        flyout = root.findChild(fluentqt.Flyout)
+        flyout.setAnimationEnabled(False)
+        toggle = next(b for b in root.findChildren(fluentqt.Button) if b.text() == "Collapse pane")
+        rows = nav.mainChromeWidget().findChildren(fluentqt.Button)
+        library = next(b for b in rows if b.accessibleName() == "Library")
+        for title in ("Home", "Library"):
+            row = next(b for b in rows if b.accessibleName() == title)
+            self.assertEqual(row.findChild(fluentqt.Label).textColorRole(), fluentqt.Label.TextColorRole.Primary)
+        inline = {b.text(): b for b in rows if b.isVisible()}
+        library.click()
+        self.assertFalse(inline["Documents"].isVisible())
+        library.click()
+        self.assertTrue(inline["Documents"].isVisible())
+        inline["Documents"].click()
+        self.assertEqual(nav.contentHost().currentIndex(), 1)
+        toggle.click()
+        self.assertFalse(nav.isPaneOpen())
+        self.assertFalse(inline["Documents"].isVisible())
+        library.click()
+        self.assertTrue(flyout.isOpen())
+        self.assertEqual(flyout.anchor(), library)
+        popup = {b.text(): b for b in flyout.findChildren(fluentqt.Button)}
+        self.assertEqual(popup["Documents"].fluentStyle(), fluentqt.Button.ButtonStyle.Accent)
+        popup["Downloads"].click()
+        self.assertFalse(flyout.isOpen())
+        self.assertEqual(nav.contentHost().currentIndex(), 2)
+        toggle.click()
+        self.assertTrue(inline["Downloads"].isVisible())
+        self.assertEqual(inline["Downloads"].fluentStyle(), fluentqt.Button.ButtonStyle.Accent)
+
     def test_icon_above_button_sample_matches_its_source(self):
         result = build_sample("button", "button-icon-above")
         try:
