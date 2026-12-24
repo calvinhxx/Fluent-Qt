@@ -47,6 +47,7 @@
 #include <components/basicinput/ToggleSplitButton.h>
 #include <components/basicinput/ToggleSwitch.h>
 #include <components/collections/DataGrid.h>
+#include <components/collections/DataGridEditModel.h>
 #include <components/collections/DrawerView.h>
 #include <components/collections/FileListView.h>
 #include <components/collections/FlipView.h>

@@ -49,6 +49,7 @@ from .basicinput import (
 )
 from .collections import (
     DataGrid,
+    DataGridEditModel,
     DrawerView,
     FileListView,
     Timeline,
@@ -367,6 +368,7 @@ __all__ = [
     "DatePicker",
     "DateTimeRangePicker",
     "DataGrid",
+    "DataGridEditModel",
     "DataGridToolBar",
     "PropertyDefinition",
     "PropertyPanel",

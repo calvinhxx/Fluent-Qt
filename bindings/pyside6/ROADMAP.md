@@ -66,12 +66,12 @@ ownership tests, and applicable Gallery example land together.
 | Area | Published boundary |
 |---|---|
 | Basic input | Native controls, model-backed ComboBox, and the separate MultiSelectComboBox contract |
-| Collections | Native item views with caller-owned models, selection models, and delegates |
+| Collections | Native item views with caller-owned models, selection models, delegates, and optional DataGrid edit drafts |
 | Date and time | Native values, locale-aware controls, and same-window picker popups |
 | Dialogs and flyouts | Same-window overlays with explicit content ownership and lifecycle |
 | Foundation | Theme tokens, `FluentWidget`, binding, state, anchor, and ownership adapters |
-| Layout | Composition controls and explicit hosted-widget ownership |
-| Menus and toolbars | QAction-based menus, command bars, and command flyouts |
+| Layout | Composition controls, named DataGrid views, and explicit hosted-widget ownership |
+| Menus and toolbars | QAction-based menus, command bars, multi-step command palettes, and command flyouts |
 | Navigation | Native routes, editable addresses, metadata, overflow, selection, and page-host contracts |
 | Scrolling | Native scroll controls plus borrowed connection and content adapters |
 | Status and information | Native status controls, hosted actions, toasts, and tooltips |

@@ -10,6 +10,7 @@ from . import _fluentqt as _native
 WidgetOwnership = _native.fluent.WidgetOwnership
 SelectionMode = _native.fluent.SelectionMode
 _NativeDataGrid = _native.fluent.DataGrid
+DataGridEditModel = _native.fluent.DataGridEditModel
 _NativeDrawerView = _native.fluent.DrawerView
 _NativeFlipView = _native.fluent.FlipView
 _NativeFlowView = _native.fluent.FlowView
@@ -1420,6 +1421,7 @@ class StackView(_NativeStackView):
 
 __all__ = [
     "DataGrid",
+    "DataGridEditModel",
     "DrawerView",
     "FlipView",
     "FlowView",

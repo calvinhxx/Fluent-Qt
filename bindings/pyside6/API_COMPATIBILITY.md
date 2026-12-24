@@ -99,13 +99,27 @@ Resizing changes visibility and geometry only. Models, selection, documents,
 and back controls belong to the application. The file-browser Gallery example
 uses the same threshold, navigation, and in-memory editing contract on all hosts.
 
-`DataGridToolBar` composes the same native search, multi-select facets, and column
-menu in Python. It retains a reference to its borrowed `DataGrid`; the application
-owns the filtering proxy, source model, and saved view storage. `DataGrid` column
-visibility, leading-edge pinning, and `saveColumnState()` / `restoreColumnState()`
-use the C++ implementation. Saved state is a `QByteArray` and requires matching
-column count and header labels when restored. The Gallery demonstrates combined
-filters and in-memory view restoration in C++, Python, and WebAssembly.
+`DataGridToolBar` retains the wrapper of its borrowed `DataGrid`. `saveView(name)`
+captures the search, filters and column state under a trimmed name. A repeated
+name updates that view. Applications store the `QByteArray` from `saveViews()`.
+`restoreViews()` loads the collection without switching views. Use
+`restoreView(name)` with matching column headers and available filter options
+to apply a view. The application owns the source model and filtering proxy.
+
+`fluentqt.collections.DataGridEditModel` is an optional proxy for cell drafts.
+It retains its borrowed source wrapper until replacement or detachment.
+Place any filtering proxy above it so `pendingIndexes()` includes hidden edits.
+The application validates the pending values. `discardChanges()` drops them
+without writing to the source. `applyChanges()` checks for conflicts before
+writing and stops on rejection. Previously accepted changes remain applied,
+and unwritten cells remain pending. Applications own storage transactions.
+
+`CommandPalette.addSubcommand(parent, action, group, keywords)` registers a
+choice under an existing command. Entering a parent keeps the palette open.
+`currentPath()` lists the entered parents and `goBack()` restores the previous
+query and selection when available. Only a leaf triggers its action. The palette
+retains borrowed Python action wrappers, including descendants, without changing
+their Qt parents. Removing a branch releases its registered wrappers.
 
 `AutoSuggestBox` supports opt-in asynchronous suggestions through the shared native
 request-token and debounce implementation. Applications own transport and borrowed
