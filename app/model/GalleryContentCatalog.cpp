@@ -258,8 +258,8 @@ const QHash<QString, QString>& routeDescriptions()
             QStringLiteral("Shows the current path and lets people return to an ancestor. "
                            "Use AddressBar to switch between a breadcrumb and an editable address.")},
         {QStringLiteral("navigation-view"),
-            QStringLiteral("An adaptive left pane plus content area for top-level "
-                           "navigation.")},
+            QStringLiteral("Arranges caller-provided navigation and content. The nested sample displays "
+                           "child pages inline or in a flyout when the pane is collapsed.")},
         {QStringLiteral("pivot"),
             QStringLiteral("Header-based navigation between peer views with an "
                            "animated indicator.")},

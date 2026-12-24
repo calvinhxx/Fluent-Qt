@@ -14,6 +14,12 @@ def _script(body: str, imports: str = "") -> str:
     return prefix + "\n" + dedent(body).strip() + "\n"
 
 
+def nested_navigation_source_files(result):
+    from .native_source_files import complete_sample_source_files
+
+    return complete_sample_source_files(result, "nested_navigation.py", root_name="root")
+
+
 def address_bar_source_files(result):
     from .native_source_files import complete_sample_source_files
 
@@ -1685,9 +1691,10 @@ _NAV_EXACT_IMPORTS = (
 _NAV_EXACT_HELPER = dedent(
     """
     class NavigationDemoRow(QWidget):
-        def __init__(self, icon_glyph, text, parent=None):
+        def __init__(self, icon_glyph, text, nav, parent):
             super().__init__(parent)
             self.icon_glyph = icon_glyph
+            self.nav = nav
             self.text = text
             self.selected = False
             self.compact = False
@@ -1744,7 +1751,14 @@ _NAV_EXACT_HELPER = dedent(
                 painter.setBrush(colors["accentDefault"])
                 painter.drawRoundedRect(indicator, 1.5, 1.5)
 
-            icon_x = (self.width() - 20) // 2 if self.compact else 22
+            centered = (self.width() - 20) // 2
+            compact = self.nav.compactPaneWidth()
+            span = max(1, self.nav.expandedPaneWidth() - compact)
+            expanded = max(0, min(1, (self.parentWidget().width() - compact) / span))
+            start = (compact - 20) // 2 - self.x()
+            icon_x = centered
+            if self.nav.displayMode() != fluentqt.NavigationView.DisplayMode.Top:
+                icon_x = min(centered, int(start + (22 - start) * expanded + 0.5))
             icon_font = QFont("FluentQt Icons")
             icon_font.setPixelSize(16)
             painter.setFont(icon_font)
@@ -1828,7 +1842,7 @@ _NAV_EXACT_HELPER = dedent(
             self.content_layout.setContentsMargins(8, 8, 8, 8)
             self.content_layout.setSpacing(4)
             for index, (icon, text, page_index) in enumerate(entries):
-                row = NavigationDemoRow(icon, text, self)
+                row = NavigationDemoRow(icon, text, parent, self)
                 row.on_activated = (
                     lambda value=index, page=page_index: self.activate(value, page)
                 )
@@ -2373,6 +2387,142 @@ register_source_samples(
                     """
                 ),
                 _NAV_EXACT_IMPORTS,
+            ),
+        ),
+        "navigation-view-nested-menu": (
+            "root",
+            _script(
+                """
+                root = QWidget(globals().get("gallery_parent"))
+                body = QVBoxLayout(root)
+                body.setContentsMargins(0, 0, 0, 0)
+                body.setSpacing(8)
+                toggle = fluentqt.Button(root)
+                toggle.setIconGlyph(fluentqt.Typography.Icons.GlobalNav, 16)
+                body.addWidget(toggle, 0, Qt.AlignmentFlag.AlignLeft)
+                nav = fluentqt.NavigationView(root)
+                nav.setObjectName("navigationViewNestedMenuPreview")
+                nav.setMinimumWidth(440)
+                nav.setMaximumWidth(620)
+                nav.setFixedHeight(232)
+                nav.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                nav.setDisplayMode(fluentqt.NavigationView.DisplayMode.Left)
+                nav.setExpandedPaneWidth(180)
+                nav.setCompactPaneWidth(52)
+                nav.setPaneOpen(True)
+                body.addWidget(nav)
+
+                pane = QWidget(nav)
+                rows = QVBoxLayout(pane)
+                rows.setContentsMargins(8, 8, 8, 8)
+                rows.setSpacing(4)
+                labels = []
+
+                def add_row(text, glyph):
+                    button = fluentqt.Button(pane)
+                    button.setAccessibleName(text)
+                    button.setToolTip(text)
+                    button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+                    button.setFixedHeight(36)
+                    row = QHBoxLayout(button)
+                    row.setContentsMargins(8, 0, 8, 0)
+                    row.setSpacing(8)
+                    icon = fluentqt.FontIcon(glyph, button)
+                    icon.setFixedSize(20, 20)
+                    label = fluentqt.Label(text, button)
+                    label.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
+                    label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+                    icon.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                    label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                    row.addWidget(icon)
+                    row.addWidget(label, 1)
+                    row.addStretch()
+                    labels.append(label)
+                    rows.addWidget(button)
+                    return button
+
+                home = add_row("Home", fluentqt.Typography.Icons.Home)
+                library = add_row("Library", fluentqt.Typography.Icons.Folder)
+                chevron = fluentqt.FontIcon(library)
+                chevron.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                library.layout().addWidget(chevron)
+                children = QWidget(pane)
+                inline_rows = QVBoxLayout(children)
+                inline_rows.setContentsMargins(24, 0, 0, 0)
+                inline_rows.setSpacing(4)
+                rows.addWidget(children)
+                rows.addStretch()
+                nav.setMainChromeWidget(pane)
+
+                flyout = fluentqt.Flyout(library)
+                flyout.setAccessibleName("Library")
+                flyout.setPlacement(fluentqt.Flyout.Placement.Right)
+                root.destroyed.connect(flyout.deleteLater)
+                flyout_rows = QVBoxLayout(flyout)
+                flyout_rows.setContentsMargins(6, 6, 6, 6)
+                flyout_rows.setSpacing(4)
+                host = nav.contentHost()
+                routes = []
+                expanded = True
+
+                def refresh():
+                    opened = nav.isPaneOpen()
+                    index = host.currentIndex()
+                    toggle.setText("Collapse pane" if opened else "Expand pane")
+                    for label in labels:
+                        label.setVisible(opened)
+                    chevron.setVisible(opened)
+                    chevron.setGlyph(fluentqt.Typography.Icons.ChevronDown if expanded
+                                     else fluentqt.Typography.Icons.ChevronRight)
+                    children.setVisible(opened and expanded)
+                    style = fluentqt.Button.ButtonStyle
+                    home.setFluentStyle(style.Standard if index == 0 else style.Subtle)
+                    library.setFluentStyle(style.Standard if index and not (opened and expanded)
+                                           else style.Subtle)
+                    for button, target in routes:
+                        button.setFluentStyle(style.Accent if index == target else style.Subtle)
+
+                def navigate(index):
+                    global expanded
+                    host.setCurrentIndex(index, 1 if index >= host.currentIndex() else -1, True)
+                    if index:
+                        expanded = True
+                    flyout.close()
+                    refresh()
+
+                def toggle_pane():
+                    flyout.close()
+                    nav.setPaneOpen(not nav.isPaneOpen())
+                    refresh()
+
+                def toggle_library():
+                    global expanded
+                    if not nav.isPaneOpen():
+                        flyout.showAt(library)
+                        return
+                    expanded = not expanded
+                    refresh()
+
+                for i, name in enumerate(("Home", "Documents", "Downloads")):
+                    page = fluentqt.Label("Library / " + name if i else name, host)
+                    page.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                    page.setFluentTypography(fluentqt.FontRole.BodyStrong)
+                    host.insertPage(i, page)
+                    if i:
+                        for column in (inline_rows, flyout_rows):
+                            child = fluentqt.Button(name, column.parentWidget())
+                            child.setMinimumWidth(124)
+                            column.addWidget(child)
+                            child.clicked.connect(lambda checked=False, target=i: navigate(target))
+                            routes.append((child, i))
+                toggle.clicked.connect(toggle_pane)
+                home.clicked.connect(lambda: navigate(0))
+                library.clicked.connect(toggle_library)
+                host.setCurrentIndex(0, 0, False)
+                refresh()
+                """,
+                "from PySide6.QtCore import Qt\n"
+                "from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget",
             ),
         ),
         "navigation-view-content-host": (
