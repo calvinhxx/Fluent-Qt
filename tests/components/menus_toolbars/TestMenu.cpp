@@ -3,14 +3,12 @@
 #include <QAccessible>
 #include <QRegion>
 #include <QApplication>
-#include <QCursor>
 #include <QEnterEvent>
 #include <QImage>
 #include <QPainter>
 #include <QtMath>
 #include <QStyle>
 #include <QProxyStyle>
-#include <QScopeGuard>
 #include <QScreen>
 #include <QVariantAnimation>
 #include <QtTest/QSignalSpy>
@@ -22,6 +20,7 @@
 #include "compatibility/private/RuntimePlatformCapabilities_p.h"
 #include "design/Spacing.h"
 #include "design/Typography.h"
+#include "PopupTestPointer.h"
 #include "QtFontComparison.h"
 #include "QtTestEnvironment.h"
 #include "compatibility/QtCompat.h"
@@ -506,8 +505,7 @@ TEST_F(MenuTest, PointerCanCrossIntoSubmenuAndActivateLeaf)
     if (tests::support::isHeadlessPlatform())
         GTEST_SKIP() << "Requires native popup mouse routing.";
 
-    const QPoint previousCursor = QCursor::pos();
-    const auto restoreCursor = qScopeGuard([previousCursor] { QCursor::setPos(previousCursor); });
+    tests::support::PopupTestPointer pointer;
     MenuStyleScope styleScope(true);
 
     QWidget host;
@@ -532,21 +530,21 @@ TEST_F(MenuTest, PointerCanCrossIntoSubmenuAndActivateLeaf)
 
     for (QAction* leaf : {first, second, third}) {
         SCOPED_TRACE(leaf->text().toStdString());
-        QTest::mouseMove(&host, QPoint(5, 5));
+        pointer.move(&host, QPoint(5, 5));
         menu.popup(host.mapToGlobal(QPoint(40, 80)));
         ASSERT_TRUE(QTest::qWaitFor([&] { return menu.isVisible(); }));
         QTest::qWait(100);
         const QPoint source = menu.actionGeometry(branch).center();
-        QTest::mouseMove(&menu, source - QPoint(24, 0));
+        pointer.move(&menu, source - QPoint(24, 0));
         QTest::qWait(20);
-        QTest::mouseMove(&menu, source);
+        pointer.move(&menu, source);
         ASSERT_TRUE(QTest::qWaitFor([&] { return submenu->isVisible(); }, 2000));
         const QPoint start = menu.mapToGlobal(source);
         const QPoint finish = submenu->mapToGlobal(submenu->actionGeometry(leaf).center());
         for (int step = 1; step <= 60; ++step) {
             const QPoint point = start + (finish - start) * step / 60;
             QMenu* target = submenu->geometry().contains(point) ? submenu : &menu;
-            QTest::mouseMove(target, target->mapFromGlobal(point), 0);
+            pointer.move(target, target->mapFromGlobal(point), 0);
             QTest::qWait(10);
             ASSERT_TRUE(submenu->isVisible()) << "Pointer at " << point.x() << ',' << point.y();
         }
