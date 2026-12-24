@@ -1849,7 +1849,7 @@
 "24016ffc":"Devuelve las acciones prestadas en orden de registro, incluidas las opciones anidadas.",
 "29b9b3d9":"Comprueba si hay conflictos antes de escribir. Se detiene ante un rechazo y conserva los borradores pendientes. No revierte las escrituras aceptadas ni proporciona una transacción de almacenamiento.",
 "38fe875e":"Selecciona la dirección para editarla. Intro solicita la navegación sin confirmar el borrador.",
-"39a69ae2":"Habilita los atajos de ventana Ctrl+L y Alt+D, activos de forma predeterminada.",
+"e6bf8584":"Activa Ctrl+L y Alt+D de forma predeterminada (Comando+L y Opción+D en macOS).",
 "787586ee":"Impide borrar todos los roles para evitar que se omitan los borradores y se eliminen los metadatos del modelo de origen.",
 "3d429e1e":"Devuelve los nombres guardados en orden, distinguiendo mayúsculas y minúsculas.",
 "3ec37a82":"Indica si el valor de origen ha cambiado desde la primera edición.",

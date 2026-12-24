@@ -4,6 +4,7 @@
 #include <QSignalSpy>
 #include <QTest>
 #include <QVBoxLayout>
+#include "QtTestEnvironment.h"
 #include "components/navigation/AddressBar.h"
 #include "components/navigation/Breadcrumb.h"
 #include "components/layout/Field.h"
@@ -19,11 +20,7 @@ using fluent::textfields::LineEdit;
 void showBar(QWidget& bar, int width = 500)
 {
     bar.resize(width, bar.sizeHint().height());
-    bar.show();
-    ASSERT_TRUE(QTest::qWaitForWindowExposed(&bar));
-    bar.activateWindow();
-    QApplication::processEvents();
-    QApplication::setActiveWindow(&bar);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&bar));
 }
 } // namespace
 
@@ -180,6 +177,49 @@ TEST(AddressBarTest, AncestorsChildrenAndOverflowPreserveOriginalIndexes)
         EXPECT_TRUE(bar.childItems(1).isEmpty());
         EXPECT_FALSE(menu->isVisible());
     }
+}
+
+TEST(AddressBarTest, ReplacingTheLocationOnEditCompletionCancelsTheOldRequest)
+{
+    AddressBar bar;
+    bar.setAddress("Home");
+    showBar(bar);
+    QSignalSpy submissions(&bar, &AddressBar::addressSubmitted);
+    QObject::connect(&bar, &AddressBar::editingChanged, &bar, [&](bool editing) {
+        if (!editing)
+            bar.setAddress("Replacement");
+    });
+    bar.beginEditing();
+    auto* editor = bar.findChild<LineEdit*>();
+    ASSERT_NE(editor, nullptr);
+    editor->setText("Old draft");
+    QTest::keyClick(editor, Qt::Key_Return);
+    EXPECT_EQ(bar.address(), "Replacement");
+    EXPECT_FALSE(bar.isEditing());
+    EXPECT_TRUE(submissions.isEmpty());
+}
+
+TEST(AddressBarTest, RefreshingAnOpenChildListInvalidatesOnlyItsOwnMenu)
+{
+    AddressBar bar;
+    bar.setAddress("Home/Projects");
+    bar.setChildItems(0, {"Projects", "Old"});
+    showBar(bar);
+    auto* trail = bar.findChild<Breadcrumb*>();
+    ASSERT_NE(trail, nullptr);
+    QSignalSpy activated(&bar, &AddressBar::childActivated);
+    QTest::mouseClick(trail, Qt::LeftButton, {}, trail->separatorGeometry(0).center());
+    auto* menu = bar.findChild<FluentMenu*>();
+    ASSERT_TRUE(menu && menu->isVisible());
+    QPointer<QAction> stale = menu->actions().last();
+    bar.setChildItems(1, {"Reports"});
+    bar.setChildItems(0, {"Projects", "Old"});
+    EXPECT_TRUE(menu->isVisible());
+    bar.setChildItems(0, {"Projects", "New"});
+    EXPECT_FALSE(menu->isVisible());
+    if (stale)
+        stale->trigger();
+    EXPECT_TRUE(activated.isEmpty());
 }
 
 TEST(AddressBarTest, NavigationCallbacksMayReplaceOrDestroyTheBar)

@@ -58,6 +58,7 @@ struct AddressBar::Private {
     QShortcut* focusShortcut = nullptr;
     QShortcut* alternateShortcut = nullptr;
     QPointer<FluentMenu> menu;
+    int menuIndex = -1;
     bool editing = false;
     quint64 revision = 0;
 };
@@ -101,9 +102,10 @@ AddressBar::AddressBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Pr
         if (!d->editing)
             return;
         const QString requested = d->editor->text();
+        const auto revision = d->revision;
         const QPointer<AddressBar> guard(this);
         finishEditing(true);
-        if (guard)
+        if (guard && revision == d->revision && !d->editing)
             emit addressSubmitted(requested);
     });
     d->focusShortcut = new QShortcut(QKeySequence(QStringLiteral("Ctrl+L")), this);
@@ -219,7 +221,7 @@ void AddressBar::setShortcutsEnabled(bool enabled)
 
 void AddressBar::setChildItems(int index, const QStringList& items)
 {
-    if (index < 0 || index >= d->segments.size())
+    if (index < 0 || index >= d->segments.size() || d->children.value(index) == items)
         return;
     if (items.isEmpty())
         d->children.remove(index);
@@ -228,6 +230,11 @@ void AddressBar::setChildItems(int index, const QStringList& items)
     if (index == d->segments.size() - 1) {
         d->more->setAccessibleName(d->segments.last());
         d->more->setVisible(!items.isEmpty());
+    }
+    if (d->menu && d->menuIndex == index) {
+        auto* menu = d->menu.data();
+        d->menu.clear();
+        menu->close();
     }
 }
 
@@ -250,20 +257,21 @@ void AddressBar::showMenu(int index, const QPoint& anchor)
         return;
     auto* menu = new FluentMenu(QString(), this);
     d->menu = menu;
+    d->menuIndex = index;
     connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
     if (index < 0) {
         for (int position : hidden) {
             auto* action = menu->addAction(d->segments.at(position));
-            connect(action, &QAction::triggered, this, [this, revision, position] {
-                if (revision == d->revision)
+            connect(action, &QAction::triggered, this, [this, revision, menu, position] {
+                if (revision == d->revision && d->menu == menu && !d->editing)
                     emit segmentActivated(position);
             });
         }
     } else {
         for (const auto& choice : choices) {
             auto* action = menu->addAction(choice);
-            connect(action, &QAction::triggered, this, [this, revision, index, choice] {
-                if (revision == d->revision)
+            connect(action, &QAction::triggered, this, [this, revision, menu, index, choice] {
+                if (revision == d->revision && d->menu == menu && !d->editing)
                     emit childActivated(index, choice);
             });
         }

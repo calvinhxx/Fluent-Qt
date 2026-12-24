@@ -1263,8 +1263,10 @@ layout->addWidget(location);)sample"),
             },
             true),
         makeSample(QStringLiteral("command-palette-steps"), QStringLiteral("Choose an export format and scope"),
-            QStringLiteral("Select Export, then a format and scope. Go back with Alt+Left or cancel with Escape. "
-                           "Only the final choice updates the selection. No file is written."),
+            QStringLiteral(
+                "Select Export, then a format and scope. Go back with Alt+Left (Option+Left on macOS) "
+                "or cancel with Escape. "
+                "Only the final choice updates the selection. No file is written."),
             QStringLiteral(R"sample(auto* layout = new QVBoxLayout(this);
 auto* open = new Button("Choose export options", this);
 open->setFluentStyle(Button::Accent);

@@ -918,8 +918,10 @@ QVector<GallerySample> breadcrumbSamples()
             }),
         withAddressBarSource(makeSample(
             QStringLiteral("breadcrumb-address-bar"), QStringLiteral("Editable address bar"),
-            QStringLiteral("Select a folder or open its chevron. Click the blank space or press Ctrl+L to edit. "
-                           "Enter requests a location and Esc cancels."),
+            QStringLiteral(
+                "Select a folder or open its chevron. Click the blank space or press Ctrl+L "
+                "(Command+L on macOS) to edit. "
+                "Enter requests a location and Esc cancels."),
             QString::fromUtf8(source.readAll()), [](QWidget* parent) { return new AddressBarSample(parent); }, true))};
 }
 
