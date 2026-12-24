@@ -205,8 +205,8 @@
       },
       "previewInteraction": "focus",
       "effectHint": {
-        "en": "When enabled, click or Tab to the preview button to see the ring. It disappears on blur or when disabled.",
-        "zh": "开启后，点击预览按钮或用 Tab 聚焦才显示边框；失去焦点或禁用时隐藏。"
+        "en": "When enabled, use Tab to focus the preview button and show the ring. Clicking the button, moving focus away or disabling it hides the ring.",
+        "zh": "开启后，按 Tab 将焦点移到预览按钮上即可看到焦点框。点击按钮、移走焦点或禁用按钮时，焦点框会隐藏。"
       },
       "effect": "behavior",
       "category": "appearance"
