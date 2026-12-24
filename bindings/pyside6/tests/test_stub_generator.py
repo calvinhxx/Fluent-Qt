@@ -63,7 +63,7 @@ class fluent:
         changed: typing.ClassVar[PySide6.QtCore.Signal] = ...
 '''
         signals = {"fluent.QmlSession": ["activeChanged"], "fluent.QmlTheme": ["changed"]}
-        generated = STUB_GENERATOR.add_signal_declarations(contents, signals)
+        generated = STUB_GENERATOR.complete_native_declarations(contents, signals)
         tree = ast.parse(generated)
         session, theme = tree.body[2].body
         self.assertEqual([node.target.id for node in session.body if isinstance(node, ast.AnnAssign)],
@@ -71,7 +71,38 @@ class fluent:
         self.assertEqual([node.target.id for node in theme.body if isinstance(node, ast.AnnAssign)],
                          ["changed"])
         self.assertIn("def activate(self) -> bool: ...", generated)
-        self.assertEqual(STUB_GENERATOR.add_signal_declarations(generated, signals), generated)
+        self.assertEqual(STUB_GENERATOR.complete_native_declarations(generated, signals), generated)
+
+    def test_legacy_qt_getter_types_are_corrected_only_on_their_native_class(self):
+        contents = '''from __future__ import annotations
+from typing import List
+import fluentqt._fluentqt as _fluentqt
+
+class fluent:
+    class DataGridEditModel:
+        def pendingIndexes(self) -> List[int]: ...
+    class DataGridToolBar:
+        def saveViews(self) -> PySide6.QtCore.QByteArray: ...
+    class CommandPalette:
+        def currentPath(self) -> List[PySide6.QtGui.QAction]: ...
+    class MultiSelectComboBox:
+        def selectedIndexes(self) -> List[int]: ...
+        def selectedRows(self) -> List[int]: ...
+    class TreeView(PySide6.QtWidgets.QTreeView):
+        def selectedItems(self, /) -> typing.List[int]: ...
+    class Other:
+        def selectedItems(self) -> List[int]: ...
+'''
+        generated = STUB_GENERATOR.complete_native_declarations(contents, {})
+        compile(generated, "legacy.pyi", "exec")
+        for module in ("typing", "PySide6.QtCore", "PySide6.QtGui", "PySide6.QtWidgets"):
+            self.assertIn(f"import {module}\n", generated)
+        self.assertIn("pendingIndexes(self) -> List[PySide6.QtCore.QModelIndex]", generated)
+        self.assertIn("selectedIndexes(self) -> List[PySide6.QtCore.QModelIndex]", generated)
+        self.assertIn("selectedItems(self, /) -> typing.List[PySide6.QtCore.QModelIndex]", generated)
+        self.assertIn("selectedRows(self) -> List[int]", generated)
+        self.assertIn("class Other:\n        def selectedItems(self) -> List[int]", generated)
+        self.assertEqual(STUB_GENERATOR.complete_native_declarations(generated, {}), generated)
 
     def test_signal_declarations_keep_nested_and_same_named_class_owners(self):
         contents = '''import typing
@@ -85,7 +116,7 @@ class second:
     class Session:
         pass
 '''
-        generated = STUB_GENERATOR.add_signal_declarations(contents, {
+        generated = STUB_GENERATOR.complete_native_declarations(contents, {
             "first.Session": ["activeChanged"],
             "first.Session.Nested": ["changed"],
         })
