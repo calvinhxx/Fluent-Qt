@@ -239,6 +239,11 @@ signals:
     void cornerRadiiChanged();
 
 protected:
+    bool event(QEvent* event) override;
+    // Gate custom focus painting without changing actual focus or the caller's focusVisual preference.
+    // zh_CN: 自绘控件据此判断是否绘制焦点框，不改变实际焦点和调用方的 focusVisual 设置。
+    bool hasVisibleFocus() const { return hasFocus() && m_showFocusCue; }
+
     // Custom-paint the button instead of delegating to QStyle.
     // zh_CN: 通过自绘完成外观，不走 QStyle 默认绘制。
     void paintEvent(QPaintEvent* event) override;
@@ -315,6 +320,7 @@ private:
     bool m_hasExplicitFont = false;
     bool m_applyingFontRole = false;
     bool m_hasCustomCornerRadii = false;
+    bool m_showFocusCue = true;
     QMargins m_cornerRadii;
     QPoint m_iconOffset{0, 0}; // Fine-tunes iconfont centering for glyphs with uneven metrics.
     qreal m_iconRotation = 0.0;

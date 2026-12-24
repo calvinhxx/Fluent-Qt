@@ -1,4 +1,5 @@
 {
+"f4a63538":"Indica si debe dibujarse el foco sin cambiar el foco real ni la opción focusVisual de la aplicación.",
 "25f3c140":"Lee X como número o QDateTime e Y como número en el hilo del modelo. NaN en Y indica un hueco. Los ID deben ser únicos y no estar vacíos.",
 "cdb8ca47":"Conserva los huecos y los puntos del intervalo Y, incluidos ambos extremos.",
 "2677b278":"Agrega valores finitos en intervalos de X alineados con cero. Conserva los huecos si no hay valores y descarta los ID y las etiquetas.",

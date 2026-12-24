@@ -1,4 +1,5 @@
 #include "components/layout/SettingCard.h"
+#include "components/foundation/private/FocusCue_p.h"
 
 #include <QAbstractButton>
 #include <QAccessible>
@@ -615,8 +616,7 @@ void SettingCard::focusInEvent(QFocusEvent* event)
 {
     Card::focusInEvent(event);
     const Qt::FocusReason reason = event->reason();
-    m_keyboardFocusVisible = (reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason
-        || reason == Qt::ShortcutFocusReason);
+    m_keyboardFocusVisible = ::fluent::detail::keyboardFocusReason(reason);
     update();
 }
 

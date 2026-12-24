@@ -1,4 +1,5 @@
 #include "PromptComposer.h"
+#include "components/foundation/private/FocusCue_p.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -261,8 +262,7 @@ protected:
     {
         const auto reason = event->reason();
         if (reason != Qt::ActiveWindowFocusReason && reason != Qt::PopupFocusReason)
-            m_keyboardFocus = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason
-                || reason == Qt::ShortcutFocusReason;
+            m_keyboardFocus = ::fluent::detail::keyboardFocusReason(reason);
         QAbstractButton::focusInEvent(event);
     }
 

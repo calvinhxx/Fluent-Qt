@@ -1,4 +1,5 @@
 #include "ChartView.h"
+#include "components/foundation/private/FocusCue_p.h"
 
 #include <QAccessibleWidget>
 #include <QApplication>
@@ -1824,11 +1825,7 @@ void ChartView::hideEvent(QHideEvent* event)
 void ChartView::focusInEvent(QFocusEvent* event)
 {
     QWidget::focusInEvent(event);
-    if (event->reason() == Qt::MouseFocusReason)
-        d->keyboardFocusVisible = false;
-    else if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason
-        || event->reason() == Qt::ShortcutFocusReason)
-        d->keyboardFocusVisible = true;
+    d->keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), d->keyboardFocusVisible);
     update();
 }
 void ChartView::focusOutEvent(QFocusEvent* event)

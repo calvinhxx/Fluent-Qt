@@ -1,4 +1,5 @@
 #include "RangeSlider.h"
+#include "components/foundation/private/FocusCue_p.h"
 
 #include <QCursor>
 #include <QFocusEvent>
@@ -651,24 +652,11 @@ void RangeSlider::focusInEvent(QFocusEvent* event)
     // setActiveThumb() announces focus itself when it switches thumbs.
     // zh_CN: setActiveThumb() 切换手柄时会自行发布焦点事件。
     const Thumb previous = m_activeThumb;
-    switch (event->reason()) {
-    case Qt::TabFocusReason:
-        m_keyboardFocusVisible = true;
+    m_keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), m_keyboardFocusVisible);
+    if (event->reason() == Qt::TabFocusReason)
         setActiveThumb(Thumb::Lower);
-        break;
-    case Qt::BacktabFocusReason:
-        m_keyboardFocusVisible = true;
+    else if (event->reason() == Qt::BacktabFocusReason)
         setActiveThumb(Thumb::Upper);
-        break;
-    case Qt::ShortcutFocusReason:
-        m_keyboardFocusVisible = true;
-        break;
-    case Qt::MouseFocusReason:
-        m_keyboardFocusVisible = false;
-        break;
-    default:
-        break;
-    }
     QWidget::focusInEvent(event);
     if (m_activeThumb == previous)
         detail::notifyRangeSliderFocusChanged(this);

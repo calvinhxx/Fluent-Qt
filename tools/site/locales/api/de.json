@@ -1,4 +1,5 @@
 {
+"f4a63538":"Bestimmt, ob der Fokus gezeichnet wird, ohne den tatsächlichen Fokus oder die Einstellung focusVisual zu ändern.",
 "25f3c140":"Liest numerische X-Werte oder QDateTime und numerische Y-Werte im Modellthread. NaN in Y kennzeichnet Lücken. IDs müssen eindeutig und nicht leer sein.",
 "cdb8ca47":"Behält Lücken sowie Punkte im geschlossenen Y-Intervall bei.",
 "2677b278":"Fasst endliche Werte in an null ausgerichteten X-Intervallen zusammen. Reine Lücken bleiben erhalten. IDs und Beschriftungen entfallen.",

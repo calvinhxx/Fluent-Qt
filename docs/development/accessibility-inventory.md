@@ -662,10 +662,13 @@ original leading hit target. `HyperlinkButton` shows keyboard focus by default
 and clears that cue on mouse input. Its inherited `focusVisual` opt-in remains
 available; the base Button default is unchanged.
 `Button::focusVisual` enables a cue only while the enabled button actually has
-focus. It does not force a focus preview. This also applies to Expander/CodeBlock
-headers, Stepper buttons, Toast actions and command presenters. Regression tests
-cover idle, Tab/Backtab focus, focus departure and disabled rendering in all three
-themes; collapsed code headers retain keyboard activation without idle outlines.
+focus. Tab, Backtab and shortcuts reveal the cue. Pressing an already focused
+button with the pointer hides it until keyboard interaction resumes. The widget
+keeps its focus, accessible state and activation behavior. This applies to
+Expander/CodeBlock headers, Stepper buttons, Toast actions and command presenters.
+FileDropZone tracks input on its Browse focus proxy. Regression tests cover
+pointer and keyboard transitions in Light, Dark and High Contrast. Collapsed
+code headers retain keyboard activation without idle outlines.
 The website playground uses an isolated Button subclass and the shared protected
 `paintButtonState` painter to preview focus without moving application focus.
 The preview keeps the same disabled, theme and opacity rules as a focused Button;

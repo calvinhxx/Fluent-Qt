@@ -16,6 +16,7 @@
 #include <utility>
 
 #include "components/basicinput/Button.h"
+#include "QtTestEnvironment.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/textfields/Label.h"
 
@@ -24,10 +25,8 @@ using fluent::basicinput::FileDropZone;
 using fluent::textfields::Label;
 
 static_assert(std::is_base_of<QWidget, FileDropZone>::value, "FileDropZone is a QWidget");
-static_assert(std::is_base_of<fluent::FluentElement, FileDropZone>::value,
-              "FileDropZone exposes Fluent tokens");
-static_assert(std::is_base_of<fluent::QMLPlus, FileDropZone>::value,
-              "FileDropZone supports Fluent composition");
+static_assert(std::is_base_of<fluent::FluentElement, FileDropZone>::value, "FileDropZone exposes Fluent tokens");
+static_assert(std::is_base_of<fluent::QMLPlus, FileDropZone>::value, "FileDropZone supports Fluent composition");
 
 namespace {
 class FileDropZoneTest : public ::testing::Test {
@@ -47,8 +46,8 @@ protected:
         QApplication::processEvents();
     }
 
-    static bool enter(FileDropZone& zone, const QMimeData& mime,
-                      Qt::DropActions actions = Qt::CopyAction | Qt::MoveAction)
+    static bool
+    enter(FileDropZone& zone, const QMimeData& mime, Qt::DropActions actions = Qt::CopyAction | Qt::MoveAction)
     {
         QDragEnterEvent event(QPoint(40, 40), actions, &mime, Qt::LeftButton, Qt::NoModifier);
         QApplication::sendEvent(&zone, &event);
@@ -66,10 +65,7 @@ protected:
         return zone.findChild<QVariantAnimation*>(QStringLiteral("FileDropZoneStateTransition"));
     }
 
-    static Button* browse(FileDropZone& zone)
-    {
-        return zone.findChild<Button*>(QStringLiteral("FileDropZoneBrowse"));
-    }
+    static Button* browse(FileDropZone& zone) { return zone.findChild<Button*>(QStringLiteral("FileDropZoneBrowse")); }
 
     fluent::MotionPolicy::Mode m_previousMotion = fluent::MotionPolicy::Mode::Full;
 };
@@ -109,7 +105,7 @@ TEST_F(FileDropZoneTest, Contract_CopyDropPreservesUrlsAndDoesNotInspectFiles)
     FileDropZone zone;
     show(zone);
     const QList<QUrl> urls{QUrl::fromLocalFile(QStringLiteral("/not-on-disk/report.pdf")),
-                           QUrl::fromLocalFile(QStringLiteral("/not-on-disk/设计稿.png"))};
+        QUrl::fromLocalFile(QStringLiteral("/not-on-disk/设计稿.png"))};
     QMimeData mime;
     mime.setUrls(urls);
     QList<QUrl> delivered;
@@ -123,13 +119,11 @@ TEST_F(FileDropZoneTest, Contract_CopyDropPreservesUrlsAndDoesNotInspectFiles)
     QSignalSpy active(&zone, &FileDropZone::dragActiveChanged);
     ASSERT_TRUE(enter(zone, mime));
     EXPECT_TRUE(zone.isDragActive());
-    QDragMoveEvent move(QPoint(80, 100), Qt::CopyAction | Qt::MoveAction, &mime, Qt::LeftButton,
-                        Qt::NoModifier);
+    QDragMoveEvent move(QPoint(80, 100), Qt::CopyAction | Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(&zone, &move);
     EXPECT_TRUE(move.isAccepted());
     EXPECT_EQ(move.dropAction(), Qt::CopyAction);
-    QDropEvent drop(QPointF(80, 100), Qt::CopyAction | Qt::MoveAction, &mime, Qt::LeftButton,
-                    Qt::NoModifier);
+    QDropEvent drop(QPointF(80, 100), Qt::CopyAction | Qt::MoveAction, &mime, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(&zone, &drop);
     EXPECT_TRUE(drop.isAccepted());
     EXPECT_EQ(drop.dropAction(), Qt::CopyAction);
@@ -153,8 +147,8 @@ TEST_F(FileDropZoneTest, Contract_RejectsRemoteMixedTextAndMoveOnlyPayloads)
     EXPECT_FALSE(enter(zone, mime));
     mime.setUrls({QUrl(QStringLiteral("https://example.com/report.pdf"))});
     EXPECT_FALSE(enter(zone, mime));
-    mime.setUrls({QUrl::fromLocalFile(QStringLiteral("/local.pdf")),
-                  QUrl(QStringLiteral("https://example.com/report.pdf"))});
+    mime.setUrls(
+        {QUrl::fromLocalFile(QStringLiteral("/local.pdf")), QUrl(QStringLiteral("https://example.com/report.pdf"))});
     EXPECT_FALSE(enter(zone, mime));
     mime.setUrls({QUrl::fromLocalFile(QStringLiteral("/local.pdf"))});
     EXPECT_FALSE(enter(zone, mime, Qt::MoveAction));
@@ -208,6 +202,22 @@ TEST_F(FileDropZoneTest, Contract_DisableHideAndDeactivateEndDragAndStopMotion)
     EXPECT_EQ(transition(zone)->state(), QAbstractAnimation::Stopped);
 }
 
+TEST_F(FileDropZoneTest, Contract_BrowseCueFollowsInputWithTheSameFocusProxy)
+{
+    FileDropZone zone;
+    show(zone);
+    auto* button = browse(zone);
+    ASSERT_NE(button, nullptr);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(button));
+    QTest::keyClick(button, Qt::Key_Return);
+    const auto keyboard = zone.grab().toImage();
+    QTest::mouseClick(button, Qt::LeftButton);
+    ASSERT_TRUE(button->hasFocus());
+    EXPECT_NE(zone.grab().toImage(), keyboard);
+    QTest::keyClick(button, Qt::Key_Return);
+    EXPECT_EQ(zone.grab().toImage(), keyboard);
+}
+
 TEST_F(FileDropZoneTest, Contract_BrowseUsesNativeButtonAndKeyboardExactlyOnce)
 {
     FileDropZone zone;
@@ -254,11 +264,10 @@ TEST_F(FileDropZoneTest, Contract_DropStateCallbackMayDeleteOrDisableTheSurface)
     show(disabledZone);
     ASSERT_TRUE(enter(disabledZone, mime));
     QObject::connect(&disabledZone, &FileDropZone::filesDropped, [&] { ++deliveries; });
-    QObject::connect(&disabledZone, &FileDropZone::dragActiveChanged, &disabledZone,
-                     [&](bool active) {
-                         if (!active)
-                             disabledZone.setEnabled(false);
-                     });
+    QObject::connect(&disabledZone, &FileDropZone::dragActiveChanged, &disabledZone, [&](bool active) {
+        if (!active)
+            disabledZone.setEnabled(false);
+    });
     QDropEvent disabledDrop(QPointF(40, 40), Qt::CopyAction, &mime, Qt::LeftButton, Qt::NoModifier);
     QApplication::sendEvent(&disabledZone, &disabledDrop);
     EXPECT_FALSE(disabledDrop.isAccepted());
@@ -309,8 +318,9 @@ TEST_F(FileDropZoneTest, Contract_LongFeedbackWrapsWithoutElisionAtNarrowWidth)
 {
     FileDropZone zone;
     zone.setTitle(QStringLiteral("Add references to this workspace"));
-    zone.setErrorMessage(QStringLiteral("The selected archive is larger than the limit for this "
-                                        "workspace. Choose a smaller file to continue."));
+    zone.setErrorMessage(QStringLiteral(
+        "The selected archive is larger than the limit for this "
+        "workspace. Choose a smaller file to continue."));
     zone.setHintText(QStringLiteral("Your application checks each file before adding it."));
     const int wideHeight = zone.heightForWidth(640);
     const int narrowHeight = zone.heightForWidth(260);
@@ -334,8 +344,8 @@ TEST_F(FileDropZoneTest, Contract_ErrorTextUsesCriticalTokenAcrossThemes)
     zone.setErrorMessage(QStringLiteral("Choose a smaller file."));
     auto* description = zone.findChild<Label*>(QStringLiteral("FileDropZoneDescription"));
     ASSERT_NE(description, nullptr);
-    for (const auto theme : {fluent::FluentElement::Light, fluent::FluentElement::Dark,
-                             fluent::FluentElement::HighContrast}) {
+    for (const auto theme :
+        {fluent::FluentElement::Light, fluent::FluentElement::Dark, fluent::FluentElement::HighContrast}) {
         SCOPED_TRACE(static_cast<int>(theme));
         zone.setProperty("fluentThemeOverride", static_cast<int>(theme));
         zone.onThemeUpdated();
@@ -343,20 +353,19 @@ TEST_F(FileDropZoneTest, Contract_ErrorTextUsesCriticalTokenAcrossThemes)
         EXPECT_EQ(description->textColorRole(), Label::TextColorRole::Primary);
         EXPECT_EQ(description->themeColorsRef().textPrimary, expected);
         EXPECT_TRUE(description->styleSheet().contains(QStringLiteral("rgba(%1, %2, %3, %4)")
-                                                           .arg(expected.red())
-                                                           .arg(expected.green())
-                                                           .arg(expected.blue())
-                                                           .arg(expected.alpha())));
+                .arg(expected.red())
+                .arg(expected.green())
+                .arg(expected.blue())
+                .arg(expected.alpha())));
     }
 }
 
 TEST_F(FileDropZoneTest, Contract_ErrorTextPreservesCriticalOverrideAlphaAcrossThemes)
 {
     FileDropZone zone;
-    ASSERT_TRUE(
-        zone.setThemeOverrides({{"light", QJsonObject{{"systemCritical", "#12345678"}}},
-                                {"dark", QJsonObject{{"systemCritical", "#A1B2C3D4"}}},
-                                {"contrast", QJsonObject{{"systemCritical", "#F1E2D3C4"}}}}));
+    ASSERT_TRUE(zone.setThemeOverrides({{"light", QJsonObject{{"systemCritical", "#12345678"}}},
+        {"dark", QJsonObject{{"systemCritical", "#A1B2C3D4"}}},
+        {"contrast", QJsonObject{{"systemCritical", "#F1E2D3C4"}}}}));
     zone.setErrorMessage(QStringLiteral("Choose a smaller file."));
     auto* description = zone.findChild<Label*>(QStringLiteral("FileDropZoneDescription"));
     ASSERT_NE(description, nullptr);
@@ -371,10 +380,10 @@ TEST_F(FileDropZoneTest, Contract_ErrorTextPreservesCriticalOverrideAlphaAcrossT
         EXPECT_EQ(zone.themeColorsRef().systemCritical, testCase.second);
         EXPECT_EQ(description->themeColorsRef().textPrimary, testCase.second);
         EXPECT_TRUE(description->styleSheet().contains(QStringLiteral("rgba(%1, %2, %3, %4)")
-                                                           .arg(testCase.second.red())
-                                                           .arg(testCase.second.green())
-                                                           .arg(testCase.second.blue())
-                                                           .arg(testCase.second.alpha())));
+                .arg(testCase.second.red())
+                .arg(testCase.second.green())
+                .arg(testCase.second.blue())
+                .arg(testCase.second.alpha())));
     }
     zone.clearError();
     EXPECT_EQ(description->textColorRole(), Label::TextColorRole::Secondary);
@@ -391,15 +400,13 @@ TEST_F(FileDropZoneTest, Contract_MotionIsFiniteInterruptibleAndDoesNotRelayoutC
     auto* animation = transition(zone);
     ASSERT_NE(animation, nullptr);
     ASSERT_EQ(animation->state(), QAbstractAnimation::Running);
-    const QRect titleGeometry =
-        zone.findChild<Label*>(QStringLiteral("FileDropZoneTitle"))->geometry();
+    const QRect titleGeometry = zone.findChild<Label*>(QStringLiteral("FileDropZoneTitle"))->geometry();
     const QRect buttonGeometry = browse(zone)->geometry();
     animation->setCurrentTime(animation->duration() / 2);
     const qreal enteringOpacity = browse(zone)->contentOpacity();
     EXPECT_GT(enteringOpacity, 0.0);
     EXPECT_LT(enteringOpacity, 1.0);
-    EXPECT_EQ(zone.findChild<Label*>(QStringLiteral("FileDropZoneTitle"))->geometry(),
-              titleGeometry);
+    EXPECT_EQ(zone.findChild<Label*>(QStringLiteral("FileDropZoneTitle"))->geometry(), titleGeometry);
     EXPECT_EQ(browse(zone)->geometry(), buttonGeometry);
     leave(zone);
     EXPECT_NEAR(browse(zone)->contentOpacity(), enteringOpacity, 0.001);

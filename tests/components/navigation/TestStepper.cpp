@@ -9,6 +9,7 @@
 #include "components/basicinput/Button.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/navigation/Stepper.h"
+#include "QtTestEnvironment.h"
 
 using fluent::navigation::Stepper;
 using fluent::navigation::StepperItem;
@@ -34,6 +35,27 @@ protected:
         return view.findChildren<Button*>(QStringLiteral("stepperStep")).at(index);
     }
 };
+
+TEST_F(StepperTest, Contract_ClickHidesCueAndKeyboardRestoresItOnTheSameStep)
+{
+    Stepper view;
+    populate(view);
+    auto* first = button(view, 0);
+    auto* second = button(view, 1);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(first));
+    QObject::connect(&view, &Stepper::stepRequested, &view, &Stepper::setCurrentIndex);
+    QTest::keyClick(first, Qt::Key_Right);
+    ASSERT_TRUE(second->hasFocus());
+    QTest::mouseClick(second, Qt::LeftButton);
+    ASSERT_EQ(view.currentIndex(), 1);
+    ASSERT_TRUE(second->hasFocus());
+    const auto pointer = second->grab().toImage();
+    QTest::keyClick(second, Qt::Key_Return);
+    EXPECT_NE(second->grab().toImage(), pointer);
+    EXPECT_EQ(view.currentIndex(), 1);
+    QTest::mouseClick(second, Qt::LeftButton);
+    EXPECT_EQ(second->grab().toImage(), pointer);
+}
 
 TEST_F(StepperTest, Contract_ResizeAndDirectionChangesPreserveMarkerTransition)
 {

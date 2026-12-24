@@ -1,4 +1,5 @@
 #include "compatibility/private/WidgetCursorCompat_p.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "compatibility/InputEventCompat.h"
 #include "compatibility/private/PointerEventCompat_p.h"
 #include "compatibility/private/WidgetPlatformCompat_p.h"
@@ -1339,18 +1340,7 @@ void ImageViewer::keyPressEvent(QKeyEvent* event)
 
 void ImageViewer::focusInEvent(QFocusEvent* event)
 {
-    switch (event->reason()) {
-    case Qt::TabFocusReason:
-    case Qt::BacktabFocusReason:
-    case Qt::ShortcutFocusReason:
-        m_keyboardFocusVisible = true;
-        break;
-    case Qt::MouseFocusReason:
-        m_keyboardFocusVisible = false;
-        break;
-    default:
-        break;
-    }
+    m_keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), m_keyboardFocusVisible);
     QWidget::focusInEvent(event);
     updateChrome();
     update();

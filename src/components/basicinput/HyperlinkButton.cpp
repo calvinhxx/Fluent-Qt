@@ -1,4 +1,5 @@
 #include "compatibility/TextPaintCompat.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "HyperlinkButton.h"
 #include "private/ButtonContentPainter_p.h"
 #include "components/basicinput/private/HyperlinkButtonAccessibility_p.h"
@@ -122,7 +123,7 @@ void HyperlinkButton::paintEvent(QPaintEvent* event)
         painter.drawLine(QPointF(textX, textY + 2), QPointF(textRect.right(), textY + 2));
     }
 
-    if (state != Disabled && hasFocus() && (m_keyboardFocusVisible || hasFocusVisual())) {
+    if (state != Disabled && hasVisibleFocus() && (m_keyboardFocusVisible || hasFocusVisual())) {
         QColor focusColor = colors.textSecondary;
         focusColor.setAlpha(120);
         painter.setPen(QPen(focusColor, 1.0));
@@ -136,11 +137,7 @@ void HyperlinkButton::paintEvent(QPaintEvent* event)
 
 void HyperlinkButton::focusInEvent(QFocusEvent* event)
 {
-    if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason
-        || event->reason() == Qt::ShortcutFocusReason)
-        m_keyboardFocusVisible = true;
-    else if (event->reason() == Qt::MouseFocusReason)
-        m_keyboardFocusVisible = false;
+    m_keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), m_keyboardFocusVisible);
     Button::focusInEvent(event);
 }
 

@@ -1,4 +1,5 @@
 #include "HeatMapChart.h"
+#include "components/foundation/private/FocusCue_p.h"
 
 #include <QAccessible>
 #include <QAccessibleWidget>
@@ -2292,11 +2293,7 @@ void HeatMapChart::hideEvent(QHideEvent* event)
 void HeatMapChart::focusInEvent(QFocusEvent* event)
 {
     QWidget::focusInEvent(event);
-    if (event->reason() == Qt::MouseFocusReason)
-        d->keyboardFocusVisible = false;
-    else if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason
-        || event->reason() == Qt::ShortcutFocusReason)
-        d->keyboardFocusVisible = true;
+    d->keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), d->keyboardFocusVisible);
     update();
 }
 

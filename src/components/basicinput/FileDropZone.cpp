@@ -1,4 +1,5 @@
 #include "compatibility/AccessibilityCompat.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "compatibility/InputEventCompat.h"
 #include "FileDropZone.h"
 
@@ -353,15 +354,16 @@ bool FileDropZone::event(QEvent* event)
 bool FileDropZone::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == m_browseButton) {
-        if (event->type() == QEvent::FocusIn) {
-            const auto reason = static_cast<QFocusEvent*>(event)->reason();
-            m_keyboardFocusVisible = reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason
-                || reason == Qt::ShortcutFocusReason;
-            update();
-        } else if (event->type() == QEvent::FocusOut) {
+        const bool previous = m_keyboardFocusVisible;
+        if (event->type() == QEvent::FocusIn)
+            m_keyboardFocusVisible = ::fluent::detail::keyboardFocusReason(static_cast<QFocusEvent*>(event)->reason());
+        else if (event->type() == QEvent::FocusOut)
             m_keyboardFocusVisible = false;
+        else
+            m_keyboardFocusVisible = ::fluent::detail::focusCueForInput(event, previous);
+        if (previous != m_keyboardFocusVisible)
             update();
-        } else if (event->type() == QEvent::KeyPress) {
+        if (event->type() == QEvent::KeyPress) {
             auto* key = static_cast<QKeyEvent*>(event);
             if (isEnabled() && !m_dragActive && (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)) {
                 if (!key->isAutoRepeat())
