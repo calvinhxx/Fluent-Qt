@@ -1,9 +1,9 @@
 #include "DataGridEditModel.h"
 
-#include <QHash>
 #include <QPersistentModelIndex>
 #include <QPointer>
 #include <algorithm>
+#include <unordered_map>
 
 namespace fluent::collections {
 namespace {
@@ -19,9 +19,39 @@ struct DataGridEditModel::Private {
         QVariant original;
         QVariant value;
     };
+    struct IndexHash {
+        std::size_t operator()(const QPersistentModelIndex& cell) const noexcept { return qHash(cell); }
+    };
     // Keep source identities through sorting and row moves, never a visual row number.
     // zh_CN: 按持久源索引跟踪排序和行移动，避免使用显示行号。
-    QHash<QPersistentModelIndex, Draft> drafts;
+    std::unordered_map<QPersistentModelIndex, Draft, IndexHash> drafts;
+
+    QList<QPersistentModelIndex> cells() const
+    {
+        QList<QPersistentModelIndex> result;
+        result.reserve(int(drafts.size()));
+        for (const auto& entry : drafts)
+            result.append(entry.first);
+        return result;
+    }
+
+    const Draft* draftFor(const QModelIndex& cell) const
+    {
+        // Comparing a few existing identities avoids allocating a persistent index for every painted cell.
+        // zh_CN: 草稿较少时直接比较已有索引，避免为每个绘制的单元格分配持久索引。
+        if (!cell.isValid())
+            return nullptr;
+        if (drafts.size() <= 4) {
+            for (const auto& [index, draft] : drafts) {
+                if (index == cell)
+                    return &draft;
+            }
+            return nullptr;
+        }
+        const auto it = drafts.find(cell);
+        return it == drafts.cend() ? nullptr : &it->second;
+    }
+
     QMetaObject::Connection destruction;
     int reportedCount = 0;
     bool writing = false;
@@ -67,9 +97,8 @@ QModelIndex DataGridEditModel::sourceCell(const QModelIndex& index) const
 QVariant DataGridEditModel::data(const QModelIndex& index, int role) const
 {
     const auto cell = sourceCell(index);
-    if (!d->drafts.isEmpty() && (role == Qt::DisplayRole || role == Qt::EditRole)) {
-        const auto draft = d->drafts.constFind(cell);
-        if (draft != d->drafts.cend())
+    if (!d->drafts.empty() && (role == Qt::DisplayRole || role == Qt::EditRole)) {
+        if (const auto* draft = d->draftFor(cell))
             return draft->value;
     }
     return cell.data(role);
@@ -81,8 +110,7 @@ QMap<int, QVariant> DataGridEditModel::itemData(const QModelIndex& index) const
     if (!cell.isValid())
         return {};
     auto values = sourceModel()->itemData(cell);
-    const auto draft = d->drafts.constFind(cell);
-    if (draft != d->drafts.cend()) {
+    if (const auto* draft = d->draftFor(cell)) {
         values[Qt::DisplayRole] = draft->value;
         values[Qt::EditRole] = draft->value;
     }
@@ -98,17 +126,18 @@ bool DataGridEditModel::setData(const QModelIndex& index, const QVariant& value,
         return false;
 
     const QVariant current = cell.data(Qt::EditRole);
-    const auto draft = d->drafts.find(cell);
+    const QPersistentModelIndex identity(cell);
+    const auto draft = d->drafts.find(identity);
     if (draft == d->drafts.end()) {
         if (current == value)
             return true;
-        d->drafts.insert(cell, {current, value});
-    } else if (value == draft->original || value == current) {
+        d->drafts.emplace(identity, Private::Draft{current, value});
+    } else if (value == draft->second.original || value == current) {
         d->drafts.erase(draft);
-    } else if (draft->value == value) {
+    } else if (draft->second.value == value) {
         return true;
     } else {
-        draft->value = value;
+        draft->second.value = value;
     }
 
     const QPointer<DataGridEditModel> self(this);
@@ -125,7 +154,7 @@ bool DataGridEditModel::setItemData(const QModelIndex& index, const QMap<int, QV
 
 int DataGridEditModel::pendingCount() const
 {
-    return d->drafts.size();
+    return int(d->drafts.size());
 }
 
 QModelIndexList DataGridEditModel::pendingIndexes() const
@@ -133,8 +162,8 @@ QModelIndexList DataGridEditModel::pendingIndexes() const
     QModelIndexList indexes;
     indexes.reserve(pendingCount());
     for (auto it = d->drafts.cbegin(); it != d->drafts.cend(); ++it) {
-        if (it.key().isValid())
-            indexes.append(mapFromSource(it.key()));
+        if (it->first.isValid())
+            indexes.append(mapFromSource(it->first));
     }
     std::sort(indexes.begin(), indexes.end());
     return indexes;
@@ -142,37 +171,39 @@ QModelIndexList DataGridEditModel::pendingIndexes() const
 
 bool DataGridEditModel::isModified(const QModelIndex& index) const
 {
-    return !d->drafts.isEmpty() && d->drafts.contains(sourceCell(index));
+    return !d->drafts.empty() && d->draftFor(sourceCell(index));
 }
 
 QVariant DataGridEditModel::originalValue(const QModelIndex& index) const
 {
     const auto cell = sourceCell(index);
-    const auto draft = d->drafts.constFind(cell);
-    return draft == d->drafts.cend() ? cell.data(Qt::EditRole) : draft->original;
+    const auto* draft = d->draftFor(cell);
+    return draft ? draft->original : cell.data(Qt::EditRole);
 }
 
 bool DataGridEditModel::hasConflict(const QModelIndex& index) const
 {
     const auto cell = sourceCell(index);
-    const auto draft = d->drafts.constFind(cell);
-    return draft != d->drafts.cend() && cell.data(Qt::EditRole) != draft->original;
+    const auto* draft = d->draftFor(cell);
+    return draft && cell.data(Qt::EditRole) != draft->original;
 }
 
 bool DataGridEditModel::applyChanges()
 {
     if (d->writing || d->switching)
         return false;
-    if (d->drafts.isEmpty())
+    if (d->drafts.empty())
         return true;
-    auto cells = d->drafts.keys();
+    auto cells = d->cells();
     std::sort(cells.begin(), cells.end());
-    const auto canWrite = [this](const QPersistentModelIndex& cell) {
-        const auto draft = d->drafts.constFind(cell);
-        return cell.isValid() && draft != d->drafts.cend() && editable(cell)
-            && cell.data(Qt::EditRole) == draft->original;
+    const auto writableDraft = [this](const QPersistentModelIndex& cell) -> const Private::Draft* {
+        if (!cell.isValid() || !editable(cell))
+            return nullptr;
+        const auto original = cell.data(Qt::EditRole);
+        const auto it = d->drafts.find(cell);
+        return it != d->drafts.end() && original == it->second.original ? &it->second : nullptr;
     };
-    if (!std::all_of(cells.cbegin(), cells.cend(), canWrite))
+    if (!std::all_of(cells.cbegin(), cells.cend(), writableDraft))
         return false;
 
     // Each accepted write can synchronously reorder the source, change another cell or reset the model.
@@ -181,15 +212,16 @@ bool DataGridEditModel::applyChanges()
     d->writing = true;
     bool success = true;
     for (const auto& cell : cells) {
-        if (!canWrite(cell)) {
+        const auto* draft = writableDraft(cell);
+        if (!draft) {
             success = false;
             break;
         }
-        const auto value = d->drafts.value(cell).value;
+        const auto value = draft->value;
         const bool accepted = sourceModel()->setData(cell, value, Qt::EditRole);
         if (!self)
             return false;
-        if (!accepted || !cell.isValid() || !d->drafts.remove(cell)) {
+        if (!accepted || !cell.isValid() || !d->drafts.erase(cell)) {
             success = false;
             break;
         }
@@ -206,10 +238,10 @@ bool DataGridEditModel::applyChanges()
 
 void DataGridEditModel::discardChanges()
 {
-    if (d->writing || d->drafts.isEmpty())
+    if (d->writing || d->drafts.empty())
         return;
     const QPointer<DataGridEditModel> self(this);
-    const auto cells = d->drafts.keys();
+    const auto cells = d->cells();
     d->drafts.clear();
     for (const auto& cell : cells) {
         if (cell.isValid() && cell.model() == sourceModel()) {
@@ -226,7 +258,7 @@ void DataGridEditModel::pruneDrafts()
 {
     const int before = pendingCount();
     for (auto it = d->drafts.begin(); it != d->drafts.end();) {
-        if (it.key().isValid())
+        if (it->first.isValid())
             ++it;
         else
             it = d->drafts.erase(it);
@@ -237,7 +269,7 @@ void DataGridEditModel::pruneDrafts()
 
 void DataGridEditModel::invalidateDrafts()
 {
-    if (d->drafts.isEmpty())
+    if (d->drafts.empty())
         return;
     d->drafts.clear();
     notifyChanges();

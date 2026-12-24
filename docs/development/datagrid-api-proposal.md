@@ -155,6 +155,9 @@ For optional batch editing, set the source on a
 Keep a filtering proxy above it so that `pendingIndexes()` still includes
 filtered-out rows. The edit proxy borrows the source and stages only edited
 cell values. Editing and pasting through the grid use the same buffer.
+The proxy rejects `clearItemData()` because clearing all roles would also
+remove the source cell's metadata. Stage an empty value with `setData()`
+when the source accepts empty values.
 Changing the current row does not apply drafts.
 
 Validate all drafts in the application, including hidden ones. Use

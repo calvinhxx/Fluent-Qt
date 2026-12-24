@@ -9158,6 +9158,8 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertEqual(edits.pendingIndexes(), [first, second])
         self.assertTrue(edits.isModified(first))
         self.assertEqual(edits.originalValue(first), 2)
+        self.assertFalse(edits.clearItemData(first))
+        self.assertFalse(edits.hasConflict(first))
         self.assertEqual(first.data(), 11)
         self.assertEqual(source.index(0, 0).data(), 2)
         edits.discardChanges()

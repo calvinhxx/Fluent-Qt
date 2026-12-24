@@ -19,8 +19,7 @@ validColumnState(const QJsonObject& root, const QAbstractItemModel* model = null
     const int sort = root.value("sortColumn").toInt(-2);
     const int order = root.value("sortOrder").toInt(-1);
     if (root.value("version").toInt() != 1 || columns.size() != count || sort < -1 || sort >= count
-        || (order != 0 && order != 1) || !root.value("sorting").isBool()
-        || (!model && !root.value("columns").isArray()))
+        || (order != 0 && order != 1) || !root.value("sorting").isBool() || !root.value("columns").isArray())
         return false;
     QSet<int> seen;
     bool sawUnpinned = false;
@@ -29,9 +28,8 @@ validColumnState(const QJsonObject& root, const QAbstractItemModel* model = null
         const int c = item.value("column").toInt(-1);
         const int width = item.value("width").toInt(-1);
         if (c < 0 || c >= count || seen.contains(c) || width < 0 || width > 16777215 || !item.value("visible").isBool()
-            || !item.value("pinned").isBool()
-            || (model ? item.value("title").toString() != model->headerData(c, Qt::Horizontal).toString()
-                      : !item.value("title").isString())
+            || !item.value("pinned").isBool() || !item.value("title").isString()
+            || (model && item.value("title").toString() != model->headerData(c, Qt::Horizontal).toString())
             || (sawUnpinned && item.value("pinned").toBool()))
             return false;
         sawUnpinned |= !item.value("pinned").toBool();

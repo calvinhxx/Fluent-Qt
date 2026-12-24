@@ -109,6 +109,8 @@ to apply a view. The application owns the source model and filtering proxy.
 `fluentqt.collections.DataGridEditModel` is an optional proxy for cell drafts.
 It retains its borrowed source wrapper until replacement or detachment.
 Place any filtering proxy above it so `pendingIndexes()` includes hidden edits.
+The proxy rejects `clearItemData()` to preserve source metadata. To clear
+an editable value, use `setData()` with an empty value accepted by the source.
 The application validates the pending values. `discardChanges()` drops them
 without writing to the source. `applyChanges()` checks for conflicts before
 writing and stops on rejection. Previously accepted changes remain applied,
