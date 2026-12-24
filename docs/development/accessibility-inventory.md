@@ -76,14 +76,18 @@ scrolls back without changing selection. New scroll input interrupts this
 transition, which follows MotionPolicy. The root index is excluded.
 See the sticky-parent cases in TestTreeView.cpp.
 
-TreeView keeps its native QHeaderView available through `setHeaderHidden(false)`.
+TreeView uses a Fluent QHeaderView that applications can show with `setHeaderHidden(false)`.
 The optional `headerText` caption precedes the column header. The rows and
 scroll overlay start below it. With both headers hidden, applications can set
 `headerlessTopInset` to zero to place the first row flush against an external
 heading. The default inset is two logical pixels. Column-header hit areas,
 replacement headers and the last scrollable row have regressions in
 `TestTreeView.cpp`. Gallery's `tree-view-column-headers` sample demonstrates
-both header arrangements in C++ and Python.
+both header arrangements in C++ and Python. The built-in delegate reserves
+expansion space only in the tree column. Row selection spans
+the indentation and column seams. The check indicator uses the same cell bounds
+for painting and pointer input in either layout direction. Application-supplied
+headers and delegates retain their own rendering.
 
 | Classification | Meaning |
 | --- | --- |

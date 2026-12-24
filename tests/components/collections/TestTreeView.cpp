@@ -314,6 +314,34 @@ TEST_F(TreeViewTest, Contract_AccessibilityStickyParentFollowsViewportNotSelecti
     tree.setStickyParentEnabled(false);
 }
 
+TEST_F(TreeViewTest, Contract_StickyMultiColumnParentPaintsUpdatedDataBesideTitle)
+{
+    QStandardItemModel model;
+    TreeView tree;
+    populateStickyTree(tree, model);
+    model.setHorizontalHeaderLabels({QStringLiteral("Rack"), QStringLiteral("Owner")});
+    model.setItem(0, 1, new QStandardItem(QStringLiteral("Maya")));
+    tree.setColumnWidth(0, 180);
+    tree.setHeaderHidden(false);
+    tree.setStickyParentEnabled(true);
+    showOffscreen(&tree);
+    auto* pin = tree.findChild<basicinput::Button*>(QStringLiteral("fluentTreeStickyParent"));
+    ASSERT_NE(pin, nullptr);
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        tree.setLayoutDirection(direction);
+        tree.scrollTo(model.index(5, 0, model.index(0, 0)), QAbstractItemView::PositionAtTop);
+        processEvents();
+        ASSERT_FALSE(pin->isHidden());
+        EXPECT_EQ(pin->text(), QStringLiteral("Rack A"));
+        const QRect owner(tree.columnViewportPosition(1), 0, tree.columnWidth(1), pin->height());
+        const auto before = renderWidget(pin).copy(owner);
+        model.setData(model.index(0, 1), direction == Qt::LeftToRight ? QStringLiteral("Leo") : QStringLiteral("Maya"));
+        processEvents();
+        EXPECT_NE(before, renderWidget(pin).copy(owner));
+        EXPECT_EQ(pin->text(), QStringLiteral("Rack A"));
+    }
+}
+
 TEST_F(TreeViewTest, StickyParentRefreshesTitleAfterModelReplacementAndReenable)
 {
     QStandardItemModel original, replacement;
@@ -1447,6 +1475,98 @@ TEST_F(TreeViewTest, Contract_ColumnHeaderRemainsAboveRowsAfterLayoutChanges)
     processEvents();
     EXPECT_EQ(tree.header()->y(), 0);
     EXPECT_EQ(tree.viewport()->y(), tree.header()->height());
+}
+
+TEST_F(TreeViewTest, Contract_MultiColumnSelectionSpansIndentAndColumnSeams)
+{
+    TreeView tree;
+    QStandardItemModel model;
+    model.setHorizontalHeaderLabels({QStringLiteral("Project"), QStringLiteral("Owner"), QStringLiteral("Tasks")});
+    auto* parent = new QStandardItem(QStringLiteral("Desktop"));
+    parent->appendRow({new QStandardItem(QStringLiteral("Tables")), new QStandardItem(QStringLiteral("Ian")),
+        new QStandardItem(QStringLiteral("20"))});
+    model.appendRow({parent, new QStandardItem, new QStandardItem});
+    tree.setModel(&model);
+    tree.setHeaderHidden(false);
+    tree.setSelectionIndicatorVisible(true);
+    tree.setIndicatorMotionAnimationEnabled(false);
+    tree.setColumnWidth(0, 180);
+    tree.setColumnWidth(1, 110);
+    tree.resize(420, 200);
+    tree.expandAll();
+    showOffscreen(&tree);
+    const auto owner = parent->child(0, 1)->index();
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        tree.setLayoutDirection(direction);
+        processEvents();
+        EXPECT_GE(tree.header()->height(), Spacing::ControlHeight::Standard);
+        EXPECT_EQ(tree.header()->font().weight(), QFont::DemiBold);
+        EXPECT_EQ(tree.header()->geometry().bottom() + 1, tree.viewport()->y());
+        const QRect cell = tree.visualRect(owner);
+        QTest::mouseClick(tree.viewport(), Qt::LeftButton, Qt::NoModifier, cell.center());
+        processEvents();
+        EXPECT_EQ(tree.currentIndex(), owner);
+        EXPECT_TRUE(tree.isExpanded(parent->index()));
+        EXPECT_EQ(tree.selectedItems().size(), 3);
+        const auto pill = tree.selectedIndicatorRect(1.0);
+        ASSERT_FALSE(pill.isEmpty());
+        const bool rtl = direction == Qt::RightToLeft;
+        EXPECT_NEAR(rtl ? tree.viewport()->width() - pill.right() : pill.left(), tree.selectionIndicatorInset(), 0.1);
+        const auto image = renderWidget(tree.viewport());
+        const int y = cell.top() + 4;
+        const auto fill = image.pixelColor(cell.center().x(), y);
+        EXPECT_NE(fill, image.pixelColor(cell.center().x(), image.height() - 12));
+        for (const int x :
+            {cell.left() - 1, cell.left(), cell.right(), cell.right() + 1, rtl ? image.width() - 12 : 12})
+            EXPECT_EQ(image.pixelColor(x, y), fill);
+    }
+    tree.setSelectionBehavior(QAbstractItemView::SelectItems);
+    tree.clearSelection();
+    tree.setCurrentIndex(parent->child(0, 2)->index());
+    EXPECT_EQ(tree.selectedItems().size(), 1);
+}
+
+TEST_F(TreeViewTest, Contract_MultiColumnCheckboxHitsFollowContentAndTreePosition)
+{
+    TreeView tree;
+    QStandardItemModel model;
+    model.setHorizontalHeaderLabels({QStringLiteral("Name"), QStringLiteral("Watch")});
+    auto* name = new QStandardItem(QStringLiteral("Desktop"));
+    auto* watch = new QStandardItem;
+    name->setCheckable(true);
+    watch->setCheckable(true);
+    name->appendRow({new QStandardItem(QStringLiteral("Tables")), new QStandardItem});
+    model.appendRow({name, watch});
+    tree.setModel(&model);
+    tree.setHeaderHidden(false);
+    tree.resize(440, 200);
+    tree.setColumnWidth(0, 210);
+    showOffscreen(&tree);
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        tree.setLayoutDirection(direction);
+        for (int column : {0, 1}) {
+            tree.setTreePosition(column);
+            processEvents();
+            auto* title = model.item(0, column);
+            auto* data = model.item(0, 1 - column);
+            const auto click = [&](QStandardItem* item, int inset) {
+                const auto rect = tree.visualRect(item->index());
+                const int x = direction == Qt::LeftToRight ? rect.left() + inset : rect.right() - inset;
+                QTest::mouseClick(tree.viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(x, rect.center().y()));
+            };
+            title->setCheckState(Qt::Unchecked);
+            data->setCheckState(Qt::Unchecked);
+            click(title, 45);
+            EXPECT_EQ(title->checkState(), Qt::Checked);
+            click(data, 18);
+            EXPECT_EQ(data->checkState(), Qt::Checked);
+            EXPECT_FALSE(tree.isExpanded(name->index()));
+            click(title, 22);
+            EXPECT_TRUE(tree.isExpanded(name->index()));
+            EXPECT_EQ(title->checkState(), Qt::Checked);
+            tree.collapseAll();
+        }
+    }
 }
 
 TEST_F(TreeViewTest, Contract_HeaderSpacePreservesScrollRangeAndLastRow)
