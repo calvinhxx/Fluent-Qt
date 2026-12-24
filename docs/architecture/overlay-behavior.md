@@ -234,7 +234,7 @@ ownership. It is intentionally C++-only; see the
 
 ## Light Dismiss
 
-`CommandPalette` presents registered leaf `QAction` objects in a modal,
+`CommandPalette` presents registered `QAction` objects in a modal,
 same-window search surface. It reuses `Popup` placement, scrim and dismissal,
 with a Fluent search editor and model-backed results. The background stays
 undimmed by default. The default outer width is 464 logical pixels (432 for the visible card).
@@ -242,32 +242,41 @@ Height follows the filtered commands up to a scrollable limit; the search row
 stays in place while the results shrink. Registration borrows the
 actions; updates to their labels, shortcuts, visibility, enabled and checked
 states are reflected in the palette. Register submenu leaves explicitly.
+Actions with attached menus cannot be registered as palette steps.
 Use `addCommands(actions, group, keywords)` in C++ or PySide6 to register a
 group in one refresh. It skips invalid and duplicate actions and returns the
 number of distinct actions accepted, including metadata updates. Use
-`addCommand()` for different keywords per action.
+`addCommand()` for different keywords per action. Both APIs register root
+actions. To offer multiple steps, call `addSubcommand(parent, action)` with
+an existing parent and a distinct action for each choice. Each action belongs
+to one level. Removing a parent unregisters its descendants.
 The optional group and keywords belong to the palette's search metadata;
 applications retain command execution and shortcut registration.
 
-All whitespace-separated query words must match the label, group or keywords,
+Search matches only the current level. All whitespace-separated query words
+must match the label, group or keywords,
 ignoring case. Hidden actions are omitted, disabled results remain visible and
 cannot be selected, and registration order is retained within each group.
-Up/Down skip disabled commands, Enter executes the selected command once, and
-Escape closes. Query text is retained and selected when reopening; applications
+Up/Down skip disabled commands. Enter opens a parent's choices with a fresh
+query without triggering the parent. The Back button, Alt+Left and `goBack()`
+return one level and restore the previous query and selection when possible.
+`currentPath()` returns the entered parents in order. Escape cancels the
+whole flow. Reopening starts at the root with its query selected. Applications
 can call `setQuery(QString())` before opening to start fresh. The default search
 and empty-result messages can be replaced by the application. The search editor
 exposes keyboard instructions through its accessible description; Tab cycles
-between search and results. The compact card has no extra header or footer.
+between search, results and the Back button when it is visible.
 
-The palette closes without an exit animation and restores focus before
-triggering the action. Close handlers may remove or disable the action, so
-dispatch validates it again. An `EditingCommandRouter` whose actions are
+Selecting a leaf closes the palette without an exit animation and restores
+focus before triggering the action once. Dispatch rechecks the leaf and its
+ancestors because close handlers may change registrations or disable actions.
+An `EditingCommandRouter` whose actions are
 registered in the palette retains the original editor and selection while
 the palette's search editor has focus. PySide6 exposes the same native class
-and retains wrappers for actions registered with `addCommand()` until removal.
+and retains wrappers for registered actions until removal.
 The WebAssembly Gallery compiles the same C++ implementation. See Gallery
-**Menus & toolbars → CommandPalette** for shared-menu/toolbar state and editing
-context examples.
+**Menus & toolbars → CommandPalette** for shared-menu/toolbar state, editing
+context and a three-step export selection that does not write a file.
 
 `CloseOnPressOutside` treats presses outside the visible card or panel as
 outside presses; shadow margins are not an interactive region.

@@ -19,6 +19,8 @@
 #include "components/textfields/LineEdit.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/foundation/overlay/OverlayScrim.h"
+#include "components/textfields/Label.h"
+#include "QtTestEnvironment.h"
 
 using fluent::collections::ListView;
 using fluent::menus_toolbars::CommandBar;
@@ -247,6 +249,201 @@ TEST(CommandPaletteTest, Contract_PropertiesDoNotEmitDuplicateChanges)
     EXPECT_EQ(placeholder.count(), 1);
     EXPECT_EQ(empty.count(), 1);
     EXPECT_FALSE(palette.triggerCurrent());
+}
+
+TEST(CommandPaletteTest, Contract_SubcommandsPreserveEachQueryAndOnlyDispatchTheLeaf)
+{
+    QWidget host;
+    host.resize(800, 600);
+    LineEdit editor(&host);
+    CommandPalette palette(&host);
+    palette.setAnimationEnabled(false);
+    QAction inspect("Inspect"), start("E&xport"), json("JSON"), csv("CSV"), selected("Selected rows");
+    ASSERT_EQ(palette.addCommands({&inspect, &start}), 2);
+    ASSERT_TRUE(palette.addSubcommand(&start, &json, "Format"));
+    ASSERT_TRUE(palette.addSubcommand(&start, &csv, "Format", {"spreadsheet"}));
+    ASSERT_TRUE(palette.addSubcommand(&csv, &selected, "Scope"));
+    EXPECT_EQ(palette.commands(), QList<QAction*>({&inspect, &start, &json, &csv, &selected}));
+    EXPECT_EQ(palette.filteredCommands(), QList<QAction*>({&inspect, &start}));
+    auto* search = palette.findChild<LineEdit*>();
+    auto* back = palette.findChild<QAbstractButton*>("FluentCommandPalette.Back");
+    auto* label = palette.findChild<fluent::textfields::Label*>("FluentCommandPalette.Path");
+    auto* view = palette.findChild<ListView*>();
+    ASSERT_TRUE(search && back && label && view);
+    EXPECT_FALSE(view->model()->index(1, 0).data(Qt::AccessibleDescriptionRole).toString().isEmpty());
+    QSignalSpy parentTriggered(&start, &QAction::triggered);
+    QSignalSpy formatTriggered(&csv, &QAction::triggered);
+    QSignalSpy ran(&selected, &QAction::triggered);
+    QSignalSpy pathChanged(&palette, &CommandPalette::currentPathChanged);
+    QSignalSpy closed(&palette, &CommandPalette::closed);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&editor));
+    palette.open();
+    EXPECT_FALSE(back->isVisible());
+    EXPECT_FALSE(palette.goBack());
+    auto* clear = search->findChild<QAbstractButton*>("fluentLineEditClearButton");
+    ASSERT_NE(clear, nullptr);
+    palette.setQuery("ex");
+    ASSERT_TRUE(clear->isVisible());
+    QTest::keyClick(search, Qt::Key_Return);
+    ASSERT_EQ(palette.currentPath(), QList<QAction*>({&start}));
+    EXPECT_EQ(palette.filteredCommands(), QList<QAction*>({&json, &csv}));
+    EXPECT_TRUE(palette.query().isEmpty());
+    EXPECT_FALSE(clear->isVisible());
+    EXPECT_TRUE(back->isVisible());
+    EXPECT_FALSE(back->accessibleName().isEmpty());
+    palette.setQuery("form");
+    palette.setCurrentAction(&csv);
+    ASSERT_TRUE(palette.triggerCurrent());
+    EXPECT_EQ(palette.currentPath(), QList<QAction*>({&start, &csv}));
+    EXPECT_EQ(label->text(), "Export / CSV");
+    EXPECT_EQ(palette.filteredCommands(), QList<QAction*>({&selected}));
+    palette.setQuery("rows");
+    QTest::keyClick(search, Qt::Key_Left, Qt::AltModifier);
+    EXPECT_EQ(palette.query(), "form");
+    EXPECT_TRUE(clear->isVisible());
+    EXPECT_EQ(palette.currentAction(), &csv);
+    EXPECT_EQ(palette.currentPath(), QList<QAction*>({&start}));
+    EXPECT_TRUE(search->hasFocus());
+    QTest::mouseClick(back, Qt::LeftButton);
+    EXPECT_EQ(palette.query(), "ex");
+    EXPECT_EQ(palette.currentAction(), &start);
+    EXPECT_TRUE(palette.currentPath().isEmpty());
+    EXPECT_FALSE(back->isVisible());
+    EXPECT_EQ(pathChanged.count(), 4);
+    EXPECT_EQ(closed.count(), 0);
+    ASSERT_TRUE(palette.triggerCurrent());
+    palette.setQuery("spreadsheet");
+    ASSERT_EQ(palette.currentAction(), &csv);
+    ASSERT_TRUE(palette.triggerCurrent());
+    bool ranAfterClose = false;
+    QObject::connect(&selected, &QAction::triggered, &host, [&] {
+        ranAfterClose = editor.hasFocus() && !palette.isVisible() && palette.currentPath().isEmpty();
+    });
+    ASSERT_TRUE(palette.triggerCurrent());
+    EXPECT_TRUE(ranAfterClose);
+    EXPECT_EQ(ran.count(), 1);
+    EXPECT_EQ(parentTriggered.count(), 0);
+    EXPECT_EQ(formatTriggered.count(), 0);
+    EXPECT_EQ(closed.count(), 1);
+    EXPECT_EQ(palette.query(), "ex");
+    EXPECT_EQ(palette.currentAction(), &start);
+}
+
+TEST(CommandPaletteTest, Contract_EscapeCancelsNestedSelectionAndRestoresRootOnReopen)
+{
+    QWidget host;
+    host.resize(340, 480);
+    host.setLayoutDirection(Qt::RightToLeft);
+    LineEdit editor(&host);
+    CommandPalette palette(&host);
+    palette.setAnimationEnabled(false);
+    QAction parentCommand("Export a long list of documents with embedded attachments");
+    QAction child("Save a copy");
+    QSignalSpy ran(&child, &QAction::triggered);
+    palette.addCommand(&parentCommand);
+    palette.addSubcommand(&parentCommand, &child);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&editor));
+    palette.open();
+    auto* search = palette.findChild<LineEdit*>();
+    auto* back = palette.findChild<QAbstractButton*>("FluentCommandPalette.Back");
+    ASSERT_TRUE(search && back);
+    palette.setQuery("Export");
+    ASSERT_TRUE(palette.triggerCurrent());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return back->isVisible() && search->hasFocus(); }));
+    EXPECT_FALSE(back->geometry().intersects(search->geometry()));
+    QTest::keyClick(search, Qt::Key_Backtab, Qt::ShiftModifier);
+    ASSERT_TRUE(back->hasFocus());
+    QTest::keyClick(back, Qt::Key_Return);
+    EXPECT_TRUE(palette.currentPath().isEmpty());
+    ASSERT_TRUE(palette.triggerCurrent());
+    palette.setQuery("Save");
+    QTest::keyClick(search, Qt::Key_Escape);
+    EXPECT_FALSE(palette.isOpen());
+    EXPECT_TRUE(editor.hasFocus());
+    EXPECT_EQ(ran.count(), 0);
+    palette.open();
+    EXPECT_TRUE(palette.currentPath().isEmpty());
+    EXPECT_EQ(search->selectedText(), "Export");
+    EXPECT_EQ(palette.currentAction(), &parentCommand);
+    palette.close();
+}
+
+TEST(CommandPaletteTest, SubcommandsRejectCyclesAndUnregisterBorrowedDescendants)
+{
+    QWidget host;
+    host.resize(640, 400);
+    CommandPalette palette(&host);
+    palette.setAnimationEnabled(false);
+    QAction root("Export"), child("CSV"), leaf("All rows"), other("Open");
+    EXPECT_FALSE(palette.addSubcommand(&root, &child));
+    ASSERT_TRUE(palette.addCommand(&root));
+    EXPECT_FALSE(palette.addSubcommand(&root, &root));
+    EXPECT_FALSE(palette.addSubcommand(nullptr, &child));
+    EXPECT_FALSE(palette.addSubcommand(&root, nullptr));
+    ASSERT_TRUE(palette.addSubcommand(&root, &child));
+    ASSERT_TRUE(palette.addSubcommand(&child, &leaf));
+    ASSERT_TRUE(palette.addCommand(&other));
+    EXPECT_FALSE(palette.addSubcommand(&other, &child));
+    EXPECT_FALSE(palette.addSubcommand(&leaf, &root));
+    EXPECT_FALSE(palette.addCommand(&child));
+    host.show();
+    palette.open();
+    ASSERT_TRUE(palette.triggerCurrent());
+    ASSERT_TRUE(palette.triggerCurrent());
+    child.setEnabled(false);
+    EXPECT_EQ(palette.currentPath(), QList<QAction*>({&root}));
+    EXPECT_FALSE(palette.triggerCurrent());
+    child.setEnabled(true);
+    ASSERT_TRUE(palette.triggerCurrent());
+    ASSERT_TRUE(palette.removeCommand(&root));
+    EXPECT_TRUE(palette.currentPath().isEmpty());
+    EXPECT_EQ(palette.commands(), QList<QAction*>({&other}));
+    EXPECT_EQ(palette.filteredCommands(), palette.commands());
+    EXPECT_EQ(leaf.parent(), nullptr);
+    ASSERT_TRUE(palette.addCommand(&child));
+    ASSERT_TRUE(palette.addSubcommand(&child, &leaf));
+    palette.setCurrentAction(&child);
+    ASSERT_TRUE(palette.triggerCurrent());
+    palette.clearCommands();
+    EXPECT_TRUE(palette.currentPath().isEmpty());
+    EXPECT_TRUE(palette.commands().isEmpty());
+    palette.close();
+}
+
+TEST(CommandPaletteTest, SubcommandDispatchRechecksAncestorsAndSurvivesDeletion)
+{
+    QWidget host;
+    host.resize(640, 400);
+    QPointer<CommandPalette> palette = new CommandPalette(&host);
+    palette->setAnimationEnabled(false);
+    auto* root = new QAction("Export", &host);
+    QAction child("CSV"), leaf("All rows");
+    QSignalSpy ran(&leaf, &QAction::triggered);
+    palette->addCommand(root);
+    palette->addSubcommand(root, &child);
+    palette->addSubcommand(&child, &leaf);
+    host.show();
+    palette->open();
+    ASSERT_TRUE(palette->triggerCurrent());
+    ASSERT_TRUE(palette->triggerCurrent());
+    QObject::connect(palette, &CommandPalette::closed, root, [root] { root->setEnabled(false); });
+    EXPECT_FALSE(palette->triggerCurrent());
+    EXPECT_EQ(ran.count(), 0);
+    root->setEnabled(true);
+    palette->open();
+    ASSERT_TRUE(palette->triggerCurrent());
+    delete root;
+    palette->setQuery("CSV");
+    EXPECT_TRUE(palette->filteredCommands().isEmpty());
+    EXPECT_FALSE(palette->triggerCurrent());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return palette->commands().isEmpty(); }));
+    EXPECT_TRUE(palette->currentPath().isEmpty());
+    palette->setQuery({});
+    ASSERT_TRUE(palette->addCommand(&child));
+    ASSERT_TRUE(palette->addSubcommand(&child, &leaf));
+    QObject::connect(palette, &CommandPalette::currentPathChanged, &host, [&] { delete palette.data(); });
+    EXPECT_FALSE(palette->triggerCurrent());
+    EXPECT_TRUE(palette.isNull());
 }
 
 TEST(CommandPaletteTest, Contract_KeyboardActivationSharesCheckStateAndRestoresFocus)

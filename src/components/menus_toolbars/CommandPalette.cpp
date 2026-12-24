@@ -23,6 +23,7 @@
 #include <utility>
 
 #include "compatibility/private/WidgetPlatformCompat_p.h"
+#include "components/basicinput/Button.h"
 #include "components/collections/ListView.h"
 #include "components/collections/private/CollectionItemState_p.h"
 #include "components/foundation/overlay/OverlayGeometry.h"
@@ -30,6 +31,7 @@
 #include "components/foundation/FontIcon.h"
 #include "components/menus_toolbars/private/CommandActionModel_p.h"
 #include "components/menus_toolbars/private/CommandText_p.h"
+#include "components/textfields/Label.h"
 #include "components/textfields/LineEdit.h"
 #include "design/Spacing.h"
 
@@ -52,6 +54,13 @@ struct SearchMetadata {
     QStringList keywords;
 };
 
+struct CommandStep {
+    QPointer<QAction> parent;
+    QString query;
+};
+
+constexpr int BranchRole = Qt::UserRole + 2;
+
 class PaletteModel final : public QAbstractListModel {
 public:
     explicit PaletteModel(QObject* parent) : QAbstractListModel(parent) {}
@@ -65,7 +74,7 @@ public:
     {
         if (!index.isValid() || index.row() < 0 || index.row() >= rows.size() || !rows.at(index.row()))
             return {};
-        const QAction* action = rows.at(index.row());
+        QAction* action = rows.at(index.row());
         switch (role) {
         case Qt::DisplayRole:
             return commandLabel(action);
@@ -82,13 +91,17 @@ public:
                 .join(QStringLiteral(" "))
                 .trimmed();
         case Qt::AccessibleDescriptionRole:
-            return action->statusTip();
+            return branches.contains(action)
+                ? (CommandPalette::tr("Opens another step.") + QLatin1Char(' ') + action->statusTip()).trimmed()
+                : action->statusTip();
         case Qt::UserRole:
             return action->shortcut().toString(QKeySequence::NativeText);
         case Qt::UserRole + 1:
             return index.row() == 0 || groups.value(index.row()) != groups.value(index.row() - 1)
                 ? groups.value(index.row())
                 : QString();
+        case BranchRole:
+            return branches.contains(action);
         default:
             return {};
         }
@@ -111,6 +124,7 @@ public:
 
     QList<QPointer<QAction>> rows;
     QStringList groups;
+    QSet<QAction*> branches;
 };
 
 class PaletteDelegate final : public QStyledItemDelegate {
@@ -171,8 +185,16 @@ public:
         // Round fractional advances up so a full native shortcut (e.g. Command+C) is not elided to "...".
         const int shortcutWidth = qMin(qCeil(QFontMetricsF(option.font).horizontalAdvance(shortcut)) + 2,
             qMax(0, card.width() / 3));
-        QRect shortcutRect(card.right() - inset - shortcutWidth, card.top(), shortcutWidth, card.height());
         painter->setPen(enabled ? colors.textSecondary : colors.textDisabled);
+        int trailing = card.right() - inset;
+        if (index.data(BranchRole).toBool()) {
+            const auto& glyph =
+                option.direction == Qt::RightToLeft ? Typography::Icons::ChevronLeft : Typography::Icons::ChevronRight;
+            Typography::Icons::paintGlyph(*painter, visualRect(QRect(trailing - 16, card.center().y() - 8, 16, 16)),
+                glyph, 12, Qt::AlignCenter);
+            trailing -= 16 + ::Spacing::Small;
+        }
+        QRect shortcutRect(trailing - shortcutWidth, card.top(), shortcutWidth, card.height());
         painter->drawText(visualRect(shortcutRect), Qt::AlignVCenter | Qt::AlignLeading | Qt::TextForceLeftToRight,
             option.fontMetrics.elidedText(shortcut, Qt::ElideRight, shortcutWidth));
         const int textLeft =
@@ -214,14 +236,24 @@ public:
         auto* searchRow = new QHBoxLayout;
         searchRow->setContentsMargins(::Spacing::Small, 0, 0, 0);
         searchRow->setSpacing(::Spacing::XSmall);
-        searchRow->addWidget(new FontIcon(Typography::Icons::Search, body));
+        searchIcon = new FontIcon(Typography::Icons::Search, body);
+        searchRow->addWidget(searchIcon);
+        back = new basicinput::Button(body);
+        back->setObjectName(QStringLiteral("FluentCommandPalette.Back"));
+        back->setFluentStyle(basicinput::Button::Subtle);
+        back->setFixedSize(::Spacing::ControlHeight::Standard, ::Spacing::ControlHeight::Standard);
+        back->setAccessibleName(CommandPalette::tr("Back"));
+        back->setToolTip(CommandPalette::tr("Back (Alt+Left)"));
+        back->hide();
+        searchRow->addWidget(back);
+        QObject::connect(back, &QAbstractButton::clicked, q, &CommandPalette::goBack);
         search = new textfields::LineEdit(body);
         search->setObjectName(QStringLiteral("FluentCommandPalette.Search"));
         search->setAccessibleName(CommandPalette::tr("Search commands"));
         search->setPlaceholderText(CommandPalette::tr("Type a command or search…"));
         search->setFrameVisible(false);
-        search->setAccessibleDescription(
-            CommandPalette::tr("Up and Down select a command. Enter runs it. Escape closes the palette."));
+        search->setAccessibleDescription(CommandPalette::tr(
+            "Up and Down select a command. Enter opens a step or runs a command. Alt+Left goes back. Escape cancels."));
         search->setClearButtonEnabled(true);
         view = new collections::ListView(body);
         view->setObjectName(QStringLiteral("FluentCommandPalette.Results"));
@@ -241,9 +273,20 @@ public:
         view->setSelectionIndicatorVisible(false);
         searchRow->addWidget(search, 1);
         layout->addLayout(searchRow);
+        pathLabel = new textfields::Label(body);
+        pathLabel->setObjectName(QStringLiteral("FluentCommandPalette.Path"));
+        pathLabel->setTextFormat(Qt::PlainText);
+        pathLabel->setFluentTypography(Typography::FontRole::Caption);
+        pathLabel->setTextColorRole(textfields::Label::TextColorRole::Secondary);
+        pathLabel->setTextElideMode(Qt::ElideLeft);
+        pathLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        pathLabel->hide();
+        layout->addWidget(pathLabel);
         layout->addWidget(view, 1);
         q->setFocusProxy(search);
         QObject::connect(search, &QLineEdit::textChanged, q, [this](const QString& text) {
+            if (writingQuery)
+                return;
             QPointer<CommandPalette> guard(q);
             rebuild();
             if (guard)
@@ -269,12 +312,128 @@ public:
         });
         QObject::connect(q, &dialogs_flyouts::Popup::aboutToShow, q, [this]() {
             QPointer<CommandPalette> guard(q);
-            rebuild();
+            if (path.isEmpty())
+                rebuild();
+            else
+                returnTo(0); // Reopening can interrupt the exit animation before closed().
             if (!guard)
                 return;
             q->resize(q->sizeHint());
             search->selectAll();
         });
+        QObject::connect(q, &dialogs_flyouts::Popup::closed, q, [this] {
+            if (!path.isEmpty())
+                returnTo(0);
+        });
+    }
+
+    bool registerCommand(QAction* parentCommand, QAction* action, const QString& group, const QStringList& keywords);
+
+    // Let LineEdit update its clear button. Rebuild after setText returns so
+    // observers can safely destroy the palette when the selected action changes.
+    // zh_CN: 输入框自行更新清除按钮。文本设置完成后再刷新命令，允许选中项回调销毁面板。
+    bool writeQuery(const QString& text)
+    {
+        const QPointer<CommandPalette> guard(q);
+        const bool previous = writingQuery;
+        writingQuery = true;
+        search->setText(text);
+        if (!guard)
+            return false;
+        writingQuery = previous;
+        return true;
+    }
+
+    void changeLevel(const QString& query, QAction* preferred)
+    {
+        const QPointer<CommandPalette> guard(q);
+        const auto revision = ++pathRevision;
+        const bool changed = query != search->text();
+        if (changed && (!writeQuery(query) || revision != pathRevision))
+            return;
+        rebuild(preferred);
+        if (!guard || revision != pathRevision)
+            return;
+        if (q->isOpen())
+            search->setFocus(Qt::OtherFocusReason);
+        if (guard && revision == pathRevision)
+            emit q->currentPathChanged();
+        if (guard && revision == pathRevision && changed && query == search->text())
+            emit q->queryChanged(query);
+    }
+
+    void returnTo(int depth)
+    {
+        const CommandStep previous = path.at(depth);
+        path.resize(depth);
+        changeLevel(previous.query, previous.parent);
+    }
+
+    bool available(QAction* action) const
+    {
+        return isLeaf(action) && registry.isPresentable(action) && action->isEnabled() && action->isVisible();
+    }
+
+    // Parents must be registered before their children. One pass removes the entire
+    // orphaned subtree, even when a parent was destroyed outside the palette.
+    // zh_CN: 父项先于子项注册。按注册顺序清理孤立子树，也覆盖外部销毁父项的情况。
+    bool reconcile(const QList<QAction*>& registered)
+    {
+        QSet<QAction*> live;
+        QList<QPointer<QAction>> orphans;
+        model->branches.clear();
+        for (auto* action : registered) {
+            const auto parent = parents.constFind(action);
+            if (parent != parents.cend()) {
+                if (!live.contains(parent->data())) {
+                    orphans.append(action);
+                    continue;
+                }
+                model->branches.insert(parent->data());
+            }
+            live.insert(action);
+        }
+        for (auto it = metadata.begin(); it != metadata.end();) {
+            if (!live.contains(it.key())) {
+                parents.remove(it.key());
+                it = metadata.erase(it);
+            } else
+                ++it;
+        }
+        if (orphans.isEmpty())
+            return true;
+        const QPointer<CommandPalette> guard(q);
+        ++batchDepth;
+        for (const auto& action : std::as_const(orphans)) {
+            if (action)
+                registry.remove(action);
+            if (!guard)
+                return false;
+        }
+        --batchDepth;
+        refreshCommands();
+        return false;
+    }
+
+    bool updatePath()
+    {
+        QStringList labels;
+        for (int i = 0; i < path.size(); ++i) {
+            QAction* parent = path.at(i).parent;
+            if (!available(parent) || !model->branches.contains(parent)) {
+                returnTo(i);
+                return false;
+            }
+            labels.append(commandLabel(parent));
+        }
+        if (!path.isEmpty()) {
+            back->setIconGlyph(q->isRightToLeft() ? Typography::Icons::ChevronRight : Typography::Icons::ChevronLeft);
+            pathLabel->setText(labels.join(QStringLiteral(" / ")));
+        }
+        searchIcon->setVisible(path.isEmpty());
+        back->setVisible(!path.isEmpty());
+        pathLabel->setVisible(!path.isEmpty());
+        return true;
     }
 
     void notifyCurrent()
@@ -296,24 +455,27 @@ public:
         rebuild();
     }
 
-    void rebuild()
+    void rebuild(QAction* preferred = nullptr)
     {
         const QList<QAction*> registered = registry.actions(detail::CommandActionModel::Section::Primary);
-        if (std::exchange(structureDirty, false)) {
-            const QSet<QAction*> live(registered.cbegin(), registered.cend());
-            for (auto it = metadata.begin(); it != metadata.end();) {
-                if (!live.contains(it.key()))
-                    it = metadata.erase(it);
-                else
-                    ++it;
-            }
-        }
+        if (std::exchange(structureDirty, false) && !reconcile(registered))
+            return;
+        if (!updatePath())
+            return;
+        const QAction* level = path.isEmpty() ? nullptr : path.last().parent.data();
         const QStringList words = search->text().simplified().split(QLatin1Char(' '), Qt::SkipEmptyParts);
         // Keep groups in first-match order without inserting into the middle of the result list.
         // zh_CN: 按首次匹配顺序分组，避免在结果列表中间反复插入。
         QHash<QString, int> groupIndex;
         QVector<QList<QAction*>> buckets;
         for (QAction* action : registered) {
+            if (!parents.isEmpty()) {
+                // A destroyed parent may be waiting for the queued registry update. Its children never become roots.
+                // zh_CN: 父项已销毁但注册表尚未刷新时，不得把子项当作顶层命令。
+                const auto parent = parents.constFind(action);
+                if (level ? (parent == parents.cend() || parent->data() != level) : parent != parents.cend())
+                    continue;
+            }
             if (!isLeaf(action) || !registry.isPresentable(action) || !action->isVisible())
                 continue;
             const SearchMetadata meta = metadata.value(action);
@@ -357,10 +519,12 @@ public:
             for (int row = 0; row < rows.size(); ++row) {
                 if (!rows.at(row) || !rows.at(row)->isEnabled())
                     continue;
-                if (selected < 0 || rows.at(row).data() == current)
+                if (selected < 0)
                     selected = row;
-                if (rows.at(row).data() == current)
+                if (rows.at(row).data() == (preferred ? preferred : current)) {
+                    selected = row;
                     break;
+                }
             }
             view->setCurrentIndex(model->index(selected));
         }
@@ -409,18 +573,26 @@ public:
         for (int row = 0; row < model->rowCount() && resultsHeight < 360; ++row)
             resultsHeight += view->itemDelegate()->sizeHint(option, model->index(row)).height();
         resultsHeight = qBound(64, resultsHeight, 360);
+        const int stepHeight = path.isEmpty() ? 0 : pathLabel->sizeHint().height() + ::Spacing::Small;
         return q->contentsMargins().top() + q->contentsMargins().bottom() + 2 * ::Spacing::Medium + ::Spacing::Small
-            + search->sizeHint().height() + resultsHeight;
+            + search->sizeHint().height() + stepHeight + resultsHeight;
     }
 
     CommandPalette* q;
     detail::CommandActionModel registry;
     QHash<QAction*, SearchMetadata> metadata;
+    QHash<QAction*, QPointer<QAction>> parents;
+    QVector<CommandStep> path;
+    quint64 pathRevision = 0;
+    bool writingQuery = false;
     int publishedCount = 0;
     int batchDepth = 0;
     bool refreshPending = false;
     bool structureDirty = false;
     QWidget* body = nullptr;
+    FontIcon* searchIcon = nullptr;
+    basicinput::Button* back = nullptr;
+    textfields::Label* pathLabel = nullptr;
     textfields::LineEdit* search = nullptr;
     collections::ListView* view = nullptr;
     PaletteModel* model = nullptr;
@@ -441,26 +613,53 @@ CommandPalette::~CommandPalette()
 
 bool CommandPalette::addCommand(QAction* action, const QString& group, const QStringList& keywords)
 {
+    return d->registerCommand(nullptr, action, group, keywords);
+}
+
+bool CommandPalette::addSubcommand(QAction* parentCommand,
+    QAction* action,
+    const QString& group,
+    const QStringList& keywords)
+{
+    if (!isLeaf(parentCommand) || parentCommand == action
+        || !d->registry.contains(detail::CommandActionModel::Section::Primary, parentCommand))
+        return false;
+    return d->registerCommand(parentCommand, action, group, keywords);
+}
+
+bool CommandPalettePrivate::registerCommand(QAction* parentCommand,
+    QAction* action,
+    const QString& group,
+    const QStringList& keywords)
+{
     if (!isLeaf(action))
         return false;
-    if (d->registry.contains(detail::CommandActionModel::Section::Primary, action)) {
-        const auto previous = d->metadata.value(action);
+    if (registry.contains(detail::CommandActionModel::Section::Primary, action)) {
+        if (parents.value(action).data() != parentCommand)
+            return false;
+        const auto previous = metadata.value(action);
         if (group != previous.group || keywords != previous.keywords) {
-            d->metadata.insert(action, {group, keywords});
-            QPointer<CommandPalette> guard(this);
-            d->refreshCommands();
+            metadata.insert(action, {group, keywords});
+            QPointer<CommandPalette> guard(q);
+            refreshCommands();
             return !guard.isNull();
         }
         return true;
     }
-    d->metadata.insert(action, {group, keywords});
-    QPointer<CommandPalette> guard(this);
-    const bool registered = d->registry.add(detail::CommandActionModel::Section::Primary, action);
+    if (parentCommand)
+        parents.insert(action, parentCommand);
+    else
+        parents.remove(action);
+    metadata.insert(action, {group, keywords});
+    QPointer<CommandPalette> guard(q);
+    const bool registered = registry.add(detail::CommandActionModel::Section::Primary, action);
     if (!guard)
         return false;
     // A new registration synchronously emits structureChanged, which rebuilds once.
-    if (!registered)
-        d->metadata.remove(action);
+    if (!registered) {
+        metadata.remove(action);
+        parents.remove(action);
+    }
     return registered;
 }
 
@@ -512,18 +711,24 @@ QList<QAction*> CommandPalette::filteredCommands() const
     }
     return result;
 }
+QList<QAction*> CommandPalette::currentPath() const
+{
+    QList<QAction*> result;
+    for (const auto& step : std::as_const(d->path)) {
+        if (!step.parent)
+            break;
+        result.append(step.parent.data());
+    }
+    return result;
+}
 QString CommandPalette::query() const
 {
     return d->search->text();
 }
 void CommandPalette::setQuery(const QString& query)
 {
-    if (d->search->text() == query)
+    if (d->search->text() == query || !d->writeQuery(query))
         return;
-    {
-        const QSignalBlocker blocker(d->search);
-        d->search->setText(query);
-    }
     QPointer<CommandPalette> guard(this);
     d->rebuild();
     if (guard)
@@ -567,19 +772,43 @@ void CommandPalette::setCurrentAction(QAction* action)
     d->view->setCurrentIndex(d->model->index(row));
 }
 
+bool CommandPalette::goBack()
+{
+    if (!isOpen() || d->path.isEmpty())
+        return false;
+    const QPointer<CommandPalette> guard(this);
+    d->returnTo(d->path.size() - 1);
+    return !guard.isNull();
+}
+
 bool CommandPalette::triggerCurrent()
 {
     QPointer<QAction> action = currentAction();
-    if (!isOpen() || !isLeaf(action) || !action->isEnabled() || !action->isVisible())
+    if (!isOpen() || !d->available(action))
         return false;
     QPointer<CommandPalette> guard(this);
+    if (d->model->branches.contains(action.data())) {
+        d->path.append(CommandStep{action, query()});
+        d->changeLevel({}, nullptr);
+        return guard && action && !d->path.isEmpty() && d->path.last().parent == action;
+    }
+    const auto ancestors = d->path;
     const bool exitAnimation = isExitAnimationEnabled();
     setExitAnimationEnabled(false);
     closeWithReason(ActionButton);
     if (guard)
         setExitAnimationEnabled(exitAnimation);
-    if (!guard || isOpen() || !action || !commands().contains(action) || !isLeaf(action) || !action->isEnabled()
-        || !action->isVisible())
+    if (!guard || isOpen() || !d->available(action) || d->model->branches.contains(action.data()))
+        return false;
+    // A close handler can also invalidate an ancestor or reconnect this leaf elsewhere.
+    // zh_CN: 关闭处理器也可能让上级命令失效，或把当前子项重新注册到其他路径。
+    QAction* parent = nullptr;
+    for (const auto& step : ancestors) {
+        if (!d->available(step.parent) || d->parents.value(step.parent.data()).data() != parent)
+            return false;
+        parent = step.parent;
+    }
+    if (d->parents.value(action.data()).data() != parent)
         return false;
     action->trigger();
     return true;
@@ -620,6 +849,12 @@ bool CommandPalette::eventFilter(QObject* watched, QEvent* event)
     if (d && isOpen() && widget && (widget == this || isAncestorOf(widget))) {
         if (event->type() == QEvent::KeyPress || event->type() == QEvent::ShortcutOverride) {
             auto* key = static_cast<QKeyEvent*>(event);
+            if (!d->path.isEmpty() && key->key() == Qt::Key_Left && key->modifiers() == Qt::AltModifier) {
+                key->accept();
+                if (event->type() == QEvent::KeyPress)
+                    goBack();
+                return true;
+            }
             const bool handled = key->key() == Qt::Key_Down || key->key() == Qt::Key_Up || key->key() == Qt::Key_Return
                 || key->key() == Qt::Key_Enter || key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab;
             if (handled
@@ -628,10 +863,15 @@ bool CommandPalette::eventFilter(QObject* watched, QEvent* event)
                 key->accept();
                 if (event->type() == QEvent::KeyPress) {
                     if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter) {
-                        triggerCurrent();
+                        if (d->back->hasFocus())
+                            goBack();
+                        else
+                            triggerCurrent();
                     } else if (key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab) {
-                        const QList<QWidget*> order{d->search, d->view};
-                        const int at = d->search->hasFocus() ? 0 : 1;
+                        QList<QWidget*> order{d->search, d->view};
+                        if (!d->path.isEmpty())
+                            order.append(d->back);
+                        const int at = d->search->hasFocus() ? 0 : (d->back->hasFocus() ? 2 : 1);
                         const int step = key->key() == Qt::Key_Backtab ? -1 : 1;
                         order.at((at + step + order.size()) % order.size())->setFocus(Qt::TabFocusReason);
                     } else
