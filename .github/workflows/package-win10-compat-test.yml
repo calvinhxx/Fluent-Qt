@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       packages:
-        description: "IDs separated by comma/space, e.g. windows-x64-qt62,macos-arm64-qt693; standard selects all."
+        description: "IDs separated by comma/space, e.g. windows-x64-qt693,macos-arm64-qt693; standard selects all."
         required: true
-        default: windows-x64-qt62
+        default: windows-x64-qt693
         type: string
       run_tests:
         description: "Build and run the ci_fast test set before packaging."

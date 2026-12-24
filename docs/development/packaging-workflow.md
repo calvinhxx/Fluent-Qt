@@ -134,11 +134,24 @@ not the project's minimum supported Qt version. Current Qt 6 release packages
 use the following policy:
 
 - macOS arm64 and x64 DMGs use Qt 6.9.3.
-- Windows ARM64 uses Qt 6.9.3; Windows x64 remains on Qt 6.2.
+- Windows x64 and ARM64 installers use Qt 6.9.3.
 - Ubuntu 22.04 arm64 and x64 DEBs use Qt 6.2. Ubuntu 26.04 LTS and Debian 13 x86_64 DEBs use their native Qt 6 packages.
 
-Keep the Qt 6.2 macOS CI lanes for source compatibility. Each Linux release
-target builds against its distribution's Qt packages.
+On Windows, Qt 6.2.4 can report two monitors with the same name as one screen.
+Both overflow and tray menus can then open on the wrong monitor
+([QTBUG-102356](https://qt-project.atlassian.net/browse/QTBUG-102356)).
+The Windows x64 release candidate checks the Qt version loaded by the extracted
+Gallery against the selected kit. Keep the Windows and macOS Qt 6.2 CI lanes
+for source compatibility. Each Linux release target builds against its
+distribution's Qt packages.
+
+To check multi-monitor placement on Windows, extend the desktop across two
+identical displays. Move Gallery to each display and open the ellipsis in
+**Breadcrumb → OverflowMode**. The menu should stay on the display containing
+the ellipsis. Also right-click the Gallery notification icon and confirm its
+menu opens on the taskbar's display. Check `environment.qt_version` in the
+[diagnostic report](../architecture/diagnostic-session.md) and confirm that
+`environment.screens` lists both displays.
 
 ## Linux DEB
 
@@ -327,13 +340,13 @@ failed GPU surface initialization, and retains the installer hash and logs as
 they can fire even when a failed OpenGL child leaves the window blank.
 Candidate assembly requires this check when the selected matrix includes ARM64.
 
-An installed-package launch does not validate GPU rendering. Windows ARM64
-Gallery uses the shared native Direct3D 11 compositor with Qt 6.7+; Windows x64
-release packages retain their Qt 6.2 OpenGL path. Direct3D uses Windows 11's
-native `d3dcompiler_47.dll`, without bundling an x64 compiler into the ARM64
-package. Record the initialized backend, adapter and native 3D visual/input
-results separately. If both Direct3D and OpenGL are unavailable, verify the
-reported reason and native 2D fallback. A skipped GPU test is not a 3D pass.
+An installed-package launch does not validate GPU rendering. The default
+Windows x64 and ARM64 Gallery packages use the Direct3D 11 compositor when
+Qt 6.7+ RHI support is available. Qt 5.15 and Qt 6.2 builds retain the OpenGL
+path. Direct3D uses the system `d3dcompiler_47.dll`. Record the initialized
+backend, adapter and native 3D visual/input results separately. If both
+Direct3D and OpenGL are unavailable, verify the reported reason and native
+2D fallback. A skipped GPU test is not a 3D pass.
 
 > 32-bit x86 is intentionally not packaged: Qt 6 ships no 32-bit Windows binaries,
 > so an `x86-windows` build would require a self-compiled 32-bit Qt.
@@ -346,8 +359,8 @@ compatibility check starts only the requested runners. Use `standard` to select
 all nine compatibility scenarios. The supported IDs are:
 
 - `windows-x64-qt515`, `macos-x64-qt515`, `linux-x64-qt515`.
-- `windows-x64-qt62`, `linux-x64-qt62`, `linux-arm64-qt62`.
-- `macos-x64-qt693`, `macos-arm64-qt693`, `windows-arm64-qt693`.
+- `linux-x64-qt62`, `linux-arm64-qt62`.
+- `macos-x64-qt693`, `macos-arm64-qt693`, `windows-x64-qt693`, `windows-arm64-qt693`.
 
 Set `run_tests=true` to build and run the `ci_fast` test set before CPack; leave
 it false for the fastest package-only path. Each selected lane uploads its

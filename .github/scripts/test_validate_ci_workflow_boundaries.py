@@ -184,8 +184,9 @@ class ValidateCiWorkflowBoundariesTest(unittest.TestCase):
     def test_repository_workflow_boundaries_are_valid(self):
         self.assertEqual(MODULE.validate_boundaries(), [])
 
-    def test_desktop_candidate_requires_installed_arm64_validation(self):
+    def test_desktop_candidate_requires_packaged_runtime_validation(self):
         for requirement in (
+            '--expected-qt "${{ matrix.qt_version }}"',
             "smoke-installed-windows-gallery.ps1",
             "-RequireQt6SpatialRuntime",
             "needs: [plan, package, windows_arm64_install, linux_debs, linux_rpms, arch]",

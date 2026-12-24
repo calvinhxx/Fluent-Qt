@@ -281,7 +281,7 @@ jobs:
           $targetName = $package.Name
           if ("${{ matrix.windows_arm64_cross }}" -ne "true") {
             $python = if ($IsWindows) { "python" } else { "python3" }
-            & $python .github/scripts/verify-packaged-gallery.py $package.FullName
+            & $python .github/scripts/verify-packaged-gallery.py $package.FullName --expected-qt "${{ matrix.qt_version }}"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           $assetSuffix = "${{ matrix.asset_suffix }}"
