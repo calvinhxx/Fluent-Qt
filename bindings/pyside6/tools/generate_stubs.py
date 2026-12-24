@@ -26,6 +26,13 @@ NATIVE_MODULE_NAMES = {
     NATIVE_MODULE_NAME,
     "fluentqt._fluentqt",
 }
+# Shiboken 6.2 renders the QModelIndexList typedef as List[int]. The same
+# classes also expose real integer row lists, so match the exact method.
+MODEL_INDEX_GETTERS = {
+    "fluent.DataGridEditModel.pendingIndexes",
+    "fluent.MultiSelectComboBox.selectedIndexes",
+    "fluent.TreeView.selectedItems",
+}
 PUBLIC_DUNDER_METHODS = {
     "__copy__",
     "__eq__",
@@ -296,24 +303,33 @@ def chart_option_fields(klass):
     return fields
 
 
-def add_signal_declarations(contents, signals_by_class, fields_by_class=None):
-    """Fill missing signal and value-field declarations from native metadata."""
+def complete_native_declarations(contents, signals_by_class, fields_by_class=None):
+    """Normalize legacy return types and fill missing signals and value fields."""
     insertions = {}
+    source_lines = contents.splitlines(keepends=True)
 
     def visit(nodes, parents=()):
         for node in nodes:
             if not isinstance(node, ast.ClassDef):
                 continue
             path = (*parents, node.name)
+            key = ".".join(path)
             declared = set()
             for member in node.body:
                 if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     declared.add(member.name)
+                    if (f"{key}.{member.name}" in MODEL_INDEX_GETTERS
+                            and isinstance(member.returns, ast.Subscript)):
+                        item = member.returns.slice
+                        if isinstance(item, ast.Name) and item.id == "int":
+                            pos = item.lineno - 1
+                            line = source_lines[pos]
+                            source_lines[pos] = (line[:item.col_offset] + "PySide6.QtCore.QModelIndex"
+                                                 + line[item.end_col_offset:])
                 elif isinstance(member, ast.AnnAssign) and isinstance(member.target, ast.Name):
                     declared.add(member.target.id)
                 elif isinstance(member, ast.Assign):
                     declared.update(target.id for target in member.targets if isinstance(target, ast.Name))
-            key = ".".join(path)
             annotations = dict((fields_by_class or {}).get(key, {}))
             annotations.update(dict.fromkeys(signals_by_class.get(key, ()),
                                              "typing.ClassVar[PySide6.QtCore.Signal]"))
@@ -325,18 +341,26 @@ def add_signal_declarations(contents, signals_by_class, fields_by_class=None):
                 insertions.setdefault(node.end_lineno, []).append((indent, lines))
             visit(node.body, path)
 
-    visit(ast.parse(contents).body)
-    if not insertions:
-        return contents
-    lines = contents.splitlines(keepends=True)
+    module = ast.parse(contents)
+    visit(module.body)
     for position, groups in sorted(insertions.items(), reverse=True):
-        if not lines[position - 1].endswith("\n"):
-            lines[position - 1] += "\n"
+        if not source_lines[position - 1].endswith("\n"):
+            source_lines[position - 1] += "\n"
         # A nested class can end on the same line as its outer class. Finish
         # the deeper body first so both sets of declarations keep their owner.
         additions = [line for _, group in sorted(groups, reverse=True) for line in group]
-        lines[position:position] = additions
-    return "".join(lines)
+        source_lines[position:position] = additions
+    # Older generators use qualified PySide6 names without importing the
+    # modules, silently turning e.g. QByteArray and QAction into Any in mypy.
+    imports = [node for node in module.body if isinstance(node, ast.Import)]
+    available = {alias.name for node in imports for alias in node.names if not alias.asname}
+    modules = ("typing", "PySide6.QtCore", "PySide6.QtGui", "PySide6.QtWidgets")
+    if imports:
+        pos = imports[0].lineno - 1
+        rendered = "".join(source_lines)
+        source_lines[pos:pos] = [f"import {name}\n" for name in modules
+                                 if name not in available and name + "." in rendered]
+    return "".join(source_lines)
 
 
 def generate_native_stub(extension, package_dir):
@@ -413,7 +437,7 @@ def generate_native_stub(extension, package_dir):
     # typing.Self was added in Python 3.11.  Preserve the declared Python 3.10
     # floor without adding a runtime typing_extensions dependency.
     contents = contents.replace("typing.Self", "typing.Any")
-    contents = add_signal_declarations(contents, native_signals, native_fields)
+    contents = complete_native_declarations(contents, native_signals, native_fields)
     ast.parse(contents, filename=str(native_stub))
     native_stub.write_text(contents, encoding="utf-8")
 
