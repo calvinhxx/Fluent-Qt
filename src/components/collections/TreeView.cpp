@@ -28,6 +28,8 @@
 #include <QHeaderView>
 
 #include "components/collections/CollectionViewBackdrop_p.h"
+#include "components/collections/private/CollectionHeaderView_p.h"
+#include "components/collections/private/CollectionCellDelegate_p.h"
 #include "components/collections/private/CollectionItemState_p.h"
 #include "components/foundation/private/DpiPaintMetrics_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
@@ -43,10 +45,27 @@ namespace fluent::collections {
 
 namespace {
 
+bool usesRowSurface(const TreeView* view)
+{
+    return view->header()->count() > 1 && view->selectionBehavior() == QAbstractItemView::SelectRows;
+}
+
+void paintRowSurface(QPainter* painter, const QRect& rect, const QColor& background)
+{
+    if (background.alpha() == 0)
+        return;
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(background);
+    painter->drawRoundedRect(QRectF(rect).adjusted(2, 1, -2, -1), CornerRadius::Control, CornerRadius::Control);
+    painter->restore();
+}
+
 // Fallback delegate so plain text models get Fluent hover, selection, and chevron feedback.
-class DefaultTreeItemDelegate final : public QStyledItemDelegate {
+class DefaultTreeItemDelegate final : public detail::CollectionCellDelegate {
 public:
-    explicit DefaultTreeItemDelegate(TreeView* view) : QStyledItemDelegate(view), m_view(view) {}
+    explicit DefaultTreeItemDelegate(TreeView* view) : CollectionCellDelegate(view), m_view(view) {}
 
     QRect arrowRect(const QStyleOptionViewItem& option) const
     {
@@ -54,40 +73,51 @@ public:
         return QRect(rtl ? option.rect.right() - 31 : option.rect.left() + 12, option.rect.center().y() - 10, 20, 20);
     }
 
+    int hoverY = -1;
+
     void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
     {
-        auto content = option;
         const auto& colors = m_view->themeColorsRef();
         const auto visual = detail::collectionItemVisualStyle(option.state, colors);
-        painter->save();
-        painter->setRenderHint(QPainter::Antialiasing);
-        painter->setPen(Qt::NoPen);
-        painter->setBrush(visual.background);
-        painter->drawRoundedRect(QRectF(option.rect).adjusted(2, 1, -2, -1), CornerRadius::Control,
-            CornerRadius::Control);
-        if (index.model()->hasChildren(index) && m_view->itemsExpandable()) {
+        if (!usesRowSurface(m_view))
+            paintRowSurface(painter, option.rect, visual.background);
+        if (isTreeColumn(index) && m_view->itemsExpandable() && index.model()->hasChildren(index.siblingAtColumn(0))) {
+            painter->save();
             painter->setPen(visual.foreground);
             painter->setFont(Typography::Icons::font(Typography::IconSize::Compact));
             painter->drawText(arrowRect(option), Qt::AlignCenter,
-                m_view->isExpanded(index)
+                m_view->isExpanded(index.siblingAtColumn(0))
                     ? Typography::Icons::ChevronDown
                     : (option.direction == Qt::RightToLeft
                               ? Typography::Icons::ChevronLeft
                               : Typography::Icons::ChevronRight));
+            painter->restore();
         }
-        painter->restore();
-        if (option.direction == Qt::RightToLeft)
-            content.rect.adjust(4, 0, -36, 0);
-        else
-            content.rect.adjust(36, 0, -4, 0);
+        auto content = contentOption(option, index);
         content.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
-        QStyledItemDelegate::paint(painter, content, index);
+        if (m_view->header()->count() <= 1) {
+            QStyledItemDelegate::paint(painter, content, index);
+            return;
+        }
+        initStyleOption(&content, index);
+        if (option.state & (QStyle::State_Selected | QStyle::State_MouseOver))
+            content.backgroundBrush = Qt::NoBrush;
+        painter->save();
+        paintCellContent(painter, content, *m_view, colors, option.state & QStyle::State_MouseOver);
+        painter->restore();
     }
 
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
     {
         const auto size = QStyledItemDelegate::sizeHint(option, index);
-        return QSize(size.width() + 40, qMax(size.height(), int(Spacing::ControlHeight::Standard)));
+        const int padding = isTreeColumn(index) ? 40 : 2 * cellInset(option);
+        return QSize(size.width() + padding, qMax(size.height(), int(Spacing::ControlHeight::Standard)));
+    }
+
+    void updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option, const QModelIndex& index)
+        const override
+    {
+        QStyledItemDelegate::updateEditorGeometry(editor, contentOption(option, index), index);
     }
 
     bool editorEvent(QEvent* event,
@@ -96,17 +126,48 @@ public:
         const QModelIndex& index) override
     {
         if (event->type() == QEvent::MouseButtonRelease && (option.state & QStyle::State_Enabled)
-            && (model->flags(index) & Qt::ItemIsEnabled) && m_view->itemsExpandable() && model->hasChildren(index)) {
+            && (model->flags(index) & Qt::ItemIsEnabled) && m_view->itemsExpandable() && isTreeColumn(index)
+            && model->hasChildren(index.siblingAtColumn(0))) {
             auto* mouse = static_cast<QMouseEvent*>(event);
             if (mouse->button() == Qt::LeftButton && arrowRect(option).contains(mouse->pos())) {
-                m_view->setExpanded(index, !m_view->isExpanded(index));
+                const auto parent = index.siblingAtColumn(0);
+                m_view->setExpanded(parent, !m_view->isExpanded(parent));
                 return true;
             }
         }
-        return QStyledItemDelegate::editorEvent(event, model, option, index);
+        const auto content = contentOption(option, index);
+        return m_view->header()->count() > 1
+            ? cellEditorEvent(event, model, content, index)
+            : QStyledItemDelegate::editorEvent(event, model, content, index);
     }
 
 private:
+    bool isTreeColumn(const QModelIndex& index) const
+    {
+        const int column = m_view->treePosition();
+        return index.column() == (column < 0 ? m_view->header()->logicalIndex(0) : column);
+    }
+
+    int cellInset(const QStyleOptionViewItem& option) const
+    {
+        const int margin = m_view->style()->pixelMetric(QStyle::PM_FocusFrameHMargin, &option, m_view) + 1;
+        return qMax(0, detail::collectionCellInset - margin);
+    }
+
+    // The checkbox hit area and editor must follow the painted content after indentation.
+    // zh_CN: 复选框命中区域、编辑器和内容绘制使用相同的缩进。
+    QStyleOptionViewItem contentOption(QStyleOptionViewItem option, const QModelIndex& index) const
+    {
+        if (isTreeColumn(index)) {
+            const bool rtl = option.direction == Qt::RightToLeft;
+            option.rect.adjust(rtl ? 4 : 36, 0, rtl ? -36 : -4, 0);
+        } else {
+            const int inset = cellInset(option);
+            option.rect.adjust(inset, 0, -inset, 0);
+        }
+        return option;
+    }
+
     TreeView* m_view;
 };
 
@@ -203,6 +264,13 @@ public:
         hide();
         motion.setObjectName(QStringLiteral("fluentTreeStickyReturn"));
         motion.setPropertyName("value");
+        const auto refreshColumns = [this] {
+            if (anchor.isValid() && view->header()->count() > 1)
+                update();
+        };
+        connect(tree->horizontalScrollBar(), &QScrollBar::valueChanged, this, refreshColumns);
+        connect(tree->header(), &QHeaderView::sectionMoved, this, refreshColumns);
+        connect(tree->header(), &QHeaderView::sectionResized, this, refreshColumns);
         connect(this, &basicinput::Button::clicked, this, [this] {
             if (!anchor.isValid())
                 return;
@@ -224,9 +292,13 @@ public:
             return;
         modelChange = connect(model, &QAbstractItemModel::dataChanged, this,
             [this](const QModelIndex& first, const QModelIndex& last) {
-                if (anchor.isValid() && first.parent() == anchor.parent() && first.row() <= anchor.row()
-                    && anchor.row() <= last.row() && first.column() == 0)
+                if (!anchor.isValid() || first.parent() != anchor.parent() || first.row() > anchor.row()
+                    || anchor.row() > last.row())
+                    return;
+                if (first.column() == 0)
                     refreshTitle();
+                else
+                    update();
             });
     }
 
@@ -290,20 +362,46 @@ protected:
             return;
         // drawRow() uses the current paint traversal's indentation, which can
         // belong to a child. Use the actual parent's cell at the pinned y.
-        auto option = rowOption;
-        option.rect.moveTop(0);
-        if (!option.rect.intersects(rect()))
-            option.rect = QRect(0, option.rect.top(), width(), option.rect.height());
-        detail::applyCollectionItemState(option.state, view->isEnabled() && (anchor.flags() & Qt::ItemIsEnabled),
-            view->selectionModel() && view->selectionModel()->isSelected(anchor), underMouse(), isDown(), hasFocus());
-        option.state.setFlag(QStyle::State_Open, true);
-        auto* delegate = view->itemDelegateForRow(anchor.row());
-        if (!delegate)
-            delegate = view->itemDelegateForColumn(anchor.column());
-        if (!delegate)
-            delegate = view->itemDelegate();
-        if (delegate)
-            delegate->paint(&painter, option, anchor);
+        auto* rowDelegate = view->itemDelegateForRow(anchor.row());
+        const auto paintCell = [&](const QModelIndex& cell, QRect bounds) {
+            if (!cell.isValid())
+                return;
+            auto option = rowOption;
+            bounds.moveTop(0);
+            option.rect = bounds;
+            detail::applyCollectionItemState(option.state, view->isEnabled() && (cell.flags() & Qt::ItemIsEnabled),
+                view->selectionModel() && view->selectionModel()->isSelected(cell), underMouse(), isDown(), hasFocus());
+            option.state.setFlag(QStyle::State_Open, true);
+            auto* delegate = rowDelegate ? rowDelegate : view->itemDelegateForColumn(cell.column());
+            if (!delegate)
+                delegate = view->itemDelegate();
+            if (delegate)
+                delegate->paint(&painter, option, cell);
+        };
+        if (usesRowSurface(view) && !rowDelegate && dynamic_cast<DefaultTreeItemDelegate*>(view->itemDelegate())) {
+            QStyle::State state;
+            detail::applyCollectionItemState(state, view->isEnabled() && (anchor.flags() & Qt::ItemIsEnabled),
+                view->selectionModel() && view->selectionModel()->isSelected(anchor), underMouse(), isDown(),
+                hasFocus());
+            paintRowSurface(&painter, rect(), detail::collectionItemVisualStyle(state, colors).background);
+        }
+        if (view->header()->count() <= 1 || view->isFirstColumnSpanned(anchor.row(), anchor.parent())) {
+            paintCell(anchor, rowOption.rect);
+        } else {
+            // Walk only visible sections, including reordered and right-to-left columns.
+            // zh_CN: 只遍历可见列，同时支持列重排和从右到左的布局。
+            const bool rtl = view->isRightToLeft();
+            int edge = rtl ? width() - 1 : 0;
+            while (edge >= 0 && edge < width()) {
+                const int column = view->columnAt(edge);
+                if (column < 0)
+                    break;
+                const auto cell = QModelIndex(anchor).siblingAtColumn(column);
+                paintCell(cell, view->visualRect(cell));
+                const int start = view->columnViewportPosition(column);
+                edge = rtl ? start - 1 : start + view->columnWidth(column);
+            }
+        }
         painter.fillRect(0, height() - 1, width(), 1, colors.strokeDivider);
         if (hasVisibleFocus()) {
             painter.setRenderHint(QPainter::Antialiasing);
@@ -346,6 +444,12 @@ TreeView::TreeView(QWidget* parent) : QTreeView(parent)
     setRootIsDecorated(false); // Delegate paints the chevron.
     setAnimated(false);        // Custom height reveal in drawRow() avoids delayed child exposure.
     setExpandsOnDoubleClick(false);
+    auto* columns = new detail::CollectionHeaderView(Qt::Horizontal, this, *this);
+    columns->setSectionsMovable(true);
+    columns->setFirstSectionMovable(false);
+    columns->setStretchLastSection(true);
+    columns->setMinimumHeight(detail::collectionHeaderHeight);
+    setHeader(columns);
     setHeaderHidden(true);
 
     QTreeView::setSelectionMode(QAbstractItemView::SingleSelection);
@@ -973,6 +1077,10 @@ void TreeView::paintEvent(QPaintEvent* event)
     const int r = CornerRadius::Control;
     detail::paintCollectionBackdrop(*this, c, m_placeholderText);
 
+    if (usesRowSurface(this)) {
+        if (auto* delegate = dynamic_cast<DefaultTreeItemDelegate*>(itemDelegate()))
+            delegate->hoverY = viewport()->underMouse() ? viewport()->mapFromGlobal(QCursor::pos()).y() : -1;
+    }
     QTreeView::paintEvent(event);
     // Model edits and expansion can change the top row without moving the scrollbar.
     if (m_stickyParentEnabled && event->rect().top() < qMax(1, m_stickyButton->height()))
@@ -1198,27 +1306,40 @@ void TreeView::drawRow(QPainter* painter, const QStyleOptionViewItem& options, c
             painter->translate(0, -dy);
     });
 
-    if (motion.inSubtree(top)) {
-        if (top >= motion.boundary())
-            return;
+    const bool clipSubtree = motion.inSubtree(top);
+    if (clipSubtree && top >= motion.boundary())
+        return;
+    const bool dim = m_isDragging && index == m_dragSourceIndex;
+    if (clipSubtree || dim)
+        painter->save();
+    if (clipSubtree) {
         QRect clip = options.rect;
         clip.setBottom(qMin(clip.bottom(), qFloor(motion.boundary())));
-        painter->save();
         painter->setClipRect(clip, Qt::IntersectClip);
-        QTreeView::drawRow(painter, options, index);
-        painter->restore();
-        return;
     }
-
-    // --- Drag: dim source row ---
-    if (m_isDragging && index == m_dragSourceIndex) {
-        painter->save();
+    if (dim)
         painter->setOpacity(0.3);
-        QTreeView::drawRow(painter, options, index);
-        painter->restore();
-        return;
+
+    // One continuous background, including the child indentation. Keep the
+    // per-cell delegate path for item selection and caller-provided delegates.
+    // zh_CN: 整行背景覆盖子级缩进。单元格选择和自定义委托仍由各自负责绘制。
+    if (usesRowSurface(this) && !itemDelegateForRow(index.row())) {
+        if (auto* delegate = dynamic_cast<DefaultTreeItemDelegate*>(itemDelegate())) {
+            const QRect row(0, top, viewport()->width(), options.rect.height());
+            const int y = delegate->hoverY;
+            const bool hovered = y >= 0 && row.contains(0, y - qRound(dy));
+            const bool selected = selectionModel() && selectionModel()->isSelected(index);
+            if (hovered || selected) {
+                QStyle::State state;
+                detail::applyCollectionItemState(state, isEnabled() && (index.flags() & Qt::ItemIsEnabled), selected,
+                    hovered, false, hasFocus());
+                paintRowSurface(painter, row, detail::collectionItemVisualStyle(state, themeColorsRef()).background);
+            }
+        }
     }
     QTreeView::drawRow(painter, options, index);
+    if (clipSubtree || dim)
+        painter->restore();
 }
 
 qreal TreeView::chevronRotation(const QModelIndex& index) const
@@ -1845,7 +1966,12 @@ QRectF TreeView::selectedIndicatorBaseRect(const QModelIndex& index) const
     if (!index.isValid() || index.model() != model() || !viewport())
         return {};
 
-    const auto row = QTreeView::visualRect(index);
+    auto row = QTreeView::visualRect(index);
+    const bool fullRow = usesRowSurface(this) && dynamic_cast<DefaultTreeItemDelegate*>(itemDelegate());
+    if (fullRow && row.height() > 0) {
+        row.setLeft(0);
+        row.setRight(viewport()->width() - 1);
+    }
     if (row.isEmpty())
         return {};
 
@@ -1854,7 +1980,9 @@ QRectF TreeView::selectedIndicatorBaseRect(const QModelIndex& index) const
     if (!painted.intersects(viewport()->rect()))
         return {};
 
-    const qreal x = painted.left() + indicatorInsetForIndex(index, m_selectionIndicatorStyle);
+    const qreal inset = indicatorInsetForIndex(index, m_selectionIndicatorStyle);
+    const qreal x =
+        fullRow && isRightToLeft() ? painted.right() - inset - m_selectionIndicatorStyle.width : painted.left() + inset;
     const qreal y = painted.center().y() - m_selectionIndicatorStyle.height / 2.0;
     QRectF pill(x, y, m_selectionIndicatorStyle.width, m_selectionIndicatorStyle.height);
     if (motion.inSubtree(row.top()))
@@ -1925,6 +2053,17 @@ void TreeView::applyThemeStyle(bool refreshFonts)
 {
     const auto& c = themeColorsRef();
     detail::applyCollectionPalette(*this, c, refreshFonts);
+    if (auto* columns = dynamic_cast<detail::CollectionHeaderView*>(header())) {
+        auto colors = palette();
+        QColor background = c.bgLayer;
+        background.setAlpha(255);
+        colors.setColor(QPalette::Button, background);
+        colors.setColor(QPalette::ButtonText, c.textSecondary);
+        columns->setPalette(colors);
+        if (refreshFonts)
+            columns->setFont(detail::collectionHeaderFont(*this));
+        columns->viewport()->update();
+    }
     detail::styleCollectionLabel(m_headerLabel, *this, isEnabled() ? c.textPrimary : c.textDisabled,
         Typography::FontRole::Subtitle, refreshFonts);
 

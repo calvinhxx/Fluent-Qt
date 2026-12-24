@@ -1889,6 +1889,12 @@
         },
         {
           "kind": "geometry",
+          "test_case": "TreeViewTest.Contract_MultiColumnSelectionSpansIndentAndColumnSeams",
+          "states": ["selection", "rtl"],
+          "execution": "ci"
+        },
+        {
+          "kind": "geometry",
           "test_case": "TreeViewTest.Contract_ColumnHeaderRemainsAboveRowsAfterLayoutChanges",
           "states": ["selection", "rtl"],
           "execution": "ci"
