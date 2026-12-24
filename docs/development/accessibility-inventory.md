@@ -756,7 +756,7 @@ and shortcut; enabled and checked states follow the borrowed `QAction`.
 Parent rows expose an accessible description for the next step. Up/Down
 select available commands. Enter opens a parent or executes a leaf once.
 Tab cycles through search, results and the named Back button at nested
-levels. Alt+Left goes back one level. Escape cancels the flow and restores
+levels. Alt+Left (Option+Left on macOS) goes back one level. Escape cancels the flow and restores
 the invoking focus. The search editor provides an accessible keyboard
 description. Search does not replace the
 `EditingCommandRouter` target. Optional backdrop blur is suppressed in High Contrast.

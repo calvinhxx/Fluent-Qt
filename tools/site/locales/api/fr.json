@@ -1849,7 +1849,7 @@
 "24016ffc":"Renvoie les actions empruntées dans l’ordre d’enregistrement, y compris les choix imbriqués.",
 "29b9b3d9":"Vérifie les conflits avant l’écriture. S’arrête au premier refus et conserve les brouillons non écrits. Les écritures acceptées sont maintenues. Aucune transaction de stockage n’est fournie.",
 "38fe875e":"Sélectionne l’adresse à modifier. Entrée demande la navigation sans valider le brouillon.",
-"39a69ae2":"Active les raccourcis de fenêtre Ctrl+L et Alt+D, activés par défaut.",
+"e6bf8584":"Active par défaut Ctrl+L et Alt+D (Commande+L et Option+D sous macOS).",
 "787586ee":"Refuse d’effacer tous les rôles afin de préserver les brouillons et les métadonnées du modèle source.",
 "3d429e1e":"Renvoie les noms enregistrés triés en tenant compte de la casse.",
 "3ec37a82":"Indique si la valeur source a changé depuis la première modification.",

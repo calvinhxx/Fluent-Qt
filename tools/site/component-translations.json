@@ -531,8 +531,8 @@
     "description": "输入关键词搜索命令，按 Enter 执行或进入下一步。多步命令只在选定最后一项时触发动作。",
     "height": 420,
     "example": "查找并运行命令",
-    "usage": "用 addCommand() 注册顶层 QAction，用 addSubcommand(parent, action) 添加下一层选项。方向键选择，Enter 进入下一步或执行最终动作。点击返回按钮、按 Alt+Left 或调用 goBack() 回到上一步，Esc 取消整个流程。",
-    "usage_en": "Register a root QAction with addCommand() and choices with addSubcommand(parent, action). Use Up and Down to select and Enter to advance or run the final action. Use the Back button, Alt+Left or goBack() to return one level. Escape cancels the entire flow."
+    "usage": "用 addCommand() 注册顶层 QAction，用 addSubcommand(parent, action) 添加下一层选项。方向键选择，Enter 进入下一步或执行最终动作。点击返回按钮、按 Alt+Left（macOS 上为 Option+Left）或调用 goBack() 可返回并恢复上一步的搜索词。Esc 取消整个流程。",
+    "usage_en": "Register a root QAction with addCommand() and choices with addSubcommand(parent, action). Use Up and Down to select and Enter to advance or run the final action. The Back button, Alt+Left (Option+Left on macOS) and goBack() restore the previous step and its search. Escape cancels the entire flow."
   },
   "command-bar-flyout": {
     "name": "浮动命令栏",
@@ -545,7 +545,8 @@
     "name": "面包屑导航",
     "description": "显示当前位置并支持返回上级。需要在面包屑和地址编辑之间切换时，可使用独立的 AddressBar。",
     "example": "两种尺寸",
-    "usage": "Breadcrumb 用 setItems() 显示路径。AddressBar 可放入 Field，按 Ctrl+L 或 Alt+D 编辑，回车发出 addressSubmitted，应用确认后调用 AddressBar::setAddress()。Esc 放弃编辑，AddressBar::setChildItems() 提供子菜单。"
+    "usage": "Breadcrumb 用 setItems() 显示路径。需要编辑时，可将 AddressBar 放入 Field。按 Ctrl+L 或 Alt+D（macOS 上为 Command+L 或 Option+D）编辑，Esc 放弃编辑。回车发出 addressSubmitted，应用确认后调用 AddressBar::setAddress()。用 AddressBar::setChildItems() 提供子菜单。",
+    "usage_en": "Use setItems() to display a path in Breadcrumb. For editing, place AddressBar in a Field. Press Ctrl+L or Alt+D (Command+L or Option+D on macOS) to edit and Escape to cancel. Enter emits addressSubmitted. Call AddressBar::setAddress() after accepting the request. Supply child choices with AddressBar::setChildItems()."
   },
   "navigation-view": {
     "name": "导航视图",

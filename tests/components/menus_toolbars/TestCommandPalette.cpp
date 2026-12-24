@@ -5,6 +5,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
+#include <QKeySequence>
 #include <QMenu>
 #include <QPointer>
 #include <QSignalSpy>
@@ -251,6 +252,31 @@ TEST(CommandPaletteTest, Contract_PropertiesDoNotEmitDuplicateChanges)
     EXPECT_FALSE(palette.triggerCurrent());
 }
 
+TEST(CommandPaletteTest, ReentrantFilteringPublishesOnlyTheFinalQuery)
+{
+    QAction first("Export"), second("Import");
+    CommandPalette palette;
+    ASSERT_EQ(palette.addCommands({&first, &second}), 2);
+    QObject::connect(&palette, &CommandPalette::currentActionChanged, &palette, [&](QAction* action) {
+        if (action == &second)
+            palette.setQuery("port");
+    });
+    QSignalSpy changes(&palette, &CommandPalette::queryChanged);
+    palette.setQuery("Import");
+    ASSERT_EQ(changes.count(), 1);
+    EXPECT_EQ(changes.first().first().toString(), "port");
+    EXPECT_EQ(palette.query(), "port");
+    EXPECT_EQ(palette.resultCount(), 2);
+
+    palette.setCurrentAction(&first);
+    auto* search = palette.findChild<LineEdit*>();
+    ASSERT_TRUE(search);
+    changes.clear();
+    search->setText("Import");
+    EXPECT_EQ(palette.query(), "port");
+    EXPECT_TRUE(changes.isEmpty());
+}
+
 TEST(CommandPaletteTest, Contract_SubcommandsPreserveEachQueryAndOnlyDispatchTheLeaf)
 {
     QWidget host;
@@ -270,6 +296,9 @@ TEST(CommandPaletteTest, Contract_SubcommandsPreserveEachQueryAndOnlyDispatchThe
     auto* label = palette.findChild<fluent::textfields::Label*>("FluentCommandPalette.Path");
     auto* view = palette.findChild<ListView*>();
     ASSERT_TRUE(search && back && label && view);
+    const auto backShortcut = QKeySequence(QStringLiteral("Alt+Left")).toString(QKeySequence::NativeText);
+    EXPECT_TRUE(back->toolTip().contains(backShortcut));
+    EXPECT_TRUE(search->accessibleDescription().contains(backShortcut));
     EXPECT_FALSE(view->model()->index(1, 0).data(Qt::AccessibleDescriptionRole).toString().isEmpty());
     QSignalSpy parentTriggered(&start, &QAction::triggered);
     QSignalSpy formatTriggered(&csv, &QAction::triggered);

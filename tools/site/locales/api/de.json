@@ -1849,7 +1849,7 @@
 "24016ffc":"Gibt alle ausgeliehenen Aktionen einschließlich verschachtelter Optionen in Registrierungsreihenfolge zurück.",
 "29b9b3d9":"Prüft vor dem Schreiben auf Konflikte. Stoppt bei Ablehnung und behält ungeschriebene Entwürfe. Bereits akzeptierte Änderungen bleiben bestehen. Es wird keine Speichertransaktion durchgeführt.",
 "38fe875e":"Markiert die Adresse zur Bearbeitung. Die Eingabetaste fordert die Navigation an, ohne den Entwurf zu übernehmen.",
-"39a69ae2":"Aktiviert die standardmäßig eingeschalteten Fensterkürzel Ctrl+L und Alt+D.",
+"e6bf8584":"Aktiviert standardmäßig Strg+L und Alt+D (auf macOS Befehl+L und Option+D).",
 "787586ee":"Lehnt das Löschen aller Rollen ab, da dies Entwürfe umgehen und Metadaten im Quellmodell löschen würde.",
 "3d429e1e":"Gibt die gespeicherten Namen sortiert unter Beachtung der Groß- und Kleinschreibung zurück.",
 "3ec37a82":"Gibt an, ob sich der Quellwert seit der ersten Bearbeitung geändert hat.",

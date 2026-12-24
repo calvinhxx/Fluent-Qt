@@ -258,8 +258,9 @@ must match the label, group or keywords,
 ignoring case. Hidden actions are omitted, disabled results remain visible and
 cannot be selected, and registration order is retained within each group.
 Up/Down skip disabled commands. Enter opens a parent's choices with a fresh
-query without triggering the parent. The Back button, Alt+Left and `goBack()`
-return one level and restore the previous query and selection when possible.
+query without triggering the parent. The Back button, Alt+Left (Option+Left
+on macOS) and `goBack()` return one level and restore the previous query
+and selection when possible.
 `currentPath()` returns the entered parents in order. Escape cancels the
 whole flow. Reopening starts at the root with its query selected. Applications
 can call `setQuery(QString())` before opening to start fresh. The default search

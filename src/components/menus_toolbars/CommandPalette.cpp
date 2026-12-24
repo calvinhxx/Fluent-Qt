@@ -9,6 +9,7 @@
 #include <QHBoxLayout>
 #include <QItemSelectionModel>
 #include <QKeyEvent>
+#include <QKeySequence>
 #include <QPainter>
 #include <QPointer>
 #include <QResizeEvent>
@@ -243,7 +244,8 @@ public:
         back->setFluentStyle(basicinput::Button::Subtle);
         back->setFixedSize(::Spacing::ControlHeight::Standard, ::Spacing::ControlHeight::Standard);
         back->setAccessibleName(CommandPalette::tr("Back"));
-        back->setToolTip(CommandPalette::tr("Back (Alt+Left)"));
+        const auto backShortcut = QKeySequence(QStringLiteral("Alt+Left")).toString(QKeySequence::NativeText);
+        back->setToolTip(CommandPalette::tr("Back (%1)").arg(backShortcut));
         back->hide();
         searchRow->addWidget(back);
         QObject::connect(back, &QAbstractButton::clicked, q, &CommandPalette::goBack);
@@ -253,7 +255,8 @@ public:
         search->setPlaceholderText(CommandPalette::tr("Type a command or search…"));
         search->setFrameVisible(false);
         search->setAccessibleDescription(CommandPalette::tr(
-            "Up and Down select a command. Enter opens a step or runs a command. Alt+Left goes back. Escape cancels."));
+            "Up and Down select a command. Enter opens a step or runs a command. %1 goes back. Escape cancels.")
+                .arg(backShortcut));
         search->setClearButtonEnabled(true);
         view = new collections::ListView(body);
         view->setObjectName(QStringLiteral("FluentCommandPalette.Results"));
@@ -284,13 +287,13 @@ public:
         layout->addWidget(pathLabel);
         layout->addWidget(view, 1);
         q->setFocusProxy(search);
-        QObject::connect(search, &QLineEdit::textChanged, q, [this](const QString& text) {
+        QObject::connect(search, &QLineEdit::textChanged, q, [this] {
             if (writingQuery)
                 return;
             QPointer<CommandPalette> guard(q);
             rebuild();
             if (guard)
-                emit guard->queryChanged(text);
+                notifyQuery();
         });
         QObject::connect(&registry, &detail::CommandActionModel::structureChanged, q, [this]() {
             structureDirty = true;
@@ -358,8 +361,8 @@ public:
             search->setFocus(Qt::OtherFocusReason);
         if (guard && revision == pathRevision)
             emit q->currentPathChanged();
-        if (guard && revision == pathRevision && changed && query == search->text())
-            emit q->queryChanged(query);
+        if (guard && revision == pathRevision)
+            notifyQuery();
     }
 
     void returnTo(int depth)
@@ -434,6 +437,17 @@ public:
         back->setVisible(!path.isEmpty());
         pathLabel->setVisible(!path.isEmpty());
         return true;
+    }
+
+    void notifyQuery()
+    {
+        // Selection and path callbacks can replace the query during the rebuild.
+        // zh_CN: 重建结果时，选中项和路径回调可能再次修改查询。
+        const QString query = search->text();
+        if (query == publishedQuery)
+            return;
+        publishedQuery = query;
+        emit q->queryChanged(query);
     }
 
     void notifyCurrent()
@@ -585,6 +599,7 @@ public:
     QVector<CommandStep> path;
     quint64 pathRevision = 0;
     bool writingQuery = false;
+    QString publishedQuery;
     int publishedCount = 0;
     int batchDepth = 0;
     bool refreshPending = false;
@@ -732,7 +747,7 @@ void CommandPalette::setQuery(const QString& query)
     QPointer<CommandPalette> guard(this);
     d->rebuild();
     if (guard)
-        emit guard->queryChanged(guard->query());
+        d->notifyQuery();
 }
 QString CommandPalette::placeholderText() const
 {

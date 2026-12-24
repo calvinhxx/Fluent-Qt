@@ -41,8 +41,8 @@ public:
      * zh_CN: 放弃草稿并返回面包屑。 */
     void cancelEditing();
     bool areShortcutsEnabled() const;
-    /** @brief Enables the window shortcuts Ctrl+L and Alt+D (on by default).
-     * zh_CN: 启用窗口级 Ctrl+L 和 Alt+D 快捷键，默认开启。 */
+    /** @brief Enables Ctrl+L and Alt+D by default (Command+L and Option+D on macOS).
+     * zh_CN: 默认启用窗口快捷键 Ctrl+L 和 Alt+D，在 macOS 上为 Command+L 和 Option+D。 */
     void setShortcutsEnabled(bool enabled);
 
     /** @brief Supplies child labels for a segment, optionally in response to childrenRequested().

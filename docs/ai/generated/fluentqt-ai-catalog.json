@@ -9233,6 +9233,7 @@
         "jump",
         "keys",
         "lets",
+        "macos",
         "menu",
         "menus",
         "name",
@@ -9240,6 +9241,7 @@
         "notes.",
         "only",
         "open",
+        "option+left",
         "page",
         "palette.",
         "press",
@@ -9317,7 +9319,7 @@
         {
           "id": "command-palette-steps",
           "title": "Choose an export format and scope",
-          "description": "Select Export, then a format and scope. Go back with Alt+Left or cancel with Escape. Only the final choice updates the selection. No file is written.",
+          "description": "Select Export, then a format and scope. Go back with Alt+Left (Option+Left on macOS) or cancel with Escape. Only the final choice updates the selection. No file is written.",
           "cpp_snippet": "auto* layout = new QVBoxLayout(this);\nauto* open = new Button(\"Choose export options\", this);\nopen->setFluentStyle(Button::Accent);\nauto* result = new Label(\"Choose a format and scope.\", this);\nresult->setTextColorRole(Label::TextColorRole::Primary);\nauto* palette = new fluent::menus_toolbars::CommandPalette(this);\npalette->setPlaceholderText(\"Search this step...\");\nauto* start = new QAction(\"Export\", this);\npalette->addCommand(start, \"1/3 · Command\");\nfor (const QString& format : QStringList{\"CSV\", \"JSON\"}) {\n    auto* option = new QAction(format, this);\n    palette->addSubcommand(start, option, \"2/3 · Format\");\n    for (const QString& scope : QStringList{\"Current view\", \"All rows\"}) {\n        auto* choice = new QAction(scope, this);\n        palette->addSubcommand(option, choice, \"3/3 · Scope\");\n        QObject::connect(choice, &QAction::triggered, result, [result, format, scope] {\n            result->setText(format + \" / \" + scope);\n        });\n    }\n}\nQObject::connect(open, &Button::clicked, palette, &fluent::menus_toolbars::CommandPalette::open);\nlayout->addWidget(open, 0, Qt::AlignLeft);\nlayout->addWidget(result);"
         }
       ]
@@ -9479,6 +9481,7 @@
         "changing",
         "chevron.",
         "click",
+        "command+l",
         "compact",
         "creates",
         "ctrl+l",
@@ -9504,6 +9507,7 @@
         "leaf",
         "lets",
         "location",
+        "macos",
         "middle",
         "names",
         "navigation",
@@ -9618,7 +9622,7 @@
         {
           "id": "breadcrumb-address-bar",
           "title": "Editable address bar",
-          "description": "Select a folder or open its chevron. Click the blank space or press Ctrl+L to edit. Enter requests a location and Esc cancels.",
+          "description": "Select a folder or open its chevron. Click the blank space or press Ctrl+L (Command+L on macOS) to edit. Enter requests a location and Esc cancels.",
           "cpp_snippet": "#pragma once\n\n#include <FluentQt/FluentQt.h>\n#include <QMap>\n\nnamespace fluent::gallery {\n\n// AddressBar switches between Breadcrumb and LineEdit. The sample owns the\n// folder tree and confirms requests without accessing the file system.\n// zh_CN: AddressBar 在 Breadcrumb 与 LineEdit 之间切换。示例管理文件夹树并确认导航，无需访问磁盘。\nclass AddressBarSample final : public layout::Field {\npublic:\n    explicit AddressBarSample(QWidget* parent = nullptr) : Field(parent)\n    {\n        setLabelText(QStringLiteral(\"Location\"));\n        setMaximumWidth(620);\n        m_bar = new navigation::AddressBar(this);\n        m_bar->setObjectName(QStringLiteral(\"galleryAddressBar\"));\n        setEditor(m_bar, WidgetOwnership::Owned);\n        connect(m_bar, &navigation::AddressBar::addressSubmitted, this, &AddressBarSample::navigate);\n        connect(m_bar, &navigation::AddressBar::segmentActivated, this, [this](int i) { navigate(prefix(i)); });\n        connect(m_bar, &navigation::AddressBar::childActivated, this, [this](int i, const QString& child) {\n            navigate(prefix(i) + QLatin1Char('/') + child);\n        });\n        navigate(QStringLiteral(\"Workspace/Documents/Reports\"));\n    }\n\nprivate:\n    QString prefix(int i) const { return m_bar->segments().mid(0, i + 1).join(QLatin1Char('/')); }\n\n    void navigate(const QString& path)\n    {\n        using State = layout::Field::ValidationState;\n        if (!m_folders.contains(path)) {\n            setValidationState(State::Error);\n            setValidationMessage(QStringLiteral(\"Unknown folder. Try Workspace/Documents.\"));\n            return;\n        }\n        setValidationState(State::None);\n        setValidationMessage({});\n        m_bar->setAddress(path);\n        for (int i = 0; i < m_bar->segments().size(); ++i)\n            m_bar->setChildItems(i, m_folders.value(prefix(i)));\n        setHelperText(QStringLiteral(\"Current folder: %1\").arg(path));\n    }\n\n    navigation::AddressBar* m_bar = nullptr;\n    const QMap<QString, QStringList> m_folders{\n        {\"Workspace\", {\"Documents\", \"Pictures\"}},\n        {\"Workspace/Documents\", {\"Reports\", \"Letters\"}},\n        {\"Workspace/Documents/Reports\", {}},\n        {\"Workspace/Documents/Letters\", {}},\n        {\"Workspace/Pictures\", {\"Travel\"}},\n        {\"Workspace/Pictures/Travel\", {}},\n    };\n};\n\n} // namespace fluent::gallery\n",
           "fill_available_width": true
         }
