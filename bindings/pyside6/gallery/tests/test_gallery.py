@@ -3981,6 +3981,31 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             result.widget.deleteLater()
             QApplication.processEvents()
 
+    def test_project_tree_sorts_siblings_numerically_and_retains_selection(self):
+        tree = build_sample("tree-view", "tree-view-projects").widget
+        try:
+            tree.resize(620, 280)
+            tree.show()
+            QApplication.processEvents()
+            self.assertFalse(tree.isHeaderHidden())
+            self.assertTrue(tree.isSortingEnabled())
+            self.assertEqual(tree.model().columnCount(), 4)
+            self.assertEqual(tree.selectedItem().data(), "Tables")
+            tree.sortByColumn(3, Qt.AscendingOrder)
+            QApplication.processEvents()
+            mobile = tree.model().index(0, 0)
+            self.assertEqual(mobile.data(), "Mobile")
+            self.assertTrue(tree.isExpanded(mobile))
+            self.assertEqual([tree.model().index(i, 3, mobile).data() for i in range(2)], [2, 10])
+            self.assertEqual(tree.selectedItem().data(), "Tables")
+            tree.resize(340, 280)
+            QApplication.processEvents()
+            self.assertGreater(tree.horizontalScrollBar().maximum(), 0)
+        finally:
+            tree.close()
+            tree.deleteLater()
+            QApplication.processEvents()
+
     def test_tree_column_header_sample_keeps_rows_below_toggled_header(self):
         result = build_sample("tree-view", "tree-view-column-headers")
         root = result.widget

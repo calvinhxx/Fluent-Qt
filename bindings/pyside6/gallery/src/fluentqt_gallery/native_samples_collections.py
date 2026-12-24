@@ -18,6 +18,11 @@ def data_grid_source_files(result):
     return complete_sample_source_files(result, "data_grid_workspace.py", root_name="workspace")
 
 
+def project_tree_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "project_tree.py", root_name="tree")
+
+
 def data_grid_custom_cells_source_files(result):
     from .native_source_files import complete_sample_source_files
     return complete_sample_source_files(result, "data_grid_custom_cells.py", root_name="grid")
@@ -3241,6 +3246,56 @@ register_source_samples(
     "tree-view",
     ("TreeView",),
     {
+        "tree-view-projects": (
+            "tree",
+            _script(
+                """
+                tree = fluentqt.TreeView(globals().get("gallery_parent"))
+                tree.setObjectName("treeProjectTasks")
+                tree.setBackgroundVisible(False)
+                tree.setBorderVisible(False)
+                tree.setAccessibleName("Project tasks")
+                tree.setHeaderHidden(False)
+                tree.setSelectionIndicatorVisible(True)
+                tree.setFixedHeight(280)
+                tree.setMaximumWidth(720)
+                model = QStandardItemModel(tree)
+                model.setHorizontalHeaderLabels(["Project", "Owner", "Status", "Tasks"])
+                numeric = Qt.AlignRight | Qt.AlignVCenter
+                model.setHeaderData(3, Qt.Horizontal, int(numeric), Qt.TextAlignmentRole)
+                root = model.invisibleRootItem()
+
+                def add(group, name, owner, status, tasks):
+                    title = QStandardItem(name)
+                    title.setCheckable(True)
+                    if group is root:
+                        font = title.font()
+                        font.setWeight(QFont.DemiBold)
+                        title.setFont(font)
+                    count = QStandardItem()
+                    count.setData(tasks, Qt.DisplayRole)
+                    count.setTextAlignment(numeric)
+                    group.appendRow([title, QStandardItem(owner), QStandardItem(status), count])
+                    return title
+
+                desktop = add(root, "Desktop", "Maya", "In review", 16)
+                add(desktop, "Navigation", "Kai", "Done", 8).setCheckState(Qt.Checked)
+                tables = add(desktop, "Tables", "Ian", "In review", 5)
+                add(desktop, "Settings", "Ada", "Active", 3)
+                mobile = add(root, "Mobile", "Noah", "Active", 12)
+                add(mobile, "Search", "Sam", "Active", 10)
+                add(mobile, "Alerts", "Jade", "Done", 2)
+                tree.setModel(model)
+                for column, width in enumerate([220, 108, 128, 88]):
+                    tree.setColumnWidth(column, width)
+                tree.header().setSortIndicator(0, Qt.AscendingOrder)
+                tree.setSortingEnabled(True)
+                tree.expandAll()
+                tree.setSelectedItem(tables.index())
+                """,
+                _MODEL_IMPORTS,
+            ),
+        ),
         "tree-view-column-headers": (
             "group",
             _script(

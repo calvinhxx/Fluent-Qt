@@ -1,6 +1,7 @@
 #include "CollectionsSampleSupport.h"
 
 #include <QColor>
+#include <QFile>
 #include <QHeaderView>
 #include <QLayout>
 #include <QModelIndex>
@@ -14,6 +15,7 @@
 #include "design/Spacing.h"
 #include "design/Typography.h"
 #include "CollectionSampleDelegates.h"
+#include "ProjectTreeSample.h"
 #include "SampleBuilders.h"
 
 namespace fluent::gallery::detail {
@@ -173,6 +175,24 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
                 return group;
             },
             true),
+        [] {
+            QFile source(QStringLiteral(":/app/samples/ProjectTreeSample.h"));
+            source.open(QIODevice::ReadOnly);
+            auto projects = makeSample(
+                QStringLiteral("tree-view-projects"), QStringLiteral("Project tasks"),
+                QStringLiteral(
+                    "Expand a project, select any cell to highlight its row, or check items to track them. "
+                    "Click a column header to sort siblings or drag its edge to resize."),
+                QString::fromUtf8(source.readAll()),
+                [](QWidget* parent) { return flatPreviewSurface(createProjectTree(parent)); }, true);
+            projects.usageSnippet = QStringLiteral(
+                "#include \"ProjectTreeSample.h\"\n\n"
+                "auto* tree = fluent::gallery::createProjectTree(this);");
+            projects.sourceFiles = {{QStringLiteral("ProjectTreeSample.h"), QStringLiteral("cpp"), projects.codeSnippet,
+                projects.usageSnippet}};
+
+            return projects;
+        }(),
         makeSample(QStringLiteral("tree-view-checkboxes"), QStringLiteral("Checkable items"),
             QStringLiteral(
                 "The delegate's checkbox mode shows a tri-state box on every row: ticking a parent cascades to its children, and editing a child rolls the parent up to checked / unchecked / partial."),

@@ -83,8 +83,9 @@ scroll overlay start below it. With both headers hidden, applications can set
 heading. The default inset is two logical pixels. Column-header hit areas,
 replacement headers and the last scrollable row have regressions in
 `TestTreeView.cpp`. Gallery's `tree-view-column-headers` sample demonstrates
-both header arrangements in C++ and Python. The built-in delegate reserves
-expansion space only in the tree column. Row selection spans
+both header arrangements in C++ and Python. The independent `tree-view-projects`
+sample shows sibling sorting, check states and numeric alignment. The built-in
+delegate reserves expansion space only in the tree column. Row selection spans
 the indentation and column seams. The check indicator uses the same cell bounds
 for painting and pointer input in either layout direction. Application-supplied
 headers and delegates retain their own rendering.
