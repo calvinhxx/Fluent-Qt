@@ -2,6 +2,77 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.14.1",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "411891d32351584f43fc4cd492917dc6496776cfe9b2bf56cad02e6342b59ae1",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "`DataGrid` and multi-column `TreeView` now copy selected cells and rows in display order. You can include headers and enable a copy menu.",
+            "zh": "`DataGrid` 和多列 `TreeView` 可按显示顺序复制选区或整行，支持附带表头，也可开启右键复制菜单。"
+          },
+          "changes": [
+            {
+              "en": "`DataGridEditModel` stages edits for review and checks for conflicts before applying them.",
+              "zh": "`DataGridEditModel` 可暂存修改，供用户核对，并在写入前检查冲突。"
+            },
+            {
+              "en": "`DataGridToolBar` saves the search text, filters and column layout together as a named view.",
+              "zh": "`DataGridToolBar` 可将搜索词、筛选条件和列布局保存为命名视图。"
+            },
+            {
+              "en": "`TreeView` uses the grid header style and highlights selected rows across column boundaries.",
+              "zh": "`TreeView` 的表头与 `DataGrid` 风格一致，整行选中时高亮背景贯穿各列。"
+            },
+            {
+              "en": "`AddressBar` supports editable paths. `CommandPalette` restores the search when you return from a subcommand.",
+              "zh": "`AddressBar` 支持编辑路径。在 `CommandPalette` 中从子命令返回时，会恢复上一级的搜索词。"
+            },
+            {
+              "en": "Clicking a focused button hides the focus outline. Keyboard navigation brings it back.",
+              "zh": "点击已有焦点的按钮会收起外框，使用键盘导航时外框会重新出现。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "data-grid",
+            "data-grid-tool-bar",
+            "tree-view",
+            "breadcrumb",
+            "command-palette",
+            "button",
+            "stepper"
+          ],
+          "headers": [
+            "src/components/collections/DataGrid.h",
+            "src/components/collections/DataGridEditModel.h",
+            "src/components/collections/TreeView.h",
+            "src/components/layout/DataGridToolBar.h",
+            "src/components/navigation/AddressBar.h",
+            "src/components/menus_toolbars/CommandPalette.h",
+            "src/components/basicinput/Button.h"
+          ]
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "Try copying ranges, reviewing edits and sorting tree rows in Gallery. The Windows x64 Qt 6 installer now uses Qt 6.9.3 for popup placement on identical monitors.",
+            "zh": "可在 Gallery 中体验选区复制、修改核对和树表排序。Windows x64 的 Qt 6 安装包改用 Qt 6.9.3，改善同型号多显示器上的弹窗定位。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [
+            "data-grid",
+            "data-grid-tool-bar",
+            "tree-view"
+          ],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.14.0",
       "status": "published",
       "published_at": "2026-12-22T08:58:36Z",

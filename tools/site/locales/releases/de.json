@@ -1,4 +1,11 @@
 {
+"5659838a":"`DataGrid` und mehrspaltige `TreeView` kopieren ausgewählte Zellen und Zeilen in der angezeigten Reihenfolge. Spaltenüberschriften und Kopiermenü sind optional.",
+"bfa1e61d":"`DataGridEditModel` merkt Änderungen zur Prüfung vor und erkennt Konflikte vor dem Anwenden.",
+"3a332120":"`DataGridToolBar` speichert Suchtext, Filter und Spaltenlayout als benannte Ansicht.",
+"af04d9fe":"`TreeView` verwendet den Tabellenkopf des Rasters und markiert ausgewählte Zeilen durchgehend über alle Spalten.",
+"7c151afa":"Mit `AddressBar` können Sie Pfade bearbeiten. `CommandPalette` stellt bei der Rückkehr aus einem Unterbefehl die Suche wieder her.",
+"ace5010b":"Ein Klick auf eine fokussierte Schaltfläche blendet den Fokusrahmen aus. Bei Tastaturnavigation erscheint er wieder.",
+"30076068":"Probieren Sie in der Gallery das Kopieren von Bereichen, die Prüfung von Änderungen und das Sortieren im Baum aus. Unter Windows x64 nutzt das Qt-6-Paket nun Qt 6.9.3 für die Positionierung von Popups auf baugleichen Monitoren.",
 "9e87cf58":"Mit `-DFLUENT_QT_BUILD_SHARED=ON` lassen sich der Kern und die aktivierten Module für Desktop-C++ als dynamische Bibliotheken bauen. Statische Bibliotheken bleiben der Standard.",
 "124f434f":"Beide Varianten verwenden dieselben CMake-Targets. Prüfe nach `find_package()` den Wert von `FluentQt_BUILD_SHARED`. Liefere bei dynamischer Bindung den Kern und die benötigten Module mit der Anwendung aus.",
 "0a090b8c":"Unter Wayland behalten Gallery-Fenster ihre Größe, wenn du den Zoom der Oberfläche änderst oder ein anderes Fenster aktivierst.",
