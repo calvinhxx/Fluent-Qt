@@ -29,7 +29,10 @@
 +    emscripten::val parent = element["parentNode"];
 +    if (!parent.isNull() && !parent.isUndefined())
 +        parent.call<void>("removeChild", element);
-@@ -714,0 +734,22 @@
+@@ -333,0 +353,2 @@
++    if (visible && iface->role() == QAccessible::Button)
++        element.set("disabled", bool(iface->state().disabled));
+@@ -714,0 +736,22 @@
 +    case QAccessible::LocationChanged: {
 +        // A parent move changes descendant screen rectangles without moving
 +        // those widgets locally. Coalesce layout notifications and update only
@@ -52,7 +55,14 @@
 +        }
 +        return;
 +    }
-@@ -781 +822,2 @@
+@@ -726,0 +770,6 @@
++        if (event->type() == QAccessible::StateChanged) {
++            // Do not publish hidden buttons just to update their enabled state.
++            auto it = m_elements.find(iface);
++            if (it != m_elements.end())
++                it.value().set("disabled", bool(iface->state().disabled));
++        }
+@@ -781 +830,2 @@
 -
 +    while (!m_elements.isEmpty())
 +        destroyHtmlElement(m_elements.constBegin().key());
