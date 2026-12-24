@@ -3981,6 +3981,51 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             result.widget.deleteLater()
             QApplication.processEvents()
 
+    def test_read_only_copy_samples_offer_headers_and_keep_the_selection(self):
+        cases = (
+            ("data-grid", fluentqt.DataGrid, "gridCopyWithHeaders",
+             "Service\tVersion\nGateway\t2.8.1\nSearch\t4.2.0", 4),
+            ("tree-view", fluentqt.TreeView, "treeCopyWithHeaders",
+             "Name\tOwner\tSize\nBrief.pdf\tMaya\t84 KB\nLogo.svg\tKai\t12 KB", 6),
+        )
+        for route, widget_type, button_name, expected, count in cases:
+            with self.subTest(route=route):
+                result = build_sample(route, route + "-copy")
+                panel = result.widget
+                try:
+                    panel.resize(560, 300)
+                    panel.show()
+                    QApplication.processEvents()
+                    view = panel.findChild(widget_type)
+                    button = panel.findChild(fluentqt.Button, button_name)
+                    self.assertIsNotNone(view)
+                    self.assertIsNotNone(button)
+                    self.assertTrue(view.isCopyMenuEnabled())
+                    self.assertEqual(view.editTriggers(), QAbstractItemView.NoEditTriggers)
+                    self.assertEqual(view.selectionMode(), fluentqt.SelectionMode.Extended)
+                    selected = view.selectionModel().selectedIndexes()
+                    self.assertEqual(len(selected), count)
+                    self.assertIn("copySelection(True)", result.source)
+                    # Exercise the real clipboard only on an isolated Qt platform.
+                    if QApplication.platformName() == "offscreen":
+                        completed = QSignalSpy(view.copyCompleted)
+                        button.click()
+                        self.assertTrue(_wait_until(lambda: completed.count() == 1))
+                        self.assertTrue(completed.at(0)[0])
+                        self.assertEqual(QApplication.clipboard().text(), expected)
+                    else:
+                        view.copyCompleted.emit(True)
+                    toast = next(iter(self._action_toasts(panel)), None)
+                    self.assertIsNotNone(toast)
+                    self.assertEqual(toast.severity(), fluentqt.Toast.Success)
+                    view.copyCompleted.emit(False)
+                    self.assertEqual(toast.severity(), fluentqt.Toast.Warning)
+                    self.assertEqual(view.selectionModel().selectedIndexes(), selected)
+                finally:
+                    panel.close()
+                    panel.deleteLater()
+                    QApplication.processEvents()
+
     def test_project_tree_sorts_siblings_numerically_and_retains_selection(self):
         tree = build_sample("tree-view", "tree-view-projects").widget
         try:

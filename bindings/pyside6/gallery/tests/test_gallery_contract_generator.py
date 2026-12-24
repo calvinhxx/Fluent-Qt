@@ -266,6 +266,9 @@ def main() -> int:
         ("auto-suggest-box", "auto-suggest-box-async", "AsyncSearchSample.h"),
         ("flex-layout", "flex-layout-basic", "FlexLayoutSample.h"),
         ("timeline", "timeline-replay", "TimelineReplaySample.h"),
+        ("data-grid", "data-grid-copy", "DataGridCopySample.h"),
+        ("tree-view", "tree-view-projects", "ProjectTreeSample.h"),
+        ("tree-view", "tree-view-copy", "TreeCopySample.h"),
         ("markdown-view", "markdown-view-citations", "MarkdownCitationSample.h"),
         ("heat-map-chart", "heat-map-chart-inspector", "HeatMapInspectorSample.h"),
     ):

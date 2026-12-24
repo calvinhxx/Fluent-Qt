@@ -56,6 +56,7 @@
 #include "design/Typography.h"
 #include "support/logging/Log.h"
 #include "CollectionSampleDelegates.h"
+#include "DataGridCopySample.h"
 #include "DataGridCustomCellsSample.h"
 #include "DataGridOptionsSample.h"
 #include "DataGridBatchSample.h"
@@ -1655,6 +1656,23 @@ QVector<GallerySample> dataGridSamples()
     batch.sourceFiles = {
         {QStringLiteral("DataGridBatchSample.h"), QStringLiteral("cpp"), batch.codeSnippet, batch.usageSnippet}};
     samples.append(batch);
+
+    QFile copySource(QStringLiteral(":/app/samples/DataGridCopySample.h"));
+    copySource.open(QIODevice::ReadOnly);
+    auto copy = makeSample(QStringLiteral("data-grid-copy"), QStringLiteral("Copy read-only cells"),
+        QStringLiteral(
+            "Drag to select a range, then use the copy shortcut. Right-click a cell to copy it or its row. "
+            "Copy with headers includes the selected column names."),
+        QString::fromUtf8(copySource.readAll()), createDataGridCopySample, true);
+    copy.usageSnippet = QStringLiteral(
+        "grid->setEditTriggers(QAbstractItemView::NoEditTriggers);\n"
+        "grid->setSelectionMode(fluent::collections::SelectionMode::Extended);\n"
+        "grid->setCopyMenuEnabled(true);\n"
+        "connect(copy, &QAbstractButton::clicked, grid, [grid] { grid->copySelection(true); });\n"
+        "connect(grid, &fluent::collections::DataGrid::copyCompleted, this, showCopyResult);");
+    copy.sourceFiles = {
+        {QStringLiteral("DataGridCopySample.h"), QStringLiteral("cpp"), copy.codeSnippet, copy.usageSnippet}};
+    samples.append(copy);
     return samples;
 }
 

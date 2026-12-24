@@ -12,6 +12,8 @@ _FACTORIES = {
     "field-connection-form": ("layout", "connection_form_source_files"),
     "tag-input-project-members": ("text_window", "member_selection_source_files"),
     "tree-view-projects": ("collections", "project_tree_source_files"),
+    "tree-view-copy": ("collections", "collection_copy_source_files"),
+    "data-grid-copy": ("collections", "collection_copy_source_files"),
     "tree-select-project-teams": ("basic", "team_selection_source_files"),
     "auto-suggest-box-async": ("text_window", "async_search_source_files"),
     "data-grid-custom-cells": ("collections", "data_grid_custom_cells_source_files"),

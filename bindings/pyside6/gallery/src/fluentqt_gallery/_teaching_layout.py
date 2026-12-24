@@ -7,6 +7,27 @@ from ._teaching import _source, focused
 
 def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
+    if key == ("data-grid", "data-grid-copy"):
+        return focused(
+            """
+            grid.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            grid.setSelectionMode(fluentqt.SelectionMode.Extended)
+            grid.setCopyMenuEnabled(True)
+            copy.clicked.connect(lambda: grid.copySelection(True))
+            grid.copyCompleted.connect(show_copy_result)
+            """,
+            imports="from PySide6.QtWidgets import QAbstractItemView",
+        )
+    if key == ("tree-view", "tree-view-copy"):
+        return focused(
+            """
+            tree.setHeaderHidden(False)
+            tree.setSelectionMode(fluentqt.SelectionMode.Extended)
+            tree.setCopyMenuEnabled(True)
+            copy.clicked.connect(lambda: tree.copySelection(True))
+            tree.copyCompleted.connect(show_copy_result)
+            """
+        )
     if key == ("data-grid", "data-grid-batch-edit"):
         return focused(
             """

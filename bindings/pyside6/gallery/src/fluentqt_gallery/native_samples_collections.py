@@ -23,6 +23,11 @@ def project_tree_source_files(result):
     return complete_sample_source_files(result, "project_tree.py", root_name="tree")
 
 
+def collection_copy_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, result.sample_id.replace("-", "_") + ".py")
+
+
 def data_grid_custom_cells_source_files(result):
     from .native_source_files import complete_sample_source_files
     return complete_sample_source_files(result, "data_grid_custom_cells.py", root_name="grid")
@@ -2335,6 +2340,28 @@ register_source_samples("data-grid-tool-bar", ("DataGridToolBar",), {
     "data-grid-tool-bar-basic": ("workspace", _DATA_GRID_WORKSPACE_SOURCE),
 })
 
+_COPY_IMPORTS = (
+    "from PySide6.QtCore import QItemSelection, QItemSelectionModel, QMargins, Qt\n"
+    "from PySide6.QtGui import QStandardItem, QStandardItemModel\n"
+    "from PySide6.QtWidgets import QAbstractItemView, QVBoxLayout, QWidget"
+)
+_COPY_PANEL = dedent("""
+    panel = QWidget(globals().get("gallery_parent"))
+    panel.setMaximumWidth(560)
+    layout = QVBoxLayout(panel)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(8)
+
+    def show_copy_result(ok):
+        fluentqt.Toast.showOrUpdateToast(
+            panel, "gallery.action-feedback",
+            "Copied to clipboard" if ok else "Copy failed. Try again.",
+            fluentqt.Toast.Success if ok else fluentqt.Toast.Warning,
+            2200 if ok else 4500, fluentqt.Toast.Top, QMargins(16, 50, 16, 16),
+        )
+""")
+
+
 register_source_samples(
     "data-grid",
     ("DataGrid",),
@@ -2665,6 +2692,41 @@ register_source_samples(
                 update_summary()
                 """,
                 _DATA_GRID_ORDER_TOTALS_IMPORTS,
+            ),
+        ),
+        "data-grid-copy": (
+            "panel",
+            _script(
+                _COPY_PANEL + dedent("""
+                grid = fluentqt.DataGrid(panel)
+                grid.setAccessibleName("Service versions")
+                grid.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+                grid.setSelectionMode(fluentqt.SelectionMode.Extended)
+                grid.setCopyMenuEnabled(True)
+                model = QStandardItemModel(grid)
+                model.setHorizontalHeaderLabels(["Service", "Version", "Status"])
+                model.appendRow([QStandardItem("Gateway"), QStandardItem("2.8.1"),
+                                 QStandardItem("Ready")])
+                model.appendRow([QStandardItem("Search"), QStandardItem("4.2.0"),
+                                 QStandardItem("Updating")])
+                model.appendRow([QStandardItem("Queue"), QStandardItem("3.1.5"),
+                                 QStandardItem("Ready")])
+                grid.setModel(model)
+                grid.horizontalHeader().setStretchLastSection(True)
+                grid.setColumnWidth(0, 164)
+                grid.setFixedHeight(148)
+                grid.setCurrentIndex(model.index(0, 0))
+                cells = QItemSelection(model.index(0, 0), model.index(1, 1))
+                grid.selectionModel().select(cells, QItemSelectionModel.ClearAndSelect)
+                layout.addWidget(grid)
+
+                copy = fluentqt.Button("Copy with headers", panel)
+                copy.setObjectName("gridCopyWithHeaders")
+                layout.addWidget(copy, 0, Qt.AlignLeading)
+                copy.clicked.connect(lambda: grid.copySelection(True))
+                grid.copyCompleted.connect(show_copy_result)
+                """),
+                _COPY_IMPORTS,
             ),
         ),
     },
@@ -3538,6 +3600,49 @@ register_source_samples(
                 tree.setSelectedItem(model.index(0, 0))
                 """),
                 _MODEL_IMPORTS,
+            ),
+        ),
+        "tree-view-copy": (
+            "panel",
+            _script(
+                _COPY_PANEL + dedent("""
+                tree = fluentqt.TreeView(panel)
+                tree.setAccessibleName("Shared documents")
+                tree.setBackgroundVisible(False)
+                tree.setBorderVisible(False)
+                tree.setHeaderHidden(False)
+                tree.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+                tree.setSelectionMode(fluentqt.SelectionMode.Extended)
+                tree.setCopyMenuEnabled(True)
+                model = QStandardItemModel(tree)
+                model.setHorizontalHeaderLabels(["Name", "Owner", "Size"])
+                folder = QStandardItem("Design")
+                folder.appendRow([QStandardItem("Brief.pdf"), QStandardItem("Maya"),
+                                  QStandardItem("84 KB")])
+                folder.appendRow([QStandardItem("Logo.svg"), QStandardItem("Kai"),
+                                  QStandardItem("12 KB")])
+                model.appendRow([folder, QStandardItem("Maya"), QStandardItem("96 KB")])
+                model.appendRow([QStandardItem("Notes.txt"), QStandardItem("Sam"),
+                                 QStandardItem("2 KB")])
+                tree.setModel(model)
+                tree.setColumnWidth(0, 196)
+                tree.setFixedHeight(168)
+                tree.expandAll()
+                first = folder.child(0).index()
+                tree.setCurrentIndex(first)
+                rows = QItemSelection(first, folder.child(1).index())
+                tree.selectionModel().select(
+                    rows, QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows
+                )
+                layout.addWidget(tree)
+
+                copy = fluentqt.Button("Copy with headers", panel)
+                copy.setObjectName("treeCopyWithHeaders")
+                layout.addWidget(copy, 0, Qt.AlignLeading)
+                copy.clicked.connect(lambda: tree.copySelection(True))
+                tree.copyCompleted.connect(show_copy_result)
+                """),
+                _COPY_IMPORTS,
             ),
         ),
     },
