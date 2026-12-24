@@ -81,6 +81,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/charts/HeatMapChart.h
 
     src/components/collections/DataGrid.h
+    src/components/collections/DataGridEditModel.h
     src/components/collections/DrawerView.h
     src/components/collections/FileListView.h
     src/components/collections/FlipView.h

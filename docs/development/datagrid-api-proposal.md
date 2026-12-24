@@ -133,8 +133,23 @@ index remains editable only when its model flags allow it.
 - Only the active index may own a transient editor. Commit, cancel, model
   reset, model replacement, and view destruction release it.
 
-`Field` is a semantic reference for validation presentation, not a widget to
-install in every table cell.
+Use `Field` as a reference for validation presentation. Keep table cell
+feedback in the model and delegate instead of installing a widget per cell.
+
+For optional batch editing, set the source on a
+`fluent::collections::DataGridEditModel` and give the grid this proxy.
+Keep a filtering proxy above it so that `pendingIndexes()` still includes
+filtered-out rows. The edit proxy borrows the source and stages only edited
+cell values. Editing and pasting through the grid use the same buffer.
+Changing the current row does not apply drafts.
+
+Validate all drafts in the application, including hidden ones. Use
+`originalValue()` for the review and `hasConflict()` to detect source changes.
+`discardChanges()` drops drafts without writing. `applyChanges()` checks
+conflicts before writing and stops on rejection. Earlier accepted writes
+remain in the model and unwritten cells remain pending. Applications that
+require an atomic commit must provide a transaction in their data layer.
+Replacing, resetting or destroying the source clears its drafts.
 
 ## Accessibility
 
