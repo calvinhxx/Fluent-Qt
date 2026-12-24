@@ -1710,6 +1710,9 @@ Shiboken::Object::keepReference(
         </namespace-type>
 
         <namespace-type name="navigation" visible="no">
+            <object-type name="AddressBar">
+                <modify-function signature="onThemeUpdated()" remove="all"/>
+            </object-type>
             <value-type name="BreadcrumbItem"/>
             <object-type name="Breadcrumb">
                 <enum-type name="BreadcrumbSize"/>

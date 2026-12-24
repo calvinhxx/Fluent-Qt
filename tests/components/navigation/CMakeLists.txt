@@ -1,3 +1,6 @@
+# AddressBar
+add_qt_test_module(test_address_bar TestAddressBar.cpp)
+
 # Breadcrumb
 add_qt_test_module(test_breadcrumb TestBreadcrumb.cpp)
 

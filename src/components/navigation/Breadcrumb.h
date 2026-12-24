@@ -153,6 +153,7 @@ protected:
     void focusOutEvent(QFocusEvent* event) override;
 
 private:
+    friend class AddressBar;
     friend class detail::BreadcrumbAccessible;
 
     enum class RecordType { Item, Separator, Overflow };

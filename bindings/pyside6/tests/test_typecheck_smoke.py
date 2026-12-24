@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QWidget
 
 import fluentqt
 from fluentqt.basicinput import Button
+from fluentqt.navigation import AddressBar
 from fluentqt.scrolling import ScrollView
 from fluentqt.windowing import BackdropState, TitleBar, Window
 
@@ -69,6 +70,14 @@ anchor_spec = fluentqt.anchors(center_in=fluent_widget)
 assert_type(anchor_spec, fluentqt.AnchorSpec)
 anchor_layout = fluentqt.AnchorLayout(fluent_widget)
 anchor_layout.addWidget(button, anchor_spec)
+
+address_bar = AddressBar()
+assert_type(address_bar.setLocation("/docs", ["Home", "Documents"]), None)
+assert_type(address_bar.address(), str)
+assert_type(address_bar.segments(), list[str])
+assert_type(address_bar.setChildItems(0, ["Documents"]), None)
+assert_type(address_bar.childItems(0), list[str])
+assert_type(address_bar.isEditing(), bool)
 
 scroll_view = ScrollView()
 scroll_view.setOwnedContentWidget(QWidget())

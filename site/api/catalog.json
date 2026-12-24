@@ -24,7 +24,7 @@
   ],
   "summary": {
     "components": 109,
-    "public_headers": 197,
+    "public_headers": 198,
     "categories": 17
   },
   "categories": [
@@ -4823,7 +4823,7 @@
       "id": "breadcrumb",
       "title": "Breadcrumb",
       "category_id": "navigation",
-      "description": "Shows the trail to the current location and lets people go back up the hierarchy.",
+      "description": "Shows the current path and lets people return to an ancestor. Use AddressBar to switch between a breadcrumb and an editable address.",
       "capabilities": [
         "navigation"
       ],
@@ -4852,15 +4852,15 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/navigation/TestBreadcrumb.cpp"
         }
       ],
-      "sample_count": 5,
+      "sample_count": 6,
       "documentation": {
         "name": {
           "en": "Breadcrumb",
           "zh": "面包屑导航"
         },
         "description": {
-          "en": "Shows the trail to the current location and lets people go back up the hierarchy.",
-          "zh": "展示当前页面层级路径，点击节点可快速跳转。"
+          "en": "Shows the current path and lets people return to an ancestor. Use AddressBar to switch between a breadcrumb and an editable address.",
+          "zh": "显示当前位置并支持返回上级。需要在面包屑和地址编辑之间切换时，可使用独立的 AddressBar。"
         },
         "urls": {
           "en": "breadcrumb/",
@@ -8251,6 +8251,15 @@
         "Metrics"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/menus_toolbars/MenuBar.h"
+    },
+    {
+      "include": "<FluentQt/components/navigation/AddressBar.h>",
+      "source": "src/components/navigation/AddressBar.h",
+      "summary": "Displays a confirmed location as a breadcrumb and accepts navigation requests through a line editor.",
+      "declarations": [
+        "AddressBar"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/navigation/AddressBar.h"
     },
     {
       "include": "<FluentQt/components/navigation/Breadcrumb.h>",

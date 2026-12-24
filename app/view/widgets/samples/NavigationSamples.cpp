@@ -1,11 +1,13 @@
 #include "view/support/GalleryToast.h"
 #include "NavigationSamples.h"
+#include "AddressBarSample.h"
 #include "SequenceSamples.h"
 
 #include <functional>
 
 #include <QBoxLayout>
 #include <QColor>
+#include <QFile>
 #include <QFontMetrics>
 #include <QMouseEvent>
 #include <QPainter>
@@ -608,8 +610,27 @@ QString hiddenIndexesText(const QVector<int>& indexes)
     return values.join(QStringLiteral(", "));
 }
 
+GallerySample withAddressBarSource(GallerySample sample)
+{
+    sample.usageSnippet = QStringLiteral(R"(m_bar = new navigation::AddressBar(this);
+setEditor(m_bar, WidgetOwnership::Owned);
+m_bar->setAddress("Workspace/Documents/Reports");
+m_bar->setChildItems(1, {"Reports", "Letters"});
+// The application validates the request and confirms the new location.
+connect(m_bar, &navigation::AddressBar::addressSubmitted, this, &AddressBarSample::navigate);
+connect(m_bar, &navigation::AddressBar::segmentActivated, this,
+    [this](int i) { navigate(prefix(i)); });
+connect(m_bar, &navigation::AddressBar::childActivated, this,
+    [this](int i, const QString& child) { navigate(prefix(i) + "/" + child); });)");
+    sample.sourceFiles = {
+        {QStringLiteral("AddressBarSample.h"), QStringLiteral("cpp"), sample.codeSnippet, sample.usageSnippet}};
+    return sample;
+}
+
 QVector<GallerySample> breadcrumbSamples()
 {
+    QFile source(QStringLiteral(":/app/samples/AddressBarSample.h"));
+    source.open(QIODevice::ReadOnly);
     return {
         makeSample(QStringLiteral("breadcrumb-size"), QStringLiteral("BreadcrumbSize"),
             QStringLiteral("Standard uses the compact 20 px row; Large uses the 40 px row and "
@@ -883,7 +904,12 @@ QVector<GallerySample> breadcrumbSamples()
                 group->layout()->addWidget(host);
                 group->layout()->addWidget(status);
                 return group;
-            })};
+            }),
+        withAddressBarSource(makeSample(
+            QStringLiteral("breadcrumb-address-bar"), QStringLiteral("Editable address bar"),
+            QStringLiteral("Select a folder or open its chevron. Click the blank space or press Ctrl+L to edit. "
+                           "Enter requests a location and Esc cancels."),
+            QString::fromUtf8(source.readAll()), [](QWidget* parent) { return new AddressBarSample(parent); }, true))};
 }
 
 QVector<GallerySample> navigationViewSamples()

@@ -4,7 +4,7 @@
   "summary": {
     "component_count": 109,
     "foundation_topic_count": 1,
-    "sample_count": 336
+    "sample_count": 337
   },
   "samples": [
     {
@@ -1335,6 +1335,19 @@
       "route_id": "breadcrumb",
       "sample_id": "breadcrumb-activation",
       "source": "full_path = ['Home', 'Projects', 'Fluent', 'Controls', 'Breadcrumb']\nbreadcrumb = fluentqt.Breadcrumb()\nbreadcrumb.setItems(full_path)\nbreadcrumb.setOverflowMode(fluentqt.Breadcrumb.OverflowMode.None_)\nhost = fluentqt.StackContentHost()\nfor index, title in enumerate(full_path):\n    host.addOwnedPage(\n        make_page(\n            title,\n            f\"StackContentHost page {index + 1} selected from a full breadcrumb trail.\"\n        )\n    )\nhost.setCurrentIndex(len(full_path) - 1, 0, False)\ndef jump_to(index):\n    bounded = max(0, min(index, len(full_path) - 1))\n    direction = 1 if bounded >= host.currentIndex() else -1\n    host.setCurrentIndex(bounded, direction, True)\nbreadcrumb.itemActivated.connect(lambda index, _item: jump_to(index))\n"
+    },
+    {
+      "route_id": "breadcrumb",
+      "sample_id": "breadcrumb-address-bar",
+      "source": "field = fluentqt.Field()\nfield.setLabelText(\"Location\")\nbar = fluentqt.AddressBar()\nfield.setOwnedEditor(bar)\nbar.setAddress(\"Workspace/Documents/Reports\")\nbar.setChildItems(1, [\"Reports\", \"Letters\"])\n# The application validates a request before confirming it.\nbar.addressSubmitted.connect(navigate)\nbar.segmentActivated.connect(lambda i: navigate(prefix(i)))\nbar.childActivated.connect(lambda i, child: navigate(prefix(i) + \"/\" + child))\n",
+      "source_files": [
+        {
+          "name": "address_bar.py",
+          "language": "python",
+          "code": "import fluentqt\nfrom PySide6.QtWidgets import QApplication\napplication = QApplication.instance()\nif application is None:\n    fluentqt.prepare_high_dpi_application()\n    application = QApplication([])\n    fluentqt.initialize_resources()\n    application.setFont(fluentqt.font_for_role(fluentqt.FontRole.Body))\n\nroot = fluentqt.Field(globals().get(\"gallery_parent\"))\nroot.setLabelText(\"Location\")\nroot.setMaximumWidth(620)\nbar = fluentqt.AddressBar(root)\nbar.setObjectName(\"galleryAddressBar\")\nroot.setOwnedEditor(bar)\nfolders = {\n    \"Workspace\": [\"Documents\", \"Pictures\"],\n    \"Workspace/Documents\": [\"Reports\", \"Letters\"],\n    \"Workspace/Documents/Reports\": [],\n    \"Workspace/Documents/Letters\": [],\n    \"Workspace/Pictures\": [\"Travel\"],\n    \"Workspace/Pictures/Travel\": [],\n}\n\ndef prefix(index):\n    return \"/\".join(bar.segments()[:index + 1])\n\ndef navigate(path):\n    if path not in folders:\n        root.setValidationState(fluentqt.Field.ValidationState.Error)\n        root.setValidationMessage(\"Unknown folder. Try Workspace/Documents.\")\n        return\n    root.setValidationState(fluentqt.Field.ValidationState.None_)\n    root.setValidationMessage(\"\")\n    bar.setAddress(path)\n    for i in range(len(bar.segments())):\n        bar.setChildItems(i, folders[prefix(i)])\n    root.setHelperText(f\"Current folder: {path}\")\n\nbar.addressSubmitted.connect(navigate)\nbar.segmentActivated.connect(lambda i: navigate(prefix(i)))\nbar.childActivated.connect(lambda i, child: navigate(prefix(i) + \"/\" + child))\nnavigate(\"Workspace/Documents/Reports\")\n\nif __name__ == \"__main__\":\n    root.show()\n    application.exec()\n",
+          "usage_snippet": "field = fluentqt.Field()\nfield.setLabelText(\"Location\")\nbar = fluentqt.AddressBar()\nfield.setOwnedEditor(bar)\nbar.setAddress(\"Workspace/Documents/Reports\")\nbar.setChildItems(1, [\"Reports\", \"Letters\"])\n# The application validates a request before confirming it.\nbar.addressSubmitted.connect(navigate)\nbar.segmentActivated.connect(lambda i: navigate(prefix(i)))\nbar.childActivated.connect(lambda i, child: navigate(prefix(i) + \"/\" + child))\n"
+        }
+      ]
     },
     {
       "route_id": "navigation-view",

@@ -215,6 +215,7 @@ EXPECTED_SUPPORT_TYPES = frozenset(
         "AnchorSpec",
         "BindingHandle",
         "AnnotatedScrollBarLabel",
+        "AddressBar",
         "BreadcrumbItem",
         "ChartData",
         "ChartModel",
@@ -358,7 +359,12 @@ def _python_language_member_equivalents(module: ast.AST) -> set[str]:
         if isinstance(node, ast.Subscript):
             if (isinstance(node.slice, ast.Slice) and node.slice.lower is None
                     and node.slice.upper is not None and node.slice.step is None):
-                equivalents.add("left")
+                # A QStringList prefix uses mid(0, count), a QString prefix uses left(count).
+                if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)
+                        and node.value.func.attr == "segments" and not node.value.args and not node.value.keywords):
+                    equivalents.add("mid")
+                else:
+                    equivalents.add("left")
             if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)
                     and node.value.func.attr == "split" and node.value.args):
                 equivalents.add("section")
@@ -531,6 +537,24 @@ class PythonGalleryTest(unittest.TestCase):
                     root.close()
                     root.deleteLater()
                     QApplication.processEvents()
+
+    def test_address_bar_sample_confirms_only_existing_folders(self):
+        result = build_sample("breadcrumb", "breadcrumb-address-bar")
+        field = result.widget
+        self.addCleanup(field.deleteLater)
+        bar = field.editor()
+        self.assertIsInstance(bar, fluentqt.AddressBar)
+        self.assertEqual(bar.address(), "Workspace/Documents/Reports")
+        bar.segmentActivated.emit(1)
+        self.assertEqual(bar.address(), "Workspace/Documents")
+        bar.childActivated.emit(1, "Letters")
+        self.assertEqual(bar.address(), "Workspace/Documents/Letters")
+        bar.addressSubmitted.emit("Unknown")
+        self.assertEqual(field.validationState(), fluentqt.Field.ValidationState.Error)
+        self.assertEqual(bar.address(), "Workspace/Documents/Letters")
+        bar.addressSubmitted.emit("Workspace/Pictures")
+        self.assertEqual(field.validationState(), fluentqt.Field.ValidationState.None_)
+        self.assertEqual(bar.childItems(1), ["Travel"])
 
     def test_icon_above_button_sample_matches_its_source(self):
         result = build_sample("button", "button-icon-above")
@@ -5982,6 +6006,13 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             {"clear", "toBool"},
         )
         self.assertEqual(_python_language_member_equivalents(ast.parse("cents = int(digits)")), {"toLongLong"})
+        self.assertEqual(
+            _python_language_member_equivalents(ast.parse("bar.segments()[:index + 1]")),
+            {"mid"},
+        )
+        self.assertNotIn("mid", _python_language_member_equivalents(ast.parse(
+            'text[:count]\nbar.segments()[index]\nbar.segments()[::2]\nnote = "bar.segments()[:count]"'
+        )))
         self.assertEqual(
             _python_language_member_equivalents(ast.parse(
                 'saved = text.split("Next:")[0]\n'

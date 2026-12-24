@@ -542,9 +542,9 @@
   },
   "breadcrumb": {
     "name": "面包屑导航",
-    "description": "展示当前页面层级路径，点击节点可快速跳转。",
+    "description": "显示当前位置并支持返回上级。需要在面包屑和地址编辑之间切换时，可使用独立的 AddressBar。",
     "example": "两种尺寸",
-    "usage": "用 setItems() 设置路径，setBreadcrumbSize() 切换 Standard（20 px）或 Large（40 px）；点击节点触发 itemClicked。"
+    "usage": "Breadcrumb 用 setItems() 显示路径。AddressBar 可放入 Field，按 Ctrl+L 或 Alt+D 编辑，回车发出 addressSubmitted，应用确认后调用 AddressBar::setAddress()。Esc 放弃编辑，AddressBar::setChildItems() 提供子菜单。"
   },
   "navigation-view": {
     "name": "导航视图",

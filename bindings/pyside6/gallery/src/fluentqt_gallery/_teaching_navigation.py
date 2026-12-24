@@ -7,6 +7,21 @@ from ._teaching import _source, focused
 
 def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
+    if key == ("breadcrumb", "breadcrumb-address-bar"):
+        return focused(
+            """
+            field = fluentqt.Field()
+            field.setLabelText("Location")
+            bar = fluentqt.AddressBar()
+            field.setOwnedEditor(bar)
+            bar.setAddress("Workspace/Documents/Reports")
+            bar.setChildItems(1, ["Reports", "Letters"])
+            # The application validates a request before confirming it.
+            bar.addressSubmitted.connect(navigate)
+            bar.segmentActivated.connect(lambda i: navigate(prefix(i)))
+            bar.childActivated.connect(lambda i, child: navigate(prefix(i) + "/" + child))
+            """
+        )
     if key == ("breadcrumb", "breadcrumb-size"):
         return focused(
             """

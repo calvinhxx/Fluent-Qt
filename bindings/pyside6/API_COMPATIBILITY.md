@@ -84,6 +84,14 @@ slice as C++. Timeline borrows the native Qt model and delegate; Stepper owns
 only its navigation metadata and emits requests without owning application
 pages or workflow rules. Their Gallery routes share the C++ sample contract.
 
+`fluentqt.AddressBar` and `fluentqt.navigation.AddressBar` expose the same
+native widget. `setLocation()` accepts an address and a separate list of
+display labels. `setChildItems()` copies the supplied labels. The application
+handles `addressSubmitted`, `segmentActivated`, and `childActivated` and
+confirms navigation with `setAddress()` or `setLocation()`. The widget owns
+its editor and breadcrumb and can itself be hosted by `Field`. The Breadcrumb
+Gallery route demonstrates the integration.
+
 `ListDetailView` is supported in Python through the same native implementation.
 Its two permanent panes are owned by the view. Add child widgets and layouts
 to `listPane()` and `detailPane()`; do not delete or reparent those containers.

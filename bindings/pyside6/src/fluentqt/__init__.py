@@ -154,6 +154,7 @@ from .menus_toolbars import (
     FluentMenuItem,
 )
 from .navigation import (
+    AddressBar,
     Breadcrumb,
     BreadcrumbItem,
     NavigationView,
@@ -304,6 +305,7 @@ def inspect_widget(
 __all__ = [
     "DiagnosticSession",
     "Accordion",
+    "AddressBar",
     "AnchorEdge",
     "AnchorLayout",
     "AnchorSpec",

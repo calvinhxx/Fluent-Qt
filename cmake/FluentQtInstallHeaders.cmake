@@ -150,6 +150,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/menus_toolbars/Menu.h
     src/components/menus_toolbars/MenuBar.h
 
+    src/components/navigation/AddressBar.h
     src/components/navigation/Breadcrumb.h
     src/components/navigation/NavigationView.h
     src/components/navigation/Pivot.h

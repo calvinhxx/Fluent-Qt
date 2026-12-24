@@ -255,8 +255,8 @@ const QHash<QString, QString>& routeDescriptions()
             QStringLiteral("Presents application-controlled steps with "
                            "completion, error and availability states.")},
         {QStringLiteral("breadcrumb"),
-            QStringLiteral("Shows the trail to the current location and lets people "
-                           "go back up the hierarchy.")},
+            QStringLiteral("Shows the current path and lets people return to an ancestor. "
+                           "Use AddressBar to switch between a breadcrumb and an editable address.")},
         {QStringLiteral("navigation-view"),
             QStringLiteral("An adaptive left pane plus content area for top-level "
                            "navigation.")},
