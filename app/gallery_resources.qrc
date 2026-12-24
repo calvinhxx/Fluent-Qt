@@ -12,6 +12,7 @@
         <file alias="samples/MemberSelectionSample.h">view/widgets/samples/MemberSelectionSample.h</file>
         <file alias="samples/TeamSelectionSample.h">view/widgets/samples/TeamSelectionSample.h</file>
         <file alias="samples/ConnectionForm.h">view/widgets/samples/ConnectionForm.h</file>
+        <file alias="samples/ProjectTreeSample.h">view/widgets/samples/ProjectTreeSample.h</file>
         <file alias="samples/DataGridCustomCellsSample.h">view/widgets/samples/DataGridCustomCellsSample.h</file>
         <file alias="samples/DataGridOptionsSample.h">view/widgets/samples/DataGridOptionsSample.h</file>
         <file alias="samples/DataGridBatchSample.h">view/widgets/samples/DataGridBatchSample.h</file>

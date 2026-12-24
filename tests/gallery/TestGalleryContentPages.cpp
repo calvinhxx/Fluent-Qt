@@ -1945,6 +1945,35 @@ TEST_F(GalleryContentPagesTest, ComponentStateMatrixVisualCheck)
     qApp->exec();
 }
 
+TEST_F(GalleryContentPagesTest, Contract_ProjectTreeSortsSiblingsAndKeepsExpandedRows)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("tree-view"), QStringLiteral("tree-view-projects"), &sample));
+    EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("setSortingEnabled(true)")));
+    EXPECT_TRUE(sample.usageSnippet.contains(QStringLiteral("createProjectTree")));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* tree = qobject_cast<TreeView*>(preview.get());
+    ASSERT_NE(tree, nullptr);
+    tree->resize(620, 280);
+    tree->show();
+    QApplication::processEvents();
+    ASSERT_EQ(tree->model()->columnCount(), 4);
+    ASSERT_FALSE(tree->isHeaderHidden());
+    EXPECT_TRUE(tree->isSortingEnabled());
+    EXPECT_EQ(tree->selectedItem().data().toString(), QStringLiteral("Tables"));
+    tree->sortByColumn(3, Qt::AscendingOrder);
+    QApplication::processEvents();
+    const auto mobile = tree->model()->index(0, 0);
+    EXPECT_EQ(mobile.data().toString(), QStringLiteral("Mobile"));
+    EXPECT_TRUE(tree->isExpanded(mobile));
+    EXPECT_EQ(tree->model()->index(0, 3, mobile).data().toInt(), 2);
+    EXPECT_EQ(tree->model()->index(1, 3, mobile).data().toInt(), 10);
+    EXPECT_EQ(tree->selectedItem().data().toString(), QStringLiteral("Tables"));
+    tree->resize(340, 280);
+    QApplication::processEvents();
+    EXPECT_GT(tree->horizontalScrollBar()->maximum(), 0);
+}
+
 TEST_F(GalleryContentPagesTest, Contract_TreeColumnHeaderSampleTogglesWithoutCoveringRows)
 {
     fluent::gallery::GallerySample sample;
