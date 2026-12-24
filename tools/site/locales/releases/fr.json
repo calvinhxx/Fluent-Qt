@@ -1,4 +1,11 @@
 {
+"5659838a":"`DataGrid` et `TreeView` à plusieurs colonnes copient les cellules et lignes sélectionnées dans l’ordre affiché. Vous pouvez inclure les en-têtes et activer un menu de copie.",
+"bfa1e61d":"`DataGridEditModel` permet de vérifier les modifications et détecte les conflits avant de les appliquer.",
+"3a332120":"`DataGridToolBar` enregistre la recherche, les filtres et la disposition des colonnes dans une vue nommée.",
+"af04d9fe":"`TreeView` reprend le style des en-têtes du tableau et surligne les lignes sélectionnées sur toute leur largeur.",
+"7c151afa":"`AddressBar` permet de modifier les chemins. `CommandPalette` restaure la recherche au retour d’une sous-commande.",
+"ace5010b":"Un clic sur un bouton qui a déjà le focus masque son contour. La navigation au clavier le rétablit.",
+"30076068":"Dans Gallery, essayez la copie de plages, la révision des modifications et le tri des lignes de l’arbre. L’installateur Qt 6 pour Windows x64 utilise Qt 6.9.3 pour le placement des fenêtres contextuelles sur des écrans identiques.",
 "9e87cf58":"En C++ sur ordinateur, `-DFLUENT_QT_BUILD_SHARED=ON` permet de compiler le cœur et les modules activés en bibliothèques dynamiques. La compilation reste statique par défaut.",
 "124f434f":"Les deux variantes utilisent les mêmes cibles CMake. Vérifiez `FluentQt_BUILD_SHARED` après `find_package()`. Pour la version dynamique, distribuez le cœur et les modules requis avec votre application.",
 "0a090b8c":"Sous Wayland, les fenêtres de Gallery conservent leur taille lorsque vous modifiez le zoom de l’interface ou activez une autre fenêtre.",

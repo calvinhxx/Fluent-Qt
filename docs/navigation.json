@@ -170,6 +170,7 @@
         {
           "title": "1.14",
           "pages": [
+            "releases/v1.14.1.md",
             "releases/v1.14.0.md"
           ]
         },
