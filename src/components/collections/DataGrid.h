@@ -69,6 +69,11 @@ class FLUENT_QT_EXPORT DataGrid : public QTableView, public FluentElement, publi
         NOTIFY scrollChainingEnabledChanged)
     Q_PROPERTY(bool animationEnabled READ isAnimationEnabled WRITE setAnimationEnabled NOTIFY animationEnabledChanged)
     /**
+     * @brief Enables the built-in copy menu under Qt's default context menu policy. Off by default.
+     * zh_CN: 在 Qt 默认上下文菜单策略下启用内置复制菜单，默认关闭。
+     */
+    Q_PROPERTY(bool copyMenuEnabled READ isCopyMenuEnabled WRITE setCopyMenuEnabled NOTIFY copyMenuEnabledChanged)
+    /**
      * @brief Enables Ctrl/Cmd+V rectangular spreadsheet/TSV/CSV paste into editable cells starting at the current cell.
      * zh_CN: 是否允许通过 Ctrl/Cmd+V 从当前单元格起按矩形区域粘贴 TSV/CSV 表格文本。
      */
@@ -187,6 +192,25 @@ public:
      */
     void clearColumnWidthBounds(int column = -1);
 
+    bool isCopyMenuEnabled() const { return m_copyMenuEnabled; }
+    void setCopyMenuEnabled(bool enabled);
+    /**
+     * @brief Copies the display text of one visible cell without changing the selection.
+     * zh_CN: 复制一个可见单元格的显示文本，保持选区不变。
+     */
+    Q_INVOKABLE void copyCell(const QModelIndex& index);
+    /**
+     * @brief Copies the visible columns of one row in display order, optionally preceded by column names.
+     * zh_CN: 按显示顺序复制一行的可见列，可在首行附上列名。
+     */
+    Q_INVOKABLE void copyRow(const QModelIndex& index, bool includeHeaders = false);
+    /**
+     * @brief Copies the selection in display order as tab-separated text, or the current cell if nothing is selected.
+     * Hidden items are omitted. Unselected intersections stay blank. Optionally includes column names.
+     * zh_CN: 按显示顺序复制制表符分隔的选区文本，无选区时复制当前单元格。跳过隐藏项，未选中的交叉单元格留空，可附带列名。
+     */
+    Q_INVOKABLE void copySelection(bool includeHeaders = false);
+
     bool isClipboardPasteEnabled() const { return m_clipboardPasteEnabled; }
     void setClipboardPasteEnabled(bool enabled);
     /**
@@ -242,6 +266,12 @@ signals:
     void animationEnabledChanged();
     void columnLayoutChanged();
     void columnWidthBoundsChanged(int column);
+    void copyMenuEnabledChanged(bool enabled);
+    /**
+     * @brief Reports the result of a copy request. Web clipboard writes may complete asynchronously.
+     * zh_CN: 报告复制请求是否成功。浏览器剪贴板写入可能异步完成。
+     */
+    void copyCompleted(bool success);
     void clipboardPasteEnabledChanged(bool enabled);
     /**
      * @brief Requests enough rows to finish a paste, including into a zero-row model. The caller may append them synchronously.
@@ -260,6 +290,7 @@ protected:
     void focusInEvent(QFocusEvent* event) override;
     void focusOutEvent(QFocusEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -320,6 +351,7 @@ private:
     QHash<int, int> m_columnMaxWidthsBeforeChange;
     bool m_changingColumns = false;
     bool m_clampingColumnWidth = false;
+    bool m_copyMenuEnabled = false;
     bool m_clipboardPasteEnabled = false;
     QTableView* m_pinnedView = nullptr;
     QAbstractItemDelegate* m_pinnedDefaultDelegate = nullptr;

@@ -291,6 +291,13 @@ Invalid values include the allowed range. Apply stays disabled while any
 draft is invalid, even when a filter hides its row. Find error clears the
 filter, selects the cell and returns keyboard focus to the grid.
 
+DataGrid and multi-column TreeView support Ctrl+C (Command+C on macOS)
+for read-only cells, rows and ranges. An inline editor keeps its own text
+copy shortcut. Single-column trees keep their existing keyboard behavior.
+The optional copy menu provides separate actions for the cell, row and
+selection. Applications can report the result of `copyCompleted` in text
+even when a clipboard write finishes asynchronously.
+
 Selected cells use the shared neutral collection surface. During inline editing the
 selected row continues around the input, including in pinned columns. The leading accent
 indicator marks the row, and the focused input draws its own underline.

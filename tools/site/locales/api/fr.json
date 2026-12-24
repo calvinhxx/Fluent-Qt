@@ -1,4 +1,9 @@
 {
+"32f84b1a":"Active le menu de copie intégré avec la stratégie de menu contextuel par défaut de Qt. Cette option est désactivée par défaut.",
+"4cd08979":"Copie le texte affiché dans une cellule visible sans modifier la sélection.",
+"a11a0824":"Copie les colonnes visibles d’une ligne dans l’ordre d’affichage. La première ligne peut contenir les noms des colonnes.",
+"02d9ed7a":"Copie la sélection dans l’ordre d’affichage sous forme de texte séparé par des tabulations. En l’absence de sélection, copie la cellule active. Les éléments masqués sont ignorés. Les cellules non sélectionnées aux intersections restent vides. Les noms des colonnes sont facultatifs.",
+"2aa45b6b":"Indique le résultat de la copie. Dans le navigateur, l’écriture dans le presse-papiers peut se terminer de manière asynchrone.",
 "f4a63538":"Indique si le focus doit être dessiné sans modifier le focus réel ni le réglage focusVisual de l’application.",
 "25f3c140":"Lit X (nombre ou QDateTime) et Y (nombre) sur le fil du modèle. NaN en Y marque une lacune. Les identifiants doivent être uniques et non vides.",
 "cdb8ca47":"Conserve les lacunes et les points de l’intervalle Y, bornes comprises.",

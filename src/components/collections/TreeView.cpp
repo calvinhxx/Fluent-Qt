@@ -3,6 +3,7 @@
 #include "compatibility/PaintCompat.h"
 #include "compatibility/WidgetCompat.h"
 #include "TreeView.h"
+#include "private/CollectionClipboard_p.h"
 #include "components/basicinput/Button.h"
 #include <QAbstractItemModel>
 #include <QApplication>
@@ -1350,6 +1351,47 @@ qreal TreeView::chevronRotation(const QModelIndex& index) const
         return qBound(0.0, m_expandRevealAnim->currentValue().toReal(), 1.0);
     }
     return isExpanded(index) ? 1.0 : 0.0;
+}
+
+void TreeView::setCopyMenuEnabled(bool enabled)
+{
+    if (m_copyMenuEnabled == enabled)
+        return;
+    m_copyMenuEnabled = enabled;
+    emit copyMenuEnabledChanged(enabled);
+}
+
+void TreeView::copyCell(const QModelIndex& index)
+{
+    detail::CollectionClipboard(this).copy(detail::CollectionClipboard::Cell, index);
+}
+
+void TreeView::copyRow(const QModelIndex& index, bool includeHeaders)
+{
+    detail::CollectionClipboard(this).copy(detail::CollectionClipboard::Row, index, includeHeaders);
+}
+
+void TreeView::copySelection(bool includeHeaders)
+{
+    detail::CollectionClipboard(this).copy(detail::CollectionClipboard::Selection, {}, includeHeaders);
+}
+
+void TreeView::contextMenuEvent(QContextMenuEvent* event)
+{
+    if (m_copyMenuEnabled
+        && detail::CollectionClipboard(this).showMenu(event->pos(), event->reason() == QContextMenuEvent::Keyboard)) {
+        event->accept();
+        return;
+    }
+    QTreeView::contextMenuEvent(event);
+}
+
+void TreeView::keyPressEvent(QKeyEvent* event)
+{
+    if (QTreeView::state() != QAbstractItemView::EditingState
+        && detail::CollectionClipboard::handleKey(this, event, header()->count() > 1))
+        return;
+    QTreeView::keyPressEvent(event);
 }
 
 // ── Drag reorder: mouse events ───────────────────────────────────────────────

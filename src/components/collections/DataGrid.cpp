@@ -1,6 +1,7 @@
 #include "compatibility/InputEventCompat.h"
 #include "components/foundation/private/FocusCue_p.h"
 #include "DataGrid.h"
+#include "private/CollectionClipboard_p.h"
 
 #include "private/CollectionHeaderView_p.h"
 #include "private/DataGridAccessibility_p.h"
@@ -301,6 +302,7 @@ public:
     {
         viewport()->setAutoFillBackground(false);
     }
+    bool editing() const { return state() == EditingState; }
     bool editCell(const QModelIndex& index, EditTrigger trigger, QEvent* event)
     {
         return QTableView::edit(index, trigger, event);
@@ -913,10 +915,47 @@ void DataGrid::setSelectionModel(QItemSelectionModel* selectionModel)
         viewport()->update();
 }
 
+void DataGrid::setCopyMenuEnabled(bool enabled)
+{
+    if (m_copyMenuEnabled == enabled)
+        return;
+    m_copyMenuEnabled = enabled;
+    emit copyMenuEnabledChanged(enabled);
+}
+
+void DataGrid::copyCell(const QModelIndex& index)
+{
+    detail::CollectionClipboard(this).copy(detail::CollectionClipboard::Cell, index);
+}
+
+void DataGrid::copyRow(const QModelIndex& index, bool includeHeaders)
+{
+    detail::CollectionClipboard(this).copy(detail::CollectionClipboard::Row, index, includeHeaders);
+}
+
+void DataGrid::copySelection(bool includeHeaders)
+{
+    detail::CollectionClipboard(this).copy(detail::CollectionClipboard::Selection, {}, includeHeaders);
+}
+
+void DataGrid::contextMenuEvent(QContextMenuEvent* event)
+{
+    if (m_copyMenuEnabled
+        && detail::CollectionClipboard(this).showMenu(event->pos(), event->reason() == QContextMenuEvent::Keyboard)) {
+        event->accept();
+        return;
+    }
+    QTableView::contextMenuEvent(event);
+}
+
 void DataGrid::keyPressEvent(QKeyEvent* event)
 {
     m_keyboardFocusVisible = true;
     updateFocusPresentation();
+    if (event && QTableView::state() != QAbstractItemView::EditingState
+        && (!m_pinnedView || !static_cast<detail::DataGridPinnedView*>(m_pinnedView)->editing())
+        && detail::CollectionClipboard::handleKey(this, event, true))
+        return;
     if (m_clipboardPasteEnabled && event && event->matches(QKeySequence::Paste)
         && QTableView::state() != QAbstractItemView::EditingState && model()) {
         pasteFromClipboard();
@@ -2008,6 +2047,19 @@ bool DataGrid::eventFilter(QObject* watched, QEvent* event)
         return true;
     }
     if (m_pinnedView && watched == m_pinnedView->viewport()) {
+        if (event->type() == QEvent::ContextMenu && m_pinnedView->contextMenuPolicy() == Qt::DefaultContextMenu
+            && m_pinnedView->viewport()->contextMenuPolicy() == Qt::DefaultContextMenu
+            && (contextMenuPolicy() == Qt::CustomContextMenu || contextMenuPolicy() == Qt::ActionsContextMenu
+                || (m_copyMenuEnabled && contextMenuPolicy() == Qt::DefaultContextMenu))) {
+            // Let the main viewport dispatch the caller's menu policy in the same coordinates as indexAt().
+            // zh_CN: 交给主视口按调用方配置分发菜单，坐标与 indexAt() 一致。
+            auto* menu = static_cast<QContextMenuEvent*>(event);
+            const QPoint point = m_pinnedView->viewport()->mapTo(this, menu->pos()) - viewport()->pos();
+            QContextMenuEvent mapped(menu->reason(), point, menu->globalPos(), menu->modifiers());
+            QApplication::sendEvent(viewport(), &mapped);
+            event->setAccepted(mapped.isAccepted());
+            return true;
+        }
         if (event->type() == QEvent::Wheel) {
             wheelEvent(static_cast<QWheelEvent*>(event));
             return true;
