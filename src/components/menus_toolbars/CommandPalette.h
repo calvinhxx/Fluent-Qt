@@ -32,8 +32,8 @@ public:
     ~CommandPalette() override;
 
     /**
-     * @brief Registers a leaf action or updates its group and keywords without taking ownership.
-     * zh_CN: 注册动作或更新其分组与关键词（不负责销毁 QAction）。
+     * @brief Registers a borrowed root action or updates its group and keywords.
+     * zh_CN: 注册借用的顶层动作或更新其分组与关键词。
      */
     bool addCommand(QAction* action, const QString& group = QString(), const QStringList& keywords = QStringList());
     /**
@@ -44,16 +44,33 @@ public:
     int addCommands(const QList<QAction*>& actions,
         const QString& group = QString(),
         const QStringList& keywords = QStringList());
-    /** @brief Unregisters a command without deleting its QAction.
-     *  zh_CN: 移除命令注册（不销毁 QAction）。
+    /**
+     * @brief Adds or updates a borrowed choice under an existing command. Each action belongs to one level.
+     * Activating a parent opens its choices without triggering it. Actions with attached menus are not supported.
+     * zh_CN: 在已注册命令下添加或更新借用的子项。每个动作只属于一个层级。激活父项只进入下一层，不触发动作。
+     * 不支持带菜单的动作。
+     */
+    bool addSubcommand(QAction* parentCommand,
+        QAction* action,
+        const QString& group = QString(),
+        const QStringList& keywords = QStringList());
+    /** @brief Unregisters a command and its descendants without deleting their actions.
+     *  zh_CN: 移除命令及其全部子项的注册，不销毁动作。
      */
     bool removeCommand(QAction* action);
     /** @brief Unregisters all commands without deleting the QAction objects.
      *  zh_CN: 清空已注册命令（不销毁 QAction）。
      */
     void clearCommands();
+    /** @brief Returns all borrowed actions in registration order, including nested choices.
+     * zh_CN: 按注册顺序返回所有借用的动作，包括子项。 */
     QList<QAction*> commands() const;
+    /** @brief Returns matching actions at the current level.
+     * zh_CN: 返回当前层级中匹配搜索条件的动作。 */
     QList<QAction*> filteredCommands() const;
+    /** @brief Returns the entered parents from the root to the current step. Empty at the root.
+     * zh_CN: 从顶层起依次返回已进入的父项，顶层返回空列表。 */
+    QList<QAction*> currentPath() const;
 
     QString query() const;
     void setQuery(const QString& query);
@@ -69,10 +86,13 @@ public:
     void onThemeUpdated() override;
 
 public slots:
+    /** @brief Returns one level in the open palette, restoring its query and selection when possible.
+     * zh_CN: 在已打开的面板中返回上一层，尽可能恢复该层的查询和选中项。 */
+    bool goBack();
     /**
-     * @brief Closes the palette, restores focus, and triggers the current enabled action.
+     * @brief Enters the selected parent or closes the palette, restores focus, and triggers the selected leaf.
      * Returns false when closed or no enabled match is selected.
-     * zh_CN: 关闭面板并恢复焦点后触发当前选中的可用动作；未打开或无可用项时返回 false。
+     * zh_CN: 进入选中的父项，或关闭面板并恢复焦点后触发叶子动作。未打开或无可用项时返回 false。
      */
     bool triggerCurrent();
 
@@ -82,6 +102,7 @@ signals:
     void emptyTextChanged(const QString& text);
     void resultCountChanged(int count);
     void currentActionChanged(QAction* action);
+    void currentPathChanged();
 
 protected:
     void actionEvent(QActionEvent* event) override;
