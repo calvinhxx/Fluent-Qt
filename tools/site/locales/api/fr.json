@@ -1,4 +1,5 @@
 {
+"f4a63538":"Indique si le focus doit être dessiné sans modifier le focus réel ni le réglage focusVisual de l’application.",
 "25f3c140":"Lit X (nombre ou QDateTime) et Y (nombre) sur le fil du modèle. NaN en Y marque une lacune. Les identifiants doivent être uniques et non vides.",
 "cdb8ca47":"Conserve les lacunes et les points de l’intervalle Y, bornes comprises.",
 "2677b278":"Agrège les valeurs finies par intervalles de X alignés sur zéro. Les intervalles sans valeur restent vides. Les identifiants et libellés sont supprimés.",

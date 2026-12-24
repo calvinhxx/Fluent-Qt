@@ -11,6 +11,7 @@
 #include <QScopedValueRollback>
 
 #include "components/foundation/private/DpiPaintMetrics_p.h"
+#include "components/foundation/private/FocusCue_p.h"
 
 namespace fluent::basicinput {
 
@@ -70,6 +71,21 @@ QPainterPath roundedRectPath(const QRectF& rect, const QMargins& radii)
 }
 
 } // namespace
+
+bool Button::event(QEvent* event)
+{
+    const bool previous = m_showFocusCue;
+    if (event->type() == QEvent::FocusIn) {
+        const auto reason = static_cast<QFocusEvent*>(event)->reason();
+        // Commands also transfer focus programmatically during keyboard navigation.
+        m_showFocusCue = reason == Qt::OtherFocusReason || ::fluent::detail::focusCueOnEntry(reason, previous);
+    } else {
+        m_showFocusCue = ::fluent::detail::focusCueForInput(event, previous);
+    }
+    if (previous != m_showFocusCue && hasFocus())
+        update();
+    return QPushButton::event(event);
+}
 
 void Button::mousePressEvent(QMouseEvent* event)
 {
@@ -220,6 +236,8 @@ void Button::setFocusVisual(bool focus)
 {
     if (m_focusVisual != focus) {
         m_focusVisual = focus;
+        if (focus && hasFocus())
+            m_showFocusCue = true;
         update();
         emit focusVisualChanged();
     }
@@ -419,7 +437,7 @@ void Button::paintEvent(QPaintEvent*)
 
 void Button::paintButton(InteractionState state)
 {
-    paintButtonState(state, hasFocus());
+    paintButtonState(state, hasVisibleFocus());
 }
 
 void Button::paintButtonState(InteractionState state, bool focused)

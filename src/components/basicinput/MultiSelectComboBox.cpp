@@ -1,4 +1,5 @@
 #include "components/foundation/private/ControlMetrics_p.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "components/foundation/private/SelectionCheckIndicator_p.h"
 #include "components/foundation/private/FieldTextGeometry_p.h"
 #include "compatibility/InputEventCompat.h"
@@ -1315,11 +1316,7 @@ void MultiSelectComboBox::keyPressEvent(QKeyEvent* event)
 void MultiSelectComboBox::focusInEvent(QFocusEvent* event)
 {
     QWidget::focusInEvent(event);
-    if (event->reason() == Qt::MouseFocusReason)
-        m_keyboardFocusVisible = false;
-    else if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason
-        || event->reason() == Qt::ShortcutFocusReason)
-        m_keyboardFocusVisible = true;
+    m_keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), m_keyboardFocusVisible);
     if (m_trigger)
         m_trigger->update();
 }

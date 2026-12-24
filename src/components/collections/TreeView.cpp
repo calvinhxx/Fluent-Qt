@@ -305,7 +305,7 @@ protected:
         if (delegate)
             delegate->paint(&painter, option, anchor);
         painter.fillRect(0, height() - 1, width(), 1, colors.strokeDivider);
-        if (hasFocus()) {
+        if (hasVisibleFocus()) {
             painter.setRenderHint(QPainter::Antialiasing);
             painter.setPen(QPen(colors.textPrimary, 2));
             painter.setBrush(Qt::NoBrush);

@@ -176,7 +176,7 @@ protected:
                 p.setBrush(hoverBg);
                 p.drawRoundedRect(surfaceRect, ::CornerRadius::Control, ::CornerRadius::Control);
             }
-            if (hasFocus() && hasFocusVisual()) {
+            if (hasVisibleFocus() && hasFocusVisual()) {
                 QColor focusColor = c.textSecondary;
                 focusColor.setAlpha(130);
                 p.setPen(QPen(focusColor, 1.0));

@@ -1,5 +1,6 @@
 #include "components/basicinput/Button.h"
 #include "components/foundation/ThemeRegistry.h"
+#include "QtTestEnvironment.h"
 #include "design/Typography.h"
 #include <QApplication>
 #include <QImage>
@@ -168,6 +169,40 @@ protected:
     void SetUp() override { ThemeRegistry::instance().resetToDefaults(); }
     void TearDown() override { ThemeRegistry::instance().resetToDefaults(); }
 };
+
+TEST_F(ButtonTest, PointerClearsKeyboardCueWithoutChangingFocusOrOptIn)
+{
+    QWidget host;
+    QVBoxLayout layout(&host);
+    Button next("Next"), target("Focus");
+    layout.addWidget(&next);
+    layout.addWidget(&target);
+    target.setFocusVisual(true);
+    QSignalSpy preference(&target, &Button::focusVisualChanged);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&next));
+    for (auto theme : {FluentElement::Light, FluentElement::Dark, FluentElement::HighContrast}) {
+        target.setProperty("fluentThemeOverride", int(theme));
+        target.onThemeUpdated();
+        next.setFocus();
+        target.setFocus(Qt::MouseFocusReason);
+        ASSERT_TRUE(target.hasFocus());
+        const auto pointer = target.grab().toImage();
+        QTest::keyClick(&target, Qt::Key_Space);
+        const auto keyboard = target.grab().toImage();
+        EXPECT_NE(pointer, keyboard);
+        QTest::mouseClick(&target, Qt::LeftButton);
+        ASSERT_TRUE(target.hasFocus());
+        EXPECT_EQ(target.grab().toImage(), pointer);
+        next.setFocus();
+        target.setFocus(Qt::PopupFocusReason);
+        EXPECT_EQ(target.grab().toImage(), pointer);
+        next.setFocus();
+        target.setFocus(Qt::ShortcutFocusReason);
+        EXPECT_EQ(target.grab().toImage(), keyboard);
+    }
+    EXPECT_TRUE(target.hasFocusVisual());
+    EXPECT_EQ(preference.count(), 0);
+}
 
 TEST_F(ButtonTest, FocusVisualOnlyPaintsWhileEnabledAndActuallyFocused)
 {

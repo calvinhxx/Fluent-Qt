@@ -75,8 +75,8 @@
             "zh": "交互状态"
           },
           "description": {
-            "en": "Button renders rest, hover, pressed, and disabled states directly. Call setFocusVisual(true) to show the focus ring when focused via keyboard.",
-            "zh": "按钮自动响应默认、悬停、按下和禁用样式。焦点框默认隐藏，调用 setFocusVisual(true) 可在聚焦时显示。"
+            "en": "Button renders rest, hover, pressed, and disabled states directly. Call setFocusVisual(true) to show the focus ring during keyboard navigation. A mouse click hides the ring even if the button keeps focus.",
+            "zh": "按钮自动响应默认、悬停、按下和禁用样式。焦点框默认隐藏，调用 setFocusVisual(true) 可在键盘导航时显示。用鼠标点击后，即使焦点仍在按钮上，外框也会收起。"
           }
         }
       ]

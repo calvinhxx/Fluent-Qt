@@ -1,4 +1,5 @@
 #include "compatibility/InputEventCompat.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "Slider.h"
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "components/basicinput/private/SliderPainter_p.h"
@@ -66,11 +67,7 @@ QSize Slider::minimumSizeHint() const
 
 void Slider::focusInEvent(QFocusEvent* event)
 {
-    if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason
-        || event->reason() == Qt::ShortcutFocusReason)
-        m_keyboardFocusVisible = true;
-    else if (event->reason() == Qt::MouseFocusReason)
-        m_keyboardFocusVisible = false;
+    m_keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), m_keyboardFocusVisible);
     QSlider::focusInEvent(event);
     update();
 }

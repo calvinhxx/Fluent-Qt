@@ -1,4 +1,5 @@
 #include "compatibility/InputEventCompat.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "SelectorBar.h"
 #include "private/SelectionNotification_p.h"
 
@@ -581,11 +582,7 @@ void SelectorBar::keyPressEvent(QKeyEvent* event)
 void SelectorBar::focusInEvent(QFocusEvent* event)
 {
     QWidget::focusInEvent(event);
-    if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason
-        || event->reason() == Qt::ShortcutFocusReason)
-        m_keyboardFocusVisible = true;
-    else if (event->reason() == Qt::MouseFocusReason)
-        m_keyboardFocusVisible = false;
+    m_keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), m_keyboardFocusVisible);
     if (m_overflowBehavior == OverflowBehavior::MoreButton) {
         // Keep the clicked item under the pointer instead of jumping back to an older keyboard-focus target.
         if (event->reason() == Qt::MouseFocusReason)

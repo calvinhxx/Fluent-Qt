@@ -1,4 +1,5 @@
 #include "CheckBox.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "design/CornerRadius.h"
@@ -214,11 +215,7 @@ void CheckBox::paintEvent(QPaintEvent*)
 void CheckBox::focusInEvent(QFocusEvent* event)
 {
     QCheckBox::focusInEvent(event);
-    if (event->reason() == Qt::MouseFocusReason)
-        m_keyboardFocusVisible = false;
-    else if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason
-        || event->reason() == Qt::ShortcutFocusReason)
-        m_keyboardFocusVisible = true;
+    m_keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), m_keyboardFocusVisible);
     update();
 }
 

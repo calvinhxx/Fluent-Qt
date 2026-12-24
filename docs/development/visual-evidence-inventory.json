@@ -1532,6 +1532,12 @@
       "automated_evidence": [
         {
           "kind": "geometry",
+          "test_case": "StepperTest.Contract_ClickHidesCueAndKeyboardRestoresItOnTheSameStep",
+          "states": ["keyboard-focus"],
+          "execution": "ci"
+        },
+        {
+          "kind": "geometry",
           "test_case": "StepperTest.Contract_OverflowAndMirroredGeometryRemainReachable",
           "states": [
             "narrow"

@@ -1,4 +1,5 @@
 #include "compatibility/PaintCompat.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "CommandPresenter_p.h"
 #include "CommandText_p.h"
 #include "MenuSurface_p.h"
@@ -73,8 +74,7 @@ void updateCommandFocusVisual(basicinput::Button* button, const QEvent* event)
         const auto reason = static_cast<const QFocusEvent*>(event)->reason();
         if (reason == Qt::MouseFocusReason)
             button->setFocusVisual(false);
-        else if (reason == Qt::TabFocusReason || reason == Qt::BacktabFocusReason || reason == Qt::ShortcutFocusReason
-            || reason == Qt::OtherFocusReason)
+        else if (::fluent::detail::keyboardFocusReason(reason) || reason == Qt::OtherFocusReason)
             button->setFocusVisual(true);
         // Popup and window activation restore the existing input modality.
     }

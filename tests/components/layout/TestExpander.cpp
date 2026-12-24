@@ -9,6 +9,7 @@
 #include <QVBoxLayout>
 
 #include "components/basicinput/Button.h"
+#include "QtTestEnvironment.h"
 #include "components/foundation/MotionPolicy.h"
 #include "components/layout/Divider.h"
 #include "components/layout/Expander.h"
@@ -40,6 +41,29 @@ public:
 };
 
 } // namespace
+
+TEST(ExpanderTest, Contract_HeaderRetainsKeyboardFocusButDropsOutlineOnClick)
+{
+    Expander expander;
+    expander.setHeaderText("Source code");
+    expander.setAnimationEnabled(false);
+    expander.setContentWidget(makeBody(&expander));
+    auto* header = expander.headerButton();
+    ASSERT_TRUE(tests::support::showAndFocusWidget(header));
+    QTest::mouseClick(header, Qt::LeftButton);
+    ASSERT_TRUE(header->hasFocus());
+    ASSERT_TRUE(expander.isExpanded());
+    EXPECT_TRUE(header->hasFocusVisual());
+    const auto clicked = header->grab().toImage();
+    header->setFocusVisual(false);
+    EXPECT_EQ(header->grab().toImage(), clicked);
+    header->setFocusVisual(true);
+    QTest::keyClick(header, Qt::Key_Space);
+    EXPECT_FALSE(expander.isExpanded());
+    const auto keyboard = header->grab().toImage();
+    header->setFocusVisual(false);
+    EXPECT_NE(header->grab().toImage(), keyboard);
+}
 
 TEST(ExpanderTest, Contract_DefaultsAndHeaderText)
 {

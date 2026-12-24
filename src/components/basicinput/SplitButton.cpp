@@ -342,7 +342,7 @@ void SplitButton::paintEvent(QPaintEvent*)
     Typography::Icons::paintGlyph(painter, secondaryRect.translated(0, secondaryOffset), Typography::Icons::ChevronDown,
         chevronSize, Qt::AlignCenter);
 
-    if (hasFocus() && isEnabled()) {
+    if (hasVisibleFocus() && isEnabled()) {
         QColor focusColor = colors.textSecondary;
         focusColor.setAlpha(120);
         painter.setPen(QPen(focusColor, 1.0));

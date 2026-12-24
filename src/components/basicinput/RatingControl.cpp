@@ -1,4 +1,5 @@
 #include "compatibility/InputEventCompat.h"
+#include "components/foundation/private/FocusCue_p.h"
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "RatingControl.h"
 #include "components/basicinput/private/BasicValueAccessibility_p.h"
@@ -441,11 +442,7 @@ void RatingControl::keyPressEvent(QKeyEvent* event)
 void RatingControl::focusInEvent(QFocusEvent* event)
 {
     QWidget::focusInEvent(event);
-    if (event->reason() == Qt::MouseFocusReason)
-        m_keyboardFocusVisible = false;
-    else if (event->reason() == Qt::TabFocusReason || event->reason() == Qt::BacktabFocusReason
-        || event->reason() == Qt::ShortcutFocusReason)
-        m_keyboardFocusVisible = true;
+    m_keyboardFocusVisible = ::fluent::detail::focusCueOnEntry(event->reason(), m_keyboardFocusVisible);
     update();
 }
 
