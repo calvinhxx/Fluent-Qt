@@ -224,10 +224,10 @@
   },
   "data-grid": {
     "name": "数据表格",
-    "description": "显示、选择和编辑表格数据。",
+    "description": "对模型中的表格数据排序、选择和编辑。可选用 DataGridEditModel 预览编辑和粘贴的值，确认后再写入源模型。",
     "example": "固定列与编辑",
-    "usage": "setColumnPinned(0, true) 固定第一列；setAlternatingRowColors(true) 开启斑马纹交替行背景；setGridLinesVisibility() 配置 None / Horizontal / Vertical / Both 内部网格线；模型项设置 Qt::ItemIsUserCheckable 与 Qt::CheckStateRole 即可绘制 Fluent 复选框并支持点击或空格键切换。双击单元格或按 F2 打开带边框的行内编辑器，setHeaderBackground() / resetHeaderBackground() 控制表头与固定列表头底色，点击列头仍可排序。",
-    "usage_en": "Pin the first column with setColumnPinned(0, true), enable zebra striping with setAlternatingRowColors(true), choose None / Horizontal / Vertical / Both hairlines via setGridLinesVisibility(), and configure Qt::ItemIsUserCheckable / Qt::CheckStateRole for Fluent checkable cells toggled by click or Space. Double-click a cell or press F2 to open the framed inline editor. Use setHeaderBackground() to tint row, column, corner, and pinned headers, click column headers to sort, and call resetHeaderBackground() to follow the theme again."
+    "usage": "用 setColumnPinned(0, true) 固定首列，setAlternatingRowColors(true) 设置交替行背景，setGridLinesVisibility() 设置网格线。setHeaderBackground() 和 resetHeaderBackground() 控制表头底色。模型可用 Qt::ItemIsUserCheckable 和 Qt::CheckStateRole 提供复选框。在允许编辑的表格中，双击或按 F2 编辑。批量修改时，将 DataGridEditModel 放在源模型与表格之间。应用校验全部 DataGridEditModel::pendingIndexes() 后调用 DataGridEditModel::applyChanges()，或用 DataGridEditModel::discardChanges() 放弃草稿。已写入的值不会自动回滚。",
+    "usage_en": "Use setColumnPinned(0, true) to pin the first column, setAlternatingRowColors(true) for striping and setGridLinesVisibility() for grid lines. Use setHeaderBackground() and resetHeaderBackground() for header colors. Models can provide checkboxes with Qt::ItemIsUserCheckable and Qt::CheckStateRole. Double-click or press F2 when editing is enabled. For batch editing, place DataGridEditModel between the source and grid. Validate all DataGridEditModel::pendingIndexes() before DataGridEditModel::applyChanges(), or use DataGridEditModel::discardChanges() to drop drafts. Accepted writes are not rolled back."
   },
   "drawer-view": {
     "name": "抽屉视图",
@@ -409,11 +409,11 @@
   },
   "data-grid-tool-bar": {
     "name": "表格工具栏",
-    "description": "提供搜索、多维筛选，以及 DataGrid 列的显隐、排序和固定控制。",
-    "description_en": "Provides search, facet filters, and DataGrid column visibility, ordering, and pinning controls.",
+    "description": "搜索和筛选数据行，调整 DataGrid 列布局。将筛选条件和列布局保存为多个命名视图，随时切换。",
+    "description_en": "Search and filter rows, then arrange DataGrid columns. Save named views to switch between different criteria and layouts.",
     "example": "筛选与排列项目",
-    "usage": "将搜索框和筛选条件连接到代理模型以过滤表格行；Columns 菜单负责列的显示、排序和固定状态切换。",
-    "usage_en": "Connect search and filter criteria to a proxy model for row filtering; the Columns menu manages column visibility, order, and pinning.",
+    "usage": "将搜索和筛选信号连接到应用的代理模型，通过 Columns 菜单管理列。saveView(name) 新建或更新视图，restoreView(name) 在列结构和已选筛选项兼容时恢复，removeView(name) 仅删除存档。应用可保存 saveViews() 返回的字节，下次用 restoreViews() 载入集合再选择视图。",
+    "usage_en": "Connect search and filter signals to your proxy model and manage columns in the Columns menu. Use saveView(name) to create or update a view and restoreView(name) to apply it to compatible columns and filter options. removeView(name) leaves the grid unchanged. Your app can store the bytes from saveViews() and load them with restoreViews() before selecting a view.",
     "capture_size": "920x800"
   },
   "property-panel": {
@@ -528,10 +528,11 @@
   },
   "command-palette": {
     "name": "命令面板",
-    "description": "输入关键词快速检索并执行命令。",
+    "description": "输入关键词搜索命令，按 Enter 执行或进入下一步。多步命令只在选定最后一项时触发动作。",
     "height": 420,
     "example": "查找并运行命令",
-    "usage": "用 addCommand() 注册 QAction；输入搜索词后用方向键选择，Enter 执行，Esc 关闭。"
+    "usage": "用 addCommand() 注册顶层 QAction，用 addSubcommand(parent, action) 添加下一层选项。方向键选择，Enter 进入下一步或执行最终动作。点击返回按钮、按 Alt+Left 或调用 goBack() 回到上一步，Esc 取消整个流程。",
+    "usage_en": "Register a root QAction with addCommand() and choices with addSubcommand(parent, action). Use Up and Down to select and Enter to advance or run the final action. Use the Back button, Alt+Left or goBack() to return one level. Escape cancels the entire flow."
   },
   "command-bar-flyout": {
     "name": "浮动命令栏",

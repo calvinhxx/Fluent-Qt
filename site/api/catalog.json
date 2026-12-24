@@ -24,7 +24,7 @@
   ],
   "summary": {
     "components": 109,
-    "public_headers": 198,
+    "public_headers": 199,
     "categories": 17
   },
   "categories": [
@@ -1888,7 +1888,7 @@
       "id": "data-grid",
       "title": "DataGrid",
       "category_id": "collections",
-      "description": "Presents large model-backed rows and columns with headers, sorting, selection, and delegate editing.",
+      "description": "Sort, select and edit model-backed rows. Add DataGridEditModel to review edits and pasted values before applying them.",
       "capabilities": [
         "collections"
       ],
@@ -1917,15 +1917,15 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/collections/TestDataGrid.cpp"
         }
       ],
-      "sample_count": 8,
+      "sample_count": 9,
       "documentation": {
         "name": {
           "en": "DataGrid",
           "zh": "数据表格"
         },
         "description": {
-          "en": "Presents large model-backed rows and columns with headers, sorting, selection, and delegate editing.",
-          "zh": "显示、选择和编辑表格数据。"
+          "en": "Sort, select and edit model-backed rows. Add DataGridEditModel to review edits and pasted values before applying them.",
+          "zh": "对模型中的表格数据排序、选择和编辑。可选用 DataGridEditModel 预览编辑和粘贴的值，确认后再写入源模型。"
         },
         "urls": {
           "en": "data-grid/",
@@ -3596,7 +3596,7 @@
       "id": "data-grid-tool-bar",
       "title": "DataGridToolBar",
       "category_id": "layout",
-      "description": "Search and combine filters, then show, pin or reorder DataGrid columns.",
+      "description": "Search and filter rows, then arrange DataGrid columns. Save named views to switch between different criteria and layouts.",
       "capabilities": [
         "layout-surfaces"
       ],
@@ -3632,8 +3632,8 @@
           "zh": "表格工具栏"
         },
         "description": {
-          "en": "Provides search, facet filters, and DataGrid column visibility, ordering, and pinning controls.",
-          "zh": "提供搜索、多维筛选，以及 DataGrid 列的显隐、排序和固定控制。"
+          "en": "Search and filter rows, then arrange DataGrid columns. Save named views to switch between different criteria and layouts.",
+          "zh": "搜索和筛选数据行，调整 DataGrid 列布局。将筛选条件和列布局保存为多个命名视图，随时切换。"
         },
         "urls": {
           "en": "data-grid-tool-bar/",
@@ -4701,7 +4701,7 @@
       "id": "command-palette",
       "title": "CommandPalette",
       "category_id": "menus-toolbars",
-      "description": "Find and run an action by typing its name. Use the keyboard to choose a result and press Enter to execute it.",
+      "description": "Search for a command and press Enter to run it or open the next step. Only the final choice triggers an action.",
       "capabilities": [
         "command-surfaces"
       ],
@@ -4730,15 +4730,15 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/menus_toolbars/TestCommandPalette.cpp"
         }
       ],
-      "sample_count": 3,
+      "sample_count": 4,
       "documentation": {
         "name": {
           "en": "CommandPalette",
           "zh": "命令面板"
         },
         "description": {
-          "en": "Find and run an action by typing its name. Use the keyboard to choose a result and press Enter to execute it.",
-          "zh": "输入关键词快速检索并执行命令。"
+          "en": "Search for a command and press Enter to run it or open the next step. Only the final choice triggers an action.",
+          "zh": "输入关键词搜索命令，按 Enter 执行或进入下一步。多步命令只在选定最后一项时触发动作。"
         },
         "urls": {
           "en": "command-palette/",
@@ -7593,6 +7593,15 @@
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/collections/DataGrid.h"
     },
     {
+      "include": "<FluentQt/components/collections/DataGridEditModel.h>",
+      "source": "src/components/collections/DataGridEditModel.h",
+      "summary": "Optional cell edit buffer for DataGrid. Assign a borrowed source, then give the view this proxy.",
+      "declarations": [
+        "DataGridEditModel"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/collections/DataGridEditModel.h"
+    },
+    {
       "include": "<FluentQt/components/collections/DrawerView.h>",
       "source": "src/components/collections/DrawerView.h",
       "summary": "Same-window edge drawer overlay supporting modal blocking, dimming, and edge dragging.",
@@ -8073,7 +8082,7 @@
     {
       "include": "<FluentQt/components/layout/DataGridToolBar.h>",
       "source": "src/components/layout/DataGridToolBar.h",
-      "summary": "Toolbar with search input, multi-select filters, and a column visibility menu for a DataGrid.",
+      "summary": "Toolbar with search, multi-select filters, column management and named DataGrid views.",
       "declarations": [
         "DataGridToolBar"
       ],
