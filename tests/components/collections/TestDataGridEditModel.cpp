@@ -107,6 +107,28 @@ TEST(DataGridEditModelTest, RepeatedEditsPreserveOriginalAndNoOpsStaySilent)
     EXPECT_EQ(source.index(0, 0).data().toString(), "A");
 }
 
+TEST(DataGridEditModelTest, ClearingAllRolesCannotBypassDrafts)
+{
+    QStandardItemModel source(1, 1);
+    const auto original = source.index(0, 0);
+    source.setData(original, "before");
+    source.setData(original, "record-id", Qt::UserRole);
+    DataGridEditModel buffer;
+    buffer.setSourceModel(&source);
+    const auto cell = buffer.index(0, 0);
+    QSignalSpy writes(&source, &QAbstractItemModel::dataChanged);
+    EXPECT_FALSE(buffer.clearItemData(cell));
+    ASSERT_TRUE(buffer.setData(cell, "after"));
+    EXPECT_FALSE(buffer.clearItemData(cell));
+    EXPECT_EQ(writes.count(), 0);
+    EXPECT_EQ(original.data().toString(), "before");
+    EXPECT_EQ(cell.data(Qt::UserRole).toString(), "record-id");
+    EXPECT_EQ(cell.data().toString(), "after");
+    EXPECT_FALSE(buffer.hasConflict(cell));
+    ASSERT_TRUE(buffer.applyChanges());
+    EXPECT_EQ(original.data().toString(), "after");
+}
+
 TEST(DataGridEditModelTest, SourceSortAndVisibleFiltersKeepDraftsWithTheirRecords)
 {
     BufferedGridSource source;
@@ -129,6 +151,37 @@ TEST(DataGridEditModelTest, SourceSortAndVisibleFiltersKeepDraftsWithTheirRecord
     ASSERT_TRUE(buffer.applyChanges());
     EXPECT_EQ(source.index(1, 0).data().toInt(), 10);
     EXPECT_EQ(source.writes, 1);
+}
+
+TEST(DataGridEditModelTest, BulkEditsSurviveSortingAndRemovalOfMultipleDrafts)
+{
+    QStandardItemModel source(12, 1);
+    DataGridEditModel buffer;
+    buffer.setSourceModel(&source);
+    for (int row = 0; row < source.rowCount(); ++row) {
+        source.setData(source.index(row, 0), row);
+        ASSERT_TRUE(buffer.setData(buffer.index(row, 0), row + 100));
+    }
+    source.sort(0, Qt::DescendingOrder);
+    const auto check = [&] {
+        ASSERT_EQ(buffer.pendingCount(), source.rowCount());
+        for (int row = 0; row < source.rowCount(); ++row) {
+            const auto cell = buffer.index(row, 0);
+            const int original = source.index(row, 0).data().toInt();
+            EXPECT_TRUE(buffer.isModified(cell));
+            EXPECT_FALSE(buffer.hasConflict(cell));
+            EXPECT_EQ(buffer.originalValue(cell).toInt(), original);
+            EXPECT_EQ(cell.data().toInt(), original + 100);
+            EXPECT_EQ(buffer.itemData(cell).value(Qt::EditRole).toInt(), original + 100);
+        }
+    };
+    check();
+    ASSERT_TRUE(source.removeRows(2, 9));
+    check();
+    ASSERT_TRUE(buffer.applyChanges());
+    EXPECT_EQ(buffer.pendingCount(), 0);
+    EXPECT_EQ(source.index(0, 0).data().toInt(), 111);
+    EXPECT_EQ(source.index(2, 0).data().toInt(), 100);
 }
 
 TEST(DataGridEditModelTest, ConflictsBlockAllWritesAndRejectionsRetainRemainingChanges)

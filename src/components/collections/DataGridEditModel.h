@@ -2,6 +2,7 @@
 #define FLUENTQT_COMPONENTS_COLLECTIONS_DATAGRIDEDITMODEL_H
 
 #include "../../compatibility/LibraryExport.h"
+#include "../../compatibility/QtFeatures.h"
 #include <QIdentityProxyModel>
 #include <memory>
 
@@ -30,6 +31,9 @@ public:
      * zh_CN: 暂存可编辑单元格的值，同时供编辑和显示角色读取。拒绝其他角色的写入。 */
     bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole) override;
     bool setItemData(const QModelIndex& index, const QMap<int, QVariant>& roles) override;
+    /** @brief Rejects clearing all roles, which would bypass drafts and erase source metadata.
+     * zh_CN: 拒绝清空全部角色，防止绕过草稿并删除源模型的元数据。 */
+    bool clearItemData(const QModelIndex&) FLUENT_QT6_ONLY_OVERRIDE { return false; }
 
     int pendingCount() const;
     /** @brief Returns the modified proxy indexes, including cells hidden by a filter above this proxy.

@@ -1834,6 +1834,25 @@ TEST_F(DataGridTest, VisualCheck_ReadOnlyCore)
     fluent::FluentElement::setTheme(previousTheme);
 }
 
+TEST_F(DataGridTest, Contract_EmptyHeadersStillRequireAStringTitleAndAColumnArray)
+{
+    QStandardItemModel model(1, 1);
+    model.setHorizontalHeaderLabels({""});
+    DataGrid view;
+    view.setModel(&model);
+    const auto saved = view.saveColumnState();
+    ASSERT_TRUE(view.restoreColumnState(saved));
+    auto malformed = saved;
+    malformed.replace("\"title\":\"\"", "\"title\":null");
+    malformed.replace("\"visible\":true", "\"visible\":false");
+    ASSERT_NE(malformed, saved);
+    EXPECT_FALSE(view.restoreColumnState(malformed));
+    EXPECT_EQ(view.saveColumnState(), saved);
+
+    model.clear();
+    EXPECT_FALSE(view.restoreColumnState(R"({"version":1,"sorting":false,"sortColumn":-1,"sortOrder":0})"));
+}
+
 TEST_F(DataGridTest, Contract_ColumnStateRoundTripAndInvalidInputIsAtomic)
 {
     QStandardItemModel model(5, 4);
