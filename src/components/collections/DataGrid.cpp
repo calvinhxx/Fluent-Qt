@@ -2,6 +2,7 @@
 #include "DataGrid.h"
 
 #include "private/DataGridAccessibility_p.h"
+#include "private/DataGridColumnState_p.h"
 
 #include <QAbstractItemModel>
 #include <QAccessible>
@@ -1957,31 +1958,15 @@ QByteArray DataGrid::saveColumnState() const
 
 bool DataGrid::restoreColumnState(const QByteArray& state)
 {
-    if (!model() || state.size() > 1024 * 1024)
+    if (!model() || state.size() > detail::maxColumnStateBytes)
         return false;
     const QJsonDocument doc = QJsonDocument::fromJson(state);
     const QJsonObject root = doc.object();
-    const QJsonArray columns = root.value("columns").toArray();
-    const int count = model()->columnCount(rootIndex());
-    const int sort = root.value("sortColumn").toInt(-2);
-    const int order = root.value("sortOrder").toInt(-1);
-    if (!doc.isObject() || root.value("version").toInt() != 1 || columns.size() != count || sort < -1 || sort >= count
-        || (order != 0 && order != 1) || !root.value("sorting").isBool())
+    if (!doc.isObject() || !detail::validColumnState(root, model(), rootIndex()))
         return false;
-    QSet<int> seen;
-    bool sawUnpinned = false;
-    for (const auto& value : columns) {
-        const auto item = value.toObject();
-        const int c = item.value("column").toInt(-1);
-        const int width = item.value("width").toInt(-1);
-        if (c < 0 || c >= count || seen.contains(c) || width < 0 || width > 16777215 || !item.value("visible").isBool()
-            || !item.value("pinned").isBool()
-            || item.value("title").toString() != model()->headerData(c, Qt::Horizontal).toString()
-            || (sawUnpinned && item.value("pinned").toBool()))
-            return false;
-        sawUnpinned |= !item.value("pinned").toBool();
-        seen.insert(c);
-    }
+    const QJsonArray columns = root.value("columns").toArray();
+    const int sort = root.value("sortColumn").toInt();
+    const int order = root.value("sortOrder").toInt();
     if (saveColumnState() == state)
         return true;
     {

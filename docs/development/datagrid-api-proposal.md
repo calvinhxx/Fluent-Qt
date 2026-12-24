@@ -77,8 +77,22 @@ record and its column count/header labels before changing the view. An invalid
 or incompatible record is a no-op. Applications own storage and migration;
 restoring a different model schema requires an application decision. Model
 replacement/reset clears pinning; column insertion/removal shifts pinned
-logical indexes. The Gallery demonstrates saving and restoring one view in
-memory, including application-owned search and facet values.
+logical indexes.
+
+`DataGridToolBar::saveView(name)` captures the search text, selected facet
+values and column state in memory. Names are trimmed, nonempty and
+case-sensitive. Reusing a name updates the saved view. `viewNames()` lists
+the available names. `restoreView(name)` requires compatible column headers
+and all selected facet options. It reports failure without clearing the
+current criteria if either check fails. Removing a view with `removeView()`
+leaves the current grid unchanged.
+
+The Gallery offers two starting views, **All projects** and **In review**.
+For persistence, the application can store the bytes returned by `saveViews()`.
+`restoreViews(bytes)` replaces the saved collection without selecting a view.
+Call `restoreView(name)` after attaching the grid and configuring its filters.
+`viewsChanged` signals changes to the collection, including an update under
+an existing name. The toolbar does not access storage or serialize row data.
 
 ## Appearance and motion
 

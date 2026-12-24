@@ -2,6 +2,7 @@
 #define FLUENTQT_COMPONENTS_LAYOUT_DATAGRIDTOOLBAR_H
 
 #include "../../compatibility/LibraryExport.h"
+#include <QJsonObject>
 #include <QPointer>
 #include <QVariantMap>
 #include <QWidget>
@@ -28,9 +29,9 @@ class FluentMenu;
 namespace fluent::layout {
 
 /**
- * @brief Toolbar with search input, multi-select filters, and a column visibility menu for a DataGrid.
+ * @brief Toolbar with search, multi-select filters, column management and named DataGrid views.
  * Emits signals when search text or filters change; data filtering stays handled by the application.
- * zh_CN: 为 DataGrid 提供搜索框、多选筛选器和列可见性菜单的工具栏。搜索与筛选变更通过信号通知，实际数据过滤由应用自行处理。
+ * zh_CN: 为 DataGrid 提供搜索、多选筛选、列管理及命名视图。实际数据过滤由应用处理。
  */
 class FLUENT_QT_EXPORT DataGridToolBar : public QWidget, public FluentElement, public QMLPlus {
     Q_OBJECT
@@ -63,6 +64,26 @@ public:
     void removeFilter(const QString& key);
     void clearFilters();
 
+    /** @brief Returns saved names in case-sensitive key order.
+     * zh_CN: 按区分大小写的名称顺序返回已保存的视图。 */
+    QStringList viewNames() const;
+    /** @brief Saves search, filters and column state, replacing a view of the same trimmed, nonempty name.
+     * zh_CN: 保存搜索、筛选与列布局，名称去除首尾空白后不可为空，同名视图将被更新。 */
+    bool saveView(const QString& name);
+    /** @brief Applies a named view to a compatible grid. Missing selected filter options or a different column
+     * schema reject the request before changing the criteria.
+     * zh_CN: 恢复命名视图。缺少已选筛选项或列结构不匹配时，拒绝恢复并保留现有筛选条件。 */
+    bool restoreView(const QString& name);
+    /** @brief Removes a saved view without changing the live grid.
+     * zh_CN: 删除已保存的视图，不改变当前表格。 */
+    bool removeView(const QString& name);
+    /** @brief Serializes the named views for application-managed storage. No model data is included.
+     * zh_CN: 将命名视图序列化，交由应用保存，不包含模型数据。 */
+    QByteArray saveViews() const;
+    /** @brief Replaces the collection without applying any view. Column and filter compatibility is checked on use.
+     * zh_CN: 导入并替换命名视图集合，不切换当前视图。应用视图时才检查列和筛选条件是否兼容。 */
+    bool restoreViews(const QByteArray& state);
+
     fluent::textfields::LineEdit* searchField() const { return m_search; }
     fluent::basicinput::Button* clearButton() const { return m_clear; }
     fluent::basicinput::DropDownButton* columnsButton() const { return m_columns; }
@@ -72,11 +93,15 @@ signals:
     void dataGridChanged(fluent::collections::DataGrid* grid);
     void searchTextChanged(const QString& text);
     void filtersChanged();
+    /** @brief Emitted once when saved view names or their contents change.
+     * zh_CN: 已保存的视图名称或内容发生变化时发出一次。 */
+    void viewsChanged();
 
 private:
     void rebuildColumnsMenu();
     void updateClearButton();
     void notifyFiltersChanged();
+    void applyCriteria(const QString& search, const QVariantMap& filters);
     QPointer<fluent::collections::DataGrid> m_grid;
     QMetaObject::Connection m_gridDestroyed;
     QMap<QString, QPointer<fluent::basicinput::MultiSelectComboBox>> m_filters;
@@ -87,6 +112,7 @@ private:
     QLayout* m_controls = nullptr;
     bool m_resetting = false;
     QVariantMap m_reportedFilters;
+    QJsonObject m_views;
 };
 } // namespace fluent::layout
 #endif
