@@ -5,11 +5,13 @@ This file is checked by mypy in CI; it is not executed as a runtime test.
 
 from typing_extensions import assert_type
 
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import QByteArray, QModelIndex
+from PySide6.QtGui import QAction, QColor, QFont, QStandardItemModel
 from PySide6.QtWidgets import QWidget
 
 import fluentqt
 from fluentqt.basicinput import Button
+from fluentqt.collections import DataGridEditModel
 from fluentqt.navigation import AddressBar
 from fluentqt.scrolling import ScrollView
 from fluentqt.windowing import BackdropState, TitleBar, Window
@@ -78,6 +80,32 @@ assert_type(address_bar.segments(), list[str])
 assert_type(address_bar.setChildItems(0, ["Documents"]), None)
 assert_type(address_bar.childItems(0), list[str])
 assert_type(address_bar.isEditing(), bool)
+
+edits = DataGridEditModel()
+assert_type(edits.setSourceModel(QStandardItemModel(1, 1)), None)
+assert_type(edits.pendingCount(), int)
+assert_type(edits.pendingIndexes(), list[QModelIndex])
+assert_type(edits.isModified(QModelIndex()), bool)
+assert_type(edits.hasConflict(QModelIndex()), bool)
+assert_type(edits.applyChanges(), bool)
+assert_type(edits.discardChanges(), None)
+grid = fluentqt.DataGrid()
+grid.setModel(edits)
+toolbar = fluentqt.DataGridToolBar()
+toolbar.setDataGrid(grid)
+assert_type(toolbar.saveView("All"), bool)
+assert_type(toolbar.viewNames(), list[str])
+assert_type(toolbar.saveViews(), QByteArray)
+assert_type(toolbar.restoreViews(toolbar.saveViews()), bool)
+assert_type(toolbar.restoreView("All"), bool)
+assert_type(toolbar.removeView("All"), bool)
+
+palette = fluentqt.CommandPalette()
+export_action = QAction("Export")
+palette.addCommand(export_action)
+assert_type(palette.addSubcommand(export_action, QAction("CSV"), "Format", ["table"]), bool)
+assert_type(palette.currentPath(), list[QAction])
+assert_type(palette.goBack(), bool)
 
 scroll_view = ScrollView()
 scroll_view.setOwnedContentWidget(QWidget())

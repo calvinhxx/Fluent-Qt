@@ -855,6 +855,7 @@ def main():
     for class_name in (
         "CommandBar",
         "CommandBarFlyout",
+        "CommandPalette",
         "FluentMenuBar",
     ):
         if getattr(menus_toolbars, class_name) is not getattr(
@@ -863,6 +864,21 @@ def main():
             raise AssertionError(
                 "Menus module did not re-export {0}".format(class_name)
             )
+    palette = menus_toolbars.CommandPalette()
+    export_action = QAction("Export")
+    if not palette.addCommand(export_action) or not palette.addSubcommand(
+        export_action, QAction("CSV"), "Format", ["table"]
+    ):
+        raise AssertionError("CommandPalette rejected a nested command")
+    gc.collect()
+    if (
+        len(palette.commands()) != 2
+        or palette.filteredCommands() != [export_action]
+        or palette.currentPath()
+        or palette.goBack()
+    ):
+        raise AssertionError("CommandPalette lost its root or nested actions")
+    palette.clearCommands()
     if not issubclass(fluentqt.CommandBar, QWidget):
         raise AssertionError("CommandBar lost its QWidget base")
     if not issubclass(
@@ -2121,6 +2137,32 @@ def main():
 
     if collections.DataGrid is not fluentqt.DataGrid:
         raise AssertionError("Collections module did not re-export DataGrid")
+    if collections.DataGridEditModel is not fluentqt.DataGridEditModel:
+        raise AssertionError("Collections module did not re-export DataGridEditModel")
+    edits = collections.DataGridEditModel()
+    source = QStandardItemModel(1, 1)
+    source.setData(source.index(0, 0), 2)
+    edits.setSourceModel(source)
+    grid = collections.DataGrid()
+    grid.setModel(edits)
+    if grid.pasteText("9", edits.index(0, 0)) != 1 or edits.pendingCount() != 1:
+        raise AssertionError("DataGrid failed to stage a pasted quantity")
+    if source.index(0, 0).data() != 2 or not edits.applyChanges() or source.index(0, 0).data() != 9:
+        raise AssertionError("DataGridEditModel did not preserve the explicit apply boundary")
+    toolbar = fluentqt.DataGridToolBar()
+    toolbar.setDataGrid(grid)
+    toolbar.setSearchText("draft")
+    if not toolbar.saveView("Inbox"):
+        raise AssertionError("DataGridToolBar failed to save the Inbox view")
+    views = toolbar.saveViews()
+    toolbar.clearFilters()
+    if (
+        not toolbar.removeView("Inbox")
+        or not toolbar.restoreViews(views)
+        or not toolbar.restoreView("Inbox")
+        or toolbar.searchText() != "draft"
+    ):
+        raise AssertionError("DataGridToolBar failed to restore a saved view")
     if collections.FlowView is not fluentqt.FlowView:
         raise AssertionError("Collections module did not re-export FlowView")
     if collections.GridView is not fluentqt.GridView:

@@ -682,6 +682,38 @@ if (!paletteGuard) {
                     </modify-argument>
                 </modify-function>
             </object-type>
+            <object-type name="DataGridEditModel">
+                <extra-includes>
+                    <include file-name="QPointer" location="global"/>
+                </extra-includes>
+                <!-- The inherited PySide getter parents every returned source wrapper
+                     to the proxy. Only retain the currently installed source. -->
+                <add-function signature="sourceModel()const" return-type="PyObject*">
+                    <modify-argument index="return" pyi-type="Optional[PySide6.QtCore.QAbstractItemModel]"/>
+                    <inject-code class="target" position="beginning">
+                        auto *model = %CPPSELF->sourceModel();
+                        %PYARG_0 = %CONVERTTOPYTHON[QAbstractItemModel*](model);
+                    </inject-code>
+                </add-function>
+                <modify-function signature="setSourceModel(QAbstractItemModel*)">
+                    <modify-argument index="1" pyi-type="Optional[PySide6.QtCore.QAbstractItemModel]"/>
+                    <inject-code class="target" position="beginning">
+                        const QPointer&lt;::fluent::collections::DataGridEditModel&gt; guard(%CPPSELF);
+                    </inject-code>
+                    <inject-code class="target" position="end">
+                        if (!guard) {
+                            Shiboken::Object::invalidate(%PYSELF);
+                        } else if (Shiboken::Object::isValid(%PYSELF, false)) {
+                            auto *model = guard->sourceModel();
+                            Shiboken::AutoDecRef installed(%CONVERTTOPYTHON[QAbstractItemModel*](model));
+                            if (installed.isNull())
+                                return nullptr;
+                            Shiboken::Object::keepReference(reinterpret_cast&lt;SbkObject *&gt;(%PYSELF),
+                                "DataGridEditModel.sourceModel", installed.object());
+                        }
+                    </inject-code>
+                </modify-function>
+            </object-type>
             <object-type name="DataGrid">
                 <enum-type name="GridLinesVisibility"/>
                 <!-- DataGrid redeclares the model and selection-model entry
@@ -1250,6 +1282,14 @@ static inline void addLayoutOwnership(QLayout *layout, QLayoutItem *item)
                 <modify-function signature="eventFilter(QObject*,QEvent*)" remove="all"/>
                 <modify-function signature="resizeEvent(QResizeEvent*)" remove="all"/>
                 <modify-function signature="onHostGeometryChanged()" remove="all"/>
+                <modify-function signature="addSubcommand(QAction*,QAction*,const QString&amp;,const QStringList&amp;)">
+                    <inject-code class="target" position="beginning">
+                        <insert-template name="command_palette_references_before"/>
+                    </inject-code>
+                    <inject-code class="target" position="end">
+                        <insert-template name="command_palette_references_after"/>
+                    </inject-code>
+                </modify-function>
                 <modify-function signature="addCommand(QAction*,const QString&amp;,const QStringList&amp;)">
                     <inject-code class="target" position="beginning">
                         <insert-template name="command_palette_references_before"/>
