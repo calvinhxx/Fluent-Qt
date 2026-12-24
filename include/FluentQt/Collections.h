@@ -2,6 +2,7 @@
 #define FLUENTQT_COLLECTIONS_H
 
 #include "components/collections/DataGrid.h"
+#include "components/collections/DataGridEditModel.h"
 #include "components/collections/DrawerView.h"
 #include "components/collections/FileListView.h"
 #include "components/collections/FlipView.h"
