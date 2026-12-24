@@ -86,7 +86,7 @@ PLAYGROUND_UI_BASELINE: dict[str, dict[str, object]] = {
         "ascendingXError": "Keep X values in ascending order",
         "removeRowTemplate": "Remove row {row}",
         "checkableHint": 'Enables toggle button behavior. Toggle "Checked" below to see the active state.',
-        "focusVisualHint": "Focus the component with Tab or a click to inspect its focus ring.",
+        "focusVisualHint": "Use Tab to show the focus ring. Click the button to hide it.",
         "displayText": "Display text",
         "useSameText": "Use the same text",
         "differentTextPerState": "Set different text for each state",

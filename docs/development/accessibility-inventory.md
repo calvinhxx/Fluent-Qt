@@ -681,10 +681,9 @@ Expander/CodeBlock headers, Stepper buttons, Toast actions and command presenter
 FileDropZone tracks input on its Browse focus proxy. Regression tests cover
 pointer and keyboard transitions in Light, Dark and High Contrast. Collapsed
 code headers retain keyboard activation without idle outlines.
-The website playground uses an isolated Button subclass and the shared protected
-`paintButtonState` painter to preview focus without moving application focus.
-The preview keeps the same disabled, theme and opacity rules as a focused Button;
-ordinary buttons and Expander headers continue to use their actual focus state.
+The interactive website preview uses the button's actual focus. With
+`focusVisual` enabled, Tab shows the ring and clicking the focused button
+hides it. Only static capture fixtures simulate focus with `paintButtonState`.
 `Slider` and `RangeSlider` show the current thumb position throughout a drag.
 With tracking off, the hint changes during the drag and the committed value
 changes on release. Hiding or disabling the slider ends the drag and releases

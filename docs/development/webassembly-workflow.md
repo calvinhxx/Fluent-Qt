@@ -316,11 +316,11 @@ Closing, changing examples, and unloading the page release the preview copy.
 Removing an icon restores text layout; replacing an icon preserves an explicit
 TextOnly choice. Icon transforms remain available when an icon is selected again.
 Checkable changes toggle behavior; Checked changes the selected appearance.
-The independent Qt canvas is interactive. `focusVisual` permits a ring only
-while the enabled button has actual focus; editing that flag does not focus it.
-The field explains how to focus the preview with a click or Tab. Static native
-capture fixtures may simulate focus for image comparison; this is separate from
-the browser's live interaction contract.
+The independent Qt canvas is interactive. Enabling `focusVisual` leaves
+focus in the editor. Tab to the preview button to see its keyboard focus
+ring. Clicking the button keeps focus and hides the ring. Moving focus away
+or disabling the button also hides the ring. Static native capture fixtures
+may simulate focus for image comparison.
 The embedded runtime clears its Qt focus when the browser moves focus to the
 property editor, and restores an eligible preview control on browser re-entry.
 This policy belongs to the isolated WebAssembly preview host, not Button.

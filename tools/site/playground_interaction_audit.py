@@ -500,15 +500,20 @@ def run(browser, base_url, output, screenshots=False, routes=None, exhaustive=Tr
                         expect(page.locator('#playground-focusVisual-note')).to_contain_text('Tab')
                         idle=pixels(theme+'-'+style+'-idle-on')
                         assert idle==off, 'focusVisual must not focus an idle button'
+                        page.locator('.playground-close').focus();page.keyboard.press('Tab')
+                        focused=pixels(theme+'-'+style+'-keyboard-focused')
+                        assert any(w['focused'] for w in state()['preview']['controls']), 'Tab did not focus the Qt button'
+                        assert focused!=idle, 'focus ring has no visible effect after Tab'
                         click()
-                        focused=pixels(theme+'-'+style+'-focused')
-                        assert any(w['focused'] for w in state()['preview']['controls']), 'real Qt focus missing'
-                        assert focused!=idle, 'focus ring has no visible effect after native focus'
+                        assert pixels(theme+'-'+style+'-clicked')==idle, 'pointer click left the keyboard ring visible'
+                        assert any(w['focused'] for w in state()['preview']['controls']), 'pointer click lost Qt focus'
+                        page.locator('.playground-close').focus();page.keyboard.press('Tab')
+                        assert pixels(theme+'-'+style+'-refocused')==focused, 'Tab did not restore the ring after a click'
                         # Moving focus back to the editor must remove the cue without clearing the property.
                         page.locator('.playground-category-tab[data-tab="appearance"]').click()
                         assert pixels(theme+'-'+style+'-blurred')==idle, 'focus ring remained after blur'
                         page.locator('.playground-close').focus();page.keyboard.press('Tab')
-                        assert pixels(theme+'-'+style+'-keyboard-focused')==focused, 'Tab did not focus the real preview'
+                        assert pixels(theme+'-'+style+'-focused')==focused, 'Tab did not focus the real preview'
                         if screenshots and theme=='light' and style=='Subtle':
                             page.locator('.playground-popover').screenshot(path=str(output/'button-focus-guidance.png'))
                         edit('enabled',False)
