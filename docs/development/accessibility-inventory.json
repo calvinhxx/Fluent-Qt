@@ -77,6 +77,7 @@
       "status": "covered",
       "evidence": [
         "src/components/navigation/private/NavigationSelectionAccessibility_p.cpp",
+        "tests/components/navigation/TestAddressBar.cpp",
         "tests/components/navigation/TestNavigationAccessibility.cpp"
       ],
       "gap": ""

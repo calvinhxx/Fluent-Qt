@@ -7,6 +7,7 @@ from shiboken6 import Shiboken
 from . import _fluentqt as _native
 
 
+AddressBar = _native.fluent.AddressBar
 BreadcrumbItem = _native.fluent.BreadcrumbItem
 _NativeBreadcrumb = _native.fluent.Breadcrumb
 _NativeNavigationView = _native.fluent.NavigationView
@@ -614,6 +615,7 @@ class Breadcrumb(_NativeBreadcrumb):
 
 
 __all__ = [
+    "AddressBar",
     "Breadcrumb",
     "BreadcrumbItem",
     "NavigationView",

@@ -97,6 +97,8 @@
 #include "components/dialogs_flyouts/CoachMark.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/MotionPolicy.h"
+#include "components/layout/Field.h"
+#include "components/navigation/AddressBar.h"
 #include "components/navigation/NavigationView.h"
 #include "components/navigation/StackContentHost.h"
 #include "components/foundation/FontIcon.h"
@@ -4890,6 +4892,30 @@ TEST_F(GalleryContentPagesTest, NavigationViewSampleModesKeepPaneInlineAndToggle
             }
         }
     }
+}
+
+TEST_F(GalleryContentPagesTest, AddressBarSampleValidatesTypedAndChildLocations)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("breadcrumb", "breadcrumb-address-bar", &sample));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* field = qobject_cast<fluent::layout::Field*>(preview.get());
+    ASSERT_NE(field, nullptr);
+    auto* bar = qobject_cast<fluent::navigation::AddressBar*>(field->editor());
+    ASSERT_NE(bar, nullptr);
+    EXPECT_EQ(bar->address(), "Workspace/Documents/Reports");
+    bar->segmentActivated(1);
+    EXPECT_EQ(bar->address(), "Workspace/Documents");
+    EXPECT_TRUE(bar->childItems(1).contains("Letters"));
+    bar->childActivated(1, "Letters");
+    EXPECT_EQ(bar->address(), "Workspace/Documents/Letters");
+    bar->addressSubmitted("Unknown");
+    EXPECT_EQ(field->validationState(), fluent::layout::Field::ValidationState::Error);
+    EXPECT_EQ(bar->address(), "Workspace/Documents/Letters");
+    bar->addressSubmitted("Workspace/Pictures");
+    EXPECT_EQ(bar->address(), "Workspace/Pictures");
+    EXPECT_EQ(field->validationState(), fluent::layout::Field::ValidationState::None);
+    EXPECT_EQ(bar->childItems(1), QStringList{"Travel"});
 }
 
 TEST_F(GalleryContentPagesTest, NavigationViewDisplayModeButtonsKeepContentScrollPosition)

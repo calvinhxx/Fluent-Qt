@@ -2641,6 +2641,18 @@ def main():
         )
     report_stage("NavigationView lifecycle complete")
 
+    if navigation.AddressBar is not fluentqt.AddressBar:
+        raise AssertionError("Navigation module did not re-export AddressBar")
+    address_bar = navigation.AddressBar()
+    address_bar.setLocation("/docs", ["Home", "Documents"])
+    address_bar.setChildItems(0, ["Documents", "Projects"])
+    if (
+        address_bar.address() != "/docs"
+        or address_bar.segments() != ["Home", "Documents"]
+        or address_bar.childItems(0) != ["Documents", "Projects"]
+    ):
+        raise AssertionError("AddressBar lost location or child labels")
+
     if navigation.Breadcrumb is not fluentqt.Breadcrumb:
         raise AssertionError("Navigation module did not re-export Breadcrumb")
     if navigation.BreadcrumbItem is not fluentqt.BreadcrumbItem:

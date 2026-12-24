@@ -30,6 +30,7 @@
         <file alias="samples/FlexLayoutSample.h">view/widgets/samples/FlexLayoutSample.h</file>
         <file alias="samples/LinkedAnalyticsWorkbenchSample.h">view/widgets/samples/LinkedAnalyticsWorkbenchSample.h</file>
         <file alias="samples/FileBrowserSample.h">view/widgets/samples/FileBrowserSample.h</file>
+        <file alias="samples/AddressBarSample.h">view/widgets/samples/AddressBarSample.h</file>
         <file>assets/app-icon.png</file>
         <file>assets/home_header_tiles/GitHub-Mark.png</file>
         <file>assets/home_header_tiles/Header-Toolkit.png</file>

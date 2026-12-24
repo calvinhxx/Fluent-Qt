@@ -72,7 +72,7 @@ ownership tests, and applicable Gallery example land together.
 | Foundation | Theme tokens, `FluentWidget`, binding, state, anchor, and ownership adapters |
 | Layout | Composition controls and explicit hosted-widget ownership |
 | Menus and toolbars | QAction-based menus, command bars, and command flyouts |
-| Navigation | Native route, metadata, overflow, selection, and page-host contracts |
+| Navigation | Native routes, editable addresses, metadata, overflow, selection, and page-host contracts |
 | Scrolling | Native scroll controls plus borrowed connection and content adapters |
 | Status and information | Native status controls, hosted actions, toasts, and tooltips |
 | Text fields | Native editors, validation-compatible composition, and editing-command routing |

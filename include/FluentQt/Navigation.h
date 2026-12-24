@@ -1,6 +1,7 @@
 #ifndef FLUENTQT_NAVIGATION_H
 #define FLUENTQT_NAVIGATION_H
 
+#include "components/navigation/AddressBar.h"
 #include "components/navigation/Breadcrumb.h"
 #include "components/navigation/NavigationView.h"
 #include "components/navigation/Pivot.h"

@@ -8,6 +8,7 @@
   "deprecations": [],
   "classes": [
     "Accordion",
+    "AddressBar",
     "AnchorLayout",
     "AnchorSpec",
     "AnnotatedScrollBar",
@@ -808,6 +809,27 @@
       "setDetailLabelProvider",
       "setLabels",
       "visibleLabels"
+    ],
+    "AddressBar": [
+      "address",
+      "addressChanged",
+      "addressSubmitted",
+      "areShortcutsEnabled",
+      "beginEditing",
+      "cancelEditing",
+      "childActivated",
+      "childItems",
+      "childrenRequested",
+      "editingChanged",
+      "isEditing",
+      "segmentActivated",
+      "segments",
+      "segmentsChanged",
+      "setAddress",
+      "setChildItems",
+      "setLocation",
+      "setShortcutsEnabled",
+      "shortcutsEnabledChanged"
     ],
     "Breadcrumb": [
       "appendItem",

@@ -14,6 +14,12 @@ def _script(body: str, imports: str = "") -> str:
     return prefix + "\n" + dedent(body).strip() + "\n"
 
 
+def address_bar_source_files(result):
+    from .native_source_files import complete_sample_source_files
+
+    return complete_sample_source_files(result, "address_bar.py", root_name="root")
+
+
 def command_palette_source_files(result):
     """Copyable workspace source, using only public FluentQt and PySide6 APIs."""
     helper = dedent("""
@@ -1338,7 +1344,7 @@ def _page_source_helper() -> str:
 
 register_source_samples(
     "breadcrumb",
-    ("Breadcrumb", "BreadcrumbItem"),
+    ("Breadcrumb", "BreadcrumbItem", "AddressBar"),
     {
         "breadcrumb-size": (
             "root",
@@ -1593,6 +1599,47 @@ register_source_samples(
                     """
                 ),
                 _WIDGETS,
+            ),
+        ),
+        "breadcrumb-address-bar": (
+            "root",
+            _script(
+                """
+                root = fluentqt.Field(globals().get("gallery_parent"))
+                root.setLabelText("Location")
+                root.setMaximumWidth(620)
+                bar = fluentqt.AddressBar(root)
+                bar.setObjectName("galleryAddressBar")
+                root.setOwnedEditor(bar)
+                folders = {
+                    "Workspace": ["Documents", "Pictures"],
+                    "Workspace/Documents": ["Reports", "Letters"],
+                    "Workspace/Documents/Reports": [],
+                    "Workspace/Documents/Letters": [],
+                    "Workspace/Pictures": ["Travel"],
+                    "Workspace/Pictures/Travel": [],
+                }
+
+                def prefix(index):
+                    return "/".join(bar.segments()[:index + 1])
+
+                def navigate(path):
+                    if path not in folders:
+                        root.setValidationState(fluentqt.Field.ValidationState.Error)
+                        root.setValidationMessage("Unknown folder. Try Workspace/Documents.")
+                        return
+                    root.setValidationState(fluentqt.Field.ValidationState.None_)
+                    root.setValidationMessage("")
+                    bar.setAddress(path)
+                    for i in range(len(bar.segments())):
+                        bar.setChildItems(i, folders[prefix(i)])
+                    root.setHelperText(f"Current folder: {path}")
+
+                bar.addressSubmitted.connect(navigate)
+                bar.segmentActivated.connect(lambda i: navigate(prefix(i)))
+                bar.childActivated.connect(lambda i, child: navigate(prefix(i) + "/" + child))
+                navigate("Workspace/Documents/Reports")
+                """
             ),
         ),
     },

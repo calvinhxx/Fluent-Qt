@@ -92,6 +92,7 @@
 #include <components/menus_toolbars/CommandPalette.h>
 #include <components/menus_toolbars/Menu.h>
 #include <components/menus_toolbars/MenuBar.h>
+#include <components/navigation/AddressBar.h>
 #include <components/navigation/Breadcrumb.h>
 #include <components/navigation/NavigationView.h>
 #include <components/navigation/Pivot.h>
