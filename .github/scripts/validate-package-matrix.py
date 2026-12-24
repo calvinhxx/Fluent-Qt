@@ -41,7 +41,8 @@ QT_ID_SUFFIX = {
 
 # Default Qt 6 installers intentionally follow different platform tracks.
 CURRENT_QT_POLICY = {
-    ("windows", "x64"): ("6.2.4", "Qt6.2", "aqt"),
+    # QTBUG-102356: Qt 6.2.4 can conflate displays with identical friendly names on Windows.
+    ("windows", "x64"): ("6.9.3", "Qt6.9.3", "aqt"),
     ("windows", "arm64"): ("6.9.3", "Qt6.9.3", "aqt"),
     ("macos", "x64"): ("6.9.3", "Qt6.9.3", "aqt"),
     ("macos", "arm64"): ("6.9.3", "Qt6.9.3", "aqt"),

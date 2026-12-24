@@ -40,7 +40,14 @@ def packaged_executable(package_root):
     return binaries[0]
 
 
-def verify(executable, work, *, x11=False, snapshot=False):
+def verify_qt_runtime(result, expected_qt):
+    actual = result.get("environment", {}).get("qt_version")
+    if actual != expected_qt:
+        raise RuntimeError(f"Expected packaged Qt {expected_qt}, Gallery loaded {actual!r}")
+    print(f"Verified packaged Qt {actual}.")
+
+
+def verify(executable, work, *, x11=False, snapshot=False, expected_qt=None):
     catalog = Path(__file__).resolve().parents[2] / "docs/ai/generated/fluentqt-ai-catalog.json"
     expected = sorted(c["id"] for c in json.loads(catalog.read_text(encoding="utf-8"))["components"])
 
@@ -72,6 +79,8 @@ def verify(executable, work, *, x11=False, snapshot=False):
     if snapshot and not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
         raise RuntimeError("QmlView preview did not produce a PNG screenshot")
     result = json.loads(report.read_text(encoding="utf-8"))
+    if expected_qt is not None:
+        verify_qt_runtime(result, expected_qt)
     actual = sorted(result["component_routes"])
     if result["status"] != "ok" or actual != expected:
         raise RuntimeError(f"Packaged catalog or QML preview failed: {actual}")
@@ -83,6 +92,7 @@ def main():
     parser.add_argument("package", type=Path, help="Gallery installer or installed executable")
     parser.add_argument("--installed", action="store_true", help="Verify the installed Linux binary on X11")
     parser.add_argument("--evidence-dir", type=Path, help="Retain the report, actions and QML screenshot")
+    parser.add_argument("--expected-qt", help="Require the loaded Qt version to match the selected package kit")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="fluentqt-package-smoke-") as temporary:
         work = Path(temporary)
@@ -91,10 +101,12 @@ def main():
         output = args.evidence_dir.resolve() if args.evidence_dir else work
         output.mkdir(exist_ok=True, parents=True)
         if args.installed:
-            verify(args.package.resolve(), output, x11=True, snapshot=bool(args.evidence_dir))
+            verify(args.package.resolve(), output, x11=True, snapshot=bool(args.evidence_dir),
+                   expected_qt=args.expected_qt)
         else:
             with extracted_package(args.package.resolve(), dest) as package_root:
-                verify(packaged_executable(package_root), output, snapshot=bool(args.evidence_dir))
+                verify(packaged_executable(package_root), output, snapshot=bool(args.evidence_dir),
+                       expected_qt=args.expected_qt)
 
 
 if __name__ == "__main__":

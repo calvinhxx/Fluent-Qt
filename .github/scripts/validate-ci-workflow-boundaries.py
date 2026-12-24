@@ -2206,6 +2206,7 @@ def validate_boundaries() -> list[str]:
         ".github/scripts/assemble-desktop-release-candidate.py verify",
         "for attempt in 1 2 3",
         "smoke-launch-macos-gallery.sh",
+        'verify-packaged-gallery.py $package.FullName --expected-qt "${{ matrix.qt_version }}"',
         "smoke-installed-windows-gallery.ps1",
         "-RequireQt6SpatialRuntime",
         "runs-on: windows-11-arm",
