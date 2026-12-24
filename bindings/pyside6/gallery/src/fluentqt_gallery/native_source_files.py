@@ -16,6 +16,7 @@ _FACTORIES = {
     "data-grid-custom-cells": ("collections", "data_grid_custom_cells_source_files"),
     "data-grid-advanced-options": ("collections", "data_grid_options_source_files"),
     "data-grid-order-totals": ("collections", "data_grid_order_totals_source_files"),
+    "data-grid-batch-edit": ("collections", "data_grid_batch_source_files"),
     "date-time-range-reporting-periods": ("datetime", "reporting_periods_source_files"),
     "data-grid-tool-bar-basic": ("collections", "data_grid_source_files"),
     "list-detail-file-browser": ("layout", "file_browser_source_files"),

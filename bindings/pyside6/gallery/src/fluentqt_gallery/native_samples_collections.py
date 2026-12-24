@@ -28,6 +28,11 @@ def data_grid_options_source_files(result):
     return complete_sample_source_files(result, "data_grid_options.py")
 
 
+def data_grid_batch_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "data_grid_batch.py")
+
+
 def data_grid_order_totals_source_files(result):
     from .native_source_files import complete_sample_source_files
     return complete_sample_source_files(result, "data_grid_order_totals.py")
@@ -2015,6 +2020,130 @@ register_source_samples(
 )
 
 
+_DATA_GRID_BATCH_SOURCE = _script(
+    r"""
+    panel = QWidget(globals().get("gallery_parent"))
+    panel.setMaximumWidth(640)
+    body = QVBoxLayout(panel)
+    body.setContentsMargins(0, 0, 0, 0)
+    body.setSpacing(10)
+    tools = QHBoxLayout()
+    scope = fluentqt.ComboBox(panel)
+    scope.setObjectName("batchScope")
+    scope.setAccessibleName("Show orders")
+    scope.addItems(["All orders", "My orders"])
+    tools.addWidget(scope)
+    tools.addStretch()
+    paste = fluentqt.Button("Paste sample", panel)
+    paste.setObjectName("batchPaste")
+    tools.addWidget(paste)
+    body.addLayout(tools)
+
+    # Keep the sample data alive until the draft proxy disconnects its observers.
+    drafts = fluentqt.DataGridEditModel(panel)
+    orders = QStandardItemModel(drafts)
+    orders.setHorizontalHeaderLabels(["Item", "Owner", "Stock", "Quantity"])
+    for name, owner, stock, quantity in [
+        ("Keyboard", "Me", 32, 8), ("Dock", "Maya", 15, 10),
+        ("Mouse", "Me", 50, 12), ("Stand", "Noah", 8, 6),
+    ]:
+        row = [QStandardItem(name), QStandardItem(owner), QStandardItem(str(stock))]
+        for item in row:
+            item.setEditable(False)
+        row.append(QStandardItem(str(quantity)))
+        orders.appendRow(row)
+
+    drafts.setSourceModel(orders)
+    visible = QSortFilterProxyModel(panel)
+    visible.setSourceModel(drafts)
+    visible.setFilterKeyColumn(1)
+    grid = fluentqt.DataGrid(panel)
+    grid.setObjectName("batchGrid")
+    grid.setAccessibleName("Order quantities")
+    grid.setModel(visible)
+    grid.setClipboardPasteEnabled(True)
+    grid.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
+    grid.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+    grid.setColumnWidth(1, 88)
+    grid.setColumnWidth(2, 80)
+    grid.setColumnWidth(3, 104)
+    grid.setFixedHeight(210)
+    body.addWidget(grid)
+    summary = fluentqt.Label(panel)
+    summary.setObjectName("batchReview")
+    summary.setWordWrap(True)
+    summary.setTextFormat(Qt.TextFormat.PlainText)
+    body.addWidget(summary)
+    actions = QHBoxLayout()
+    error = fluentqt.Button("Find error", panel)
+    error.setObjectName("batchFindError")
+    discard = fluentqt.Button("Discard", panel)
+    discard.setObjectName("batchDiscard")
+    apply_button = fluentqt.Button("Apply", panel)
+    apply_button.setObjectName("batchApply")
+    apply_button.setFluentStyle(fluentqt.Button.Accent)
+    actions.addWidget(error)
+    actions.addStretch()
+    actions.addWidget(discard)
+    actions.addWidget(apply_button)
+    body.addLayout(actions)
+
+    def review():
+        changes = []
+        panel.first_error = QModelIndex()
+        for cell in drafts.pendingIndexes():
+            item = drafts.index(cell.row(), 0).data()
+            stock = int(drafts.index(cell.row(), 2).data())
+            draft = str(cell.data())
+            note = f"{item}: {drafts.originalValue(cell)} → {draft}"
+            try:
+                quantity = int(draft) if draft.isascii() and "_" not in draft else 0
+            except ValueError:
+                quantity = 0
+            if not 1 <= quantity <= stock:
+                note += f" (enter 1–{stock})"
+                if not panel.first_error.isValid():
+                    panel.first_error = cell
+            changes.append(note)
+        summary.setText("   ·   ".join(changes) or "Double-click a quantity or paste the sample.")
+        invalid = panel.first_error.isValid()
+        role = fluentqt.Label.TextColorRole
+        summary.setTextColorRole(role.Critical if invalid else role.Secondary)
+        error.setEnabled(invalid)
+        apply_button.setEnabled(bool(changes) and not invalid)
+        discard.setEnabled(bool(changes))
+        paste.setEnabled(not changes)
+
+    def paste_sample():
+        scope.setCurrentIndex(0)
+        grid.pasteText("14\n21\n24", visible.index(0, 3))
+
+    def find_error():
+        scope.setCurrentIndex(0)
+        cell = visible.mapFromSource(panel.first_error)
+        grid.setCurrentIndex(cell)
+        grid.scrollTo(cell)
+        grid.setFocus()
+
+    def apply_orders():
+        if drafts.applyChanges():
+            fluentqt.Toast.showOrUpdateToast(panel, "gallery.action-feedback", "Order quantities updated",
+                fluentqt.Toast.Success, 2200, fluentqt.Toast.Top, QMargins(16, 50, 16, 16))
+
+    scope.currentIndexChanged.connect(lambda i: visible.setFilterFixedString("Me" if i == 1 else ""))
+    drafts.pendingChangesChanged.connect(review)
+    paste.clicked.connect(paste_sample)
+    error.clicked.connect(find_error)
+    discard.clicked.connect(drafts.discardChanges)
+    apply_button.clicked.connect(apply_orders)
+    review()
+    """,
+    "from PySide6.QtCore import QMargins, QModelIndex, QSortFilterProxyModel, Qt\n"
+    "from PySide6.QtGui import QStandardItem, QStandardItemModel\n"
+    "from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QVBoxLayout, QWidget",
+)
+
+
 _DATA_GRID_WORKSPACE_SOURCE = _script(
     _DATA_GRID_MODEL_HELPER + """
     class ProjectFilterModel(QSortFilterProxyModel):
@@ -2083,28 +2212,53 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             self.grid.setSortingEnabled(True)
             self.grid.sortByColumn(0, Qt.SortOrder.AscendingOrder)
             self.grid.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
-            for column, width in enumerate((300, 180, 160, 176)):
+            for column, width in enumerate((272, 164, 152, 152)):
                 self.grid.setColumnWidth(column, width)
             self.grid.setMinimumHeight(220)
             self.toolbar.setDataGrid(self.grid)
             body.addWidget(self.grid, 1)
-            footer = QHBoxLayout()
             self.summary = fluentqt.Label(self)
             self.summary.setObjectName("dataGridSummary")
             self.summary.setFluentTypography(fluentqt.FontRole.Caption)
             self.summary.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
             self.summary.setWordWrap(True)
-            footer.addWidget(self.summary, 1)
-            save = fluentqt.Button("Save view", self)
-            save.setObjectName("dataGridSaveView")
+            body.addWidget(self.summary)
+            save_row = QHBoxLayout()
+            self.name = fluentqt.LineEdit(self)
+            self.name.setObjectName("dataGridViewName")
+            self.name.setAccessibleName("View name")
+            self.name.setPlaceholderText("View name")
+            self.name.setText("My view")
+            save_row.addWidget(self.name, 1)
+            self.save = fluentqt.Button("Save view", self)
+            self.save.setObjectName("dataGridSaveView")
+            save_row.addWidget(self.save)
+            body.addLayout(save_row)
+            view_row = QHBoxLayout()
+            self.views = fluentqt.ComboBox(self)
+            self.views.setObjectName("dataGridViews")
+            self.views.setAccessibleName("Saved views")
+            self.views.setPlaceholderText("Saved views")
+            self.views.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+            view_row.addWidget(self.views, 1)
             self.restore = fluentqt.Button("Restore", self)
             self.restore.setObjectName("dataGridRestoreView")
-            self.restore.setEnabled(False)
-            footer.addWidget(save)
-            footer.addWidget(self.restore)
-            body.addLayout(footer)
-            save.clicked.connect(self.save_view)
+            self.remove = fluentqt.Button("Delete", self)
+            self.remove.setObjectName("dataGridDeleteView")
+            self.remove.setAccessibleName("Delete saved view")
+            view_row.addWidget(self.restore)
+            view_row.addWidget(self.remove)
+            body.addLayout(view_row)
+            self.toolbar.saveView("All projects")
+            self.toolbar.setFilterValues("status", ["Review"])
+            self.toolbar.saveView("In review")
+            self.toolbar.clearFilters()
+            self.refresh_views("My view")
+            self.name.textChanged.connect(self.update_buttons)
+            self.save.clicked.connect(self.save_view)
+            self.views.currentTextChanged.connect(self.restore_view)
             self.restore.clicked.connect(self.restore_view)
+            self.remove.clicked.connect(self.remove_view)
             self.toolbar.searchTextChanged.connect(self.apply_filters)
             self.toolbar.filtersChanged.connect(self.apply_filters)
             self.grid.selectionModel().selectionChanged.connect(self.update_summary)
@@ -2118,32 +2272,52 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
         def update_summary(self, *_):
             self.summary.setText(f"{self.proxy.rowCount()} of {self.model.rowCount()} projects · {len(self.grid.selectionModel().selectedRows())} selected")
 
-        def save_view(self):
-            self.saved = (self.grid.saveColumnState(), self.toolbar.searchText(), self.toolbar.filters())
-            self.restore.setEnabled(True)
-            fluentqt.Toast.showOrUpdateToast(
-                self, "gallery.action-feedback", "View saved for this demo",
-                fluentqt.Toast.Success, 2200, fluentqt.Toast.Top,
-                QMargins(16, 50, 16, 16),
-            )
+        def update_buttons(self, *_):
+            name = self.name.text().strip()
+            self.save.setEnabled(bool(name))
+            self.save.setText("Update" if name in self.toolbar.viewNames() else "Save view")
+            self.restore.setEnabled(self.views.currentIndex() >= 0)
+            self.remove.setEnabled(self.views.currentIndex() >= 0)
 
-        def restore_view(self):
-            columns, search, filters = self.saved
-            self.grid.restoreColumnState(columns)
-            self.toolbar.clearFilters()
-            self.toolbar.setSearchText(search)
-            for key, values in filters.items():
-                self.toolbar.setFilterValues(key, values)
-            self.update_summary()
+        def refresh_views(self, name):
+            previous = self.views.blockSignals(True)
+            try:
+                self.views.clear()
+                self.views.addItems(self.toolbar.viewNames())
+                self.views.setCurrentIndex(self.views.findText(name))
+            finally:
+                self.views.blockSignals(previous)
+            self.name.setText(name)
+            self.update_buttons()
+
+        def save_view(self):
+            name = self.name.text().strip()
+            if self.toolbar.saveView(name):
+                self.refresh_views(name)
+                self.notify("View saved for this demo")
+
+        def restore_view(self, *_):
+            name = self.views.currentText()
+            if self.toolbar.restoreView(name):
+                self.name.setText(name)
+                self.update_buttons()
+                self.notify("View restored")
+
+        def remove_view(self):
+            if self.toolbar.removeView(self.views.currentText()):
+                self.refresh_views("")
+                self.notify("View deleted")
+
+        def notify(self, message):
             fluentqt.Toast.showOrUpdateToast(
-                self, "gallery.action-feedback", "View restored",
+                self, "gallery.action-feedback", message,
                 fluentqt.Toast.Success, 2200, fluentqt.Toast.Top,
                 QMargins(16, 50, 16, 16),
             )
 
     workspace = DataGridWorkspaceSample(globals().get("gallery_parent"))
     """,
-    _DATA_GRID_IMPORTS + "\nfrom PySide6.QtCore import QMargins, QSortFilterProxyModel\nfrom PySide6.QtWidgets import QHBoxLayout, QVBoxLayout",
+    _DATA_GRID_IMPORTS + "\nfrom PySide6.QtCore import QMargins, QSortFilterProxyModel\nfrom PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout",
 )
 
 register_source_samples("data-grid-tool-bar", ("DataGridToolBar",), {
@@ -2406,6 +2580,7 @@ register_source_samples(
                 _DATA_GRID_ADVANCED_IMPORTS,
             ),
         ),
+        "data-grid-batch-edit": ("panel", _DATA_GRID_BATCH_SOURCE),
         "data-grid-order-totals": (
             "panel",
             _script(

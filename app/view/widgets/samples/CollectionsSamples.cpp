@@ -58,6 +58,7 @@
 #include "CollectionSampleDelegates.h"
 #include "DataGridCustomCellsSample.h"
 #include "DataGridOptionsSample.h"
+#include "DataGridBatchSample.h"
 #include "DataGridOrderTotalsSample.h"
 #include "CollectionsSampleSupport.h"
 #include "view/shell/GalleryWindowMetrics.h"
@@ -1632,6 +1633,28 @@ QVector<GallerySample> dataGridSamples()
     orderTotals.sourceFiles = {{QStringLiteral("DataGridOrderTotalsSample.h"), QStringLiteral("cpp"),
         orderTotals.codeSnippet, orderTotals.usageSnippet}};
     samples.append(orderTotals);
+
+    QFile batchSource(QStringLiteral(":/app/samples/DataGridBatchSample.h"));
+    batchSource.open(QIODevice::ReadOnly);
+    auto batch = makeSample(
+        QStringLiteral("data-grid-batch-edit"), QStringLiteral("Review changes before applying"),
+        QStringLiteral(
+            "Paste three quantities. One exceeds stock. Filter to My orders, then use Find error "
+            "to reveal the hidden order. Correct its quantity or discard all changes."),
+        QString::fromUtf8(batchSource.readAll()), [](QWidget* parent) { return new DataGridBatchSample(parent); },
+        true);
+    batch.usageSnippet = QStringLiteral(
+        "auto* drafts = new fluent::collections::DataGridEditModel(this);\n"
+        "drafts->setSourceModel(orders);\n"
+        "auto* filter = new QSortFilterProxyModel(this);\n"
+        "filter->setSourceModel(drafts);\n"
+        "grid->setModel(filter);\n"
+        "// Validate pendingIndexes() on the unfiltered draft model.\n"
+        "connect(discard, &QAbstractButton::clicked, drafts, &fluent::collections::DataGridEditModel::discardChanges);\n"
+        "connect(apply, &QAbstractButton::clicked, drafts, &fluent::collections::DataGridEditModel::applyChanges);");
+    batch.sourceFiles = {
+        {QStringLiteral("DataGridBatchSample.h"), QStringLiteral("cpp"), batch.codeSnippet, batch.usageSnippet}};
+    samples.append(batch);
     return samples;
 }
 

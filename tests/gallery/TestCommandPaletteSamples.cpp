@@ -27,7 +27,7 @@ TEST(GalleryCommandPaletteTest, Contract_SharedActionsAndEditingSamples)
 {
     using fluent::menus_toolbars::CommandPalette;
     const auto samples = fluent::gallery::gallerySamplesForRoute(QStringLiteral("command-palette"));
-    ASSERT_EQ(samples.size(), 3);
+    ASSERT_EQ(samples.size(), 4);
     for (const auto& sample : samples) {
         SCOPED_TRACE(sample.id.toStdString());
         EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("palette->addCommand")));
@@ -85,7 +85,22 @@ TEST(GalleryCommandPaletteTest, Contract_SharedActionsAndEditingSamples)
             ASSERT_TRUE(palette->triggerCurrent());
             EXPECT_EQ(list->model()->rowCount(), 0);
             EXPECT_EQ(palette->currentAction(), nullptr);
+        } else if (sample.id == QStringLiteral("command-palette-steps")) {
+            EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("palette->addSubcommand")));
+            auto* open = root->findChild<QAbstractButton*>(QStringLiteral("commandStepsOpen"));
+            auto* result = root->findChild<fluent::textfields::Label*>(QStringLiteral("commandStepsResult"));
+            ASSERT_TRUE(open && result);
+            open->click();
+            auto* search = palette->findChild<fluent::textfields::LineEdit*>("FluentCommandPalette.Search");
+            ASSERT_NE(search, nullptr);
+            QTest::keyClick(search, Qt::Key_Return);
+            ASSERT_EQ(palette->currentPath().size(), 1);
+            QTest::keyClick(search, Qt::Key_Escape);
+            EXPECT_FALSE(palette->isOpen());
+            EXPECT_TRUE(palette->currentPath().isEmpty());
+            EXPECT_EQ(result->text(), QStringLiteral("Choose a format and scope."));
         } else {
+            ASSERT_EQ(sample.id, QStringLiteral("command-palette-editing-context"));
             root->findChild<QAbstractButton*>(QStringLiteral("Gallery.CommandPalette.OpenEditing"))->click();
             auto* editor = root->findChild<fluent::textfields::LineEdit*>(
                 QStringLiteral("Gallery.CommandPalette.Editor"));

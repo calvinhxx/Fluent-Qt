@@ -189,23 +189,29 @@ def run_data_grid_contract(browser: object, base_url: str, artifact_dir: Path) -
         edit_priority("11", "Enter")
         changed_priority("11")
 
-        def first_project_before(first: str, last: str) -> None:
+        def expect_project_order(*, descending: bool) -> None:
+            # The saved-view controls leave room for fewer table rows. Qt publishes
+            # only visible cells, so compare the whole visible run in screen order.
+            projects = ["Aurora", "Beacon", "Canvas", "Delta", "Ember", "Fjord", "Grove", "Harbor"]
             page.wait_for_function(
-                """([first, last]) => {
+                """expected => {
                     const nodes = [...document.querySelector('#qt-shadow-container').shadowRoot
-                        .querySelectorAll('[aria-hidden="false"]')];
-                    const a = nodes.find(n => n.textContent.trim() === first);
-                    const b = nodes.find(n => n.textContent.trim() === last);
-                    return a && b && a.getBoundingClientRect().top < b.getBoundingClientRect().top;
-                }""", arg=[first, last], timeout=5000,
+                        .querySelectorAll('[id$=".workspaceDataGrid"][aria-hidden="false"]')];
+                    const rows = nodes.map(node => ({
+                        rank: expected.indexOf(node.textContent.trim()),
+                        top: node.getBoundingClientRect().top
+                    })).filter(row => row.rank >= 0).sort((a, b) => a.top - b.top);
+                    return rows.length >= 4 && rows.every((row, i) => !i ||
+                        (row.top > rows[i - 1].top && row.rank === rows[i - 1].rank + 1));
+                }""", arg=projects[::-1] if descending else projects, timeout=5000,
             )
 
-        first_project_before("Beacon", "Fjord")
+        expect_project_order(descending=False)
         pointer(sort_header)
-        first_project_before("Fjord", "Beacon")
+        expect_project_order(descending=True)
         page.screenshot(path=str(artifact_dir / "header-sorted-descending.png"))
         pointer(sort_header)
-        first_project_before("Beacon", "Fjord")
+        expect_project_order(descending=False)
         for key in ("status", "owner"):
             click("dataGridFilter_" + key)
             expect(control("MultiSelectComboBox.Search")).to_be_visible()
@@ -224,7 +230,10 @@ def run_data_grid_contract(browser: object, base_url: str, artifact_dir: Path) -
             page.keyboard.press("Escape")
         summary("1 of 8 projects")
         page.screenshot(path=str(artifact_dir / "filtered.png"))
+        restore = control("dataGridRestoreView")
+        expect(restore).to_be_disabled()
         click("dataGridSaveView")
+        expect(restore).to_be_enabled()
         feedback("View saved for this demo")
         summary("1 of 8 projects")
         click("dataGridClearFilters")
@@ -273,6 +282,10 @@ def run_data_grid_contract(browser: object, base_url: str, artifact_dir: Path) -
                 close_columns()
             expect(item("Visible")).to_have_count(0)
             expect(item("Project")).to_have_count(0)
+        click("dataGridDeleteView")
+        expect(restore).to_be_disabled()
+        feedback("View deleted")
+        summary("1 of 8 projects")
         # The table route stays independent of the toolbar workspace. Its first
         # sample has a horizontal range and a fixed leading column; both panes
         # must contain vertical wheel input instead of moving the outer page.

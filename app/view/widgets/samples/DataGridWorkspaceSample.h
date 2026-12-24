@@ -4,14 +4,15 @@
 #include <FluentQt/FluentQt.h>
 #include <QHeaderView>
 #include <QHBoxLayout>
+#include <QSignalBlocker>
 #include <QSortFilterProxyModel>
 #include <QStandardItemModel>
 #include <QVBoxLayout>
 
 namespace fluent::gallery {
 
-// Filtering rules and saved views are application policy, outside DataGrid.
-// zh_CN: 筛选规则与保存视图属于应用策略，不放入 DataGrid。
+// The app filters rows and decides whether to persist the toolbar's named views.
+// zh_CN: 应用负责筛选数据，并决定是否持久化工具栏的命名视图。
 class ProjectFilterModel final : public QSortFilterProxyModel {
 public:
     using QSortFilterProxyModel::QSortFilterProxyModel;
@@ -103,48 +104,91 @@ public:
         m_grid->setSortingEnabled(true);
         m_grid->sortByColumn(0, Qt::AscendingOrder);
         m_grid->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
-        m_grid->setColumnWidth(0, 300);
-        m_grid->setColumnWidth(1, 180);
-        m_grid->setColumnWidth(2, 160);
-        m_grid->setColumnWidth(3, 176);
+        m_grid->setColumnWidth(0, 272);
+        m_grid->setColumnWidth(1, 164);
+        m_grid->setColumnWidth(2, 152);
+        m_grid->setColumnWidth(3, 152);
         m_grid->setMinimumHeight(220);
         m_toolbar->setDataGrid(m_grid);
         body->addWidget(m_grid, 1);
 
-        auto* footer = new QHBoxLayout;
         m_summary = new textfields::Label(this);
         m_summary->setObjectName(QStringLiteral("dataGridSummary"));
         m_summary->setFluentTypography(Typography::FontRole::Caption);
         m_summary->setTextColorRole(textfields::Label::TextColorRole::Secondary);
         m_summary->setWordWrap(true);
-        footer->addWidget(m_summary, 1);
+        body->addWidget(m_summary);
+        auto* saveRow = new QHBoxLayout;
+        m_name = new textfields::LineEdit(this);
+        m_name->setObjectName(QStringLiteral("dataGridViewName"));
+        m_name->setAccessibleName(QStringLiteral("View name"));
+        m_name->setPlaceholderText(QStringLiteral("View name"));
+        m_name->setText(QStringLiteral("My view"));
+        saveRow->addWidget(m_name, 1);
         auto* save = new basicinput::Button(QStringLiteral("Save view"), this);
         save->setObjectName(QStringLiteral("dataGridSaveView"));
+        saveRow->addWidget(save);
+        body->addLayout(saveRow);
+        auto* viewRow = new QHBoxLayout;
+        m_views = new basicinput::ComboBox(this);
+        m_views->setObjectName(QStringLiteral("dataGridViews"));
+        m_views->setAccessibleName(QStringLiteral("Saved views"));
+        m_views->setPlaceholderText(QStringLiteral("Saved views"));
+        m_views->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+        viewRow->addWidget(m_views, 1);
         auto* restore = new basicinput::Button(QStringLiteral("Restore"), this);
         restore->setObjectName(QStringLiteral("dataGridRestoreView"));
-        restore->setEnabled(false);
-        footer->addWidget(save);
-        footer->addWidget(restore);
-        body->addLayout(footer);
-        connect(save, &QAbstractButton::clicked, this, [this, restore] {
-            m_savedColumns = m_grid->saveColumnState();
-            m_savedSearch = m_toolbar->searchText();
-            m_savedFilters = m_toolbar->filters();
-            restore->setEnabled(true);
-            status_info::Toast::showOrUpdateToast(this, QStringLiteral("gallery.action-feedback"),
-                QStringLiteral("View saved for this demo"), status_info::Toast::Success, 2200, status_info::Toast::Top,
-                QMargins(16, 50, 16, 16));
+        auto* remove = new basicinput::Button(QStringLiteral("Delete"), this);
+        remove->setObjectName(QStringLiteral("dataGridDeleteView"));
+        remove->setAccessibleName(QStringLiteral("Delete saved view"));
+        viewRow->addWidget(restore);
+        viewRow->addWidget(remove);
+        body->addLayout(viewRow);
+
+        m_toolbar->saveView(QStringLiteral("All projects"));
+        m_toolbar->setFilterValues(QStringLiteral("status"), {QStringLiteral("Review")});
+        m_toolbar->saveView(QStringLiteral("In review"));
+        m_toolbar->clearFilters();
+        const auto updateButtons = [this, save, restore, remove] {
+            const auto name = m_name->text().trimmed();
+            save->setEnabled(!name.isEmpty());
+            save->setText(
+                m_toolbar->viewNames().contains(name) ? QStringLiteral("Update") : QStringLiteral("Save view"));
+            restore->setEnabled(m_views->currentIndex() >= 0);
+            remove->setEnabled(m_views->currentIndex() >= 0);
+        };
+        const auto refreshViews = [this, updateButtons](const QString& name) {
+            const QSignalBlocker blocker(m_views);
+            m_views->clear();
+            m_views->addItems(m_toolbar->viewNames());
+            m_views->setCurrentIndex(m_views->findText(name));
+            m_name->setText(name);
+            updateButtons();
+        };
+        refreshViews(QStringLiteral("My view"));
+        connect(m_name, &QLineEdit::textChanged, this, updateButtons);
+        connect(save, &QAbstractButton::clicked, this, [this, refreshViews] {
+            const auto name = m_name->text().trimmed();
+            if (m_toolbar->saveView(name)) {
+                refreshViews(name);
+                notify(QStringLiteral("View saved for this demo"));
+            }
         });
-        connect(restore, &QAbstractButton::clicked, this, [this] {
-            m_grid->restoreColumnState(m_savedColumns);
-            m_toolbar->clearFilters();
-            m_toolbar->setSearchText(m_savedSearch);
-            for (auto it = m_savedFilters.cbegin(); it != m_savedFilters.cend(); ++it)
-                m_toolbar->setFilterValues(it.key(), it.value().toStringList());
-            updateSummary();
-            status_info::Toast::showOrUpdateToast(this, QStringLiteral("gallery.action-feedback"),
-                QStringLiteral("View restored"), status_info::Toast::Success, 2200, status_info::Toast::Top,
-                QMargins(16, 50, 16, 16));
+        const auto restoreView = [this, updateButtons] {
+            const auto name = m_views->currentText();
+            if (m_toolbar->restoreView(name)) {
+                m_name->setText(name);
+                updateButtons();
+                notify(QStringLiteral("View restored"));
+            }
+        };
+        connect(m_views, &QComboBox::currentTextChanged, this, restoreView);
+        connect(restore, &QAbstractButton::clicked, this, restoreView);
+        connect(remove, &QAbstractButton::clicked, this, [this, refreshViews] {
+            if (m_toolbar->removeView(m_views->currentText())) {
+                refreshViews({});
+                notify(QStringLiteral("View deleted"));
+            }
         });
         const auto filter = [this] {
             m_proxy->setCriteria(m_toolbar->searchText(), m_toolbar->filters());
@@ -158,6 +202,12 @@ public:
     }
 
 private:
+    void notify(const QString& message)
+    {
+        status_info::Toast::showOrUpdateToast(this, QStringLiteral("gallery.action-feedback"), message,
+            status_info::Toast::Success, 2200, status_info::Toast::Top, QMargins(16, 50, 16, 16));
+    }
+
     void updateSummary()
     {
         m_summary->setText(QStringLiteral("%1 of %2 projects · %3 selected")
@@ -170,9 +220,8 @@ private:
     QStandardItemModel* m_model = nullptr;
     ProjectFilterModel* m_proxy = nullptr;
     textfields::Label* m_summary = nullptr;
-    QByteArray m_savedColumns;
-    QString m_savedSearch;
-    QVariantMap m_savedFilters;
+    textfields::LineEdit* m_name = nullptr;
+    basicinput::ComboBox* m_views = nullptr;
 };
 } // namespace fluent::gallery
 #endif

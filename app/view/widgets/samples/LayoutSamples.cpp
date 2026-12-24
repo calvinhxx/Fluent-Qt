@@ -712,8 +712,8 @@ QVector<GallerySample> dataGridToolBarSamples()
     auto sample = makeSample(
         QStringLiteral("data-grid-tool-bar-basic"), QStringLiteral("Filter and arrange projects"),
         QStringLiteral(
-            "Search and combine filters. Use Columns to show, move or pin a column. "
-            "Save and restore keeps this demo view in memory."),
+            "Choose a saved view or enter a new name to save search, filters and column layout. "
+            "Restore discards unsaved layout changes. Views stay in memory for this demo."),
         QString::fromUtf8(dataGridSource.readAll()),
         [](QWidget* parent) { return new DataGridWorkspaceSample(parent); }, true);
     sample.usageSnippet = QStringLiteral(
@@ -727,7 +727,10 @@ QVector<GallerySample> dataGridToolBarSamples()
         "// The application filters its own model.\n"
         "connect(toolbar, &fluent::layout::DataGridToolBar::searchTextChanged, this, applyFilters);\n"
         "connect(toolbar, &fluent::layout::DataGridToolBar::filtersChanged, this, applyFilters);\n"
-        "// Full example includes projectProxy and Save view / Restore wiring.");
+        "toolbar->saveView(\"My view\");\n"
+        "// Restore a saved view without changing the application model.\n"
+        "toolbar->restoreView(\"My view\");\n"
+        "// Applications can persist saveViews() and load it with restoreViews().");
     sample.sourceFiles = {
         {QStringLiteral("DataGridWorkspaceSample.h"), QStringLiteral("cpp"), sample.codeSnippet, sample.usageSnippet}};
     return {sample};

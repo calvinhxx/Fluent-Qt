@@ -3728,5 +3728,34 @@ register_source_samples(
                 root.content_layout.addLayout(buttons)
             """, _COMMAND_FLYOUT_IMPORTS),
         ),
+        "command-palette-steps": (
+            "root",
+            _script(_COMMAND_FLYOUT_HELPER + """
+                root = SampleSurface(globals().get("gallery_parent"))
+                open_button = fluentqt.Button("Choose export options", root)
+                open_button.setObjectName("commandStepsOpen")
+                open_button.setFluentStyle(fluentqt.Button.ButtonStyle.Accent)
+                result = fluentqt.Label("Choose a format and scope.", root)
+                result.setObjectName("commandStepsResult")
+                result.setTextColorRole(fluentqt.Label.TextColorRole.Primary)
+                palette = fluentqt.CommandPalette(root)
+                palette.setObjectName("commandStepsPalette")
+                palette.setPlaceholderText("Search this step...")
+                start = QAction("Export", root)
+                palette.addCommand(start, "1/3 · Command")
+                for fmt in ("CSV", "JSON"):
+                    option = QAction(fmt, root)
+                    palette.addSubcommand(start, option, "2/3 · Format")
+                    for scope in ("Current view", "All rows"):
+                        choice = QAction(scope, root)
+                        palette.addSubcommand(option, choice, "3/3 · Scope")
+                        choice.triggered.connect(
+                            lambda checked=False, label=fmt + " / " + scope: result.setText(label)
+                        )
+                open_button.clicked.connect(palette.open)
+                root.content_layout.addWidget(open_button, 0, Qt.AlignmentFlag.AlignLeft)
+                root.content_layout.addWidget(result)
+                """, _COMMAND_FLYOUT_IMPORTS),
+        ),
     },
 )

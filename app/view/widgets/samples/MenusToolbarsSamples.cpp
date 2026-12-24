@@ -1262,6 +1262,62 @@ layout->addWidget(location);)sample"),
                 return surface;
             },
             true),
+        makeSample(QStringLiteral("command-palette-steps"), QStringLiteral("Choose an export format and scope"),
+            QStringLiteral("Select Export, then a format and scope. Go back with Alt+Left or cancel with Escape. "
+                           "Only the final choice updates the selection. No file is written."),
+            QStringLiteral(R"sample(auto* layout = new QVBoxLayout(this);
+auto* open = new Button("Choose export options", this);
+open->setFluentStyle(Button::Accent);
+auto* result = new Label("Choose a format and scope.", this);
+result->setTextColorRole(Label::TextColorRole::Primary);
+auto* palette = new fluent::menus_toolbars::CommandPalette(this);
+palette->setPlaceholderText("Search this step...");
+auto* start = new QAction("Export", this);
+palette->addCommand(start, "1/3 · Command");
+for (const QString& format : QStringList{"CSV", "JSON"}) {
+    auto* option = new QAction(format, this);
+    palette->addSubcommand(start, option, "2/3 · Format");
+    for (const QString& scope : QStringList{"Current view", "All rows"}) {
+        auto* choice = new QAction(scope, this);
+        palette->addSubcommand(option, choice, "3/3 · Scope");
+        QObject::connect(choice, &QAction::triggered, result, [result, format, scope] {
+            result->setText(format + " / " + scope);
+        });
+    }
+}
+QObject::connect(open, &Button::clicked, palette, &fluent::menus_toolbars::CommandPalette::open);
+layout->addWidget(open, 0, Qt::AlignLeft);
+layout->addWidget(result);)sample"),
+            [](QWidget* parent) {
+                auto* root = sampleSurface(parent);
+                auto* open = new Button(QStringLiteral("Choose export options"), root);
+                open->setObjectName(QStringLiteral("commandStepsOpen"));
+                open->setFluentStyle(Button::Accent);
+                auto* result = new Label(QStringLiteral("Choose a format and scope."), root);
+                result->setObjectName(QStringLiteral("commandStepsResult"));
+                result->setTextColorRole(Label::TextColorRole::Primary);
+                auto* palette = new fluent::menus_toolbars::CommandPalette(root);
+                palette->setObjectName(QStringLiteral("commandStepsPalette"));
+                palette->setPlaceholderText(QStringLiteral("Search this step..."));
+                auto* start = new QAction(QStringLiteral("Export"), root);
+                palette->addCommand(start, QStringLiteral("1/3 · Command"));
+                for (const QString& format : QStringList{QStringLiteral("CSV"), QStringLiteral("JSON")}) {
+                    auto* option = new QAction(format, root);
+                    palette->addSubcommand(start, option, QStringLiteral("2/3 · Format"));
+                    for (const QString& scope :
+                        QStringList{QStringLiteral("Current view"), QStringLiteral("All rows")}) {
+                        auto* choice = new QAction(scope, root);
+                        palette->addSubcommand(option, choice, QStringLiteral("3/3 · Scope"));
+                        QObject::connect(choice, &QAction::triggered, result, [result, format, scope] {
+                            result->setText(format + QStringLiteral(" / ") + scope);
+                        });
+                    }
+                }
+                QObject::connect(open, &Button::clicked, palette, &fluent::menus_toolbars::CommandPalette::open);
+                boxLayout(root)->addWidget(open, 0, Qt::AlignLeft);
+                boxLayout(root)->addWidget(result);
+                return root;
+            }),
     };
     auto& workspace = samples[1];
     workspace.usageSnippet = QStringLiteral(
