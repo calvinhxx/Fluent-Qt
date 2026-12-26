@@ -1819,3 +1819,48 @@ test('deriveOklchAccentRamp, tonal scale, and Studio DTCG export satisfy WCAG co
   }
   assert.match(dtcg.color.dark.accentDefault.$extensions.fluentqt.oklch, /^oklch\(/);
 });
+
+test('shared documents keep code separate from bounded view preferences', async () => {
+  const {studioView, studioShareDocument} = await import('../../site/studio/studio-core.mjs');
+  const {encodePreview, decodePreview} = await import('../../site/preview-share.mjs');
+  const doc = cloneDoc(STUDIO_TEMPLATES.starter.document);
+  const button = findNode(doc.root, 'button_1');
+  button.props.text = 'Customer label';
+  button.props.enabled = false;
+  doc.history = {key: 'do not share'};
+  button.privateNotes = 'do not share';
+  const snapshot = studioShareDocument(doc);
+  assert.equal(findNode(snapshot.root, 'button_1').props.enabled, false);
+  assert.doesNotMatch(JSON.stringify(snapshot), /Customer label|do not share/);
+  assert.match(JSON.stringify(studioShareDocument(doc, true)), /Customer label/);
+  assert.doesNotMatch(JSON.stringify(studioShareDocument(doc, true)), /do not share/);
+  const raw = {selection: ['button_1', 'missing'], width: 620, theme: 'dark',
+    camera: {rotateX: 24, rotateY: 35, zoom: 1.2, depth: 28, spread: true, focusChain: false}};
+  const view = studioView(decodePreview(encodePreview(raw)), doc);
+  assert.deepEqual(view, {...raw, selection: ['button_1']});
+  const safe = studioView({width: -1234, selection: [{}], camera: {depth: 90, zoom: -1}}, doc);
+  assert.deepEqual([safe.width, safe.selection, safe.camera.depth, safe.camera.zoom], [860, [], 26, 0.78]);
+  assert.throws(() => decodePreview('v2.xyz'));
+  assert.throws(() => decodePreview('v1.' + 'A'.repeat(64), 12));
+  for (const {document} of Object.values(STUDIO_TEMPLATES)) {
+    assert.ok(validateDocument(studioShareDocument(document)).ok);
+    const shared = studioShareDocument(document, true);
+    assert.deepEqual(decodeShareState(encodeShareState(shared)).document, shared);
+  }
+});
+
+test('playground sharing only accepts current public properties and excludes password data', async () => {
+  const {playgroundValues} = await import('../../site/preview-share.mjs');
+  const schema = {properties: [
+    {id: 'password', type: 'text'}, {id: 'text', type: 'text', maximumLength: 10},
+    {id: 'width', type: 'number', maximum: 100}, {id: 'visible', type: 'boolean'},
+    {id: 'style', type: 'enum', options: ['Accent']},
+    {id: 'rows', type: 'table', maximumRows: 2, columns: [{type: 'number'}]},
+  ]};
+  const values = {unknown: true, password: 'abc', text: '用户', width: 32, visible: false, style: 'Accent', rows: [[2]]};
+  const safe = {width: 32, visible: false, style: 'Accent'};
+  assert.deepEqual(playgroundValues(schema, values, false), safe);
+  assert.deepEqual(playgroundValues(schema, values, true), {...safe, text: '用户', rows: [[2]]});
+  assert.deepEqual(playgroundValues(schema, {width: 999, style: 'Unknown', rows: [[{}]]}, true), {});
+  assert.deepEqual(playgroundValues(schema, {password: 'abc', text: 'a'.repeat(11), rows: [[1],[2],[3]]}, true), {});
+});

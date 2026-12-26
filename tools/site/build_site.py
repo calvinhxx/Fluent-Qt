@@ -147,6 +147,8 @@ def verify(folder: Path, commit: str) -> None:
         *(f"studio/locales/{lang}.json" for lang in EXTRA_LOCALE_KEYS),
         "studio/index.html",
         "field-condition.mjs",
+        "preview-share.mjs",
+        "preview-share.css",
         "studio/studio.js",
         "studio/studio-core.mjs",
         "studio/studio-metadata.mjs",

@@ -1,3 +1,4 @@
+@import url("../preview-share.css");
 :root {
   --doc-width: 1320px;
   --doc-gutter: 28px;
@@ -739,6 +740,7 @@ h3 {
 .playground-heading-actions .playground-code-tabs {
   margin-right: 2px;
 }
+.playground-heading-actions .playground-share,
 .playground-heading-actions .playground-reset,
 .playground-heading-actions .playground-close {
   width: 28px;
@@ -752,6 +754,7 @@ h3 {
   cursor: pointer;
   transition: all 120ms ease;
 }
+.playground-heading-actions .playground-share:hover:not(:disabled),
 .playground-heading-actions .playground-reset:hover:not(:disabled),
 .playground-heading-actions .playground-close:hover:not(:disabled) {
   background: var(--surface);

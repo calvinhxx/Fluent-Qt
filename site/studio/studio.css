@@ -1,3 +1,4 @@
+@import url("../preview-share.css");
 :root {
   color-scheme: light;
   --canvas: #ffffff;
@@ -4131,4 +4132,59 @@ body.is-play-3d-orbiting .schematic-stage {
   .canvas-shell.is-play-3d .schematic-stage {
     transition: none !important;
   }
+}
+
+#btn-palette-toggle { display: none; }
+@media (min-width: 660px) and (max-width: 1080px) and (max-height: 540px) {
+  body { height: 100dvh; overflow: hidden; }
+  .studio-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    height: auto;
+    max-height: 34dvh;
+    overflow: auto;
+    padding: 5px 10px;
+  }
+  .header-left, .header-center, .header-right { flex: none; flex-wrap: nowrap; gap: 6px; }
+  .header-center { order: 0; }
+  .header-right { display: contents; }
+  .studio-header .seg-btn { padding-inline: 6px; }
+  .studio-header .studio-btn { padding-inline: 8px; }
+  .brand span { display: none; }
+  #btn-ai span, #btn-templates span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #btn-palette-toggle { display: inline-flex; }
+  #studio-workspace {
+    flex: 1 1 auto;
+    grid-template-columns: minmax(0, 1fr) clamp(258px, 33vw, 316px);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+  #stage-panel { grid-area: 1 / 1; }
+  #inspector-panel, #palette-panel {
+    grid-area: 1 / 2;
+    border: 0;
+    border-inline-start: 1px solid var(--line);
+  }
+  #studio-workspace:not(.show-palette) #palette-panel,
+  #studio-workspace.show-palette #inspector-panel { display: none; }
+  #stage-scroll { padding: 6px 10px; max-height: none; }
+  #stage-bar { padding: 4px 10px; }
+  .pane-scroll { max-height: none; }
+  .artboard-bar, .layer3d-controls { flex-wrap: nowrap; overflow-x: auto; }
+  .artboard-bar > *, .layer3d-controls > * { flex: none; }
+  .insp-desc-hint { display: none; }
+  .code-drawer { max-height: 70dvh; }
+}
+@media (max-width: 1080px) {
+  .drawer-header { flex-wrap: wrap; padding: 6px; }
+  .drawer-tabs, .drawer-actions { flex-wrap: wrap; }
+  .header-right { min-width: 0; max-width: 100%; }
 }

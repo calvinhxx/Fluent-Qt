@@ -240,13 +240,15 @@ function createInteractivePreview() {
     loadingEditor = true;
     try {
       const assets = document.querySelector('script[data-playground-script]').dataset;
-      const [, i18n, { evalConditionExpr }] = await Promise.all([
+      const [, i18n, { evalConditionExpr }, sharing] = await Promise.all([
         loadEditorScript(assets.playgroundScript),
         loadEditorLocale(assets.playgroundI18n),
         loadFieldConditions(assets.fieldConditions),
+        loadFieldConditions(assets.previewShare),
       ]);
       playground = window.FluentQtPlayground.create(root, {
-        example: selected, trigger, updateTrigger, evalConditionExpr,
+        example: selected, trigger, updateTrigger, evalConditionExpr, sharing,
+        setPreviewTheme(theme) { previewThemeOverride = theme; syncPreviewTheme(); },
         send(type, command, requestId, selection) {
           // Picking reads the original widget, including when a deep link starts offscreen.
           const sampleOffscreen = type === 'component-playground-pick' && command.operation === 'open' && !visible;

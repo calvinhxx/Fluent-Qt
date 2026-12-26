@@ -1,3 +1,4 @@
+import { canShareValue, decodePreview, encodePreview } from '../preview-share.mjs';
 import { defaultHeatMapRows, matrixIssueText, parseHeatMapRows } from './studio-heatmap.mjs';
 import { isSafeStudioSvg, isStudioPhotoUrl } from './studio-media.mjs';
 import { designerClasses, playgroundFields, qmlScenes } from './studio-metadata.mjs';
@@ -4342,26 +4343,9 @@ export function generateDesignerUi(doc) {
   return lines.join('\n');
 }
 
-function bytesToBase64Url(bytes) {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function base64UrlToBytes(text) {
-  const norm = text.replace(/-/g, '+').replace(/_/g, '/');
-  const pad = norm.length % 4 ? '='.repeat(4 - (norm.length % 4)) : '';
-  const binary = atob(norm + pad);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
-}
-
 export function encodeShareState(doc) {
   requireValidDocument(doc);
-  const bytes = new TextEncoder().encode(JSON.stringify(doc));
-  if (bytes.length > MAX_DOCUMENT_BYTES) throw new RangeError('Studio document is too large.');
-  return 'v1.' + bytesToBase64Url(bytes);
+  return encodePreview(doc, MAX_DOCUMENT_BYTES);
 }
 
 export function decodeShareState(hashOrToken) {
@@ -4371,8 +4355,7 @@ export function decodeShareState(hashOrToken) {
     if (raw.startsWith('state=')) raw = raw.slice(6);
     if (!raw.startsWith('v1.')) return { ok: false, error: 'Unsupported state token prefix.' };
     if (raw.length - 3 > Math.ceil(MAX_DOCUMENT_BYTES * 4 / 3)) return { ok: false, error: 'Studio document is too large.' };
-    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(base64UrlToBytes(raw.slice(3)));
-    const doc = JSON.parse(decoded);
+    const doc = decodePreview(raw, MAX_DOCUMENT_BYTES);
     const check = validateDocument(doc);
     if (!check.ok) return check.matrixIssue ? { ...check, document: doc } : check;
     return { ok: true, document: doc };
@@ -5162,4 +5145,46 @@ export function exportStudioDtcgTokens(doc) {
   };
   tokens.color = { $type: 'color', light: modeTokens(false), dark: modeTokens(true) };
   return tokens;
+}
+
+// Keep inspection preferences outside design data and all code generators.
+export function studioShareDocument(doc, includeContent = false) {
+  requireValidDocument(doc);
+  function visit(node) {
+    const meta = STUDIO_CATALOG[node.type];
+    const props = {};
+    for (const [key, value] of Object.entries(node.props || {})) {
+      const field = meta.propSchema.find(f => f.key === key) || ANCHOR_CHILD_SCHEMA.find(f => f.key === key)
+        || playgroundFields[node.type]?.[key] || (Object.hasOwn(meta.defaultProps, key) && {});
+      if (canShareValue(key, value, field, includeContent && node.type !== 'PasswordBox')) {
+        props[key] = value;
+      } else if (Object.hasOwn(meta.defaultProps, key)) {
+        props[key] = meta.defaultProps[key];
+      }
+    }
+    return {id: node.id, type: node.type, props, children: (node.children || []).map(visit)};
+  }
+  const snapshot = {schemaVersion: STUDIO_SCHEMA_VERSION, root: visit(doc.root)};
+  if (doc.design) snapshot.design = {...doc.design};
+  requireValidDocument(snapshot);
+  return snapshot;
+}
+
+export function studioView(raw, doc) {
+  const bounded = (v, min, max, fallback) => Number.isFinite(v) && v >= min && v <= max ? v : fallback;
+  const ids = Array.isArray(raw?.selection) ? raw.selection.slice(0, MAX_NODES) : [];
+  const view = {
+    width: [400, 620, 860].includes(raw?.width) ? raw.width : 860,
+    selection: ids.filter(id => typeof id === 'string' && findNode(doc.root, id)),
+    theme: ['dark', 'light', 'high-contrast'].includes(raw?.theme) ? raw.theme : null,
+  };
+  if (raw?.camera && typeof raw.camera === 'object') {
+    const {rotateX, rotateY, zoom, depth, spread, focusChain} = raw.camera;
+    view.camera = {
+      rotateX: bounded(rotateX, -70, 70, -24), rotateY: Number.isFinite(rotateY) ? rotateY % 360 : 26,
+      zoom: bounded(zoom, 0.1, 4, 0.78), depth: Math.round(bounded(depth, 8, 64, 26)),
+      spread: spread === true, focusChain: focusChain === true,
+    };
+  }
+  return view;
 }

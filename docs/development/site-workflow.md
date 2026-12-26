@@ -102,6 +102,16 @@ Reading a component page loads neither the editor nor its evaluator. Open the
 editor to exercise both. The playground treats a null effective value as
 disabled unless the field explicitly accepts an empty value.
 
+Both editors use [preview-share.mjs](../../site/preview-share.mjs) to share
+previews. Playground stores its component and example in `#preview=`. Studio
+keeps existing `#state=` links readable and adds an optional `view` parameter
+in the fragment for the selection, canvas and 3D camera. Anyone with a link
+or file can read the configuration. Custom text and data require opt-in on
+each share. Password fields and provider settings stay out of both formats.
+Above 8,192 URL characters, use the JSON file instead (192 KiB maximum
+including metadata, with a 128 KiB limit for the Studio document). Open the
+file in the same editor and, for Playground, on the same component page.
+
 ### Component visual documentation
 
 All nine homepages and root READMEs link to guides, component API pages,

@@ -2105,6 +2105,65 @@ def verify_locale_startup(browser, base_url):
         page.close()
 
 
+def verify_compact_share(browser, base_url, output):
+    page = browser.new_page(viewport={"width": 844, "height": 390})
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    try:
+        page.goto(base_url + "studio/?renderer=schematic&lang=en&intro=0")
+        target = page.locator('#edit-overlay [data-canvas-node="button_1"]')
+        target.click()
+        editor = page.locator('#inspector-body [data-prop-key="text"]').first
+        editor.fill("Review revised design")
+        editor.click()
+        expect(editor).to_be_focused()
+        expect(target).to_be_in_viewport(ratio=0.85)
+        expect(editor).to_be_in_viewport(ratio=0.85)
+        page.screenshot(path=str(output / "landscape-edit.png"))
+        palette = page.locator('#btn-palette-toggle')
+        palette.click()
+        expect(page.locator('#palette-panel')).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(page.locator('#inspector-panel')).to_be_visible()
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.locator('.viewport-group [data-width="620"]').click()
+        page.locator('#btn-layer-3d').click()
+        depth = page.locator('#layer3d-depth')
+        depth.focus()
+        page.keyboard.press("ArrowRight")
+        page.keyboard.press("ArrowRight")
+        expect(depth).to_have_value('28')
+        page.locator('#btn-share-preview').click()
+        dialog = page.locator('.preview-share')
+        field = dialog.locator('input[readonly]')
+        private_link = field.input_value()
+        assert private_link and 'view=' in private_link
+        dialog.locator('[type=checkbox]').check()
+        shared = field.input_value()
+        assert shared and shared != private_link
+        for href, content in ((private_link, False), (shared, True)):
+            page.goto('about:blank')
+            page.goto(href)
+            expect(page.locator('#btn-layer-3d')).to_have_attribute('aria-pressed', 'true')
+            expect(depth).to_have_value('28')
+            expect(page.locator('.viewport-group [aria-pressed="true"]')).to_have_attribute('data-width', '620')
+            page.locator('#btn-layer3d-close').click()
+            if content:
+                expect(editor).to_have_value('Review revised design')
+            else:
+                expect(editor).not_to_have_value('Review revised design')
+        editor.fill('A' * 8500)
+        page.locator('#btn-share-preview').click()
+        expect(dialog.get_by_role('button', name='Copy link')).to_be_enabled()
+        dialog.locator('[type=checkbox]').check()
+        expect(dialog.get_by_role('button', name='Copy link')).to_be_disabled()
+        expect(dialog.get_by_role('button', name='Save file')).to_be_enabled()
+        expect(dialog.get_by_role('status')).to_contain_text('Too long')
+        assert not errors, errors
+    finally:
+        page.close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:8765/")
@@ -2141,6 +2200,7 @@ def main() -> int:
             verify_layer_snapshot_and_keyboard(page, url, args.output)
             verify_batch_checkbox_exports(page, url, args.output, wasm=True)
         else:
+            verify_compact_share(browser, url, args.output)
             verify_locale_startup(browser, url)
             verify_platform_shortcuts(browser, url)
             verify_cancelled_marquee(browser, url)
