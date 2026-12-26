@@ -66,7 +66,7 @@
 "47345873":"Wird beim Hinzufügen oder Löschen von Beschriftungen ausgelöst.",
 "e7edcc62":"Wird bei einer Auswahländerung ausgelöst. -1 bedeutet keine Auswahl.",
 "4aa03f6f":"Lokaler Treffer von SpatialView::activateRay().",
-"282a8711":"Löst rayActivated auf der nächsten sichtbaren Trefferfläche aus. Liefert bei einem Fehltreffer, deaktiviertem Ziel oder in 2D false. Ursprung vor der Projektion ist die Ansichtsmitte in logischen Pixeln, +Y zeigt nach unten und +Z zum Betrachter.",
+"cd85dda7":"Löst rayActivated auf der nächsten sichtbaren Trefferfläche aus. Liefert bei einem Fehltreffer, deaktiviertem Ziel oder in 2D false. Ursprung vor der Projektion ist die Ansichtsmitte in logischen Pixeln, +Y zeigt nach unten und +Z zum Betrachter. Ein blockierendes Menü, eine modale Ebene oder eine aktive Zeigergeste in der Szene verhindert die Aktivierung.",
 "7680416c":"Ordnet den Wert je nach Ausrichtung und Richtung der Reglermitte zu.",
 "9643875e":"Horizontale Wiedergabesteuerung mit Millisekunden ab Aufnahmebeginn.",
 "56483f50":"Setzt das Intervall auf die gesamte Aufnahme zurück und entfernt spätere Ereignisse.",

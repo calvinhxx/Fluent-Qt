@@ -66,7 +66,7 @@
 "47345873":"Se emite al añadir o borrar etiquetas.",
 "e7edcc62":"Se emite al cambiar la selección, con -1 si no hay ninguna.",
 "4aa03f6f":"Punto local detectado por SpatialView::activateRay().",
-"282a8711":"Emite rayActivated en el plano visible más cercano alcanzado. Devuelve false si no hay intersección, el destino está deshabilitado o la vista está en 2D. Antes de la proyección se usan píxeles lógicos desde el centro de la vista, con +Y hacia abajo y +Z hacia el observador.",
+"cd85dda7":"Emite rayActivated en el plano visible más cercano alcanzado. Devuelve false si no hay intersección, el destino está deshabilitado o la vista está en 2D. Antes de la proyección se usan píxeles lógicos desde el centro de la vista, con +Y hacia abajo y +Z hacia el observador. Un menú que bloquea la entrada, una capa modal o un gesto del puntero en curso en la escena impiden la activación.",
 "7680416c":"Convierte el valor en la posición central del control según la orientación y el sentido.",
 "9643875e":"Control horizontal de reproducción en milisegundos desde el inicio de la grabación.",
 "56483f50":"Restablece el intervalo completo y elimina los eventos posteriores al final.",

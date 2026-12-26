@@ -66,7 +66,7 @@
 "47345873":"Émis lors de l’ajout ou de la suppression des étiquettes.",
 "e7edcc62":"Émis lorsque la sélection change, avec -1 sans sélection.",
 "4aa03f6f":"Point local détecté par SpatialView::activateRay().",
-"282a8711":"Émet rayActivated sur le plan visible touché le plus proche. Renvoie false sans intersection, si la cible est désactivée ou en 2D. Avant projection, les coordonnées sont en pixels logiques à partir du centre de la vue, +Y vers le bas et +Z vers l’observateur.",
+"cd85dda7":"Émet rayActivated sur le plan visible touché le plus proche. Renvoie false sans intersection, si la cible est désactivée ou en 2D. Avant projection, les coordonnées sont en pixels logiques à partir du centre de la vue, +Y vers le bas et +Z vers l’observateur. Un menu bloquant, une fenêtre modale ou un geste du pointeur en cours dans la scène empêche l’activation.",
 "7680416c":"Place le centre du curseur selon la valeur, l’orientation et le sens.",
 "9643875e":"Commande horizontale de lecture en millisecondes depuis le début de l’enregistrement.",
 "56483f50":"Rétablit la plage complète et retire les événements au-delà de la fin.",
