@@ -56,7 +56,7 @@
 "divider":{"name":"分隔線","description":"水平或垂直的分隔線。","example":"全寬與縮排","usage":"setLeadingInset() 與 setTrailingInset() 設定兩端內縮，讓分隔線與文字對齊。"},
 "expander":{"name":"展開面板","description":"點擊標題展開或收合內容。","example":"標題與詳情","usage":"setHeaderText() 設定標題，setContentWidget() 設定展開後顯示的內容。"},
 "field":{"name":"表單欄位","description":"為輸入控制項加上標籤、必填標記、說明與驗證提示。","example":"連線設定表單","usage":"範例將輸入方塊放入 Field，並使用 FormController 管理修改、非同步驗證與儲存。"},
-"data-grid-tool-bar":{"name":"表格工具列","description":"提供搜尋、多維篩選，以及 DataGrid 欄位的顯示/隱藏、排序與釘選控制。","example":"篩選與排列專案","usage":"將搜尋方塊與篩選條件連接到代理模型以篩選表格資料列；Columns 選單負責欄位的顯示、排序與釘選狀態切換。"},
+"data-grid-tool-bar":{"name":"表格工具列","description":"提供搜尋、多維篩選，以及 DataGrid 欄位的顯示/隱藏、排序與釘選控制。","example":"篩選與排列專案","usage":"將搜尋方塊與篩選條件連接到代理模型以篩選表格資料列；Columns 選單負責欄位的顯示、排序與釘選狀態切換。範例以專案 ID 保留因篩選而隱藏的選取項目，獨立於儲存的檢視。批次編輯預設只處理可見的選取列。"},
 "property-panel":{"name":"屬性面板","description":"根據屬性定義自動產生分組編輯表單。","example":"修改文件標題","usage":"定義屬性項目後即可自動呈現分組表單、篩選方塊與預設值重設按鈕。"},
 "list-detail-view":{"name":"清單詳細資料檢視","description":"寬螢幕時並排顯示清單與詳細資料，窄螢幕時自動切換為單欄顯示。","example":"單欄與雙欄","usage":"使用 setCompactThreshold() 設定切換寬度；在雙欄與單欄間切換時詳細頁面控制項不會重建，編輯狀態會保留。"},
 "particle-backdrop":{"name":"粒子背景","description":"可設定的粒子動畫背景。","example":"流動絲帶","usage":"使用 setEffect() 選擇粒子風格，setParticleCount() 與 setMaximumFrameRate() 調整密度與影格率；在減少動態效果模式下會自動靜止。"},

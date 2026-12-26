@@ -1198,6 +1198,53 @@ class PythonGalleryTest(unittest.TestCase):
         panel.findChild(fluentqt.Button, "dataGridDeleteView").click()
         self.assertNotIn("待复核", bar.viewNames())
 
+    def test_project_selection_survives_filtering_and_scopes_batch_edits(self):
+        from PySide6.QtCore import QItemSelectionModel
+
+        panel = build_sample("data-grid-tool-bar", "data-grid-tool-bar-basic").widget
+        self.addCleanup(delete_qobject, panel)
+        bar = panel.findChild(fluentqt.DataGridToolBar)
+        grid = panel.findChild(fluentqt.DataGrid, "workspaceDataGrid")
+        views = panel.findChild(fluentqt.ComboBox, "dataGridViews")
+        summary = panel.findChild(fluentqt.Label, "dataGridSummary")
+        include = panel.findChild(fluentqt.CheckBox, "dataGridIncludeHidden")
+        priority = panel.findChild(fluentqt.Button, "dataGridPrioritize")
+        clear = panel.findChild(fluentqt.Button, "dataGridClearSelection")
+        proxy = grid.model()
+        source = proxy.sourceModel()
+        selection = grid.selectionModel()
+        flags = QItemSelectionModel.SelectionFlag
+        for row in (0, 3):
+            selection.select(proxy.index(row, 0), flags.Select | flags.Rows)
+        self.assertEqual(len(selection.selectedRows()), 3)
+        views.setCurrentIndex(views.findText("In review"))
+        self.assertEqual({i.data() for i in selection.selectedRows()}, {"Aurora", "Delta"})
+        self.assertIn("3 selected · 1 hidden", summary.text())
+        self.assertFalse(include.isChecked())
+        priority.click()
+        self.assertEqual(source.index(3, 3).data(), 1)
+        self.assertEqual(source.index(2, 3).data(), 3)
+        include.click()
+        priority.click()
+        self.assertEqual(source.index(2, 3).data(), 1)
+        self.assertEqual(source.index(1, 3).data(), 2)
+        self.assertFalse(include.isChecked())
+        bar.setSearchText("no matches")
+        self.assertIn("3 selected · 3 hidden", summary.text())
+        self.assertFalse(priority.isEnabled())
+        source.setData(source.index(2, 0), "Canvas renamed")
+        grid.sortByColumn(0, Qt.SortOrder.DescendingOrder)
+        views.setCurrentIndex(views.findText("All projects"))
+        self.assertEqual({i.data() for i in selection.selectedRows()}, {"Aurora", "Canvas renamed", "Delta"})
+        self.assertFalse(include.isEnabled())
+        bar.setSearchText("Aurora")
+        source.removeRow(2)
+        self.assertIn("2 selected · 1 hidden", summary.text())
+        clear.click()
+        bar.setSearchText("")
+        self.assertFalse(selection.hasSelection())
+        self.assertFalse(clear.isEnabled())
+
     def test_palette_steps_return_and_choose_export_options(self):
         panel = build_sample("command-palette", "command-palette-steps").widget
         self.addCleanup(delete_qobject, panel)

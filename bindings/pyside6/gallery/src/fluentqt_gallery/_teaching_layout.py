@@ -80,7 +80,10 @@ def display_source(route_id: str, sample_id: str) -> str | None:
         return focused(
             """
             grid = fluentqt.DataGrid(self)
+            # Track filtered selections by ID independently of the saved views.
+            project_proxy.rowsAboutToBeRemoved.connect(remember_selection)
             grid.setModel(project_proxy)
+            project_proxy.rowsInserted.connect(restore_selection)
             toolbar = fluentqt.DataGridToolBar(self)
             toolbar.setDataGrid(grid)
             toolbar.searchField().setPlaceholderText("Search projects…")

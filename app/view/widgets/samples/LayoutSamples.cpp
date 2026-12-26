@@ -713,12 +713,16 @@ QVector<GallerySample> dataGridToolBarSamples()
         QStringLiteral("data-grid-tool-bar-basic"), QStringLiteral("Filter and arrange projects"),
         QStringLiteral(
             "Choose a saved view or enter a new name to save search, filters and column layout. "
-            "Restore discards unsaved layout changes. Views stay in memory for this demo."),
+            "Selections follow project IDs across views. Priority changes affect only visible selections "
+            "unless you include hidden projects. Views stay in memory for this demo."),
         QString::fromUtf8(dataGridSource.readAll()),
         [](QWidget* parent) { return new DataGridWorkspaceSample(parent); }, true);
     sample.usageSnippet = QStringLiteral(
         "auto* grid = new fluent::collections::DataGrid(this);\n"
+        "// Track filtered selections by ID independently of the saved views.\n"
+        "connect(projectProxy, &QAbstractItemModel::rowsAboutToBeRemoved, this, rememberSelection);\n"
         "grid->setModel(projectProxy);\n"
+        "connect(projectProxy, &QAbstractItemModel::rowsInserted, this, restoreSelection);\n"
         "auto* toolbar = new fluent::layout::DataGridToolBar(this);\n"
         "toolbar->setDataGrid(grid);\n"
         "toolbar->searchField()->setPlaceholderText(\"Search projects…\");\n"

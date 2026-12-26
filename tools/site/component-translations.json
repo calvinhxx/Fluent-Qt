@@ -412,8 +412,8 @@
     "description": "搜索和筛选数据行，调整 DataGrid 列布局。将筛选条件和列布局保存为多个命名视图，随时切换。",
     "description_en": "Search and filter rows, then arrange DataGrid columns. Save named views to switch between different criteria and layouts.",
     "example": "筛选与排列项目",
-    "usage": "将搜索和筛选信号连接到应用的代理模型，通过 Columns 菜单管理列。saveView(name) 新建或更新视图，restoreView(name) 在列结构和已选筛选项兼容时恢复，removeView(name) 仅删除存档。应用可保存 saveViews() 返回的字节，下次用 restoreViews() 载入集合再选择视图。",
-    "usage_en": "Connect search and filter signals to your proxy model and manage columns in the Columns menu. Use saveView(name) to create or update a view and restoreView(name) to apply it to compatible columns and filter options. removeView(name) leaves the grid unchanged. Your app can store the bytes from saveViews() and load them with restoreViews() before selecting a view.",
+    "usage": "将搜索和筛选信号连接到应用的代理模型，通过 Columns 菜单管理列。saveView(name) 新建或更新视图，restoreView(name) 在列结构和已选筛选项兼容时恢复，removeView(name) 仅删除存档。应用可保存 saveViews() 返回的字节，下次用 restoreViews() 载入集合再选择视图。Gallery 示例用稳定的项目 ID 单独保留被筛选隐藏的选择。批量修改默认只处理可见的选中项。",
+    "usage_en": "Connect search and filter signals to your proxy model and manage columns in the Columns menu. Use saveView(name) to create or update a view and restoreView(name) to apply it to compatible columns and filter options. removeView(name) leaves the grid unchanged. Your app can store the bytes from saveViews() and load them with restoreViews() before selecting a view. The Gallery sample separately tracks filtered selections by stable project ID. Batch edits affect visible selections by default.",
     "capture_size": "920x800"
   },
   "property-panel": {

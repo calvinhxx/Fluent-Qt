@@ -4358,6 +4358,59 @@ TEST_F(GalleryContentPagesTest, NamedProjectViewsRestoreSearchAndColumns)
     EXPECT_EQ(bar->dataGrid()->model()->rowCount(), 1);
 }
 
+TEST_F(GalleryContentPagesTest, ProjectSelectionSurvivesFilteringAndKeepsHiddenRowsOutOfBatchEdits)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid-tool-bar", "data-grid-tool-bar-basic", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* bar = panel->findChild<fluent::layout::DataGridToolBar*>();
+    auto* views = panel->findChild<ComboBox*>("dataGridViews");
+    auto* summary = panel->findChild<fluent::textfields::Label*>("dataGridSummary");
+    auto* include = panel->findChild<fluent::basicinput::CheckBox*>("dataGridIncludeHidden");
+    auto* prioritize = panel->findChild<Button*>("dataGridPrioritize");
+    auto* clear = panel->findChild<Button*>("dataGridClearSelection");
+    ASSERT_TRUE(bar && bar->dataGrid() && views && summary && include && prioritize && clear);
+    auto* grid = bar->dataGrid();
+    auto* proxy = qobject_cast<QSortFilterProxyModel*>(grid->model());
+    ASSERT_TRUE(proxy && proxy->sourceModel());
+    auto* source = proxy->sourceModel();
+    auto* selection = grid->selectionModel();
+    for (int row : {0, 3})
+        selection->select(proxy->index(row, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+    ASSERT_EQ(selection->selectedRows().size(), 3);
+    views->setCurrentIndex(views->findText("In review"));
+    ASSERT_EQ(selection->selectedRows().size(), 2);
+    EXPECT_TRUE(summary->text().contains("3 selected · 1 hidden"));
+    EXPECT_TRUE(include->isEnabled());
+    EXPECT_FALSE(include->isChecked());
+    prioritize->click();
+    EXPECT_EQ(source->index(3, 3).data().toInt(), 1);
+    EXPECT_EQ(source->index(2, 3).data().toInt(), 3);
+    include->click();
+    prioritize->click();
+    EXPECT_EQ(source->index(2, 3).data().toInt(), 1);
+    EXPECT_FALSE(include->isChecked());
+    EXPECT_EQ(source->index(1, 3).data().toInt(), 2);
+    bar->setSearchText("no matches");
+    EXPECT_EQ(proxy->rowCount(), 0);
+    EXPECT_FALSE(prioritize->isEnabled());
+    EXPECT_TRUE(summary->text().contains("3 selected · 3 hidden"));
+    ASSERT_TRUE(source->setData(source->index(2, 0), "Canvas renamed"));
+    grid->sortByColumn(0, Qt::DescendingOrder);
+    views->setCurrentIndex(views->findText("All projects"));
+    EXPECT_EQ(selection->selectedRows().size(), 3);
+    for (int row : {0, 2, 3})
+        EXPECT_TRUE(selection->isSelected(proxy->mapFromSource(source->index(row, 0))));
+    EXPECT_FALSE(include->isEnabled());
+    bar->setSearchText("Aurora");
+    ASSERT_TRUE(source->removeRow(2));
+    EXPECT_TRUE(summary->text().contains("2 selected · 1 hidden"));
+    clear->click();
+    bar->setSearchText({});
+    EXPECT_TRUE(selection->selectedRows().isEmpty());
+    EXPECT_FALSE(clear->isEnabled());
+}
+
 TEST_F(GalleryContentPagesTest, CommandStepsOnlyRunTheSelectedLeaf)
 {
     fluent::gallery::GallerySample sample;
