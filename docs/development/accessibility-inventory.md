@@ -1098,7 +1098,12 @@ Anchored overlays and tooltips follow the presented target bounds through scroll
 panel motion and return to 2D. First-level native menus map before screen containment;
 submenus remain in native coordinates, while dialogs and drawers retain window-relative
 placement. Existing focus, modal blocking and light-dismiss contracts are unchanged.
-An active menu, blocking modal layer or scene pointer gesture prevents a second activation by ray.
+The sensor comparison exposes both endpoints through labeled native selectors.
+Letter markers and a temperature difference stay visible in flat mode.
+In the inspection replay, the timeline, chart and time scrubber remain outside
+the scene. Checkpoint names, timestamps and numeric temperatures convey the
+state without relying on the route color or motion. An active menu, blocking
+modal layer or scene pointer gesture prevents a second activation by ray.
 
 Text editing and dropdowns in the local Spatial examples
 remain outside the scene. The pose workbench hosts its parameter sliders in a

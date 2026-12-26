@@ -37,7 +37,7 @@ def _source(body):
     return dedent(body).strip() + "\n"
 
 
-def _panel(height=340, view_type="SpatialView", camera=1400):
+def _panel(height=340, view_type="SpatialView", camera=1400, attach=True):
     creation = ("view = session.createView(panel) if spatial_attached else None\n"
                 "spatial_attached = spatial_attached and view is not None\n"
                 "if view is None:\n"
@@ -60,7 +60,7 @@ def _panel(height=340, view_type="SpatialView", camera=1400):
         view.setFixedHeight({height})
         view.setCameraDistance({camera})
         view.setMaximumTilt(QPointF(4, 6))
-        column.addWidget(view)
+        {"column.addWidget(view)" if attach else ""}
     """)
 
 
@@ -846,6 +846,300 @@ _USAGE_BY_ID["spatial-view-telemetry"] = _source("""
     item.setCurrentAnnotation(0)
     # The application converts controller input to view-space logical pixels.
     view.activateRay(origin, direction)
+""")
+
+_INSTRUMENT = _source("""
+    from PySide6.QtCore import QRectF, QSignalBlocker
+    from PySide6.QtGui import QPainter, QPen
+
+    view.setPointerTrackingEnabled(False)
+
+    class SpatialInstrument(fluentqt.Card):
+        def __init__(self):
+            super().__init__()
+            self.setLayoutDirection(Qt.LeftToRight)
+            view.installEventFilter(self)
+            view.spatialEnabledChanged.connect(self.fit)
+            self.fit()
+
+        def fit(self):
+            if view.isSpatialEnabled():
+                view.setZoom(min(1., view.width() / 464))
+            width = 420 if view.isSpatialEnabled() else max(220, min(420, view.width() - 52))
+            self.setFixedSize(width, 212)
+
+        def eventFilter(self, watched, event):
+            if watched is view and event.type() == QEvent.Resize:
+                self.fit()
+            return super().eventFilter(watched, event)
+
+    def add_flex(layout, widget, weight, width):
+        options = fluentqt.FlexItemOptions()
+        options.flexGrow, options.flexBasis = weight, width
+        layout.addWidget(widget, options)
+""")
+
+_SCRIPTS["spatial-view-compare"] = _panel(268, camera=1200) + _INSTRUMENT + _source("""
+    class SensorPairBoard(SpatialInstrument):
+        def __init__(self):
+            self.tiles = []
+            self.first, self.second, self.pick_first = 6, 7, True
+            super().__init__()
+
+        def anchor(self, index):
+            rect = self.tiles[index].geometry()
+            return QPointF(rect.center().x(), rect.top() - 14)
+
+        def paintEvent(self, event):
+            super().paintEvent(event)
+            colors = fluentqt.widget_theme_tokens(self).colors
+            with QPainter(self) as painter:
+                painter.setRenderHint(QPainter.Antialiasing)
+                painter.setPen(QPen(colors["accentDefault"], 2))
+                painter.drawLine(self.anchor(self.first), self.anchor(self.second))
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(colors["strokeStrong"])
+                for i in range(len(self.tiles)):
+                    if i not in (self.first, self.second):
+                        painter.drawEllipse(self.anchor(i), 3, 3)
+                for label, index in (("A", self.first), ("B", self.second)):
+                    center = self.anchor(index)
+                    painter.setPen(Qt.NoPen)
+                    painter.setBrush(colors["accentDefault"])
+                    painter.drawEllipse(center, 11, 11)
+                    painter.setPen(colors["textOnAccent"])
+                    painter.drawText(QRectF(center.x() - 11, center.y() - 11, 22, 22), Qt.AlignCenter, label)
+
+    board = SensorPairBoard()
+    grid = QGridLayout(board)
+    grid.setContentsMargins(6, 31, 6, 8)
+    grid.setHorizontalSpacing(4)
+    grid.setVerticalSpacing(32)
+    first = fluentqt.ComboBox(panel)
+    second = fluentqt.ComboBox(panel)
+    first.setObjectName("spatialCompareA")
+    second.setObjectName("spatialCompareB")
+    first.setAccessibleName("First sensor A")
+    second.setAccessibleName("Second sensor B")
+    difference = fluentqt.Label("", panel)
+    difference.setObjectName("spatialDifference")
+    difference.setAlignment(Qt.AlignCenter)
+    readings = [48, 82, 51, 39, 45, 52, 89, 40, 50, 85, 47, 43]
+
+    def pick_tile(index):
+        (first if board.pick_first else second).setCurrentIndex(index)
+        board.pick_first = not board.pick_first
+
+    for i, value in enumerate(readings):
+        name = f"T{i + 1:02d}"
+        reading = f"{name} · {value} °C"
+        first.addItem("A · " + reading)
+        second.addItem("B · " + reading)
+        tile = fluentqt.Button(name, board)
+        tile.setAccessibleName(reading)
+        tile.setFixedSize(48, 32)
+        board.tiles.append(tile)
+        grid.addWidget(tile, i // 4, i % 4, Qt.AlignCenter)
+        tile.clicked.connect(lambda checked=False, index=i: pick_tile(index))
+    item = view.addOwnedWidget(board)
+    choices = fluentqt.FlexLayout()
+    choices.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+    choices.setRowGap(6)
+    choices.setColumnGap(8)
+    add_flex(choices, first, 1, 160)
+    add_flex(choices, second, 1, 160)
+    column.addLayout(choices)
+    column.addWidget(difference)
+
+    def choose(changing_first, index):
+        if not 0 <= index < len(readings):
+            return
+        if changing_first:
+            if board.second == index:
+                board.second = board.first
+            board.first = index
+        else:
+            if board.first == index:
+                board.first = board.second
+            board.second = index
+        with QSignalBlocker(first), QSignalBlocker(second):
+            first.setCurrentIndex(board.first)
+            second.setCurrentIndex(board.second)
+        delta = abs(readings[board.first] - readings[board.second])
+        difference.setText(f"Temperature difference · {delta} °C")
+        for i, tile in enumerate(board.tiles):
+            selected = i in (board.first, board.second)
+            tile.setFluentStyle(fluentqt.Button.Accent if selected else fluentqt.Button.Subtle)
+        board.update()
+
+    first.currentIndexChanged.connect(lambda i: choose(True, i))
+    second.currentIndexChanged.connect(lambda i: choose(False, i))
+    choose(True, board.first)
+    rotation = QHBoxLayout()
+    yaw = fluentqt.Slider(panel)
+    yaw.setObjectName("spatialCompareYaw")
+    yaw.setAccessibleName("Sensor board rotation in degrees")
+    yaw.setRange(-50, 50)
+    rotation.addWidget(fluentqt.Label("Yaw", panel))
+    rotation.addWidget(yaw, 1)
+    column.addLayout(rotation)
+    yaw.valueChanged.connect(lambda degrees: item.setRotation(QVector3D(6, degrees, 0)))
+    yaw.setValue(-22)
+    view.spatialEnabledChanged.connect(yaw.setEnabled)
+    yaw.setEnabled(view.isSpatialEnabled())
+""")
+
+_USAGE_BY_ID["spatial-view-compare"] = _source("""
+    # Keep the sensor controls and connection together on one sheet.
+    item = view.addOwnedWidget(board)
+    yaw.valueChanged.connect(lambda degrees: item.setRotation(QVector3D(6, degrees, 0)))
+""")
+
+_SCRIPTS["spatial-view-patrol"] = _panel(268, camera=1200, attach=False) + _INSTRUMENT + _source("""
+    from PySide6.QtGui import QAction, QKeySequence, QPolygonF
+
+    class PatrolMap(SpatialInstrument):
+        time_ms = 0
+
+        def seek(self, ms):
+            self.time_ms = ms
+            self.update()
+
+        def paintEvent(self, event):
+            super().paintEvent(event)
+            colors = fluentqt.widget_theme_tokens(self).colors
+            area = QRectF(self.rect()).adjusted(30, 28, -30, -36)
+            route = [QPointF(area.left() + x * area.width(), area.top() + y * area.height())
+                     for x, y in ((0, 1), (0, 0), (.33, 0), (.33, 1), (.67, 1), (.67, 0), (1, 0))]
+
+            def position(ms):
+                leg = min(ms // 5000, 5)
+                return route[leg] + (route[leg + 1] - route[leg]) * (ms / 5000 - leg)
+
+            with QPainter(self) as painter:
+                painter.setRenderHint(QPainter.Antialiasing)
+                painter.setPen(QPen(colors["strokeStrong"], 2, Qt.DashLine))
+                painter.drawPolyline(QPolygonF(route))
+                painter.setPen(QPen(colors["accentDefault"], 4, Qt.SolidLine, Qt.RoundCap))
+                tail = max(0, self.time_ms - 10000)
+                while tail < self.time_ms:
+                    end = min(self.time_ms, (tail // 5000 + 1) * 5000)
+                    painter.drawLine(position(tail), position(end))
+                    tail = end
+                for index in (0, 2, 4, 6):
+                    center = route[index]
+                    painter.setPen(Qt.NoPen)
+                    painter.setBrush(colors["systemCritical" if index == 4 else "textSecondary"])
+                    painter.drawEllipse(center, 5, 5)
+                    painter.setPen(colors["textPrimary"])
+                    y = center.y() + (-24 if index % 4 else 7)
+                    painter.drawText(QRectF(center.x() - 26, y, 52, 20), Qt.AlignCenter, "ABCD"[index // 2])
+                painter.setPen(QPen(colors["bgLayer"], 2))
+                painter.setBrush(colors["accentDefault"])
+                painter.drawEllipse(position(self.time_ms), 8, 8)
+
+    column.setSpacing(8)
+    board = PatrolMap()
+    board.setAccessibleName("Patrol route from A to D")
+    item = view.addOwnedWidget(board)
+    item.setRotation(QVector3D(18, -12, 0))
+    overview = fluentqt.FlexLayout()
+    overview.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+    overview.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
+    overview.setColumnGap(12)
+    events = fluentqt.Timeline(panel)
+    events.setObjectName("patrolEvents")
+    events.setAccessibleName("Patrol checkpoints")
+    events.setBorderVisible(False)
+    events.setBackgroundVisible(False)
+    events.setMinimumHeight(244)
+    add_flex(overview, view, 2, 380)
+    add_flex(overview, events, 1, 180)
+    column.addLayout(overview)
+    reading = fluentqt.Label("", panel)
+    reading.setObjectName("patrolReading")
+    reading.setAlignment(Qt.AlignCenter)
+    column.addWidget(reading)
+    chart = fluentqt.Sparkline(panel)
+    chart.setObjectName("patrolTrend")
+    chart.setAccessibleName("Temperature by second")
+    chart.setValueSuffix(" °C")
+    chart.setFixedHeight(68)
+    column.addWidget(chart)
+    model = fluentqt.ChartModel(chart)
+    samples = [38, 40, 42, 39, 38, 40, 45, 42, 47, 50, 55, 51, 49, 47, 52, 58, 60, 64, 75, 82,
+               89, 83, 77, 71, 65, 61, 58, 52, 47, 44, 40]
+    points = []
+    for i, value in enumerate(samples):
+        points.append(QPointF(i, value))
+    model.setPoints(points)
+    chart.setModel(model)
+    replay = fluentqt.TimeScrubber(panel)
+    replay.setObjectName("patrolReplay")
+    replay.setDuration(30000)
+    replay.setFrameStep(1000)
+    column.addWidget(replay)
+    stops = QStandardItemModel(events)
+    names = ["A · Depart", "B · Inspect", "C · Heat alert", "D · Recovered"]
+    for i, name in enumerate(names):
+        entry = QStandardItem(name)
+        entry.setEditable(False)
+        entry.setData(str(i), Qt.UserRole)
+        entry.setData(f"{i * 10} s", fluentqt.Timeline.DataRole.TimestampRole)
+        stops.appendRow(entry)
+        replay.setEventTime(str(i), i * 10000)
+    events.setModel(stops)
+
+    def locate(index):
+        if index.isValid():
+            key = index.data(Qt.UserRole)
+            if not replay.seekToEvent(key):
+                replay.setSelection(0, replay.duration())
+                replay.seekToEvent(key)
+
+    def select_sample(series, row, end):
+        replay.setPlaying(False)
+        target = row * 1000
+        if not replay.selectionStart() <= target <= replay.selectionEnd():
+            replay.setSelection(0, replay.duration())
+        replay.setPosition(target)
+
+    def sync_time(ms):
+        board.seek(ms)
+        second = ms // 1000
+        if second == sync_time.previous:
+            return
+        row = second // 10
+        role, status = fluentqt.Timeline.DataRole.StatusRole, fluentqt.Timeline.Status
+        if row != sync_time.previous // 10:
+            if sync_time.previous >= 0:
+                stops.setData(stops.index(sync_time.previous // 10, 0), status.Neutral, role)
+            index = stops.index(row, 0)
+            stops.setData(index, status.Warning if row == 2 else status.Active, role)
+            events.setCurrentIndex(index)
+        sync_time.previous = second
+        reading.setText(f"{names[row]}   ·   {samples[second]} °C")
+        chart.setCurrentPoint(0, second)
+
+    sync_time.previous = -1
+    events.clicked.connect(locate)
+    jump = QAction(events)
+    jump.setShortcuts([QKeySequence(key) for key in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space)])
+    jump.setShortcutContext(Qt.WidgetShortcut)
+    events.addAction(jump)
+    jump.triggered.connect(lambda: locate(events.currentIndex()))
+    chart.rangeActivated.connect(select_sample)
+    replay.positionChanged.connect(sync_time)
+    replay.seekToEvent("2")
+""")
+
+_USAGE_BY_ID["spatial-view-patrol"] = _source("""
+    # Drive the projected route and its temperature chart from one clock.
+    def sync_time(ms):
+        board.seek(ms)
+        chart.setCurrentPoint(0, ms // 1000)
+
+    replay.positionChanged.connect(sync_time)
 """)
 
 _SCRIPTS["spatial-item-pivot-door"] = _panel(360, camera=1300) + _source("""

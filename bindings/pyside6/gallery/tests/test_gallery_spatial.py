@@ -191,7 +191,9 @@ class GallerySpatialTest(unittest.TestCase):
     @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
     def test_preview_activation_and_factory_failures_keep_flat_content_and_preferences(self):
         from fluentqt.spatial import SpatialSession, SpatialView
-        self.assertEqual(len(_SPATIAL_SAMPLES), 14)
+        self.assertEqual(len(_SPATIAL_SAMPLES), 16)
+        for sample in ("spatial-view-compare", "spatial-view-patrol"):
+            self.assertIn(("spatial-view", sample), _SPATIAL_SAMPLES)
         custom = {"spatial-view-scene", "spatial-item-pose"}
         for failure, method in (("activation", "activate"), ("factory", "createView"),
                                 ("attachment", "attachView")):
@@ -271,6 +273,96 @@ class GallerySpatialTest(unittest.TestCase):
                 tile = item.widget().childAt(point.toPoint())
                 self.assertIsNotNone(tile)
                 self.assertEqual(tile.accessibleName(), selector.currentText())
+        finally:
+            delete(panel)
+
+    @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
+    def test_sensor_and_patrol_examples_run_with_page_imports(self):
+        from fluentqt_gallery.native_samples_spatial import full_example_source
+        from fluentqt_gallery.visual import GalleryReferenceCard
+        reference = GalleryReferenceCard("SpatialView", "spatial")
+        try:
+            imports = reference.findChild(fluentqt.Label, "galleryComponentReferenceImport").text()
+            for name in ("spatial-view-compare", "spatial-view-patrol"):
+                with self.subTest(sample=name):
+                    source = imports + "\n" + full_example_source(name)
+                    namespace = {"__name__": name}
+                    exec(compile(source, name, "exec"), namespace)
+                    panel = namespace["panel"]
+                    try:
+                        self.assertEqual(namespace["view"].itemCount(), 1)
+                    finally:
+                        panel.stop_spatial()
+                        delete(panel)
+        finally:
+            delete(reference)
+
+    @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
+    def test_sensor_comparison_survives_projection_and_swapping(self):
+        self.settings.set_spatial_availability(True)
+        panel = build_native_sample("spatial-view", "spatial-view-compare", None).widget
+        try:
+            panel.resize(300, 445)
+            panel.show()
+            QApplication.processEvents()
+            view = panel._spatial_binding.view
+            board = view.items()[0].widget()
+            first = panel.findChild(fluentqt.ComboBox, "spatialCompareA")
+            second = panel.findChild(fluentqt.ComboBox, "spatialCompareB")
+            yaw = panel.findChild(fluentqt.Slider, "spatialCompareYaw")
+            difference = panel.findChild(fluentqt.Label, "spatialDifference")
+            self.assertIn("49 °C", difference.text())
+            self.assertEqual((first.currentIndex(), second.currentIndex()), (6, 7))
+            self.assertLess(board.width(), view.width())
+            self.assertFalse(yaw.isEnabled())
+            second.setCurrentIndex(6)
+            self.assertEqual((first.currentIndex(), second.currentIndex()), (7, 6))
+            view.setSpatialEnabled(True)
+            yaw.setValue(32)
+            self.assertEqual(view.items()[0].rotation().y(), 32)
+            for name in ("T01", "T02"):
+                tile = next(t for t in board.findChildren(fluentqt.Button) if t.text() == name)
+                tile.click()
+            view.setSpatialEnabled(False)
+            self.assertEqual((first.currentIndex(), second.currentIndex()), (0, 1))
+            self.assertIn("34 °C", difference.text())
+        finally:
+            delete(panel)
+
+    @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
+    def test_patrol_seeks_from_chart_and_timeline_in_either_mode(self):
+        self.settings.set_spatial_availability(True)
+        panel = build_native_sample("spatial-view", "spatial-view-patrol", None).widget
+        try:
+            panel.resize(700, 550)
+            panel.show()
+            QApplication.processEvents()
+            view = panel._spatial_binding.view
+            board = view.items()[0].widget()
+            events = panel.findChild(fluentqt.Timeline, "patrolEvents")
+            replay = panel.findChild(fluentqt.TimeScrubber, "patrolReplay")
+            chart = panel.findChild(fluentqt.Sparkline, "patrolTrend")
+            reading = panel.findChild(fluentqt.Label, "patrolReading")
+            self.assertIn("89 °C", reading.text())
+            self.assertEqual((replay.position(), chart.currentRow(), events.currentIndex().row()), (20000, 20, 2))
+            alarm = board.grab().toImage()
+            replay.stepFrames(-10)
+            self.assertNotEqual(alarm, board.grab().toImage())
+            self.assertIn("55 °C", reading.text())
+            self.assertEqual((chart.currentRow(), events.currentIndex().row()), (10, 1))
+            replay.setSelection(10000, 18000)
+            events.clicked.emit(events.model().index(2, 0))
+            self.assertEqual((replay.position(), replay.selectionEnd()), (20000, 30000))
+            panel.activateWindow()
+            events.setFocus()
+            QApplication.processEvents()
+            QTest.keyClick(events, Qt.Key_Up)
+            QTest.keyClick(events, Qt.Key_Return)
+            self.assertEqual((replay.position(), chart.currentRow()), (10000, 10))
+            view.setSpatialEnabled(True)
+            chart.rangeActivated.emit(0, 30, 31)
+            self.assertEqual((replay.position(), events.currentIndex().row()), (30000, 3))
+            self.assertIn("40 °C", reading.text())
         finally:
             delete(panel)
 

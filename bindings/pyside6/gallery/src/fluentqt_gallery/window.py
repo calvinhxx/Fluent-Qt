@@ -1117,6 +1117,7 @@ def _append_component_sample(page: fluentqt.ScrollView) -> None:
     if entry.route_id == "spatial-view" and sample.id not in {
         "spatial-view-scene", "spatial-view-cards", "spatial-view-donut",
         "spatial-view-hybrid", "spatial-view-annotations", "spatial-view-telemetry",
+        "spatial-view-compare", "spatial-view-patrol",
     }:
         if page._gallery_more_samples is None:
             more = fluentqt.Expander(content)

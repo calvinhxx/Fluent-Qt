@@ -295,7 +295,8 @@ def main() -> int:
     if {c["id"] for c in cpp_spatial} != {"spatial-view", "spatial-item"}:
         raise AssertionError("native Spatial components must share their plugin module")
     spatial_samples = {s["id"] for component in cpp_spatial for s in component["samples"]}
-    if "spatial-view-telemetry" not in spatial_samples or len(spatial_samples) != 14:
+    required_spatial = {"spatial-view-telemetry", "spatial-view-patrol", "spatial-view-compare"}
+    if not required_spatial.issubset(spatial_samples) or len(spatial_samples) != 16:
         raise AssertionError("Spatial composition samples are missing or duplicated")
     # The generator checks the reviewed totals. Independently verify membership and uniqueness.
     summary = generated["summary"]

@@ -7,6 +7,8 @@
 #include <QHBoxLayout>
 #include <QGridLayout>
 #include "CabinetDoorSample.h"
+#include "SpatialCompareSample.h"
+#include "SpatialPatrolSample.h"
 #include "SpatialTelemetrySample.h"
 #include <QFile>
 #include <QStringListModel>
@@ -41,7 +43,13 @@ QString spatialPanelLifetimeSource()
 
 void setSpatialPanelSource(GallerySample& sample, const QString& name)
 {
-    const QString header = sample.codeSnippet;
+    auto header = sample.codeSnippet;
+    if (header.contains(QStringLiteral("#include \"SpatialInstrument.h\""))) {
+        QFile common(QStringLiteral(":/app/samples/SpatialInstrument.h"));
+        common.open(QIODevice::ReadOnly);
+        header.replace(QStringLiteral("#include \"SpatialInstrument.h\""),
+            QString::fromUtf8(common.readAll()).remove(QStringLiteral("#pragma once\n")));
+    }
     const QString file = name + QStringLiteral("Sample.h");
     const QString factory = spatialPanelLifetimeSource()
         + QStringLiteral(
@@ -165,6 +173,20 @@ QString spatialUsage(const QString& id)
             "item->setSurfaceIntensity(0.75);\n"
             "item->setHoverLift(4.5);\n"
             "// formats stays outside view; its signal updates the labels inside card.\n");
+    if (id == QStringLiteral("spatial-view-compare"))
+        return QStringLiteral(
+            "// The sensor controls and the line are painted on the same sheet.\n"
+            "auto* item = view->addWidget(board, fluent::WidgetOwnership::Owned);\n"
+            "QObject::connect(yaw, &fluent::basicinput::Slider::valueChanged, item,\n"
+            "    [item](int degrees) { item->setRotation(QVector3D(6, degrees, 0)); });\n");
+    if (id == QStringLiteral("spatial-view-patrol"))
+        return QStringLiteral(
+            "// Update the projected route and its temperature chart from one clock.\n"
+            "QObject::connect(replay, &fluent::collections::TimeScrubber::positionChanged, board,\n"
+            "    [board, chart](int ms) {\n"
+            "        board->seek(ms);\n"
+            "        chart->setCurrentPoint(0, ms / 1000);\n"
+            "    });\n");
     if (id == QStringLiteral("spatial-view-telemetry"))
         return QStringLiteral(
             "// Full example builds the sensor grid and connects rayActivated to the selection.\n"
@@ -230,10 +252,26 @@ QString spatialUsage(const QString& id)
         "// The existing controls keep their models and signal connections.\n");
 }
 
+auto spatialPanel(void (*populate)(QWidget*, spatial::SpatialView*))
+{
+    return [populate](QWidget* parent) {
+        auto* panel = new SpatialPreviewPanel(parent);
+        auto* session = new spatial::SpatialSession(panel, panel);
+        const auto preview = samples::createSpatialPreview(session, panel);
+        populate(panel, preview.view);
+        new SpatialPreviewBinding(panel, preview.attached);
+        return panel;
+    };
+}
+
 QVector<GallerySample> spatialViewSamples()
 {
     QFile telemetry(QStringLiteral(":/app/samples/SpatialTelemetrySample.h"));
     telemetry.open(QIODevice::ReadOnly);
+    QFile compare(QStringLiteral(":/app/samples/SpatialCompareSample.h"));
+    compare.open(QIODevice::ReadOnly);
+    QFile patrol(QStringLiteral(":/app/samples/SpatialPatrolSample.h"));
+    patrol.open(QIODevice::ReadOnly);
     QVector<GallerySample> samples = {
         makeSample(
             QStringLiteral("spatial-view-scene"), QStringLiteral("Scene perspective"),
@@ -1820,23 +1858,25 @@ QVector<GallerySample> spatialViewSamples()
                 return panel;
             },
             true),
-        makeSample(
-            QStringLiteral("spatial-view-telemetry"), QStringLiteral("Sensor labels and ray picking"),
+        makeSample(QStringLiteral("spatial-view-telemetry"), QStringLiteral("Sensor labels and ray picking"),
             QStringLiteral("Rotate the board to see labels avoid one another. Select any sensor from the list or "
                            "simulate a controller ray in 3D."),
-            QString::fromUtf8(telemetry.readAll()),
-            [](QWidget* parent) {
-                auto* panel = new SpatialPreviewPanel(parent);
-                auto* session = new spatial::SpatialSession(panel, panel);
-                const auto preview = samples::createSpatialPreview(session, panel);
-                populateSpatialTelemetry(panel, preview.view);
-                new SpatialPreviewBinding(panel, preview.attached);
-                return panel;
-            },
-            true)};
+            QString::fromUtf8(telemetry.readAll()), spatialPanel(populateSpatialTelemetry), true),
+        makeSample(QStringLiteral("spatial-view-compare"), QStringLiteral("Compare two sensors"),
+            QStringLiteral(
+                "Pick two tiles or choose sensors A and B. Rotate the board in 3D to check their connection."),
+            QString::fromUtf8(compare.readAll()), spatialPanel(populateSpatialCompare), true),
+        makeSample(QStringLiteral("spatial-view-patrol"), QStringLiteral("Replay an inspection route"),
+            QStringLiteral(
+                "Select a checkpoint or a temperature sample. The solid trail shows the previous ten seconds."),
+            QString::fromUtf8(patrol.readAll()), spatialPanel(populateSpatialPatrol), true)};
     for (auto& sample : samples) {
         sample.usageSnippet = spatialUsage(sample.id);
-        if (sample.id == QStringLiteral("spatial-view-telemetry"))
+        if (sample.id == QStringLiteral("spatial-view-compare"))
+            setSpatialPanelSource(sample, QStringLiteral("SpatialCompare"));
+        else if (sample.id == QStringLiteral("spatial-view-patrol"))
+            setSpatialPanelSource(sample, QStringLiteral("SpatialPatrol"));
+        else if (sample.id == QStringLiteral("spatial-view-telemetry"))
             setSpatialPanelSource(sample, QStringLiteral("SpatialTelemetry"));
         else
             sample.codeSnippet.prepend(spatialPanelLifetimeSource());
@@ -1844,7 +1884,9 @@ QVector<GallerySample> spatialViewSamples()
             && sample.id != QStringLiteral("spatial-view-cards") && sample.id != QStringLiteral("spatial-view-donut")
             && sample.id != QStringLiteral("spatial-view-hybrid")
             && sample.id != QStringLiteral("spatial-view-annotations")
-            && sample.id != QStringLiteral("spatial-view-telemetry");
+            && sample.id != QStringLiteral("spatial-view-telemetry")
+            && sample.id != QStringLiteral("spatial-view-compare")
+            && sample.id != QStringLiteral("spatial-view-patrol");
     }
     return samples;
 }
