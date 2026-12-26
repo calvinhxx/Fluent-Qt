@@ -4,6 +4,7 @@ from importlib import import_module
 
 
 _FACTORIES = {
+    "image-viewer-compare": ("scrolling", "comparison_source_files"),
     "text-edit-caret-completion": ("text_window", "caret_completion_source_files"),
     "transfer-project-members": ("collections", "transfer_source_files"),
     "command-palette-shared-actions": ("navigation", "command_palette_source_files"),

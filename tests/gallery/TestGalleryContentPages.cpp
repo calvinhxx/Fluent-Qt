@@ -3137,6 +3137,63 @@ TEST_F(GalleryContentPagesTest, AnnotatedScrollDensityKeepsPreviewGeometryStable
     EXPECT_EQ(card.codeBlock()->y(), codeBlockTop);
 }
 
+TEST_F(GalleryContentPagesTest, Contract_ImageComparisonKeepsBothLayersAligned)
+{
+    using fluent::scrolling::ImageViewer;
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("image-viewer"), QStringLiteral("image-viewer-compare"), &sample));
+    ASSERT_TRUE(sample.codeSnippet.contains(QStringLiteral("setViewCenter")));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* original = preview->findChild<ImageViewer*>(QStringLiteral("compareOriginal"));
+    auto* marked = preview->findChild<ImageViewer*>(QStringLiteral("compareMarked"));
+    auto* divider = preview->findChild<QWidget*>(QStringLiteral("compareHandle"));
+    auto* split = preview->findChild<fluent::basicinput::Slider*>(QStringLiteral("compareSplit"));
+    auto* horizontal = preview->findChild<fluent::basicinput::CheckBox*>(QStringLiteral("compareHorizontal"));
+    auto* fit = preview->findChild<fluent::basicinput::Button*>(QStringLiteral("compareFit"));
+    ASSERT_TRUE(original && marked && divider && split && horizontal && fit);
+    preview->resize(460, preview->sizeHint().height());
+    preview->show();
+    QApplication::processEvents();
+
+    const auto expectAligned = [&] {
+        EXPECT_EQ(original->geometry(), marked->geometry());
+        EXPECT_EQ(original->viewCenter(), marked->viewCenter());
+        EXPECT_EQ(original->zoomFactor(), marked->zoomFactor());
+        EXPECT_EQ(original->mapFromImage(QPointF(1136, 560)), marked->mapFromImage(QPointF(1136, 560)));
+    };
+    ASSERT_TRUE(marked->testAttribute(Qt::WA_TransparentForMouseEvents));
+    EXPECT_EQ(marked->mask().boundingRect().left(), original->width() / 2);
+    original->zoomToActualSize();
+    const auto center = original->viewCenter();
+    original->panBy(80, -60);
+    EXPECT_NE(center, original->viewCenter());
+    expectAligned();
+
+    const QPoint start = divider->rect().center();
+    const QPoint target = start + QPoint(original->width() / 4, 0);
+    QTest::mousePress(divider, Qt::LeftButton, {}, start);
+    FLUENT_MAKE_MOUSE_EVENT(move, QEvent::MouseMove, divider, target, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(divider, &move);
+    QTest::mouseRelease(divider, Qt::LeftButton, {}, start);
+    EXPECT_NEAR(split->value(), 75, 1);
+    horizontal->setChecked(true);
+    const int before = split->value();
+    QTest::keyClick(split, Qt::Key_Left);
+    EXPECT_LT(split->value(), before);
+    EXPECT_EQ(marked->mask().boundingRect().top(), qRound(split->value() * original->height() / 100.0));
+    QTest::keyClick(split, Qt::Key_End);
+    EXPECT_TRUE(marked->isHidden());
+    preview->resize(310, preview->height());
+    QApplication::processEvents();
+    QTest::keyClick(split, Qt::Key_Home);
+    EXPECT_FALSE(marked->isHidden());
+    EXPECT_EQ(marked->mask().boundingRect(), original->rect());
+    expectAligned();
+    fit->click();
+    EXPECT_DOUBLE_EQ(original->zoomFactor(), original->fitZoomFactor());
+    expectAligned();
+}
+
 TEST_F(GalleryContentPagesTest, Contract_SamplesFitNarrowPreviews)
 {
     const std::function<void(QWidget*)> expectContainedRows = [&](QWidget* parent) {
@@ -3159,7 +3216,7 @@ TEST_F(GalleryContentPagesTest, Contract_SamplesFitNarrowPreviews)
         }
     };
 
-    const QPair<QString, int> routes[] = {{QStringLiteral("range-slider"), 3}, {QStringLiteral("image-viewer"), 4},
+    const QPair<QString, int> routes[] = {{QStringLiteral("range-slider"), 3}, {QStringLiteral("image-viewer"), 5},
         {QStringLiteral("markdown-view"), 2}};
     for (const auto& [route, expectedCount] : routes) {
         const auto samples = fluent::gallery::gallerySamplesForRoute(route);

@@ -901,7 +901,9 @@ FlipView independently repaints its navigation and page-indicator overlay when
 hover, current page, orientation or visibility settings change, including above
 opaque page widgets. With drag-to-flip enabled, previewing a neighbor leaves
 the current index unchanged. Escape cancels and only a committed turn reports
-a new page. Arrow keys and accessible navigation remain available.
+a new page. Arrow keys and accessible navigation remain available. The Gallery
+image comparison uses a named percentage slider for keyboard access to the
+divider. Home and End reveal each whole image. A checkbox switches axes.
 
 In the full
 Gallery, projected input now enters and leaves the complete widget ancestor

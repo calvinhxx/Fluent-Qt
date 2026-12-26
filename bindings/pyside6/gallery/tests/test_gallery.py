@@ -3577,6 +3577,42 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                     host.close()
                     delete_qobject(host)
 
+    def test_image_comparison_keeps_split_and_views_in_sync(self):
+        from fluentqt_gallery.native_source_files import source_files_for_sample
+
+        result = build_sample("image-viewer", "image-viewer-compare")
+        panel = result.widget
+        self.addCleanup(delete_qobject, panel)
+        panel.resize(460, panel.sizeHint().height())
+        panel.show()
+        QApplication.processEvents()
+        original, marked = panel.original, panel.marked
+        self.assertEqual(original.geometry(), marked.geometry())
+        self.assertTrue(marked.testAttribute(Qt.WA_TransparentForMouseEvents))
+        self.assertEqual(marked.mask().boundingRect().left(), panel.canvas.width() // 2)
+        original.setZoomFactor(1.0)
+        original.setViewCenter(QPointF(620, 450))
+        self.assertEqual(original.zoomFactor(), marked.zoomFactor())
+        self.assertEqual(original.viewCenter(), marked.viewCenter())
+        panel.horizontal.setChecked(True)
+        panel.split.setValue(25)
+        self.assertEqual(marked.mask().boundingRect().top(), panel.canvas.height() // 4)
+        QTest.keyClick(panel.split, Qt.Key_End)
+        self.assertTrue(marked.isHidden())
+        QTest.keyClick(panel.split, Qt.Key_Home)
+        self.assertFalse(marked.isHidden())
+        self.assertEqual(marked.mask().boundingRect(), panel.canvas.rect())
+        panel.resize(330, panel.height())
+        QApplication.processEvents()
+        panel.findChild(fluentqt.Button, "compareFit").click()
+        QApplication.processEvents()
+        self.assertEqual(original.geometry(), marked.geometry())
+        self.assertEqual(original.viewCenter(), marked.viewCenter())
+        self.assertEqual(original.zoomFactor(), marked.zoomFactor())
+        full = source_files_for_sample(result.sample_id, result)[0]["code"]
+        self.assertNotIn("from fluentqt_gallery", full)
+        compile(full, "image_comparison.py", "exec")
+
     def test_image_viewer_status_uses_readable_fit_mode_names(self):
         for sample in ("image-viewer-basic", "image-viewer-commands", "image-viewer-pixel-art"):
             result = build_sample("image-viewer", sample)
