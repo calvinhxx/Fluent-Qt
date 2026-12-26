@@ -1946,6 +1946,7 @@ class PythonGalleryTest(unittest.TestCase):
         for sample_id, root in (
             ("data-grid-custom-cells", "grid"),
             ("data-grid-advanced-options", "panel"),
+            ("data-grid-hierarchy", "panel"),
             ("data-grid-order-totals", "panel"),
         ):
             with self.subTest(sample=sample_id):
@@ -1968,6 +1969,13 @@ class PythonGalleryTest(unittest.TestCase):
                             })
                             image = widget.viewport().grab().toImage()
                             self.assertEqual(image.pixelColor(point * image.devicePixelRatio()), QColor(accent))
+                    elif sample_id == "data-grid-hierarchy":
+                        grid = widget.findChild(fluentqt.DataGrid, "projectHierarchyGrid")
+                        self.assertNotIn("from fluentqt_gallery", source["code"])
+                        self.assertIn("grid.setModel(projects)", example.source)
+                        self.assertEqual(grid.currentIndex().data(), "Tables")
+                        QTest.keyClick(grid, Qt.Key_Space)
+                        self.assertEqual(grid.model().rowCount(), 5)
                     elif sample_id == "data-grid-order-totals":
                         grid = widget.findChild(fluentqt.DataGrid, "orderTotalsGrid")
                         summary = widget.findChild(fluentqt.Label, "orderTotalsSummary")
@@ -1985,6 +1993,71 @@ class PythonGalleryTest(unittest.TestCase):
                     if root in namespace:
                         delete_qobject(namespace[root])
                     delete_qobject(example.widget)
+
+    def test_hierarchical_grid_keeps_edits_and_nested_expansion_by_source_row(self):
+        from PySide6.QtWidgets import QLineEdit
+
+        panel = build_sample("data-grid", "data-grid-hierarchy").widget
+        self.addCleanup(delete_qobject, panel)
+        panel.resize(720, panel.sizeHint().height())
+        panel.show()
+        self.app.processEvents()
+        grid = panel.findChild(fluentqt.DataGrid, "projectHierarchyGrid")
+        model = grid.model()
+        self.assertIsNone(panel.findChild(fluentqt.TreeView))
+        self.assertTrue(grid.isCopyMenuEnabled())
+        self.assertEqual(model.rowCount(), 7)
+        self.assertEqual(model.index(3, 0).data(), "Sorting")
+        self.assertIn("level 3", model.index(3, 0).data(Qt.AccessibleTextRole))
+        self.assertEqual(grid.editTriggers(), QAbstractItemView.NoEditTriggers)
+        self.assertTrue(grid.alternatingRowColors())
+        GLV = fluentqt.DataGrid.GridLinesVisibility
+        self.assertEqual(grid.gridLinesVisibility(), GLV.Both)
+        density = panel.findChild(fluentqt.ComboBox, "hierarchyDensity")
+        lines = panel.findChild(fluentqt.ComboBox, "hierarchyGridLines")
+        for i, height in enumerate((30, 36, 44)):
+            density.setCurrentIndex(i)
+            self.assertEqual(grid.rowHeight(0), height)
+        for i, mode in enumerate((GLV.None_, GLV.Horizontal, GLV.Vertical, GLV.Both)):
+            lines.setCurrentIndex(i)
+            self.assertEqual(grid.gridLinesVisibility(), mode)
+        panel.findChild(fluentqt.ToggleSwitch, "hierarchyAlternatingRows").setIsOn(False)
+        self.assertFalse(grid.alternatingRowColors())
+
+        panel.findChild(fluentqt.ToggleSwitch, "hierarchyEditable").setIsOn(True)
+        for column in range(4):
+            self.assertEqual(bool(model.index(3, column).flags() & Qt.ItemIsEditable), column in (1, 2))
+        grid.setCurrentIndex(model.index(3, 1))
+        QTest.keyClick(grid, Qt.Key_F2)
+        self.app.processEvents()
+        editor = grid.findChild(QLineEdit)
+        self.assertIsNotNone(editor)
+        editor.setText("Alex")
+        QTest.keyClick(editor, Qt.Key_Return)
+        self.app.processEvents()
+        self.assertEqual(model.index(3, 1).data(), "Alex")
+
+        def click_name(row):
+            point = grid.visualRect(model.index(row, 0)).center()
+            QTest.mouseClick(grid.viewport(), Qt.LeftButton, Qt.NoModifier, point)
+
+        click_name(2)
+        self.assertEqual(model.rowCount(), 5)
+        self.assertIn("collapsed", model.index(2, 0).data(Qt.AccessibleTextRole))
+        click_name(0)
+        self.assertEqual(model.rowCount(), 2)
+        click_name(1)
+        self.assertEqual(model.index(2, 0).data(), "Search")
+        click_name(0)
+        self.assertEqual(model.rowCount(), 7)
+        self.assertEqual(model.index(3, 0).data(), "Settings")
+        grid.setCurrentIndex(model.index(2, 0))
+        grid.setLayoutDirection(Qt.RightToLeft)
+        QTest.keyClick(grid, Qt.Key_Left)
+        self.assertEqual(model.rowCount(), 9)
+        self.assertEqual(model.index(3, 1).data(), "Alex")
+        QTest.keyClick(grid, Qt.Key_Right)
+        self.assertEqual(model.rowCount(), 7)
 
     def test_atomic_examples_keep_table_and_basic_controls_independent(self):
         from fluentqt_gallery.native_samples import build_native_sample

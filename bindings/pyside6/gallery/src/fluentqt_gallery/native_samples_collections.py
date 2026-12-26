@@ -33,6 +33,11 @@ def data_grid_custom_cells_source_files(result):
     return complete_sample_source_files(result, "data_grid_custom_cells.py", root_name="grid")
 
 
+def data_grid_hierarchy_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "data_grid_hierarchy.py")
+
+
 def data_grid_options_source_files(result):
     from .native_source_files import complete_sample_source_files
     return complete_sample_source_files(result, "data_grid_options.py")
@@ -2462,6 +2467,178 @@ _PROJECT_CONTROLS = dedent("""
         return toggle
     """)
 
+PROJECT_GRID_OPTIONS = dedent("""
+    grid = fluentqt.DataGrid(panel)
+    grid.setObjectName("projectHierarchyGrid")
+    grid.setAccessibleName("Hierarchical project rows")
+    grid.setAccessibleDescription("In the Project column, press Space to expand or collapse a group.")
+    grid.setScrollChainingEnabled(False)
+    grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    grid.setSelectionMode(fluentqt.SelectionMode.Single)
+    grid.setCopyMenuEnabled(True)
+    projects = ProjectHierarchyModel(grid)
+    grid.setModel(projects)
+    grid.clicked.connect(projects.toggle)
+    grid.installEventFilter(projects)
+
+    GLV = fluentqt.DataGrid.GridLinesVisibility
+    modes = (GLV.None_, GLV.Horizontal, GLV.Vertical, GLV.Both)
+    heights = (30, 36, 44)
+
+    def bind_choice(choice, values, apply):
+        def update(index):
+            if 0 <= index < len(values):
+                apply(values[index])
+
+        choice.currentIndexChanged.connect(update)
+        update(choice.currentIndex())
+
+    bind_choice(density, heights, grid.verticalHeader().setDefaultSectionSize)
+    bind_choice(lines, modes, grid.setGridLinesVisibility)
+    grid.setAlternatingRowColors(banding.isOn())
+    banding.toggled.connect(grid.setAlternatingRowColors)
+    ET = QAbstractItemView.EditTrigger
+    grid.setEditTriggers(ET.NoEditTriggers)
+    editable.toggled.connect(
+        lambda on: grid.setEditTriggers(
+            ET.DoubleClicked | ET.EditKeyPressed if on else ET.NoEditTriggers
+        )
+    )
+""")
+
+_PROJECT_GRID_SOURCE = _script(
+    dedent("""
+    class ProjectHierarchyModel(QSortFilterProxyModel):
+        ParentRowRole = Qt.UserRole + 1
+        DepthRole = Qt.UserRole + 2
+        ExpandedRole = Qt.UserRole + 3
+
+        def __init__(self, grid):
+            super().__init__(grid)
+            self.icons = {}
+            source = QStandardItemModel(self)
+            source.setHorizontalHeaderLabels(["Project", "Owner", "Status", "Tasks"])
+            numeric = Qt.AlignRight | Qt.AlignVCenter
+            source.setHeaderData(3, Qt.Horizontal, int(numeric), Qt.TextAlignmentRole)
+
+            # Parent rows refer to the fixed source order, never the filtered grid.
+            def add(parent_row, name, owner, status, tasks, expanded=None):
+                title = QStandardItem(name)
+                title.setEditable(False)
+                depth = 0 if parent_row < 0 else source.item(parent_row).data(self.DepthRole) + 1
+                title.setData(parent_row, self.ParentRowRole)
+                title.setData(depth, self.DepthRole)
+                if expanded is not None:
+                    title.setData(expanded, self.ExpandedRole)
+                    font = title.font()
+                    font.setWeight(QFont.DemiBold)
+                    title.setFont(font)
+                count = QStandardItem()
+                count.setEditable(False)
+                count.setData(tasks, Qt.DisplayRole)
+                count.setTextAlignment(numeric)
+                source.appendRow([title, QStandardItem(owner), QStandardItem(status), count])
+                return title.row()
+
+            desktop = add(-1, "Desktop", "Maya", "In review", 16, True)
+            add(desktop, "Navigation", "Kai", "Done", 8)
+            tables = add(desktop, "Tables", "Ian", "In review", 5, True)
+            add(tables, "Sorting", "Kai", "Done", 2)
+            add(tables, "Editing", "Ian", "Active", 3)
+            add(desktop, "Settings", "Ada", "Active", 3)
+            mobile = add(-1, "Mobile", "Noah", "Active", 12, False)
+            add(mobile, "Search", "Sam", "Active", 10)
+            add(mobile, "Alerts", "Jade", "Done", 2)
+            self.setSourceModel(source)
+
+        def filterAcceptsRow(self, row, parent):
+            source = self.sourceModel()
+            ancestor = source.index(row, 0, parent).data(self.ParentRowRole)
+            while ancestor is not None and ancestor >= 0:
+                branch = source.index(ancestor, 0)
+                expanded = bool(branch.data(self.ExpandedRole))
+                if not expanded:
+                    return False
+                ancestor = branch.data(self.ParentRowRole)
+            return True
+
+        def data(self, index, role=Qt.DisplayRole):
+            if index.column() != 0 or role not in (Qt.DecorationRole, Qt.AccessibleTextRole):
+                return super().data(index, role)
+            source = self.mapToSource(index)
+            expanded = source.data(self.ExpandedRole)
+            depth = source.data(self.DepthRole)
+            if role == Qt.AccessibleTextRole:
+                name = f"{source.data()}, level {depth + 1}"
+                if expanded is None:
+                    return name
+                return name + (", expanded" if expanded else ", collapsed")
+            key = (depth, expanded)
+            if key not in self.icons:
+                width = 16 + depth * 18
+                icon = QPixmap(width * 2, 32)
+                icon.setDevicePixelRatio(2)
+                icon.fill(Qt.transparent)
+                if expanded is not None:
+                    grid = self.parent()
+                    rtl = grid.isRightToLeft()
+                    with QPainter(icon) as painter:
+                        painter.setRenderHint(QPainter.Antialiasing)
+                        painter.setPen(QPen(grid.palette().color(QPalette.Text), 1.5,
+                                            Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+                        painter.translate(8 if rtl else width - 8, 8)
+                        if not expanded:
+                            painter.rotate(90 if rtl else -90)
+                        painter.drawPolyline(QPolygonF([QPointF(-4, -2), QPointF(0, 2), QPointF(4, -2)]))
+                self.icons[key] = icon
+            return self.icons[key]
+
+        def toggle(self, index):
+            if not index.isValid() or index.column() != 0:
+                return
+            expanded = index.data(self.ExpandedRole)
+            if expanded is not None and self.setData(index, not expanded, self.ExpandedRole):
+                self.invalidateFilter()
+
+        def eventFilter(self, watched, event):
+            if event.type() in (QEvent.PaletteChange, QEvent.LayoutDirectionChange):
+                self.icons.clear()
+            elif event.type() == QEvent.KeyPress and not event.modifiers():
+                index = watched.currentIndex()
+                expanded = index.data(self.ExpandedRole)
+                if index.column() == 0 and expanded is not None:
+                    rtl = watched.isRightToLeft()
+                    expand, collapse = (Qt.Key_Left, Qt.Key_Right) if rtl else (Qt.Key_Right, Qt.Key_Left)
+                    if event.key() in (Qt.Key_Space, Qt.Key_Enter, Qt.Key_Return,
+                                       collapse if expanded else expand):
+                        if not event.isAutoRepeat():
+                            self.toggle(index)
+                        return True
+            return super().eventFilter(watched, event)
+    """)
+    + _PROJECT_CONTROLS
+    + dedent("""
+    density = add_choice("hierarchyDensity", "Density", ["Compact", "Standard", "Comfortable"])
+    lines = add_choice("hierarchyGridLines", "Grid lines", ["None", "Horizontal", "Vertical", "Both"])
+    lines.setCurrentIndex(3)
+    banding = add_toggle("hierarchyAlternatingRows", "Alternating rows", True)
+    editable = add_toggle("hierarchyEditable", "Editable", False)
+    """)
+    + PROJECT_GRID_OPTIONS
+    + dedent("""
+    grid.setFixedHeight(340)
+    for column, width in enumerate([240, 126, 148, 88]):
+        grid.setColumnWidth(column, width)
+    grid.horizontalHeader().setStretchLastSection(True)
+    grid.setCurrentIndex(grid.model().index(2, 0))
+    layout.addWidget(grid)
+    """),
+    "from PySide6.QtCore import QEvent, QPointF, QSortFilterProxyModel, Qt\n"
+    "from PySide6.QtGui import (QFont, QPalette, QPainter, QPen, QPixmap, QPolygonF, "
+    "QStandardItem, QStandardItemModel)\n"
+    "from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget",
+)
+
 _COPY_IMPORTS = (
     "from PySide6.QtCore import QItemSelection, QItemSelectionModel, QMargins, Qt\n"
     "from PySide6.QtGui import QStandardItem, QStandardItemModel\n"
@@ -2816,6 +2993,7 @@ register_source_samples(
                 _DATA_GRID_ORDER_TOTALS_IMPORTS,
             ),
         ),
+        "data-grid-hierarchy": ("panel", _PROJECT_GRID_SOURCE),
         "data-grid-copy": (
             "panel",
             _script(

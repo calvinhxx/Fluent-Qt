@@ -58,6 +58,7 @@
 #include "CollectionSampleDelegates.h"
 #include "DataGridCopySample.h"
 #include "DataGridCustomCellsSample.h"
+#include "DataGridHierarchySample.h"
 #include "DataGridOptionsSample.h"
 #include "DataGridBatchSample.h"
 #include "DataGridOrderTotalsSample.h"
@@ -1678,6 +1679,20 @@ QVector<GallerySample> dataGridSamples()
     copy.sourceFiles = {
         {QStringLiteral("DataGridCopySample.h"), QStringLiteral("cpp"), copy.codeSnippet, copy.usageSnippet}};
     samples.append(copy);
+    QFile hierarchySource(QStringLiteral(":/app/samples/DataGridHierarchySample.h"));
+    hierarchySource.open(QIODevice::ReadOnly);
+    auto hierarchy = makeSample(QStringLiteral("data-grid-hierarchy"), QStringLiteral("Hierarchical project rows"),
+        QStringLiteral(
+            "Click a group in the Project column or press Space to expand or collapse it. "
+            "Turn on Editable to change Owner or Status. The application filters hidden descendants "
+            "while DataGrid draws the visible rows."),
+        QString::fromUtf8(hierarchySource.readAll()), createDataGridHierarchy, true);
+    hierarchy.usageSnippet = QStringLiteral(
+        "#include \"DataGridHierarchySample.h\"\n\n"
+        "auto* panel = fluent::gallery::createDataGridHierarchy(this);");
+    hierarchy.sourceFiles = {{QStringLiteral("DataGridHierarchySample.h"), QStringLiteral("cpp"), hierarchy.codeSnippet,
+        hierarchy.usageSnippet}};
+    samples.append(hierarchy);
     return samples;
 }
 

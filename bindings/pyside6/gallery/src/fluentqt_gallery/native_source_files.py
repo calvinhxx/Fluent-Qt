@@ -18,6 +18,7 @@ _FACTORIES = {
     "tree-select-project-teams": ("basic", "team_selection_source_files"),
     "auto-suggest-box-async": ("text_window", "async_search_source_files"),
     "data-grid-custom-cells": ("collections", "data_grid_custom_cells_source_files"),
+    "data-grid-hierarchy": ("collections", "data_grid_hierarchy_source_files"),
     "data-grid-advanced-options": ("collections", "data_grid_options_source_files"),
     "data-grid-order-totals": ("collections", "data_grid_order_totals_source_files"),
     "data-grid-batch-edit": ("collections", "data_grid_batch_source_files"),

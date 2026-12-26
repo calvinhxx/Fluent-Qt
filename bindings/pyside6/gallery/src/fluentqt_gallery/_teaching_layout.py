@@ -7,6 +7,12 @@ from ._teaching import _source, focused
 
 def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
+    if key == ("data-grid", "data-grid-hierarchy"):
+        from .native_samples_collections import PROJECT_GRID_OPTIONS
+        return focused(
+            PROJECT_GRID_OPTIONS,
+            imports="from PySide6.QtWidgets import QAbstractItemView",
+        )
     if key == ("data-grid", "data-grid-copy"):
         return focused(
             """
