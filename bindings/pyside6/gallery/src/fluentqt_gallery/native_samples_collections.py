@@ -2184,6 +2184,8 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             )
 
     class DataGridWorkspaceSample(fluentqt.Card):
+        project_id_role = Qt.ItemDataRole.UserRole + 1
+
         def __init__(self, parent=None):
             super().__init__(parent)
             self.setObjectName("dataGridWorkspace")
@@ -2197,7 +2199,7 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             title = fluentqt.Label("Projects", self)
             title.setFluentTypography(fluentqt.FontRole.Subtitle)
             body.addWidget(title)
-            description = fluentqt.Label("Search, combine filters, and arrange your columns.", self)
+            description = fluentqt.Label("Select several projects, then switch to In review and back. Hidden selections are kept.", self)
             description.setFluentTypography(fluentqt.FontRole.Caption)
             description.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
             description.setWordWrap(True)
@@ -2212,13 +2214,17 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             self.model = make_project_data_grid_model(self, True)
             self.model.setHeaderData(3, Qt.Orientation.Horizontal,
                 int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), Qt.ItemDataRole.TextAlignmentRole)
-            for row in range(self.model.rowCount()):
+            for row, project_id in enumerate((105, 212, 308, 447, 501, 613, 738, 859)):
+                self.model.setData(self.model.index(row, 0), project_id, self.project_id_role)
                 self.model.setData(self.model.index(row, 3), row % 4 + 1, Qt.ItemDataRole.EditRole)
             self.proxy = ProjectFilterModel(self)
             self.proxy.setSourceModel(self.model)
             self.grid = fluentqt.DataGrid(self)
             self.grid.setObjectName("workspaceDataGrid")
             self.grid.setAccessibleName("Projects")
+            # Capture IDs before Qt removes filtered rows from the visible selection.
+            self.hidden_ids = set()
+            self.proxy.rowsAboutToBeRemoved.connect(self.remember_selection)
             self.grid.setModel(self.proxy)
             self.grid.setBorderVisible(False)
             self.grid.setPlaceholderText("No projects match these filters.")
@@ -2239,6 +2245,21 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             self.summary.setTextColorRole(fluentqt.Label.TextColorRole.Secondary)
             self.summary.setWordWrap(True)
             body.addWidget(self.summary)
+            actions = fluentqt.FlexLayout()
+            actions.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+            actions.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
+            actions.setColumnGap(10)
+            actions.setRowGap(8)
+            self.prioritize = fluentqt.Button("Set priority to 1", self)
+            self.prioritize.setObjectName("dataGridPrioritize")
+            self.include_hidden = fluentqt.CheckBox("Include hidden", self)
+            self.include_hidden.setObjectName("dataGridIncludeHidden")
+            self.clear_selection = fluentqt.Button("Clear selection", self)
+            self.clear_selection.setObjectName("dataGridClearSelection")
+            self.clear_selection.setFluentStyle(fluentqt.Button.ButtonStyle.Subtle)
+            for button in (self.prioritize, self.include_hidden, self.clear_selection):
+                actions.addWidget(button)
+            body.addLayout(actions)
             save_row = QHBoxLayout()
             self.name = fluentqt.LineEdit(self)
             self.name.setObjectName("dataGridViewName")
@@ -2277,6 +2298,13 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             self.remove.clicked.connect(self.remove_view)
             self.toolbar.searchTextChanged.connect(self.apply_filters)
             self.toolbar.filtersChanged.connect(self.apply_filters)
+            self.proxy.rowsInserted.connect(self.restore_selection)
+            self.proxy.rowsRemoved.connect(self.update_summary)
+            self.model.rowsRemoved.connect(self.prune_selection)
+            self.model.modelReset.connect(self.clear_all)
+            self.clear_selection.clicked.connect(self.clear_all)
+            self.include_hidden.toggled.connect(self.update_scope)
+            self.prioritize.clicked.connect(self.apply_priority)
             self.grid.selectionModel().selectionChanged.connect(self.update_summary)
             self.grid.selectRow(2)
             self.update_summary()
@@ -2285,8 +2313,59 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
             self.proxy.setCriteria(self.toolbar.searchText(), self.toolbar.filters())
             self.update_summary()
 
+        def remember_selection(self, parent, first, last):
+            for index in self.grid.selectionModel().selectedRows():
+                if first <= index.row() <= last:
+                    self.hidden_ids.add(index.data(self.project_id_role))
+
+        def restore_selection(self, parent, first, last):
+            restored = QItemSelection()
+            for row in range(first, last + 1):
+                if not self.hidden_ids:
+                    break
+                index = self.proxy.index(row, 0)
+                project_id = index.data(self.project_id_role)
+                if project_id in self.hidden_ids:
+                    self.hidden_ids.remove(project_id)
+                    restored.select(index, index)
+            if not restored.isEmpty():
+                flags = QItemSelectionModel.SelectionFlag
+                self.grid.selectionModel().select(restored, flags.Select | flags.Rows)
+            self.update_summary()
+
+        def prune_selection(self, *_):
+            self.hidden_ids.intersection_update(
+                self.model.index(row, 0).data(self.project_id_role) for row in range(self.model.rowCount())
+            )
+            self.update_summary()
+
+        def clear_all(self):
+            self.hidden_ids.clear()
+            self.grid.clearSelection()
+            self.update_summary()
+
+        def update_scope(self, checked):
+            self.prioritize.setEnabled(checked or self.grid.selectionModel().hasSelection())
+
+        def apply_priority(self):
+            # Snapshot the scope before edits can change filtering or order.
+            ids = self.hidden_ids.copy() if self.include_hidden.isChecked() else set()
+            ids.update(index.data(self.project_id_role) for index in self.grid.selectionModel().selectedRows())
+            for row in range(self.model.rowCount()):
+                if self.model.index(row, 0).data(self.project_id_role) in ids:
+                    self.model.setData(self.model.index(row, 3), 1)
+            self.update_summary()
+            self.notify(f"Priority set to 1 · {len(ids)} selected")
+
         def update_summary(self, *_):
-            self.summary.setText(f"{self.proxy.rowCount()} of {self.model.rowCount()} projects · {len(self.grid.selectionModel().selectedRows())} selected")
+            visible = len(self.grid.selectionModel().selectedRows())
+            hidden = len(self.hidden_ids)
+            self.include_hidden.setChecked(False)
+            self.include_hidden.setEnabled(bool(hidden))
+            self.prioritize.setEnabled(bool(visible))
+            self.clear_selection.setEnabled(bool(visible + hidden))
+            self.summary.setText(f"{self.proxy.rowCount()} of {self.model.rowCount()} projects · "
+                                 f"{visible + hidden} selected · {hidden} hidden by filters")
 
         def update_buttons(self, *_):
             name = self.name.text().strip()
@@ -2333,7 +2412,7 @@ _DATA_GRID_WORKSPACE_SOURCE = _script(
 
     workspace = DataGridWorkspaceSample(globals().get("gallery_parent"))
     """,
-    _DATA_GRID_IMPORTS + "\nfrom PySide6.QtCore import QMargins, QSortFilterProxyModel\nfrom PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout",
+    _DATA_GRID_IMPORTS + "\nfrom PySide6.QtCore import QItemSelection, QMargins, QSortFilterProxyModel\nfrom PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout",
 )
 
 register_source_samples("data-grid-tool-bar", ("DataGridToolBar",), {

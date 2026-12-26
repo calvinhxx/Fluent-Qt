@@ -272,7 +272,11 @@ reordering, exposes checked visibility/pinning state, and prevents hiding the
 last visible column. The Columns trigger describes the visible column order and
 pinned columns to assistive technology. The Gallery's view-name editor and
 saved-view selector expose separate accessible names. Save, Restore and
-Delete use named buttons. The Qt 6.9.3 WebAssembly adapter mirrors a button's
+Delete use named buttons. The example tracks selections by project ID
+independently of saved views. The summary counts hidden selections.
+Changing the selection resets the Include hidden checkbox so priority edits
+default to visible selections. Clear selection also forgets hidden rows.
+The Qt 6.9.3 WebAssembly adapter mirrors a button's
 disabled state to its HTML element on show and on state changes. The browser
 test checks that Restore becomes available after saving a view and is disabled
 again after deleting it. `TestDataGridToolBar.cpp` covers search semantics,

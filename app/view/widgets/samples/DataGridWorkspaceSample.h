@@ -4,6 +4,8 @@
 #include <FluentQt/FluentQt.h>
 #include <QHeaderView>
 #include <QHBoxLayout>
+#include <QItemSelectionModel>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QSortFilterProxyModel>
 #include <QStandardItemModel>
@@ -63,7 +65,8 @@ public:
         auto* title = new textfields::Label(QStringLiteral("Projects"), this);
         title->setFluentTypography(Typography::FontRole::Subtitle);
         body->addWidget(title);
-        auto* description = new textfields::Label(QStringLiteral("Search, combine filters, and arrange your columns."),
+        auto* description = new textfields::Label(
+            QStringLiteral("Select several projects, then switch to In review and back. Hidden selections are kept."),
             this);
         description->setFluentTypography(Typography::FontRole::Caption);
         description->setTextColorRole(textfields::Label::TextColorRole::Secondary);
@@ -89,11 +92,14 @@ public:
             QStringLiteral("Harbor")};
         const QStringList owners{QStringLiteral("Maya"), QStringLiteral("Noah"), QStringLiteral("Priya"),
             QStringLiteral("Riley")};
+        const int ids[] = {105, 212, 308, 447, 501, 613, 738, 859};
         for (int r = 0; r < names.size(); ++r) {
+            auto* project = new QStandardItem(names.at(r));
+            project->setData(ids[r], ProjectIdRole);
             auto* priority = new QStandardItem;
             priority->setData(r % 4 + 1, Qt::EditRole);
             priority->setTextAlignment(Qt::AlignRight | Qt::AlignVCenter);
-            m_model->appendRow({new QStandardItem(names.at(r)), new QStandardItem(owners.at(r % 4)),
+            m_model->appendRow({project, new QStandardItem(owners.at(r % 4)),
                 new QStandardItem(r % 3 == 0 ? QStringLiteral("Review") : QStringLiteral("Active")), priority});
         }
         m_proxy = new ProjectFilterModel(this);
@@ -101,6 +107,16 @@ public:
         m_grid = new collections::DataGrid(this);
         m_grid->setObjectName(QStringLiteral("workspaceDataGrid"));
         m_grid->setAccessibleName(QStringLiteral("Projects"));
+        // Record IDs before Qt drops the disappearing proxy rows from its visible selection.
+        // zh_CN: 在 Qt 从可见选择中移除被筛掉的行之前，记录这些项目的稳定 ID。
+        connect(m_proxy, &QAbstractItemModel::rowsAboutToBeRemoved, this,
+            [this](const QModelIndex&, int first, int last) {
+                const auto selected = m_grid->selectionModel()->selectedRows();
+                for (const auto& index : selected) {
+                    if (index.row() >= first && index.row() <= last)
+                        m_hidden << index.data(ProjectIdRole).toInt();
+                }
+            });
         m_grid->setModel(m_proxy);
         m_grid->setBorderVisible(false);
         m_grid->setPlaceholderText(QStringLiteral("No projects match these filters."));
@@ -124,6 +140,22 @@ public:
         m_summary->setTextColorRole(textfields::Label::TextColorRole::Secondary);
         m_summary->setWordWrap(true);
         body->addWidget(m_summary);
+        auto* actions = new layout::FlexLayout;
+        actions->setWrap(layout::FlexLayout::Wrap::Wrap);
+        actions->setAlignItems(layout::FlexLayout::AlignItems::Center);
+        actions->setColumnGap(10);
+        actions->setRowGap(8);
+        m_prioritize = new basicinput::Button(QStringLiteral("Set priority to 1"), this);
+        m_prioritize->setObjectName(QStringLiteral("dataGridPrioritize"));
+        m_includeHidden = new basicinput::CheckBox(QStringLiteral("Include hidden"), this);
+        m_includeHidden->setObjectName(QStringLiteral("dataGridIncludeHidden"));
+        m_clear = new basicinput::Button(QStringLiteral("Clear selection"), this);
+        m_clear->setObjectName(QStringLiteral("dataGridClearSelection"));
+        m_clear->setFluentStyle(basicinput::Button::Subtle);
+        actions->addWidget(m_prioritize);
+        actions->addWidget(m_includeHidden);
+        actions->addWidget(m_clear);
+        body->addLayout(actions);
         auto* saveRow = new QHBoxLayout;
         m_name = new textfields::LineEdit(this);
         m_name->setObjectName(QStringLiteral("dataGridViewName"));
@@ -200,6 +232,51 @@ public:
             m_proxy->setCriteria(m_toolbar->searchText(), m_toolbar->filters());
             updateSummary();
         };
+        connect(m_proxy, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex&, int first, int last) {
+            QItemSelection restored;
+            for (int row = first; row <= last && !m_hidden.isEmpty(); ++row) {
+                const auto index = m_proxy->index(row, 0);
+                if (m_hidden.remove(index.data(ProjectIdRole).toInt()))
+                    restored.select(index, index);
+            }
+            if (!restored.isEmpty())
+                m_grid->selectionModel()->select(restored, QItemSelectionModel::Select | QItemSelectionModel::Rows);
+            updateSummary();
+        });
+        connect(m_proxy, &QAbstractItemModel::rowsRemoved, this, &DataGridWorkspaceSample::updateSummary);
+        connect(m_model, &QAbstractItemModel::rowsRemoved, this, [this] {
+            QSet<int> remaining;
+            for (int row = 0; row < m_model->rowCount(); ++row)
+                remaining << m_model->index(row, 0).data(ProjectIdRole).toInt();
+            m_hidden &= remaining;
+            updateSummary();
+        });
+        connect(m_model, &QAbstractItemModel::modelReset, this, [this] {
+            m_hidden.clear();
+            updateSummary();
+        });
+        connect(m_clear, &QAbstractButton::clicked, this, [this] {
+            m_hidden.clear();
+            m_grid->clearSelection();
+            updateSummary();
+        });
+        connect(m_includeHidden, &QAbstractButton::toggled, this, [this](bool include) {
+            m_prioritize->setEnabled(include || m_grid->selectionModel()->hasSelection());
+        });
+        connect(m_prioritize, &QAbstractButton::clicked, this, [this] {
+            // Snapshot the scope first. A priority change can itself change filtering or order.
+            // zh_CN: 修改优先级可能改变筛选或排序，先固定本次操作范围。
+            QSet<int> ids = m_includeHidden->isChecked() ? m_hidden : QSet<int>{};
+            const auto selected = m_grid->selectionModel()->selectedRows();
+            for (const auto& index : selected)
+                ids << index.data(ProjectIdRole).toInt();
+            for (int row = 0; row < m_model->rowCount(); ++row) {
+                if (ids.contains(m_model->index(row, 0).data(ProjectIdRole).toInt()))
+                    m_model->setData(m_model->index(row, 3), 1);
+            }
+            updateSummary();
+            notify(QStringLiteral("Priority set to 1 · %1 selected").arg(ids.size()));
+        });
         connect(m_toolbar, &layout::DataGridToolBar::searchTextChanged, this, filter);
         connect(m_toolbar, &layout::DataGridToolBar::filtersChanged, this, filter);
         connect(m_grid->selectionModel(), &QItemSelectionModel::selectionChanged, this, [this] { updateSummary(); });
@@ -216,11 +293,22 @@ private:
 
     void updateSummary()
     {
-        m_summary->setText(QStringLiteral("%1 of %2 projects · %3 selected")
+        const auto visible = m_grid->selectionModel()->selectedRows().size();
+        m_includeHidden->setChecked(false);
+        m_includeHidden->setEnabled(!m_hidden.isEmpty());
+        m_prioritize->setEnabled(visible > 0);
+        m_clear->setEnabled(visible > 0 || !m_hidden.isEmpty());
+        m_summary->setText(QStringLiteral("%1 of %2 projects · %3 selected · %4 hidden by filters")
                 .arg(m_proxy->rowCount())
                 .arg(m_model->rowCount())
-                .arg(m_grid->selectionModel()->selectedRows().size()));
+                .arg(visible + m_hidden.size())
+                .arg(m_hidden.size()));
     }
+    static constexpr int ProjectIdRole = Qt::UserRole + 1;
+    QSet<int> m_hidden;
+    basicinput::Button* m_prioritize = nullptr;
+    basicinput::CheckBox* m_includeHidden = nullptr;
+    basicinput::Button* m_clear = nullptr;
     layout::DataGridToolBar* m_toolbar = nullptr;
     collections::DataGrid* m_grid = nullptr;
     QStandardItemModel* m_model = nullptr;
