@@ -299,6 +299,14 @@ Invalid values include the allowed range. Apply stays disabled while any
 draft is invalid, even when a filter hides its row. Find error clears the
 filter, selects the cell and returns keyboard focus to the grid.
 
+In the Gallery's **Hierarchical project rows** example, DataGrid keeps its
+table semantics. The application's proxy model exposes the row level and
+expanded or collapsed state as accessible text in the Project column.
+Click a group in that column or press Space or Enter to toggle it. Right
+expands and Left collapses in left-to-right layouts, with reversed arrows
+in right-to-left layouts. With Editable on, F2 edits Owner or Status.
+The clipboard receives plain names without indentation or chevrons.
+
 DataGrid and multi-column TreeView support Ctrl+C (Command+C on macOS)
 for read-only cells, rows and ranges. An inline editor keeps its own text
 copy shortcut. Single-column trees keep their existing keyboard behavior.
