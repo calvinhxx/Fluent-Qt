@@ -1,17 +1,17 @@
 #include "AddressBar.h"
 #include "Breadcrumb.h"
+#include "private/AddressBarPopup_p.h"
 #include "components/basicinput/Button.h"
-#include "components/foundation/overlay/OverlayPresentation.h"
 #include "components/foundation/private/TextInputFrame_p.h"
-#include "components/menus_toolbars/Menu.h"
 #include "components/textfields/LineEdit.h"
 
-#include <QAction>
+#include <QCursor>
 #include <QFocusEvent>
 #include <QHash>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QPointer>
 #include <QShortcut>
 #include <QStackedLayout>
@@ -19,7 +19,6 @@
 namespace fluent::navigation {
 namespace {
 using basicinput::Button;
-using menus_toolbars::FluentMenu;
 
 // Derive display labels only. The confirmed string is never canonicalized or resolved.
 // zh_CN: 只推导显示标签，保持原始地址，不解析或访问实际资源。
@@ -45,6 +44,7 @@ QStringList labelsForAddress(const QString& address)
     labels.append(path.mid(offset).split(QLatin1Char('/'), Qt::SkipEmptyParts));
     return labels;
 }
+
 } // namespace
 
 struct AddressBar::Private {
@@ -57,10 +57,20 @@ struct AddressBar::Private {
     textfields::LineEdit* editor = nullptr;
     QShortcut* focusShortcut = nullptr;
     QShortcut* alternateShortcut = nullptr;
-    QPointer<FluentMenu> menu;
+    QPointer<detail::AddressBarPopup> menu;
     int menuIndex = -1;
     bool editing = false;
     quint64 revision = 0;
+
+    // Detach first, including during close(). A deferred click must never submit a stale choice.
+    // zh_CN: 先撤销当前弹层的选择资格，关闭期间或延迟到达的点击不能提交旧目录。
+    void dismissMenu()
+    {
+        auto* old = menu.data();
+        menu.clear();
+        if (old && old->isVisible())
+            old->close();
+    }
 };
 
 AddressBar::AddressBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Private>())
@@ -75,7 +85,8 @@ AddressBar::AddressBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Pr
     row->setContentsMargins(6, 2, 6, 2);
     row->setSpacing(0);
     d->trail = new Breadcrumb(display);
-    d->trail->setOverflowMode(Breadcrumb::OverflowMode::Middle);
+    d->trail->setOverflowMode(Breadcrumb::OverflowMode::Beginning);
+    d->trail->setInteractiveSeparators(true);
     d->trail->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Expanding);
     d->trail->installEventFilter(this);
     row->addWidget(d->trail);
@@ -92,12 +103,8 @@ AddressBar::AddressBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Pr
     d->editor->installEventFilter(this);
     setFocusProxy(d->trail);
     connect(d->trail, &Breadcrumb::itemClicked, this, &AddressBar::segmentActivated);
-    connect(d->trail, &Breadcrumb::overflowActivated, this, [this] {
-        showMenu(-1, d->trail->overflowGeometry().bottomLeft());
-    });
-    connect(d->more, &Button::clicked, this, [this] {
-        showMenu(d->segments.size() - 1, d->trail->mapFrom(this, d->more->mapTo(this, d->more->rect().bottomLeft())));
-    });
+    connect(d->trail, &Breadcrumb::overflowActivated, this, [this] { showMenu(-1, d->trail->overflowGeometry()); });
+    connect(d->more, &Button::clicked, this, [this] { showMenu(d->segments.size() - 1, d->more->rect(), true); });
     connect(d->editor, &QLineEdit::returnPressed, this, [this] {
         if (!d->editing)
             return;
@@ -116,6 +123,8 @@ AddressBar::AddressBar(QWidget* parent) : QWidget(parent), d(std::make_unique<Pr
 
 AddressBar::~AddressBar()
 {
+    if (d->menu)
+        disconnect(d->menu.data(), nullptr, this, nullptr);
     d->editor->removeEventFilter(this);
     d->trail->removeEventFilter(this);
 }
@@ -145,8 +154,7 @@ void AddressBar::setLocation(const QString& address, const QStringList& segments
         cancelEditing();
     if (!guard || previous != d->revision || (!addressChangedValue && !labelsChanged))
         return;
-    if (d->menu)
-        d->menu->close();
+    d->dismissMenu();
     if (!guard || previous != d->revision)
         return;
     const auto revision = ++d->revision;
@@ -173,8 +181,11 @@ void AddressBar::beginEditing()
         return;
     const bool starting = !d->editing;
     if (starting) {
-        if (d->menu)
-            d->menu->close();
+        const QPointer<AddressBar> guard(this);
+        const auto revision = d->revision;
+        d->dismissMenu();
+        if (!guard || revision != d->revision || d->editing || !isEnabled())
+            return;
         d->editor->setAccessibleName(accessibleName().isEmpty() ? d->address : accessibleName());
         d->editor->setText(d->address);
         d->editing = true;
@@ -231,11 +242,8 @@ void AddressBar::setChildItems(int index, const QStringList& items)
         d->more->setAccessibleName(d->segments.last());
         d->more->setVisible(!items.isEmpty());
     }
-    if (d->menu && d->menuIndex == index) {
-        auto* menu = d->menu.data();
-        d->menu.clear();
-        menu->close();
-    }
+    if (d->menuIndex == index)
+        d->dismissMenu();
 }
 
 QStringList AddressBar::childItems(int index) const
@@ -243,40 +251,72 @@ QStringList AddressBar::childItems(int index) const
     return d->children.value(index);
 }
 
-void AddressBar::showMenu(int index, const QPoint& anchor)
+void AddressBar::showMenu(int index, const QRect& anchor, bool fromMoreButton)
 {
     const QPointer<AddressBar> guard(this);
     const auto revision = d->revision;
+    const auto canOpen = [&] {
+        return guard && d->revision == revision && !d->menu && !d->editing && isEnabled() && isVisible();
+    };
+    d->dismissMenu();
+    if (!canOpen())
+        return;
     if (index >= 0)
         emit childrenRequested(index);
-    if (!guard || d->revision != revision || d->editing || !isEnabled() || !isVisible())
+    if (!canOpen())
         return;
-    const auto hidden = d->trail->hiddenItemIndexes();
-    const auto choices = childItems(index);
-    if (index < 0 ? hidden.isEmpty() : choices.isEmpty())
-        return;
-    auto* menu = new FluentMenu(QString(), this);
-    d->menu = menu;
-    d->menuIndex = index;
-    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+
+    QVector<int> hidden;
+    QStringList labels;
     if (index < 0) {
-        for (int position : hidden) {
-            auto* action = menu->addAction(d->segments.at(position));
-            connect(action, &QAction::triggered, this, [this, revision, menu, position] {
-                if (revision == d->revision && d->menu == menu && !d->editing)
-                    emit segmentActivated(position);
-            });
-        }
+        hidden = d->trail->hiddenItemIndexes();
+        labels.reserve(hidden.size());
+        for (int position : hidden)
+            labels.append(d->segments.at(position));
     } else {
-        for (const auto& choice : choices) {
-            auto* action = menu->addAction(choice);
-            connect(action, &QAction::triggered, this, [this, revision, menu, index, choice] {
-                if (revision == d->revision && d->menu == menu && !d->editing)
-                    emit childActivated(index, choice);
-            });
-        }
+        labels = childItems(index);
     }
-    overlay::presentation::popupMenu(menu, d->trail, anchor);
+    if (labels.isEmpty())
+        return;
+
+    auto* popup = new detail::AddressBarPopup(labels, this);
+    d->menu = popup;
+    d->menuIndex = index;
+    connect(popup, &detail::AddressBarPopup::dismissed, this, [this, popup, fromMoreButton] {
+        if (d->menu && d->menu != popup)
+            return;
+        auto* trail = d->trail;
+        trail->setActiveRecord(-1);
+        trail->setHoveredRecord(trail->underMouse() ? trail->recordAt(trail->mapFromGlobal(QCursor::pos())) : -1);
+        if (fromMoreButton)
+            d->more->setInteractionState(Button::Rest);
+    });
+    connect(popup, &detail::AddressBarPopup::rowChosen, this, [this, popup, index, hidden](int row) {
+        // Only the same, uninterrupted popup may make a request after hide handlers have run.
+        // zh_CN: 关闭回调可能替换目录或弹层，只接受仍属于本次弹层的选择。
+        if (d->menu != popup || !isVisible() || !isEnabled() || d->editing)
+            return;
+        d->menu.clear();
+        if (index < 0) {
+            emit segmentActivated(hidden.at(row));
+        } else {
+            const auto child = childItems(index).at(row);
+            emit childActivated(index, child);
+        }
+    });
+
+    auto* source = fromMoreButton ? static_cast<QWidget*>(d->more) : static_cast<QWidget*>(d->trail);
+    if (!fromMoreButton) {
+        int record = d->trail->recordAt(anchor.center());
+        const auto& records = d->trail->m_records;
+        if (record >= 0 && records.at(record).type == Breadcrumb::RecordType::Item && record + 1 < records.size()
+            && records.at(record + 1).type == Breadcrumb::RecordType::Separator)
+            ++record;
+        d->trail->setActiveRecord(record);
+    }
+    popup->showAt(source, anchor);
+    if (guard && d->menu == popup && popup->isVisible() && fromMoreButton)
+        d->more->setInteractionState(Button::Pressed);
 }
 
 bool AddressBar::eventFilter(QObject* watched, QEvent* event)
@@ -298,6 +338,11 @@ bool AddressBar::eventFilter(QObject* watched, QEvent* event)
             return true;
         }
     }
+    if (watched == d->trail && (type == QEvent::Hide || (type == QEvent::EnabledChange && !isEnabled()))) {
+        const QPointer<AddressBar> guard(this);
+        d->dismissMenu();
+        return !guard;
+    }
     if (watched == d->trail && isEnabled()) {
         if (type == QEvent::KeyPress) {
             const int key = static_cast<QKeyEvent*>(event)->key();
@@ -309,11 +354,11 @@ bool AddressBar::eventFilter(QObject* watched, QEvent* event)
             if (key == Qt::Key_Down) {
                 const int index = d->trail->focusedItemIndex();
                 if (index >= 0)
-                    showMenu(index, d->trail->itemGeometry(index).bottomLeft());
+                    showMenu(index, d->trail->itemGeometry(index));
                 else if (d->trail->overflowGeometry().isValid())
-                    showMenu(-1, d->trail->overflowGeometry().bottomLeft());
+                    showMenu(-1, d->trail->overflowGeometry());
                 else if (!d->segments.isEmpty())
-                    showMenu(0, d->trail->itemGeometry(0).bottomLeft());
+                    showMenu(0, d->trail->itemGeometry(0));
                 return true;
             }
         }
@@ -321,7 +366,9 @@ bool AddressBar::eventFilter(QObject* watched, QEvent* event)
             const int hit = d->trail->recordAt(static_cast<QMouseEvent*>(event)->pos());
             if (hit > 0 && d->trail->m_records.at(hit).type == Breadcrumb::RecordType::Separator) {
                 const auto previous = d->trail->m_records.at(hit - 1);
-                showMenu(previous.itemIndex, d->trail->m_records.at(hit).rect.bottomLeft());
+                const int target = previous.type == Breadcrumb::RecordType::Overflow ? -1 : previous.itemIndex;
+                const QRect anchor = d->trail->m_records.at(hit).rect;
+                showMenu(target, anchor);
                 return true;
             }
         }

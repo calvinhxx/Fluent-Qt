@@ -73,7 +73,7 @@ protected:
 
 private:
     void finishEditing(bool restoreFocus);
-    void showMenu(int index, const QPoint& anchor);
+    void showMenu(int index, const QRect& anchor, bool fromMoreButton = false);
     struct Private;
     std::unique_ptr<Private> d;
 };

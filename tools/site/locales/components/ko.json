@@ -70,7 +70,7 @@
 "command-bar":{"name":"명령 바","description":"기본 작업과 오버플로 작업을 제공하는 반응형 명령 바입니다.","example":"반응형 문서 명령 바","usage":"우선순위에 따른 오버플로, 아이콘 또는 오른쪽 레이블, 기본 및 보조 섹션, 구분선, 선택적 명령 바 배경을 확인해 보세요."},
 "command-palette":{"name":"명령 팔레트","description":"이름을 입력해 작업을 찾아 실행합니다. 키보드로 결과를 선택한 뒤 Enter 키를 눌러 실행합니다.","example":"명령 찾기 및 실행","usage":"페이지 이름을 검색하고 방향키로 선택한 뒤 Enter 키를 누릅니다. Escape 키로 팔레트를 닫습니다."},
 "command-bar-flyout":{"name":"명령 바 플라이아웃","description":"기본 및 보조 작업을 제공하는 컨텍스트 명령 표면입니다.","example":"사진용 컨텍스트 작업","usage":"addPrimaryAction()과 addSecondaryAction()으로 명령을 추가한 다음, 클릭 또는 컨텍스트 호출에 맞춰 showAt()에 Standard 또는 Transient 모드를 전달합니다."},
-"breadcrumb":{"name":"브레드크럼","description":"현재 위치까지의 경로를 표시하고 사용자가 상위 계층으로 돌아갈 수 있게 합니다.","example":"BreadcrumbSize","usage":"Standard는 컴팩트한 20 px 행을 사용하고, Large는 40 px 행과 더 넓은 항목 여백을 사용합니다."},
+"breadcrumb":{"name":"브레드크럼","description":"현재 위치까지의 경로를 표시하고 사용자가 상위 계층으로 돌아갈 수 있게 합니다.","example":"BreadcrumbSize","usage":"Standard는 컴팩트한 20 px 행을 사용하고, Large는 40 px 행과 더 넓은 항목 여백을 사용합니다. AddressBar에서는 긴 경로가 앞쪽부터 ...으로 축약되며 하위 폴더는 크기 제한이 있는 스크롤 가능 팝업에 표시됩니다."},
 "navigation-view":{"name":"내비게이션 뷰","description":"최상위 탐색을 위한 반응형 왼쪽 창과 콘텐츠 영역을 제공합니다.","example":"크롬 슬롯","usage":"헤더, 메인, 푸터 크롬은 호출자가 소유하는 위젯이며, NavigationView는 셸 레이아웃 위치만 할당합니다."},
 "pivot":{"name":"피벗","description":"애니메이션 표시기가 포함된 헤더 기반으로 동급 뷰 간을 전환하는 컨트롤입니다.","example":"호스팅된 페이지가 있는 Pivot","usage":"currentChanged를 연결해 StackContentHost의 페이지를 전환합니다. 비활성화된 탭은 표시되지만 선택할 수 없습니다."},
 "selector-bar":{"name":"선택 바","description":"뷰 간 전환을 위해 선택 가능한 항목을 가로로 나열합니다.","example":"호스팅된 페이지가 있는 SelectorBar","usage":"addItem()으로 항목을 추가하고 currentChanged 또는 selectionChanged를 처리해 페이지나 필터를 전환합니다."},

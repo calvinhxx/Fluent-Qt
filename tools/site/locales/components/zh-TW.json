@@ -70,7 +70,7 @@
 "command-bar":{"name":"命令列","description":"具備主要與溢位動作的回應式命令列。","example":"回應式文件命令列","usage":"體驗依優先順序處理的溢位收合、圖示或右側標籤、主要與次要區段、分隔線，以及選用的命令列背景。"},
 "command-palette":{"name":"命令選擇區","description":"輸入名稱即可搜尋並執行動作。可使用鍵盤選擇結果並按下 Enter 執行。","example":"搜尋並執行命令","usage":"搜尋頁面名稱，使用方向鍵選擇，再按下 Enter 執行。按下 Escape 可關閉面板。"},
 "command-bar-flyout":{"name":"浮動命令列","description":"包含主要與次要動作的內容相關命令介面。","example":"相片的內容相關動作","usage":"使用 addPrimaryAction() 與 addSecondaryAction() 加入命令，再將 Standard 或 Transient 模式傳入 showAt() 以配合點按或右鍵叫用。"},
-"breadcrumb":{"name":"麵包屑導覽","description":"顯示前往目前位置的階層路徑，並讓使用者返回上層。","example":"BreadcrumbSize","usage":"Standard 使用精簡的 20 px 列高；Large 使用 40 px 列高與較大的項目內距。"},
+"breadcrumb":{"name":"麵包屑導覽","description":"顯示前往目前位置的階層路徑，並讓使用者返回上層。","example":"BreadcrumbSize","usage":"Standard 使用精簡的 20 px 列高；Large 使用 40 px 列高與較大的項目內距。 在 AddressBar 中，過長的路徑會從左側收合為 ...，子資料夾則在有最大尺寸限制且可捲動的彈出視窗中顯示。"},
 "navigation-view":{"name":"導覽檢視","description":"提供調適型左側窗格與內容區域的頂層導覽框架。","example":"外框插槽","usage":"頁首、主區與頁尾外框皆為呼叫端擁有的控制項；NavigationView 僅負責配置其外殼幾何位置。"},
 "pivot":{"name":"樞紐導覽","description":"以標題為基礎在同層級檢視間切換的導覽控制項，並帶有動態指示器。","example":"搭配承載頁面的 Pivot","usage":"連接 currentChanged 以在 StackContentHost 中切換頁面；停用的索引標籤仍會顯示，但無法選取。"},
 "selector-bar":{"name":"選擇列","description":"一列可選取的項目，用於在不同檢視間切換。","example":"搭配承載頁面的 SelectorBar","usage":"使用 addItem() 加入項目，並處理 currentChanged 或 selectionChanged 以切換頁面或篩選條件。"},

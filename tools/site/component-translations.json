@@ -545,8 +545,8 @@
     "name": "面包屑导航",
     "description": "显示当前位置并支持返回上级。需要在面包屑和地址编辑之间切换时，可使用独立的 AddressBar。",
     "example": "两种尺寸",
-    "usage": "Breadcrumb 用 setItems() 显示路径。需要编辑时，可将 AddressBar 放入 Field。按 Ctrl+L 或 Alt+D（macOS 上为 Command+L 或 Option+D）编辑，Esc 放弃编辑。回车发出 addressSubmitted，应用确认后调用 AddressBar::setAddress()。用 AddressBar::setChildItems() 提供子菜单。",
-    "usage_en": "Use setItems() to display a path in Breadcrumb. For editing, place AddressBar in a Field. Press Ctrl+L or Alt+D (Command+L or Option+D on macOS) to edit and Escape to cancel. Enter emits addressSubmitted. Call AddressBar::setAddress() after accepting the request. Supply child choices with AddressBar::setChildItems()."
+    "usage": "Breadcrumb 用 setItems() 显示路径。需要编辑时，可将 AddressBar 放入 Field。按 Ctrl+L 或 Alt+D（macOS 上为 Command+L 或 Option+D）编辑，Esc 放弃编辑。回车发出 addressSubmitted，应用确认后调用 AddressBar::setAddress()。超长路径会从起始端折叠为 …，用 AddressBar::setChildItems() 提供的子项会在有界可滚动弹层中展示。",
+    "usage_en": "Use setItems() to display a path in Breadcrumb. For editing, place AddressBar in a Field. Press Ctrl+L or Alt+D (Command+L or Option+D on macOS) to edit and Escape to cancel. Enter emits addressSubmitted. Call AddressBar::setAddress() after accepting the request. Long paths collapse from the leading edge with ..., and child choices supplied via AddressBar::setChildItems() appear in a bounded scrollable popup."
   },
   "navigation-view": {
     "name": "导航视图",
