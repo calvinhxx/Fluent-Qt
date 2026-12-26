@@ -25,6 +25,9 @@
         <file alias="samples/ReportingPeriodsSample.h">view/widgets/samples/ReportingPeriodsSample.h</file>
         <file alias="samples/CabinetDoorSample.h">view/widgets/samples/CabinetDoorSample.h</file>
         <file alias="samples/SpatialTelemetrySample.h">view/widgets/samples/SpatialTelemetrySample.h</file>
+        <file alias="samples/SpatialInstrument.h">view/widgets/samples/SpatialInstrument.h</file>
+        <file alias="samples/SpatialCompareSample.h">view/widgets/samples/SpatialCompareSample.h</file>
+        <file alias="samples/SpatialPatrolSample.h">view/widgets/samples/SpatialPatrolSample.h</file>
         <file alias="samples/DataGridWorkspaceSample.h">view/widgets/samples/DataGridWorkspaceSample.h</file>
         <file alias="samples/HeatMapWorkbenchSample.h">view/widgets/samples/HeatMapWorkbenchSample.h</file>
         <file alias="samples/HeatMapInspectorSample.h">view/widgets/samples/HeatMapInspectorSample.h</file>

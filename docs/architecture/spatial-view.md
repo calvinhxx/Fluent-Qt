@@ -214,6 +214,15 @@ Start with the main examples:
   The physical board keeps its column order in right-to-left layouts so
   labels and rays stay aligned with the same sensors.
   Switching to 2D keeps the same selection and exposes the readings on native buttons.
+- **SpatialView / Compare two sensors** starts with T07 and T08, 49 °C apart.
+  Pick tiles in pairs or change either of the two native selectors. Choosing
+  the other endpoint swaps the readings. The connection is painted with
+  the board so both endpoints follow its rotation. This example compares
+  temperature readings and requires no physical distance calibration.
+- **SpatialView / Replay an inspection route** starts at the 20-second heat
+  alert. The map highlights ten seconds of travel. Select a checkpoint or
+  activate a point on the temperature chart to pause and seek. Choosing a
+  point outside the playback interval restores the full 30 seconds.
 - **SpatialItem / Card finish and pose**: the settings card contains just three
   sliders for surface intensity, Y rotation and Z position. The
   preview uses a real Sparkline. Settings keep their own pose while dragging;

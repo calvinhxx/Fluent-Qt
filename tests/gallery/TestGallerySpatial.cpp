@@ -1076,7 +1076,12 @@ TEST_F(GallerySpatialTest, AdditionalCombinationsAreDisclosedAndShareTheGlobalMo
     ASSERT_NE(more, nullptr);
     EXPECT_FALSE(more->isExpanded());
     EXPECT_EQ(more->findChildren<spatial::SpatialView*>().size(), 6);
-    EXPECT_EQ(page.findChildren<spatial::SpatialView*>().size(), 12);
+    EXPECT_EQ(page.findChildren<spatial::SpatialView*>().size(), 14);
+    for (const auto* name : {"spatialDifference", "patrolReplay"}) {
+        auto* control = page.findChild<QWidget*>(name);
+        ASSERT_NE(control, nullptr) << name;
+        EXPECT_FALSE(more->isAncestorOf(control)) << name;
+    }
     auto* chart = page.findChild<charts::DonutChart*>("spatialAllocationChart");
     ASSERT_NE(chart, nullptr);
     EXPECT_FALSE(more->isAncestorOf(chart));
@@ -1091,7 +1096,7 @@ TEST_F(GallerySpatialTest, AdditionalCombinationsAreDisclosedAndShareTheGlobalMo
     more->setExpandedAnimated(true, false);
     EXPECT_TRUE(more->isExpanded());
     GallerySettings::instance().setSpatialModeEnabled(false);
-    for (auto* view : more->findChildren<spatial::SpatialView*>())
+    for (auto* view : page.findChildren<spatial::SpatialView*>())
         EXPECT_FALSE(view->isSpatialEnabled());
     auto* link = page.findChild<basicinput::Button*>("gallerySpatialSettingsLink");
     ASSERT_NE(link, nullptr);
@@ -6879,6 +6884,99 @@ TEST_F(GallerySpatialTest, SpatialTelemetryRaySelectionAndFallback)
     view->setSpatialEnabled(true);
     EXPECT_EQ(item->currentAnnotation(), 8);
     EXPECT_TRUE(ray->isEnabled());
+}
+
+TEST_F(GallerySpatialTest, SpatialComparisonKeepsDistinctSensorsAcrossProjectionAndFallback)
+{
+    const auto samples = gallerySamplesForRoute(QStringLiteral("spatial-view"));
+    const auto sample = std::find_if(samples.cbegin(), samples.cend(), [](const auto& entry) {
+        return entry.id == QStringLiteral("spatial-view-compare");
+    });
+    ASSERT_NE(sample, samples.cend());
+    EXPECT_FALSE(sample->supplementary);
+    EXPECT_TRUE(sample->codeSnippet.contains("class SpatialInstrument"));
+    std::unique_ptr<QWidget> panel(sample->createPreview(nullptr));
+    panel->resize(300, 445);
+    panel->show();
+    QApplication::processEvents();
+    auto* view = panel->findChild<spatial::SpatialView*>("spatialPreviewView");
+    auto* a = panel->findChild<basicinput::ComboBox*>("spatialCompareA");
+    auto* b = panel->findChild<basicinput::ComboBox*>("spatialCompareB");
+    auto* yaw = panel->findChild<basicinput::Slider*>("spatialCompareYaw");
+    auto* delta = panel->findChild<textfields::Label*>("spatialDifference");
+    ASSERT_TRUE(view && a && b && yaw && delta);
+    ASSERT_EQ(view->itemCount(), 1);
+    auto* sheet = view->items().first();
+    EXPECT_TRUE(delta->text().contains("49 °C"));
+    EXPECT_EQ(a->currentIndex(), 6);
+    EXPECT_EQ(b->currentIndex(), 7);
+    a->setCurrentIndex(7);
+    EXPECT_EQ(b->currentIndex(), 6);
+    view->setSpatialEnabled(true);
+    yaw->setValue(35);
+    EXPECT_EQ(sheet->rotation().y(), 35);
+    view->setSpatialEnabled(false);
+    QApplication::processEvents();
+    EXPECT_FALSE(yaw->isEnabled());
+    EXPECT_LT(sheet->widget()->width(), view->width());
+    for (const auto& name : {QStringLiteral("T01"), QStringLiteral("T02")}) {
+        const auto tiles = sheet->widget()->findChildren<basicinput::Button*>();
+        auto found = std::find_if(tiles.cbegin(), tiles.cend(), [&](auto* button) { return button->text() == name; });
+        ASSERT_NE(found, tiles.cend());
+        (*found)->click();
+    }
+    EXPECT_EQ(a->currentIndex(), 0);
+    EXPECT_EQ(b->currentIndex(), 1);
+    EXPECT_TRUE(delta->text().contains("34 °C"));
+    view->setSpatialEnabled(true);
+    EXPECT_TRUE(yaw->isEnabled());
+    EXPECT_TRUE(delta->text().contains("34 °C"));
+}
+
+TEST_F(GallerySpatialTest, SpatialPatrolSeeksAcrossTimelineChartAndSelectedInterval)
+{
+    const auto samples = gallerySamplesForRoute(QStringLiteral("spatial-view"));
+    const auto sample = std::find_if(samples.cbegin(), samples.cend(), [](const auto& entry) {
+        return entry.id == QStringLiteral("spatial-view-patrol");
+    });
+    ASSERT_NE(sample, samples.cend());
+    EXPECT_FALSE(sample->supplementary);
+    std::unique_ptr<QWidget> panel(sample->createPreview(nullptr));
+    panel->resize(700, 550);
+    panel->show();
+    QApplication::processEvents();
+    auto* view = panel->findChild<spatial::SpatialView*>("spatialPreviewView");
+    auto* events = panel->findChild<collections::Timeline*>("patrolEvents");
+    auto* trend = panel->findChild<charts::Sparkline*>("patrolTrend");
+    auto* replay = panel->findChild<collections::TimeScrubber*>("patrolReplay");
+    auto* reading = panel->findChild<textfields::Label*>("patrolReading");
+    ASSERT_TRUE(view && events && trend && replay && reading);
+    ASSERT_EQ(view->itemCount(), 1);
+    EXPECT_EQ(replay->position(), 20000);
+    EXPECT_TRUE(reading->text().contains("89 °C"));
+    EXPECT_EQ(events->currentIndex().row(), 2);
+    EXPECT_EQ(trend->currentRow(), 20);
+    view->setSpatialEnabled(false);
+    QApplication::processEvents();
+    auto* map = view->items().first()->widget();
+    const auto alarm = map->grab().toImage();
+    replay->stepFrames(-10);
+    EXPECT_NE(alarm, map->grab().toImage());
+    EXPECT_EQ(events->currentIndex().row(), 1);
+    EXPECT_EQ(trend->currentRow(), 10);
+    EXPECT_TRUE(reading->text().contains("55 °C"));
+    replay->setSelection(10000, 18000);
+    const auto stop = events->model()->index(2, 0);
+    const auto rect = static_cast<QAbstractItemView*>(events)->visualRect(stop);
+    ASSERT_TRUE(rect.isValid());
+    QTest::mouseClick(events->viewport(), Qt::LeftButton, Qt::NoModifier, rect.center());
+    EXPECT_EQ(replay->selectionEnd(), 30000);
+    EXPECT_EQ(replay->position(), 20000);
+    view->setSpatialEnabled(true);
+    trend->rangeActivated(0, 30, 31);
+    EXPECT_EQ(replay->position(), 30000);
+    EXPECT_EQ(events->currentIndex().row(), 3);
+    EXPECT_TRUE(reading->text().contains("40 °C"));
 }
 
 TEST_F(GallerySpatialTest, SpatialItemPivotDoorKeepsCornersFixedAcrossHingeSwitch)

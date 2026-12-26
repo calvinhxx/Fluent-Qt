@@ -1908,7 +1908,7 @@ class GalleryReferenceCard(QFrame):
             (
                 (
                     "Import",
-                    "from fluentqt.spatial import SpatialView, SpatialItem"
+                    "import fluentqt\nfrom fluentqt.spatial import SpatialView, SpatialItem"
                     if category_id == "spatial" else
                     "from fluentqt.{0} import {1}".format(module, api_type)
                     if category_id in {"particles", "chart-tools"} else
