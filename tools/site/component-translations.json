@@ -240,6 +240,7 @@
     "name": "文件列表",
     "description": "显示文件列表、传输进度和处理状态。",
     "example": "文件与进度",
+    "capture_size": "920x640",
     "usage": "通过模型角色提供文件说明、状态和进度。连接 retryRequested 和 removeRequested 处理单项重试与移除。Gallery 示例还演示了如何仅重试可恢复的失败项，保留其他文件的进度。",
     "usage_en": "Provide file details, status and progress through your model. Connect retryRequested and removeRequested to handle individual actions. The Gallery sample also retries eligible failed transfers as a group while preserving progress on other files."
   },
