@@ -727,6 +727,100 @@ TEST_F(GalleryContentPagesTest, DataGridExamplesKeepTableBehaviorIndependentOfTo
     ASSERT_NE(workspace->findChild<fluent::collections::DataGrid*>(), nullptr);
 }
 
+TEST_F(GalleryContentPagesTest, Contract_DataGridHierarchyKeepsNestedExpansion)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid", "data-grid-hierarchy", &sample));
+    ASSERT_FALSE(sample.sourceFiles.isEmpty());
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* grid = panel->findChild<fluent::collections::DataGrid*>("projectHierarchyGrid");
+    ASSERT_TRUE(grid && grid->model());
+    panel->resize(720, panel->sizeHint().height());
+    panel->show();
+    QApplication::processEvents();
+    auto* model = grid->model();
+    const auto project = [model](int row) { return model->index(row, 0); };
+    ASSERT_EQ(model->rowCount(), 7);
+    EXPECT_EQ(grid->selectionBehavior(), QAbstractItemView::SelectRows);
+    EXPECT_TRUE(grid->isCopyMenuEnabled());
+    EXPECT_EQ(grid->currentIndex().data().toString(), "Tables");
+    EXPECT_EQ(project(3).data().toString(), "Sorting");
+    EXPECT_TRUE(project(2).data(Qt::AccessibleTextRole).toString().contains("expanded", Qt::CaseInsensitive));
+
+    QTest::mouseClick(grid->viewport(), Qt::LeftButton, Qt::NoModifier, grid->visualRect(project(2)).center());
+    ASSERT_EQ(model->rowCount(), 5);
+    EXPECT_EQ(project(3).data().toString(), "Settings");
+    EXPECT_TRUE(project(2).data(Qt::AccessibleTextRole).toString().contains("collapsed", Qt::CaseInsensitive));
+    grid->setCurrentIndex(project(0));
+    QTest::keyClick(grid, Qt::Key_Left);
+    ASSERT_EQ(model->rowCount(), 2);
+    EXPECT_EQ(project(1).data().toString(), "Mobile");
+    QTest::keyClick(grid, Qt::Key_Right);
+    ASSERT_EQ(model->rowCount(), 5);
+    EXPECT_EQ(project(2).data().toString(), "Tables");
+    EXPECT_EQ(project(3).data().toString(), "Settings");
+    grid->setCurrentIndex(project(2));
+    QTest::keyClick(grid, Qt::Key_Space);
+    ASSERT_EQ(model->rowCount(), 7);
+    EXPECT_EQ(project(4).data().toString(), "Editing");
+
+    grid->setLayoutDirection(Qt::RightToLeft);
+    grid->setCurrentIndex(project(6));
+    QTest::keyClick(grid, Qt::Key_Left);
+    ASSERT_EQ(model->rowCount(), 9);
+    EXPECT_EQ(project(7).data().toString(), "Search");
+    QTest::keyClick(grid, Qt::Key_Right);
+    EXPECT_EQ(model->rowCount(), 7);
+}
+
+TEST_F(GalleryContentPagesTest, Contract_DataGridHierarchyPreservesEditsAndDisplayOptions)
+{
+    using fluent::basicinput::ToggleSwitch;
+    using fluent::collections::DataGrid;
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid", "data-grid-hierarchy", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* grid = panel->findChild<DataGrid*>("projectHierarchyGrid");
+    auto* density = panel->findChild<ComboBox*>("hierarchyDensity");
+    auto* lines = panel->findChild<ComboBox*>("hierarchyGridLines");
+    auto* stripes = panel->findChild<ToggleSwitch*>("hierarchyAlternatingRows");
+    auto* editable = panel->findChild<ToggleSwitch*>("hierarchyEditable");
+    ASSERT_TRUE(grid && grid->model() && density && lines && stripes && editable);
+    panel->resize(720, panel->sizeHint().height());
+    panel->show();
+    QApplication::processEvents();
+    EXPECT_EQ(grid->rowHeight(0), 36);
+    EXPECT_EQ(grid->gridLinesVisibility(), DataGrid::GridLinesVisibility::Both);
+    EXPECT_TRUE(grid->alternatingRowColors());
+    EXPECT_EQ(grid->editTriggers(), QAbstractItemView::NoEditTriggers);
+    density->setCurrentIndex(0);
+    lines->setCurrentIndex(1);
+    stripes->setIsOn(false);
+    editable->setIsOn(true);
+    auto* model = grid->model();
+    for (int column = 0; column < 4; ++column)
+        EXPECT_EQ(model->index(3, column).flags().testFlag(Qt::ItemIsEditable), column == 1 || column == 2);
+    grid->setCurrentIndex(model->index(3, 1));
+    QTest::keyClick(grid, Qt::Key_F2);
+    auto* editor = grid->findChild<LineEdit*>();
+    ASSERT_NE(editor, nullptr);
+    editor->setText("Jules");
+    QTest::keyClick(editor, Qt::Key_Return);
+    QApplication::processEvents();
+    grid->setCurrentIndex(model->index(0, 0));
+    QTest::keyClick(grid, Qt::Key_Return);
+    ASSERT_EQ(model->rowCount(), 2);
+    QTest::keyClick(grid, Qt::Key_Return);
+    ASSERT_EQ(model->rowCount(), 7);
+    EXPECT_EQ(model->index(3, 0).data().toString(), "Sorting");
+    EXPECT_EQ(model->index(3, 1).data().toString(), "Jules");
+    EXPECT_EQ(grid->rowHeight(3), 30);
+    EXPECT_EQ(grid->gridLinesVisibility(), DataGrid::GridLinesVisibility::Horizontal);
+    EXPECT_FALSE(grid->alternatingRowColors());
+    editable->setIsOn(false);
+    EXPECT_EQ(grid->editTriggers(), QAbstractItemView::NoEditTriggers);
+}
+
 TEST_F(GalleryContentPagesTest, Contract_ReadOnlyCopySamplesKeepSelectionsAndReportCompletion)
 {
     using fluent::status_info::Toast;
