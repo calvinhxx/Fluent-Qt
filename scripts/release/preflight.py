@@ -188,6 +188,7 @@ def lightweight_checks(
 ) -> list[tuple[str, list[str]]]:
     python = sys.executable
     checks = integration_checks(output_path.parent) + [
+        ("tracked file size limits", [python, "tools/dev/fluent_qt_repository_size.py"]),
         ("C++ matrix contracts", [python, ".github/scripts/test_validate_ci_cpp_matrix.py"]),
         ("GitHub publication protocol", [python, "scripts/release/test_publish_github.py"]),
         ("vcpkg submission protocol", [python, "scripts/release/test_submit_vcpkg_port.py"]),

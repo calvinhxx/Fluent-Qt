@@ -593,7 +593,8 @@ def generate_catalog(project_root: Path) -> dict[str, object]:
 
 
 def serialized_catalog(catalog: dict[str, object]) -> str:
-    return json.dumps(catalog, ensure_ascii=False, indent=2) + "\n"
+    # Keep one field per line for diffs while limiting whitespace in the tracked catalog.
+    return json.dumps(catalog, ensure_ascii=False, indent=1) + "\n"
 
 
 def write_catalog(catalog: dict[str, object], output: Path) -> None:
