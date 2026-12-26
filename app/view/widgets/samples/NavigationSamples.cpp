@@ -110,7 +110,7 @@ public:
         if (m_compact)
             return QSize(48, 40);
         const QFontMetrics metrics(themeFont(Typography::FontRole::Body).toQFont());
-        return QSize(qMax(88, metrics.horizontalAdvance(m_text) + 68), 40);
+        return QSize(qMax(88, metrics.horizontalAdvance(m_text) + 56), 40);
     }
 
     void setSelected(bool selected)
@@ -140,7 +140,7 @@ protected:
         painter.setRenderHint(QPainter::TextAntialiasing);
 
         const auto colors = themeColors();
-        const QRectF itemRect = rect().adjusted(4, 2, -4, -2);
+        const QRectF itemRect = rect().adjusted(0, 2, 0, -2);
 
         QColor fill = Qt::transparent;
         if (m_pressed)
@@ -154,21 +154,16 @@ protected:
         }
 
         if (m_selected && !m_compact) {
-            const QRectF indicator(itemRect.left() + 4, itemRect.center().y() - 7, 3, 14);
+            const QRectF indicator(itemRect.left() + 2, itemRect.center().y() - 7, 3, 14);
             painter.setBrush(colors.accentDefault);
             painter.drawRoundedRect(indicator, 1.5, 1.5);
         }
 
-        // Derive the icon position from the actual pane width, including interrupted transitions.
-        // zh_CN: 按当前窗格宽度插值，动画中途反向时图标仍然连续。
+        // Pin vertical-mode icons to the compact slot so expanded/collapsed transitions never shift them.
+        // zh_CN: 垂直模式下固定图标槽位，展开和收起切换时图标保持原地不动。
         const int centered = (width() - 20) / 2;
-        const int compact = m_nav->compactPaneWidth();
-        const int span = qMax(1, m_nav->expandedPaneWidth() - compact);
-        const qreal expanded = qBound(0.0, (parentWidget()->width() - compact) / qreal(span), 1.0);
-        const int start = (compact - 20) / 2 - x();
-        const int iconX = m_nav->displayMode() == NavigationView::DisplayMode::Top
-            ? centered
-            : qMin(centered, qRound(start + (22 - start) * expanded));
+        const int start = (m_nav->compactPaneWidth() - 20) / 2 - x();
+        const int iconX = m_nav->displayMode() == NavigationView::DisplayMode::Top ? centered : start;
         QFont iconFont(Typography::FontFamily::FluentIcons);
         iconFont.setPixelSize(16);
         painter.setFont(iconFont);
@@ -176,10 +171,11 @@ protected:
         painter.drawText(QRect(iconX, 0, 20, height()), Qt::AlignCenter, m_iconGlyph);
 
         if (!m_compact) {
+            const int textLeft = iconX + 20 + 12;
             painter.setFont(
                 themeFont(m_selected ? Typography::FontRole::BodyStrong : Typography::FontRole::Body).toQFont());
             painter.setPen(colors.textPrimary);
-            painter.drawText(QRect(52, 0, qMax(0, width() - 64), height()),
+            painter.drawText(QRect(textLeft, 0, qMax(0, width() - textLeft - 12), height()),
                 Qt::AlignVCenter | Qt::AlignLeft | Qt::TextSingleLine, m_text);
         }
     }
@@ -1034,8 +1030,8 @@ QVector<GallerySample> navigationViewSamples()
                 "navView->setExpandedPaneWidth(180);\n"
                 "navView->setCompactPaneWidth(52);\n"
                 "navView->setTopBarHeight(48);\n"
-                "// Side rows interpolate the icon from the compact center to its expanded inset\n"
-                "// using the current pane width. Only top rows center it in the full row.\n"
+                "// Side rows keep the icon pinned in the compact slot across pane width changes.\n"
+                "// Only top rows center it in the full row.\n"
                 "auto applyDisplayMode = [navView, headerSection, mainSection, footerSection](\n"
                 "                            NavigationView::DisplayMode mode) {\n"
                 "    const bool top = mode == NavigationView::DisplayMode::Top;\n"

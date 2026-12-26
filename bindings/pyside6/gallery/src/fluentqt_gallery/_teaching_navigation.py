@@ -87,7 +87,7 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             nav.setCompactPaneWidth(52)
             nav.setTopBarHeight(48)
 
-            # Interpolate side icons using the current pane width.
+            # Keep side icons pinned in the compact slot across pane width changes.
             # Only top rows center icons in the full row.
             def apply_display_mode(mode):
                 top = mode == fluentqt.NavigationView.DisplayMode.Top
