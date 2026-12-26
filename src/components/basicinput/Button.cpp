@@ -470,7 +470,7 @@ void Button::paintButtonState(InteractionState state, bool focused)
     if (filled) {
         bgColor = colors.accentDefault;
         textColor = colors.textOnAccent;
-        borderColor = colors.strokeStrong;
+        borderColor = effectiveTheme() == HighContrast ? colors.strokeStrong : Qt::transparent;
         if (state == Hover)
             bgColor = colors.accentSecondary;
         if (state == Pressed) {
@@ -529,7 +529,21 @@ void Button::paintButtonState(InteractionState state, bool focused)
     painter.setBrush(bgColor);
     painter.drawPath(surfacePath);
 
-    if (borderColor != Qt::transparent) {
+    const bool useAccentElevationBorder = filled && state != Disabled && state != Pressed && !m_criticalOnHover
+        && effectiveTheme() != HighContrast;
+    if (useAccentElevationBorder) {
+        const auto borderStroke = fluent::painting::DpiPaintMetrics(painter).alignedStroke(surfaceRect, 1.0);
+        const qreal bevelStop = qBound<qreal>(0.85, 1.0 - 2.5 / qMax<qreal>(1.0, borderStroke.rect.height()), 0.96);
+        QLinearGradient gradient(borderStroke.rect.topLeft(), borderStroke.rect.bottomLeft());
+        const QColor topHighlight(255, 255, 255, 20);
+        const QColor bottomShade(0, 0, 0, effectiveThemeUsesDarkAppearance() ? 36 : 56);
+        gradient.setColorAt(0.0, topHighlight);
+        gradient.setColorAt(bevelStop, topHighlight);
+        gradient.setColorAt(1.0, bottomShade);
+        painter.setBrush(Qt::NoBrush);
+        painter.setPen(QPen(QBrush(gradient), borderStroke.width));
+        painter.drawPath(roundedRectPath(borderStroke.rect, radii));
+    } else if (borderColor != Qt::transparent) {
         const auto borderStroke = fluent::painting::DpiPaintMetrics(painter).alignedStroke(surfaceRect, 1.0);
         painter.setBrush(Qt::NoBrush);
         painter.setPen(QPen(borderColor, borderStroke.width));
