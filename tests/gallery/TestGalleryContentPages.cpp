@@ -1988,10 +1988,10 @@ TEST_F(GalleryContentPagesTest, Contract_ProjectTreeSortsSiblingsAndKeepsExpande
     EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("setSortingEnabled(true)")));
     EXPECT_TRUE(sample.usageSnippet.contains(QStringLiteral("createProjectTree")));
     std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
-    auto* tree = qobject_cast<TreeView*>(preview.get());
+    auto* tree = preview->findChild<TreeView*>(QStringLiteral("treeProjectTasks"));
     ASSERT_NE(tree, nullptr);
-    tree->resize(620, 280);
-    tree->show();
+    preview->resize(620, preview->heightForWidth(620));
+    preview->show();
     QApplication::processEvents();
     ASSERT_EQ(tree->model()->columnCount(), 4);
     ASSERT_FALSE(tree->isHeaderHidden());
@@ -2005,9 +2005,73 @@ TEST_F(GalleryContentPagesTest, Contract_ProjectTreeSortsSiblingsAndKeepsExpande
     EXPECT_EQ(tree->model()->index(0, 3, mobile).data().toInt(), 2);
     EXPECT_EQ(tree->model()->index(1, 3, mobile).data().toInt(), 10);
     EXPECT_EQ(tree->selectedItem().data().toString(), QStringLiteral("Tables"));
-    tree->resize(340, 280);
+    preview->resize(340, preview->heightForWidth(340));
     QApplication::processEvents();
     EXPECT_GT(tree->horizontalScrollBar()->maximum(), 0);
+    EXPECT_TRUE(preview->rect().contains(tree->geometry()));
+    for (auto* control : preview->findChildren<ComboBox*>()) {
+        const QRect bounds = mappedRectInAncestor(control, preview.get());
+        EXPECT_TRUE(preview->rect().contains(bounds));
+        EXPECT_LT(bounds.bottom(), tree->y());
+    }
+    for (auto* toggle : preview->findChildren<fluent::basicinput::ToggleSwitch*>()) {
+        EXPECT_TRUE(preview->rect().contains(toggle->geometry()));
+        EXPECT_LT(toggle->geometry().bottom(), tree->y());
+    }
+}
+
+TEST_F(GalleryContentPagesTest, Contract_ProjectTreeOptionsPreserveSelectionAndEditOnlyTextColumns)
+{
+    using fluent::basicinput::ToggleSwitch;
+    using Lines = TreeView::GridLinesVisibility;
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("tree-view"), QStringLiteral("tree-view-projects"), &sample));
+    EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("setDefaultRowHeight")));
+    EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("setEditTriggers")));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* tree = panel->findChild<TreeView*>(QStringLiteral("treeProjectTasks"));
+    auto* density = panel->findChild<ComboBox*>(QStringLiteral("treeDensity"));
+    auto* lines = panel->findChild<ComboBox*>(QStringLiteral("treeGridLines"));
+    auto* stripes = panel->findChild<ToggleSwitch*>(QStringLiteral("treeAlternatingRows"));
+    auto* editable = panel->findChild<ToggleSwitch*>(QStringLiteral("treeEditable"));
+    ASSERT_TRUE(tree && density && lines && stripes && editable);
+    panel->resize(720, panel->heightForWidth(720));
+    panel->show();
+    QApplication::processEvents();
+    const auto selected = tree->selectedItem();
+    ASSERT_TRUE(selected.isValid());
+    EXPECT_EQ(tree->defaultRowHeight(), 36);
+    EXPECT_EQ(tree->gridLinesVisibility(), Lines::Horizontal);
+    EXPECT_TRUE(tree->alternatingRowColors());
+    EXPECT_EQ(tree->editTriggers(), QAbstractItemView::NoEditTriggers);
+    density->setCurrentIndex(0);
+    EXPECT_EQ(tree->defaultRowHeight(), 30);
+    density->setCurrentIndex(2);
+    lines->setCurrentIndex(3);
+    stripes->setIsOn(false);
+    editable->setIsOn(true);
+    QApplication::processEvents();
+    EXPECT_EQ(tree->visualRect(selected).height(), 44);
+    EXPECT_EQ(tree->gridLinesVisibility(), Lines::Both);
+    EXPECT_FALSE(tree->alternatingRowColors());
+    EXPECT_EQ(tree->selectedItem(), selected);
+    EXPECT_TRUE(tree->isExpanded(selected.parent()));
+    EXPECT_FALSE(selected.flags().testFlag(Qt::ItemIsEditable));
+    EXPECT_TRUE(selected.flags().testFlag(Qt::ItemIsUserCheckable));
+    EXPECT_TRUE(selected.siblingAtColumn(2).flags().testFlag(Qt::ItemIsEditable));
+    EXPECT_FALSE(selected.siblingAtColumn(3).flags().testFlag(Qt::ItemIsEditable));
+    const auto owner = selected.siblingAtColumn(1);
+    const QPoint cell = tree->visualRect(owner).center();
+    QTest::mouseClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier, cell);
+    QTest::mouseDClick(tree->viewport(), Qt::LeftButton, Qt::NoModifier, cell);
+    auto* editor = tree->findChild<QLineEdit*>();
+    ASSERT_NE(editor, nullptr);
+    editor->setText(QStringLiteral("Jules"));
+    QTest::keyClick(editor, Qt::Key_Return);
+    QApplication::processEvents();
+    EXPECT_EQ(owner.data().toString(), QStringLiteral("Jules"));
+    editable->setIsOn(false);
+    EXPECT_EQ(tree->editTriggers(), QAbstractItemView::NoEditTriggers);
 }
 
 TEST_F(GalleryContentPagesTest, Contract_TreeColumnHeaderSampleTogglesWithoutCoveringRows)

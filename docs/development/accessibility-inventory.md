@@ -84,7 +84,11 @@ heading. The default inset is two logical pixels. Column-header hit areas,
 replacement headers and the last scrollable row have regressions in
 `TestTreeView.cpp`. Gallery's `tree-view-column-headers` sample demonstrates
 both header arrangements in C++ and Python. The independent `tree-view-projects`
-sample shows sibling sorting, check states and numeric alignment. The built-in
+sample shows sibling sorting, check states and numeric alignment. Labeled controls
+change the minimum row height, grid lines, alternating colors and editing triggers.
+Only Owner and Status allow editing. Selection stays on the same item when the
+row height changes. With the built-in delegate, taller content can still expand
+the row. Custom delegates provide their own size hints. The built-in
 delegate reserves expansion space only in the tree column. Row selection spans
 the indentation and column seams. The check indicator uses the same cell bounds
 for painting and pointer input in either layout direction. Application-supplied
