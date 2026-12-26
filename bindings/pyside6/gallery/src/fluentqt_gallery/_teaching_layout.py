@@ -18,6 +18,12 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             """,
             imports="from PySide6.QtWidgets import QAbstractItemView",
         )
+    if key == ("tree-view", "tree-view-projects"):
+        from .native_samples_collections import PROJECT_TREE_OPTIONS
+        return focused(
+            PROJECT_TREE_OPTIONS,
+            imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QAbstractItemView",
+        )
     if key == ("tree-view", "tree-view-copy"):
         return focused(
             """

@@ -4026,11 +4026,13 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                     QApplication.processEvents()
 
     def test_project_tree_sorts_siblings_numerically_and_retains_selection(self):
-        tree = build_sample("tree-view", "tree-view-projects").widget
+        panel = build_sample("tree-view", "tree-view-projects").widget
         try:
-            tree.resize(620, 280)
-            tree.show()
+            panel.resize(720, panel.sizeHint().height())
+            panel.show()
             QApplication.processEvents()
+            tree = panel.findChild(fluentqt.TreeView, "treeProjectTasks")
+            self.assertIsNotNone(tree)
             self.assertFalse(tree.isHeaderHidden())
             self.assertTrue(tree.isSortingEnabled())
             self.assertEqual(tree.model().columnCount(), 4)
@@ -4042,12 +4044,82 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             self.assertTrue(tree.isExpanded(mobile))
             self.assertEqual([tree.model().index(i, 3, mobile).data() for i in range(2)], [2, 10])
             self.assertEqual(tree.selectedItem().data(), "Tables")
-            tree.resize(340, 280)
+            panel.resize(340, panel.heightForWidth(340))
             QApplication.processEvents()
             self.assertGreater(tree.horizontalScrollBar().maximum(), 0)
+            controls = panel.findChildren(fluentqt.ComboBox) + panel.findChildren(fluentqt.ToggleSwitch)
+            self.assertEqual(len(controls), 4)
+            bounds = [QRect(control.mapTo(panel, QPoint()), control.size()) for control in controls]
+            for i, rect in enumerate(bounds):
+                self.assertTrue(panel.rect().contains(rect))
+                self.assertLess(rect.bottom(), tree.y())
+                self.assertFalse(any(rect.intersects(other) for other in bounds[:i]))
         finally:
-            tree.close()
-            tree.deleteLater()
+            panel.close()
+            panel.deleteLater()
+            QApplication.processEvents()
+
+    def test_project_tree_controls_resize_and_edit_nested_rows(self):
+        from PySide6.QtWidgets import QLineEdit
+        from fluentqt_gallery.native_source_files import source_files_for_sample
+
+        result = build_sample("tree-view", "tree-view-projects")
+        panel = result.widget
+        try:
+            panel.resize(720, panel.sizeHint().height())
+            panel.show()
+            QApplication.processEvents()
+            tree = panel.findChild(fluentqt.TreeView, "treeProjectTasks")
+            density = panel.findChild(fluentqt.ComboBox, "treeDensity")
+            lines = panel.findChild(fluentqt.ComboBox, "treeGridLines")
+            banding = panel.findChild(fluentqt.ToggleSwitch, "treeAlternatingRows")
+            editable = panel.findChild(fluentqt.ToggleSwitch, "treeEditable")
+            GLV = fluentqt.TreeView.GridLinesVisibility
+            ET = QAbstractItemView.EditTrigger
+            self.assertEqual(tree.defaultRowHeight(), 36)
+            self.assertEqual(tree.gridLinesVisibility(), GLV.Horizontal)
+            self.assertTrue(tree.alternatingRowColors())
+            self.assertEqual(tree.editTriggers(), ET.NoEditTriggers)
+            task = tree.selectedItem()
+            self.assertTrue(task.parent().isValid())
+            for i, height in enumerate((30, 36, 44)):
+                density.setCurrentIndex(i)
+                QApplication.processEvents()
+                self.assertEqual(tree.defaultRowHeight(), height)
+                self.assertEqual(tree.visualRect(task).height(), height)
+                self.assertEqual(tree.selectedItem(), task)
+            for i, mode in enumerate((GLV.None_, GLV.Horizontal, GLV.Vertical, GLV.Both)):
+                lines.setCurrentIndex(i)
+                self.assertEqual(tree.gridLinesVisibility(), mode)
+            banding.setIsOn(False)
+            self.assertFalse(tree.alternatingRowColors())
+
+            editable.setIsOn(True)
+            self.assertEqual(tree.editTriggers(), ET.DoubleClicked | ET.EditKeyPressed)
+            for column in range(4):
+                cell = task.siblingAtColumn(column)
+                self.assertEqual(bool(cell.flags() & Qt.ItemIsEditable), column in (1, 2))
+            owner = task.siblingAtColumn(1)
+            point = tree.visualRect(owner).center()
+            QTest.mouseClick(tree.viewport(), Qt.LeftButton, Qt.NoModifier, point)
+            QTest.mouseDClick(tree.viewport(), Qt.LeftButton, Qt.NoModifier, point)
+            QApplication.processEvents()
+            editor = tree.findChild(QLineEdit)
+            self.assertIsNotNone(editor)
+            editor.setText("Alex")
+            QTest.keyClick(editor, Qt.Key_Return)
+            QApplication.processEvents()
+            editable.setIsOn(False)
+            self.assertEqual(tree.editTriggers(), ET.NoEditTriggers)
+            self.assertEqual(owner.data(), "Alex")
+
+            source, = source_files_for_sample("tree-view-projects", result)
+            self.assertIn("panel.show()", source["code"])
+            for method in ("setDefaultRowHeight", "setGridLinesVisibility", "setAlternatingRowColors", "setEditTriggers"):
+                self.assertIn(method, result.source)
+        finally:
+            panel.close()
+            panel.deleteLater()
             QApplication.processEvents()
 
     def test_tree_column_header_sample_keeps_rows_below_toggled_header(self):

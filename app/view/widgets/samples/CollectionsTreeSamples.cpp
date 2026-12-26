@@ -182,13 +182,18 @@ layout->addWidget(toggle, 0, Qt::AlignLeading);)cpp"),
             auto projects = makeSample(
                 QStringLiteral("tree-view-projects"), QStringLiteral("Project tasks"),
                 QStringLiteral(
-                    "Expand a project, select any cell to highlight its row, or check items to track them. "
-                    "Click a column header to sort siblings or drag its edge to resize."),
+                    "Adjust row density, grid lines and alternating rows. Turn on Editable and double-click "
+                    "an Owner or Status cell to edit it. Click a column header to sort siblings."),
                 QString::fromUtf8(source.readAll()),
-                [](QWidget* parent) { return flatPreviewSurface(createProjectTree(parent)); }, true);
+                [](QWidget* parent) {
+                    auto* panel = createProjectTree(parent);
+                    flatPreviewSurface(panel->findChild<TreeView*>());
+                    return panel;
+                },
+                true);
             projects.usageSnippet = QStringLiteral(
                 "#include \"ProjectTreeSample.h\"\n\n"
-                "auto* tree = fluent::gallery::createProjectTree(this);");
+                "auto* panel = fluent::gallery::createProjectTree(this);");
             projects.sourceFiles = {{QStringLiteral("ProjectTreeSample.h"), QStringLiteral("cpp"), projects.codeSnippet,
                 projects.usageSnippet}};
 

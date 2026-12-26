@@ -20,7 +20,7 @@ def data_grid_source_files(result):
 
 def project_tree_source_files(result):
     from .native_source_files import complete_sample_source_files
-    return complete_sample_source_files(result, "project_tree.py", root_name="tree")
+    return complete_sample_source_files(result, "project_tree.py")
 
 
 def collection_copy_source_files(result):
@@ -3304,23 +3304,104 @@ register_source_samples(
 )
 
 
+PROJECT_TREE_OPTIONS = dedent(
+    """
+    tree.setHeaderHidden(False)
+    tree.setModel(model)
+    tree.header().setSortIndicator(0, Qt.AscendingOrder)
+    tree.setSortingEnabled(True)
+    tree.expandAll()
+
+    def bind_choice(choice, values, apply):
+        def update(index):
+            if 0 <= index < len(values):
+                apply(values[index])
+
+        choice.currentIndexChanged.connect(update)
+        update(choice.currentIndex())
+
+    GLV = fluentqt.TreeView.GridLinesVisibility
+    modes = (GLV.None_, GLV.Horizontal, GLV.Vertical, GLV.Both)
+    bind_choice(density, (30, 36, 44), tree.setDefaultRowHeight)
+    bind_choice(lines, modes, tree.setGridLinesVisibility)
+    tree.setAlternatingRowColors(banding.isOn())
+    banding.toggled.connect(tree.setAlternatingRowColors)
+
+    # Only Owner and Status are editable in the model.
+    ET = QAbstractItemView.EditTrigger
+    editable.toggled.connect(
+        lambda on: tree.setEditTriggers(
+            ET.DoubleClicked | ET.EditKeyPressed if on else ET.NoEditTriggers
+        )
+    )
+    """
+)
+
+
 register_source_samples(
     "tree-view",
     ("TreeView",),
     {
         "tree-view-projects": (
-            "tree",
+            "panel",
             _script(
-                """
-                tree = fluentqt.TreeView(globals().get("gallery_parent"))
+                dedent("""
+                panel = QWidget(globals().get("gallery_parent"))
+                panel.setMaximumWidth(720)
+                layout = QVBoxLayout(panel)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(12)
+                controls = fluentqt.FlexLayout()
+                controls.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+                controls.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
+                controls.setColumnGap(16)
+                controls.setRowGap(8)
+                layout.addLayout(controls)
+
+                def add_choice(name, caption, options):
+                    group = QWidget(panel)
+                    row = QHBoxLayout(group)
+                    row.setContentsMargins(0, 0, 0, 0)
+                    row.setSpacing(6)
+                    label = fluentqt.Label(caption, group)
+                    label.setFluentTypography(fluentqt.FontRole.Caption)
+                    choice = fluentqt.ComboBox(group)
+                    choice.setObjectName(name)
+                    choice.setAccessibleName(caption)
+                    choice.addItems(options)
+                    choice.setCurrentIndex(1)
+                    row.addWidget(label)
+                    row.addWidget(choice)
+                    controls.addWidget(group)
+                    return choice
+
+                def add_toggle(name, caption, enabled):
+                    toggle = fluentqt.ToggleSwitch(panel)
+                    toggle.setObjectName(name)
+                    toggle.setAccessibleName(caption)
+                    toggle.setOnContent(caption)
+                    toggle.setOffContent(caption)
+                    toggle.setIsOn(enabled)
+                    controls.addWidget(toggle)
+                    return toggle
+
+                density = add_choice(
+                    "treeDensity", "Density", ["Compact", "Standard", "Comfortable"]
+                )
+                lines = add_choice(
+                    "treeGridLines", "Grid lines", ["None", "Horizontal", "Vertical", "Both"]
+                )
+                banding = add_toggle("treeAlternatingRows", "Alternating rows", True)
+                editable = add_toggle("treeEditable", "Editable", False)
+                tree = fluentqt.TreeView(panel)
                 tree.setObjectName("treeProjectTasks")
                 tree.setBackgroundVisible(False)
                 tree.setBorderVisible(False)
                 tree.setAccessibleName("Project tasks")
-                tree.setHeaderHidden(False)
                 tree.setSelectionIndicatorVisible(True)
-                tree.setFixedHeight(280)
-                tree.setMaximumWidth(720)
+                tree.setFixedHeight(296)
+                layout.addWidget(tree)
+
                 model = QStandardItemModel(tree)
                 model.setHorizontalHeaderLabels(["Project", "Owner", "Status", "Tasks"])
                 numeric = Qt.AlignRight | Qt.AlignVCenter
@@ -3330,11 +3411,13 @@ register_source_samples(
                 def add(group, name, owner, status, tasks):
                     title = QStandardItem(name)
                     title.setCheckable(True)
+                    title.setEditable(False)
                     if group is root:
                         font = title.font()
                         font.setWeight(QFont.DemiBold)
                         title.setFont(font)
                     count = QStandardItem()
+                    count.setEditable(False)
                     count.setData(tasks, Qt.DisplayRole)
                     count.setTextAlignment(numeric)
                     group.appendRow([title, QStandardItem(owner), QStandardItem(status), count])
@@ -3347,15 +3430,16 @@ register_source_samples(
                 mobile = add(root, "Mobile", "Noah", "Active", 12)
                 add(mobile, "Search", "Sam", "Active", 10)
                 add(mobile, "Alerts", "Jade", "Done", 2)
-                tree.setModel(model)
+                """)
+                + PROJECT_TREE_OPTIONS
+                + dedent("""
                 for column, width in enumerate([220, 108, 128, 88]):
                     tree.setColumnWidth(column, width)
-                tree.header().setSortIndicator(0, Qt.AscendingOrder)
-                tree.setSortingEnabled(True)
-                tree.expandAll()
                 tree.setSelectedItem(tables.index())
-                """,
-                _MODEL_IMPORTS,
+                """),
+                "from PySide6.QtCore import Qt\n"
+                "from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel\n"
+                "from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QVBoxLayout, QWidget",
             ),
         ),
         "tree-view-column-headers": (
