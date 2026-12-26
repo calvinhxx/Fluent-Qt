@@ -928,9 +928,11 @@ QVector<GallerySample> flipViewSamples()
 {
     return {
         makeSample(QStringLiteral("flip-view-basic"), QStringLiteral("FlipView photo gallery"),
-            QStringLiteral("Use the arrows or swipe to flip between pictures."),
+            QStringLiteral("Drag a picture sideways. Release to turn the page or press Esc to cancel. "
+                           "You can also use the arrows."),
             QStringLiteral(
                 "auto* flipView = new FlipView(this);\n"
+                "flipView->setDragToFlipEnabled(true);\n"
                 "flipView->addPage(sunrisePhoto);\n"
                 "flipView->addPage(oceanPhoto);\n"
                 "flipView->addPage(forestPhoto);\n"
@@ -938,6 +940,7 @@ QVector<GallerySample> flipViewSamples()
             [](QWidget* parent) {
                 auto* flipView = new FlipView(parent);
                 flipView->setFixedSize(420, 220);
+                flipView->setDragToFlipEnabled(true);
                 flipView->setShowPageIndicator(true);
                 const QSize pageSize(420, 220);
                 struct Photo {
@@ -958,10 +961,11 @@ QVector<GallerySample> flipViewSamples()
                 return flipView;
             }),
         makeSample(QStringLiteral("flip-view-vertical"), QStringLiteral("Vertical orientation"),
-            QStringLiteral("Orientation changes which axis wheel, swipe, and arrow navigation use."),
+            QStringLiteral("Drag up or down to preview the next or previous page. The wheel and arrow keys work too."),
             QStringLiteral(
                 "auto* flipView = new FlipView(this);\n"
                 "flipView->setOrientation(Qt::Vertical);\n"
+                "flipView->setDragToFlipEnabled(true);\n"
                 "flipView->setShowPageIndicator(true);\n"
                 "flipView->addPage(firstPage);\n"
                 "flipView->addPage(secondPage);\n"
@@ -970,6 +974,7 @@ QVector<GallerySample> flipViewSamples()
                 auto* flipView = new FlipView(parent);
                 flipView->setFixedSize(300, 240);
                 flipView->setOrientation(Qt::Vertical);
+                flipView->setDragToFlipEnabled(true);
                 flipView->setShowPageIndicator(true);
 
                 const QVector<QPair<QColor, QColor>> colors{{QColor(0x87, 0x64, 0xB8), QColor(0xC2, 0x6F, 0xB8)},

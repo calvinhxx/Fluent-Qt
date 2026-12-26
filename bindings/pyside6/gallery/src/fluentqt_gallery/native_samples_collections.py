@@ -1934,6 +1934,7 @@ register_source_samples(
                 + """
                 flip_view = fluentqt.FlipView(globals().get("gallery_parent"))
                 flip_view.setFixedSize(420, 220)
+                flip_view.setDragToFlipEnabled(True)
                 flip_view.setShowPageIndicator(True)
                 page_size = QSize(420, 220)
                 for caption, from_color, to_color in (
@@ -1961,6 +1962,7 @@ register_source_samples(
                 flip_view = fluentqt.FlipView(globals().get("gallery_parent"))
                 flip_view.setFixedSize(300, 240)
                 flip_view.setOrientation(Qt.Orientation.Vertical)
+                flip_view.setDragToFlipEnabled(True)
                 flip_view.setShowPageIndicator(True)
                 for index, colors in enumerate((
                     ("#8764B8", "#C26FB8"),

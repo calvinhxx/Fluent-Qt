@@ -5,12 +5,14 @@
 #include "components/foundation/private/PaintedSurface_p.h"
 #include "design/Typography.h"
 #include "private/FlipViewAccessibility_p.h"
+#include <QApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPropertyAnimation>
 #include <QResizeEvent>
+#include <QtMath>
 #include <QWheelEvent>
 
 namespace fluent::collections {
@@ -30,7 +32,21 @@ constexpr int kArrowFontSize = 10;
 constexpr int kGestureThreshold = 50; // Accumulated trackpad pixel/angle threshold
 // Gaps > 120 ms start a new NoScrollPhase gesture cluster; covers ~20-100 ms RDP wheel jitter.
 constexpr int kClusterGapMs = 120;
+constexpr qreal kTurnFraction = 0.30;
+constexpr qreal kFlickSpeed = 0.65; // Logical pixels per millisecond.
+constexpr int kFlickWindowMs = 90;
 } // namespace
+
+struct FlipView::DragState {
+    QPoint origin;
+    QElapsedTimer timer;
+    qreal startOffset = 0;
+    int lastDistance = 0;
+    qint64 lastTime = 0;
+    qreal velocity = 0;
+    bool tracking = false;
+    bool dragging = false;
+};
 
 // Overlay painting nav buttons and page indicators above child pages
 class FlipViewOverlay : public QWidget {
@@ -159,7 +175,10 @@ bool FlipView::insertPage(int index, QWidget* page, WidgetOwnership ownership)
 
     const int oldCount = m_pages.size();
     const int oldIndex = m_currentIndex;
+    cancelDrag(false);
     index = qBound(0, index, m_pages.size());
+    if (index <= m_animatingFromIndex)
+        ++m_animatingFromIndex;
     PageRecord record;
     record.identity = page;
     record.page = page;
@@ -238,6 +257,8 @@ FlipView::PageRecord FlipView::extractPageRecord(int index)
 
 void FlipView::updateAfterPageRemoval(int index)
 {
+    if (m_drag)
+        *m_drag = {};
     if (m_slideAnimation)
         m_slideAnimation->stop();
     m_slideOffset = 0.0;
@@ -310,26 +331,50 @@ void FlipView::setCurrentIndex(int index)
     if (m_pages.isEmpty())
         return;
     index = qBound(0, index, m_pages.size() - 1);
-    if (m_currentIndex == index)
+    if (m_currentIndex == index) {
+        cancelDrag(true);
         return;
+    }
 
-    int oldIndex = m_currentIndex;
+    // Commit the already visible part of the next page without restarting from its edge.
+    // zh_CN: 换页时保留相邻页面已露出的部分，避免松手后从边缘重新播放。
+    const int oldIndex = m_currentIndex;
+    const qreal remaining = m_drag && index == m_animatingFromIndex ? m_slideOffset : 0.0;
+    if (m_drag)
+        *m_drag = {};
     m_currentIndex = index;
-    animateSlide(oldIndex, index);
+    setSlideNeighbor(oldIndex);
+    animateSlide((index > oldIndex ? 1.0 : -1.0) + remaining);
     updateVisuals();
+    const QPointer<FlipView> guard(this);
     emit currentIndexChanged(m_currentIndex);
-    detail::notifyFlipViewAccessibilityCurrentChanged(this, oldIndex);
+    if (guard && m_currentIndex == index)
+        detail::notifyFlipViewAccessibilityCurrentChanged(this, oldIndex);
 }
 
 void FlipView::setOrientation(Qt::Orientation orientation)
 {
     if (m_orientation == orientation)
         return;
+    cancelDrag(false);
     m_orientation = orientation;
     layoutPages();
     updateVisuals();
     emit orientationChanged();
     detail::notifyFlipViewAccessibilityOrientationChanged(this);
+}
+
+void FlipView::setDragToFlipEnabled(bool enabled)
+{
+    if (enabled == isDragToFlipEnabled())
+        return;
+    if (enabled) {
+        m_drag = std::make_unique<DragState>();
+    } else {
+        cancelDrag(false);
+        m_drag.reset();
+    }
+    emit dragToFlipEnabledChanged();
 }
 
 void FlipView::setShowNavigationButtons(bool show)
@@ -355,7 +400,7 @@ void FlipView::setSlideOffset(qreal offset)
     if (qFuzzyCompare(m_slideOffset, offset))
         return;
     m_slideOffset = offset;
-    layoutPages();
+    positionVisiblePages();
     updateVisuals();
 }
 
@@ -438,48 +483,60 @@ QRect FlipView::pageIndicatorRect() const
 
 void FlipView::layoutPages()
 {
-    QRect cr = contentRect();
     for (int i = 0; i < m_pages.size(); ++i) {
-        QWidget* page = m_pages[i].page.data();
-        if (!page)
-            continue;
-        if (i == m_currentIndex) {
-            if (m_orientation == Qt::Horizontal) {
-                int offsetPx = static_cast<int>(m_slideOffset * cr.width());
-                page->setGeometry(cr.x() + offsetPx, cr.y(), cr.width(), cr.height());
-            } else {
-                int offsetPx = static_cast<int>(m_slideOffset * cr.height());
-                page->setGeometry(cr.x(), cr.y() + offsetPx, cr.width(), cr.height());
-            }
-            page->setVisible(true);
-        } else if (i == m_animatingFromIndex && qAbs(m_slideOffset) > 0.001) {
-            if (m_orientation == Qt::Horizontal) {
-                int dir = (m_animatingFromIndex < m_currentIndex) ? -1 : 1;
-                int offsetPx = static_cast<int>((m_slideOffset + dir) * cr.width());
-                page->setGeometry(cr.x() + offsetPx, cr.y(), cr.width(), cr.height());
-            } else {
-                int dir = (m_animatingFromIndex < m_currentIndex) ? -1 : 1;
-                int offsetPx = static_cast<int>((m_slideOffset + dir) * cr.height());
-                page->setGeometry(cr.x(), cr.y() + offsetPx, cr.width(), cr.height());
-            }
-            page->setVisible(true);
-        } else {
-            page->setVisible(false);
-        }
+        if (i != m_currentIndex && i != m_animatingFromIndex && m_pages.at(i).page)
+            m_pages.at(i).page->hide();
+    }
+    positionVisiblePages();
+}
+
+void FlipView::setSlideNeighbor(int index)
+{
+    if (m_animatingFromIndex == index)
+        return;
+    if (m_animatingFromIndex != m_currentIndex) {
+        if (auto* previous = pageAt(m_animatingFromIndex))
+            previous->hide();
+    }
+    m_animatingFromIndex = index;
+}
+
+void FlipView::positionVisiblePages()
+{
+    // Both edges use the same rounded offset. No seam or full page scan on pointer moves.
+    // zh_CN: 两页共用取整后的偏移量，拖动时无缝拼接且无需遍历其他页面。
+    const QRect area = contentRect();
+    const bool horizontal = m_orientation == Qt::Horizontal;
+    const int extent = horizontal ? area.width() : area.height();
+    const int offset = qRound(m_slideOffset * extent);
+    const auto at = [&](int pos) { return area.translated(horizontal ? pos : 0, horizontal ? 0 : pos); };
+    if (auto* current = pageAt(m_currentIndex)) {
+        current->setGeometry(at(offset));
+        current->show();
+    }
+    if (auto* neighbor = pageAt(m_animatingFromIndex)) {
+        if (offset)
+            neighbor->setGeometry(at(offset + (m_animatingFromIndex < m_currentIndex ? -extent : extent)));
+        neighbor->setVisible(offset != 0);
     }
 }
 
 // ── Animation. zh_CN: 动画 ───────────────────────────────────────────────────
 
-void FlipView::animateSlide(int fromIndex, int toIndex)
+void FlipView::animateSlide(qreal startOffset)
 {
-    m_animatingFromIndex = fromIndex;
     m_slideAnimation->stop();
-
-    qreal startOffset = (toIndex > fromIndex) ? 1.0 : -1.0;
+    if (qFuzzyIsNull(startOffset)) {
+        setSlideOffset(0);
+        positionVisiblePages();
+        return;
+    }
+    m_slideOffset = startOffset;
+    positionVisiblePages();
     m_slideAnimation->setStartValue(startOffset);
     m_slideAnimation->setEndValue(0.0);
-    ::fluent::detail::startMotionTransition(m_slideAnimation, themeAnimation().normal);
+    const int duration = qRound(themeAnimation().normal * qSqrt(qAbs(startOffset)));
+    ::fluent::detail::startMotionTransition(m_slideAnimation, duration);
 }
 
 // ── Painting. zh_CN: 绘制 ────────────────────────────────────────────────────
@@ -591,6 +648,103 @@ void FlipView::changeEvent(QEvent* event)
         refreshNavigationHover();
 }
 
+bool FlipView::event(QEvent* event)
+{
+    if (m_drag && m_drag->tracking) {
+        switch (event->type()) {
+        case QEvent::WindowDeactivate:
+        case QEvent::UngrabMouse:
+        case QEvent::TouchCancel:
+        case QEvent::Hide:
+        case QEvent::EnabledChange:
+            cancelDrag(false);
+            break;
+        default:
+            break;
+        }
+    }
+    return QWidget::event(event);
+}
+
+void FlipView::cancelDrag(bool animate)
+{
+    if (!m_drag || !m_drag->tracking)
+        return;
+    const bool moved = m_drag->dragging;
+    *m_drag = {};
+    if (!moved)
+        return;
+    if (animate)
+        animateSlide(m_slideOffset);
+    else
+        setSlideOffset(0.0);
+}
+
+void FlipView::updateDrag(const QPoint& position)
+{
+    auto& drag = *m_drag;
+    const QPoint delta = position - drag.origin;
+    const bool horizontal = m_orientation == Qt::Horizontal;
+    const int distance = horizontal ? delta.x() : delta.y();
+    const int extent = horizontal ? width() : height();
+    if (!drag.dragging) {
+        if (delta.manhattanLength() < QApplication::startDragDistance())
+            return;
+        if (qAbs(distance) <= qAbs(horizontal ? delta.y() : delta.x())) {
+            cancelDrag(false);
+            return;
+        }
+        m_slideAnimation->stop();
+        m_pendingFlipDir = 0;
+        drag.dragging = true;
+        drag.startOffset = m_slideOffset;
+    }
+
+    const qint64 now = drag.timer.elapsed();
+    const auto elapsed = now - drag.lastTime;
+    if (elapsed > kFlickWindowMs)
+        drag.velocity = 0;
+    if (distance != drag.lastDistance && elapsed > 0) {
+        if (elapsed <= kFlickWindowMs)
+            drag.velocity = qreal(distance - drag.lastDistance) / elapsed;
+        drag.lastDistance = distance;
+        drag.lastTime = now;
+    }
+    const qreal offset = qBound(-1.0, drag.startOffset + qreal(distance) / qMax(1, extent), 1.0);
+    const int neighbor = m_currentIndex + (offset < 0 ? 1 : -1);
+    if (!isValidPageIndex(neighbor)) {
+        setSlideOffset(0.0);
+        return;
+    }
+    setSlideNeighbor(neighbor);
+    setSlideOffset(offset);
+}
+
+void FlipView::finishDrag(const QPoint& position)
+{
+    updateDrag(position);
+    if (!m_drag || !m_drag->dragging) {
+        cancelDrag(false);
+        return;
+    }
+    const bool flick = qAbs(m_drag->velocity) >= kFlickSpeed && m_drag->velocity * m_slideOffset > 0;
+    if ((qAbs(m_slideOffset) >= kTurnFraction || flick) && isValidPageIndex(m_animatingFromIndex)) {
+        // Hiding a focused page would let Qt advance with TabFocusReason after a pointer gesture.
+        // zh_CN: 避免隐藏有焦点的页面时，Qt 将鼠标翻页误判为 Tab 导航并显示键盘焦点框。
+        auto* current = pageAt(m_currentIndex);
+        auto* next = pageAt(m_animatingFromIndex);
+        if (current && current->hasFocus() && next && (next->focusPolicy() & Qt::ClickFocus)) {
+            const QPointer<FlipView> guard(this);
+            next->setFocus(Qt::MouseFocusReason);
+            if (!guard || !m_drag || !m_drag->dragging)
+                return;
+        }
+        setCurrentIndex(m_animatingFromIndex);
+    } else {
+        cancelDrag(true);
+    }
+}
+
 void FlipView::updateVisuals()
 {
     refreshNavigationHover();
@@ -609,6 +763,7 @@ void FlipView::raiseOverlay()
 
 void FlipView::resizeEvent(QResizeEvent* event)
 {
+    cancelDrag(false);
     QWidget::resizeEvent(event);
     if (m_overlay) {
         m_overlay->setGeometry(rect());
@@ -651,6 +806,15 @@ void FlipView::mousePressEvent(QMouseEvent* event)
                 return;
             }
         }
+        // Only unhandled child presses reach us, including Qt's synthesized single-touch mouse stream.
+        // zh_CN: 仅接收子控件未处理的鼠标事件，含 Qt 合成的单指操作。
+        if (m_drag && isEnabled() && m_pages.size() > 1) {
+            m_drag->origin = fluentMousePos(event);
+            m_drag->tracking = true;
+            m_drag->timer.start();
+            event->accept();
+            return;
+        }
     }
     QWidget::mousePressEvent(event);
 }
@@ -659,6 +823,11 @@ void FlipView::mouseReleaseEvent(QMouseEvent* event)
 {
     if (event->button() == Qt::LeftButton) {
         QPoint pos = event->pos();
+        if (m_drag && m_drag->tracking) {
+            event->accept();
+            finishDrag(pos);
+            return;
+        }
         if (m_prevBtnPressed) {
             m_prevBtnPressed = false;
             if (prevButtonRect().contains(pos)) {
@@ -683,11 +852,23 @@ void FlipView::mouseMoveEvent(QMouseEvent* event)
 {
     m_hoverPosition = event->pos();
     refreshNavigationHover();
+    if (m_drag && m_drag->tracking) {
+        if (event->buttons().testFlag(Qt::LeftButton)) {
+            event->accept();
+            updateDrag(m_hoverPosition);
+            return;
+        }
+        cancelDrag(true);
+    }
     QWidget::mouseMoveEvent(event);
 }
 
 void FlipView::wheelEvent(QWheelEvent* event)
 {
+    if (m_drag && m_drag->tracking) {
+        event->accept();
+        return;
+    }
     if (m_pages.size() <= 1) {
         QWidget::wheelEvent(event);
         return;
@@ -787,6 +968,11 @@ void FlipView::wheelEvent(QWheelEvent* event)
 
 void FlipView::keyPressEvent(QKeyEvent* event)
 {
+    if (event->key() == Qt::Key_Escape && m_drag && m_drag->tracking) {
+        event->accept();
+        cancelDrag(true);
+        return;
+    }
     if (m_orientation == Qt::Horizontal) {
         if (event->key() == Qt::Key_Left) {
             goPrevious();

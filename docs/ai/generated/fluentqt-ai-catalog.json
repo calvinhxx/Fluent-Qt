@@ -4847,20 +4847,22 @@
         "collections"
       ],
       "search_terms": [
+        "also",
         "app",
         "arrow",
-        "arrows",
-        "axis",
-        "between",
+        "arrows.",
         "buttons",
         "can",
-        "changes",
+        "cancel.",
         "chrome",
         "collection",
         "collections",
         "commands.",
         "currentindex",
+        "down",
+        "drag",
         "drives",
+        "esc",
         "external",
         "flip",
         "flip-view",
@@ -4870,24 +4872,34 @@
         "flipview",
         "gallery",
         "hidden",
+        "keys",
         "lets",
         "navigation",
+        "next",
         "one",
         "orientation",
         "own",
+        "page",
+        "page.",
         "pages",
         "people",
         "photo",
-        "pictures.",
-        "swipe",
+        "picture",
+        "press",
+        "preview",
+        "previous",
+        "release",
+        "sideways.",
         "through",
         "time.",
+        "too.",
+        "turn",
         "use",
-        "use.",
         "vertical",
         "wheel",
-        "which",
-        "while"
+        "while",
+        "work",
+        "you"
       ],
       "cpp": {
         "public_header": "<FluentQt/Collections.h>",
@@ -4917,14 +4929,14 @@
         {
           "id": "flip-view-basic",
           "title": "FlipView photo gallery",
-          "description": "Use the arrows or swipe to flip between pictures.",
-          "cpp_snippet": "auto* flipView = new FlipView(this);\nflipView->addPage(sunrisePhoto);\nflipView->addPage(oceanPhoto);\nflipView->addPage(forestPhoto);\nflipView->setShowPageIndicator(true);"
+          "description": "Drag a picture sideways. Release to turn the page or press Esc to cancel. You can also use the arrows.",
+          "cpp_snippet": "auto* flipView = new FlipView(this);\nflipView->setDragToFlipEnabled(true);\nflipView->addPage(sunrisePhoto);\nflipView->addPage(oceanPhoto);\nflipView->addPage(forestPhoto);\nflipView->setShowPageIndicator(true);"
         },
         {
           "id": "flip-view-vertical",
           "title": "Vertical orientation",
-          "description": "Orientation changes which axis wheel, swipe, and arrow navigation use.",
-          "cpp_snippet": "auto* flipView = new FlipView(this);\nflipView->setOrientation(Qt::Vertical);\nflipView->setShowPageIndicator(true);\nflipView->addPage(firstPage);\nflipView->addPage(secondPage);\nflipView->addPage(thirdPage);"
+          "description": "Drag up or down to preview the next or previous page. The wheel and arrow keys work too.",
+          "cpp_snippet": "auto* flipView = new FlipView(this);\nflipView->setOrientation(Qt::Vertical);\nflipView->setDragToFlipEnabled(true);\nflipView->setShowPageIndicator(true);\nflipView->addPage(firstPage);\nflipView->addPage(secondPage);\nflipView->addPage(thirdPage);"
         },
         {
           "id": "flip-view-external-navigation",
@@ -10484,6 +10496,7 @@
         "compare",
         "ctrl",
         "dragging",
+        "drags",
         "each",
         "enlarged",
         "every",
@@ -10592,8 +10605,8 @@
         {
           "id": "image-viewer-flip-view",
           "title": "Browse an album with FlipView",
-          "description": "Each FlipView page hosts an ImageViewer. A fitted photo passes swipes, the wheel and arrow keys to FlipView; a zoomed photo pans instead.",
-          "cpp_snippet": "auto* album = new FlipView(this);\nalbum->setMaximumWidth(460);\nalbum->setFixedHeight(290);\nalbum->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);\nconst QStringList names = {QStringLiteral(\"Harbor at dusk\"),\n                           QStringLiteral(\"Forest ridge\"),\n                           QStringLiteral(\"Coastline\")};\nfor (int index = 0; index < names.size(); ++index) {\n    auto* viewer = new ImageViewer;\n    viewer->setFrameVisible(false);\n    viewer->setWheelAction(ImageViewer::WheelAction::Pan);\n    // FlipView owns the bottom edge; zoom feedback uses the indicator.\n    viewer->setControlsVisibility(ImageViewer::ControlsVisibility::Hidden);\n    viewer->setAccessibleName(names.at(index));\n    viewer->setPixmap(imageViewerScene(QSize(1600, 1000), index));\n    album->addPage(viewer);\n}\n\n// The application decides that a page leaves zoom when the user flips away.\nconnect(album, &FlipView::currentIndexChanged, album,\n        [album, previous = 0](int index) mutable {\n            if (auto* viewer = qobject_cast<ImageViewer*>(album->pageAt(previous)))\n                viewer->resetView();\n            previous = index;\n        });"
+          "description": "Each FlipView page hosts an ImageViewer. A fitted photo passes drags, swipes, the wheel and arrow keys to FlipView; a zoomed photo pans instead.",
+          "cpp_snippet": "auto* album = new FlipView(this);\nalbum->setDragToFlipEnabled(true);\nalbum->setMaximumWidth(460);\nalbum->setFixedHeight(290);\nalbum->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);\nconst QStringList names = {QStringLiteral(\"Harbor at dusk\"),\n                           QStringLiteral(\"Forest ridge\"),\n                           QStringLiteral(\"Coastline\")};\nfor (int index = 0; index < names.size(); ++index) {\n    auto* viewer = new ImageViewer;\n    viewer->setFrameVisible(false);\n    viewer->setWheelAction(ImageViewer::WheelAction::Pan);\n    // FlipView owns the bottom edge; zoom feedback uses the indicator.\n    viewer->setControlsVisibility(ImageViewer::ControlsVisibility::Hidden);\n    viewer->setAccessibleName(names.at(index));\n    viewer->setPixmap(imageViewerScene(QSize(1600, 1000), index));\n    album->addPage(viewer);\n}\n\n// The application decides that a page leaves zoom when the user flips away.\nconnect(album, &FlipView::currentIndexChanged, album,\n        [album, previous = 0](int index) mutable {\n            if (auto* viewer = qobject_cast<ImageViewer*>(album->pageAt(previous)))\n                viewer->resetView();\n            previous = index;\n        });"
         }
       ]
     },

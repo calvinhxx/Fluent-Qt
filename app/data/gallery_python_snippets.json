@@ -573,12 +573,12 @@
     {
       "route_id": "flip-view",
       "sample_id": "flip-view-basic",
-      "source": "flip_view = fluentqt.FlipView()\nflip_view.addOwnedPage(sunrise_photo)\nflip_view.addOwnedPage(ocean_photo)\nflip_view.addOwnedPage(forest_photo)\nflip_view.setShowPageIndicator(True)\n"
+      "source": "flip_view = fluentqt.FlipView()\nflip_view.addOwnedPage(sunrise_photo)\nflip_view.addOwnedPage(ocean_photo)\nflip_view.addOwnedPage(forest_photo)\nflip_view.setDragToFlipEnabled(True)\nflip_view.setShowPageIndicator(True)\n"
     },
     {
       "route_id": "flip-view",
       "sample_id": "flip-view-vertical",
-      "source": "from PySide6.QtCore import Qt\n\nflip_view = fluentqt.FlipView()\nflip_view.setOrientation(Qt.Orientation.Vertical)\nflip_view.setShowPageIndicator(True)\nflip_view.addOwnedPage(first_page)\nflip_view.addOwnedPage(second_page)\nflip_view.addOwnedPage(third_page)\n"
+      "source": "from PySide6.QtCore import Qt\n\nflip_view = fluentqt.FlipView()\nflip_view.setOrientation(Qt.Orientation.Vertical)\nflip_view.setDragToFlipEnabled(True)\nflip_view.setShowPageIndicator(True)\nflip_view.addOwnedPage(first_page)\nflip_view.addOwnedPage(second_page)\nflip_view.addOwnedPage(third_page)\n"
     },
     {
       "route_id": "flip-view",
@@ -1553,7 +1553,7 @@
     {
       "route_id": "image-viewer",
       "sample_id": "image-viewer-flip-view",
-      "source": "from PySide6.QtCore import QSize\nfrom PySide6.QtWidgets import QSizePolicy\n\nalbum = fluentqt.FlipView()\nalbum.setMaximumWidth(460)\nalbum.setFixedHeight(290)\nalbum.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)\nnames = ('Harbor at dusk', 'Forest ridge', 'Coastline')\nfor index, name in enumerate(names):\n    viewer = fluentqt.ImageViewer()\n    viewer.setFrameVisible(False)\n    viewer.setWheelAction(fluentqt.ImageViewer.WheelAction.Pan)\n    viewer.setControlsVisibility(fluentqt.ImageViewer.ControlsVisibility.Hidden)\n    viewer.setAccessibleName(name)\n    viewer.setPixmap(image_viewer_scene(QSize(1600, 1000), index))\n    album.addOwnedPage(viewer)\nprevious = [0]\ndef update_status(index):\n    status.setText(\n        'Photo {0} of {1}: {2}'.format(index + 1, len(names), names[index])\n    )\ndef on_current_changed(index):\n    page = album.pageAt(previous[0])\n    if isinstance(page, fluentqt.ImageViewer):\n        page.resetView()\nalbum.currentIndexChanged.connect(on_current_changed)\n"
+      "source": "from PySide6.QtCore import QSize\nfrom PySide6.QtWidgets import QSizePolicy\n\nalbum = fluentqt.FlipView()\nalbum.setDragToFlipEnabled(True)\nalbum.setMaximumWidth(460)\nalbum.setFixedHeight(290)\nalbum.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)\nnames = ('Harbor at dusk', 'Forest ridge', 'Coastline')\nfor index, name in enumerate(names):\n    viewer = fluentqt.ImageViewer()\n    viewer.setFrameVisible(False)\n    viewer.setWheelAction(fluentqt.ImageViewer.WheelAction.Pan)\n    viewer.setControlsVisibility(fluentqt.ImageViewer.ControlsVisibility.Hidden)\n    viewer.setAccessibleName(name)\n    viewer.setPixmap(image_viewer_scene(QSize(1600, 1000), index))\n    album.addOwnedPage(viewer)\nprevious = [0]\ndef update_status(index):\n    status.setText(\n        'Photo {0} of {1}: {2}'.format(index + 1, len(names), names[index])\n    )\ndef on_current_changed(index):\n    page = album.pageAt(previous[0])\n    if isinstance(page, fluentqt.ImageViewer):\n        page.resetView()\nalbum.currentIndexChanged.connect(on_current_changed)\n"
     },
     {
       "route_id": "pips-pager",

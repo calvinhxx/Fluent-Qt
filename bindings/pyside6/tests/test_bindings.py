@@ -8238,6 +8238,14 @@ class FluentQtBindingTest(unittest.TestCase):
 
         view = fluentqt.FlipView()
         self.assertIs(collections.FlipView, fluentqt.FlipView)
+        self.assertFalse(view.isDragToFlipEnabled())
+        drag_changes = []
+        view.dragToFlipEnabledChanged.connect(
+            lambda: drag_changes.append(view.isDragToFlipEnabled())
+        )
+        for enabled in (False, True, True, False):
+            view.setDragToFlipEnabled(enabled)
+        self.assertEqual(drag_changes, [True, False])
         self.assertEqual(view.pageCount(), 0)
         self.assertEqual(view.currentIndex(), -1)
         self.assertEqual(view.orientation(), Qt.Horizontal)

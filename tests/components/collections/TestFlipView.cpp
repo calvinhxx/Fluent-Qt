@@ -1,8 +1,11 @@
 #include "compatibility/QtCompat.h"
 #include "components/collections/FlipView.h"
+#include "components/foundation/MotionPolicy.h"
+#include "components/scrolling/ImageViewer.h"
 #include <QApplication>
 #include <QImage>
 #include <QPropertyAnimation>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 #include <QWheelEvent>
@@ -10,6 +13,14 @@
 #include <functional>
 
 using namespace fluent::collections;
+
+namespace {
+void moveWithButton(QWidget* target, const QPoint& pos)
+{
+    FLUENT_MAKE_MOUSE_EVENT(move, QEvent::MouseMove, target, pos, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(target, &move);
+}
+} // namespace
 
 // ── 默认属性 ─────────────────────────────────────────────────────────────────
 
@@ -224,6 +235,187 @@ TEST(FlipViewTest, TogglePageIndicator)
     ASSERT_EQ(spy.count(), 1);
     EXPECT_FALSE(fv.showPageIndicator());
     EXPECT_FALSE(fv.isPageIndicatorVisible());
+}
+
+TEST(FlipViewTest, DragFollowsPointerUntilReleaseAndReusesTheVisibleOffset)
+{
+    FlipView view;
+    view.resize(401, 240);
+    view.addPage(new QWidget);
+    view.addPage(new QWidget);
+    view.show();
+    QApplication::processEvents();
+    QSignalSpy enabled(&view, &FlipView::dragToFlipEnabledChanged);
+    QSignalSpy changed(&view, &FlipView::currentIndexChanged);
+    auto* slide = view.findChild<QPropertyAnimation*>();
+    ASSERT_NE(slide, nullptr);
+    const QPoint start(280, 120), mid(115, 120);
+    EXPECT_FALSE(view.isDragToFlipEnabled());
+    QTest::mousePress(&view, Qt::LeftButton, {}, start);
+    moveWithButton(&view, mid);
+    QTest::mouseRelease(&view, Qt::LeftButton, {}, mid);
+    EXPECT_EQ(view.currentIndex(), 0);
+    EXPECT_DOUBLE_EQ(view.slideOffset(), 0);
+    view.setDragToFlipEnabled(true);
+    view.setDragToFlipEnabled(true);
+    EXPECT_EQ(enabled.count(), 1);
+    QTest::mousePress(&view, Qt::LeftButton, {}, start);
+    moveWithButton(&view, mid);
+    EXPECT_TRUE(changed.isEmpty());
+    EXPECT_EQ(view.currentIndex(), 0);
+    EXPECT_EQ(view.pageAt(0)->x(), -165);
+    EXPECT_EQ(view.pageAt(1)->x(), 236);
+    EXPECT_TRUE(view.pageAt(1)->isVisible());
+    QTest::mouseRelease(&view, Qt::LeftButton, {}, mid);
+    EXPECT_EQ(changed.count(), 1);
+    EXPECT_EQ(view.currentIndex(), 1);
+    EXPECT_NEAR(slide->startValue().toReal(), 236.0 / 401, 1e-6);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return slide->state() == QAbstractAnimation::Stopped; }));
+    EXPECT_DOUBLE_EQ(view.slideOffset(), 0);
+    EXPECT_TRUE(view.pageAt(0)->isHidden());
+    EXPECT_EQ(view.pageAt(1)->geometry(), view.rect());
+}
+
+TEST(FlipViewTest, DragCancelsAtBoundariesAndOnEscapeDisableOrPageChange)
+{
+    using fluent::MotionPolicy;
+    auto& motion = MotionPolicy::instance();
+    const auto previous = motion.mode();
+    const auto guard = qScopeGuard([&] { motion.setMode(previous); });
+    motion.setMode(MotionPolicy::Mode::Disabled);
+    FlipView view;
+    view.resize(360, 220);
+    view.addPage(new QWidget);
+    view.addPage(new QWidget);
+    view.addPage(new QWidget);
+    view.setDragToFlipEnabled(true);
+    view.show();
+    QApplication::processEvents();
+    QSignalSpy changed(&view, &FlipView::currentIndexChanged);
+    const QPoint start(190, 100), end(40, 100);
+    const auto drag = [&](QPoint point) {
+        QTest::mousePress(&view, Qt::LeftButton, {}, start);
+        moveWithButton(&view, point);
+    };
+    const auto release = [&](QPoint point) {
+        QTest::mouseRelease(&view, Qt::LeftButton, {}, point);
+        EXPECT_DOUBLE_EQ(view.slideOffset(), 0);
+        EXPECT_EQ(view.pageAt(view.currentIndex())->geometry(), view.rect());
+    };
+    drag(QPoint(340, 100));
+    EXPECT_DOUBLE_EQ(view.slideOffset(), 0);
+    release(QPoint(340, 100));
+    drag(QPoint(190, 195));
+    release(end);
+    drag(QPoint(150, 100));
+    EXPECT_LT(view.slideOffset(), 0);
+    QTest::qWait(110); // A short drag held past the velocity window must spring back.
+    release(QPoint(150, 100));
+    drag(end);
+    QTest::keyClick(&view, Qt::Key_Escape);
+    release(end);
+    drag(end);
+    view.setEnabled(false);
+    view.setEnabled(true);
+    release(end);
+    drag(end);
+    view.setDragToFlipEnabled(false);
+    release(end);
+    EXPECT_TRUE(changed.isEmpty());
+
+    view.setDragToFlipEnabled(true);
+    view.setOrientation(Qt::Vertical);
+    drag(QPoint(190, 10));
+    EXPECT_EQ(view.pageAt(0)->y(), -90);
+    release(QPoint(190, 10));
+    EXPECT_EQ(view.currentIndex(), 1);
+    EXPECT_EQ(changed.count(), 1);
+    drag(QPoint(190, 10));
+    ASSERT_TRUE(view.releasePage(2));
+    release(QPoint(190, 10));
+    EXPECT_EQ(view.currentIndex(), 1);
+}
+
+TEST(FlipViewTest, ActiveDragCanReverseDuringASlideWithoutShowingAThirdPage)
+{
+    using fluent::MotionPolicy;
+    auto& motion = MotionPolicy::instance();
+    const auto previous = motion.mode();
+    const auto guard = qScopeGuard([&] { motion.setMode(previous); });
+    motion.setMode(MotionPolicy::Mode::Full);
+    FlipView view;
+    view.resize(400, 240);
+    for (int i = 0; i < 3; ++i)
+        view.addPage(new QWidget);
+    view.setDragToFlipEnabled(true);
+    view.show();
+    QApplication::processEvents();
+    auto* slide = view.findChild<QPropertyAnimation*>();
+    ASSERT_NE(slide, nullptr);
+    view.goNext();
+    slide->setCurrentTime(slide->duration() / 2);
+    const int startX = view.pageAt(1)->x();
+    QTest::mousePress(&view, Qt::LeftButton, {}, QPoint(200, 120), 0);
+    moveWithButton(&view, QPoint(240, 120));
+    EXPECT_EQ(slide->state(), QAbstractAnimation::Stopped);
+    EXPECT_NEAR(view.pageAt(1)->x(), startX + 40, 1);
+    moveWithButton(&view, QPoint(10, 120));
+    EXPECT_TRUE(view.pageAt(0)->isHidden());
+    EXPECT_TRUE(view.pageAt(2)->isVisible());
+    QTest::keyClick(&view, Qt::Key_Escape);
+    QTest::mouseRelease(&view, Qt::LeftButton, {}, QPoint(10, 120));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return slide->state() == QAbstractAnimation::Stopped; }));
+    EXPECT_EQ(view.currentIndex(), 1);
+    EXPECT_EQ(view.pageAt(1)->geometry(), view.rect());
+    EXPECT_TRUE(view.pageAt(2)->isHidden());
+}
+
+TEST(FlipViewTest, FittedViewerPassesDragThroughButZoomedViewerPans)
+{
+    FlipView view;
+    view.resize(400, 260);
+    auto* image = new fluent::scrolling::ImageViewer;
+    image->setControlsVisibility(fluent::scrolling::ImageViewer::ControlsVisibility::Hidden);
+    QPixmap pixmap(1200, 780);
+    pixmap.fill(Qt::darkBlue);
+    image->setPixmap(pixmap);
+    view.addPage(image);
+    class NextPage : public QWidget {
+    public:
+        Qt::FocusReason reason = Qt::OtherFocusReason;
+        void focusInEvent(QFocusEvent* event) override
+        {
+            reason = event->reason();
+            QWidget::focusInEvent(event);
+        }
+    };
+    auto* next = new NextPage;
+    next->setFocusPolicy(Qt::StrongFocus);
+    view.addPage(next);
+    view.setDragToFlipEnabled(true);
+    view.show();
+    QApplication::processEvents();
+    const QPoint start(300, 120), end(120, 120);
+    image->zoomToActualSize();
+    const auto center = image->viewCenter();
+    QTest::mousePress(image, Qt::LeftButton, {}, start);
+    moveWithButton(image, end);
+    QTest::mouseRelease(image, Qt::LeftButton, {}, end);
+    EXPECT_GT(image->viewCenter().x(), center.x());
+    EXPECT_EQ(view.currentIndex(), 0);
+    EXPECT_DOUBLE_EQ(view.slideOffset(), 0);
+    image->fitToView();
+    image->setFocus(Qt::MouseFocusReason);
+    const bool focused = image->hasFocus();
+    QTest::mousePress(image, Qt::LeftButton, {}, start);
+    moveWithButton(image, end);
+    EXPECT_EQ(image->x(), end.x() - start.x());
+    QTest::mouseRelease(image, Qt::LeftButton, {}, image->mapFrom(&view, end));
+    EXPECT_EQ(view.currentIndex(), 1);
+    if (focused) {
+        EXPECT_TRUE(next->hasFocus());
+        EXPECT_EQ(next->reason, Qt::MouseFocusReason);
+    }
 }
 
 // ── SizeHint ─────────────────────────────────────────────────────────────────

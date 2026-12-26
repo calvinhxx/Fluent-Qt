@@ -1992,10 +1992,11 @@ QVector<GallerySample> imageViewerSamples()
                 return surface;
             }),
         makeSample(QStringLiteral("image-viewer-flip-view"), QStringLiteral("Browse an album with FlipView"),
-            QStringLiteral("Each FlipView page hosts an ImageViewer. A fitted photo passes swipes, "
+            QStringLiteral("Each FlipView page hosts an ImageViewer. A fitted photo passes drags, swipes, "
                            "the wheel and arrow keys to FlipView; a zoomed photo pans instead."),
             QStringLiteral(
                 "auto* album = new FlipView(this);\n"
+                "album->setDragToFlipEnabled(true);\n"
                 "album->setMaximumWidth(460);\n"
                 "album->setFixedHeight(290);\n"
                 "album->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);\n"
@@ -2025,6 +2026,7 @@ QVector<GallerySample> imageViewerSamples()
                 auto* layout = static_cast<QVBoxLayout*>(surface->layout());
 
                 auto* album = new FlipView(surface);
+                album->setDragToFlipEnabled(true);
                 album->setMaximumWidth(460);
                 album->setFixedHeight(290);
                 album->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
