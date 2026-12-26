@@ -1883,7 +1883,8 @@ register_source_samples(
                             super().mousePressEvent(event)
 
                     def paintEvent(self, event):
-                        with QPainter(self) as painter:
+                        painter = QPainter(self)
+                        try:
                             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
                             painter.translate(self.rect().center())
                             if self.horizontal:
@@ -1900,11 +1901,14 @@ register_source_samples(
                             for d in (-1, 1):
                                 painter.drawLine(3 * d, -3, 6 * d, 0)
                                 painter.drawLine(3 * d, 3, 6 * d, 0)
+                        finally:
+                            painter.end()
 
 
                 def marked_image(original):
                     result = QPixmap(original)
-                    with QPainter(result) as painter:
+                    painter = QPainter(result)
+                    try:
                         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
                         scale = result.devicePixelRatio()
                         painter.scale(
@@ -1920,6 +1924,8 @@ register_source_samples(
                             pen.setDashPattern([48 / width, 24 / width])
                             painter.setPen(pen)
                             painter.drawLine(0, 690, 1600, 690)
+                    finally:
+                        painter.end()
                     return result
 
 

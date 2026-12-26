@@ -227,11 +227,14 @@ class _HistoryView(fluentqt.ListView):
         if self.model() is not None and not self.model().rowCount():
             viewport = self.viewport()
             compact = viewport.width() < 558
-            with QPainter(viewport) as painter:
+            painter = QPainter(viewport)
+            try:
                 painter.setFont(fluentqt.font_for_role(fluentqt.FontRole.Body))
                 painter.setPen(_theme_snapshot(self)["colors"]["textSecondary"])
                 painter.drawText(viewport.rect().adjusted(22 if compact else 28, 16 if compact else 20, 0, 0),
                                  Qt.AlignLeft | Qt.AlignTop, self.accessibleDescription())
+            finally:
+                painter.end()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)

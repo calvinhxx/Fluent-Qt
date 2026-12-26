@@ -2582,7 +2582,8 @@ _PROJECT_GRID_SOURCE = _script(
                 if expanded is not None:
                     grid = self.parent()
                     rtl = grid.isRightToLeft()
-                    with QPainter(icon) as painter:
+                    painter = QPainter(icon)
+                    try:
                         painter.setRenderHint(QPainter.Antialiasing)
                         painter.setPen(QPen(grid.palette().color(QPalette.Text), 1.5,
                                             Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
@@ -2590,6 +2591,8 @@ _PROJECT_GRID_SOURCE = _script(
                         if not expanded:
                             painter.rotate(90 if rtl else -90)
                         painter.drawPolyline(QPolygonF([QPointF(-4, -2), QPointF(0, 2), QPointF(4, -2)]))
+                    finally:
+                        painter.end()
                 self.icons[key] = icon
             return self.icons[key]
 
