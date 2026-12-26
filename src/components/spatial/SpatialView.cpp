@@ -35,6 +35,7 @@
 #include <limits>
 #include <utility>
 #include "components/foundation/MotionPolicy.h"
+#include "components/foundation/overlay/OverlayCoordinator.h"
 #include "components/layout/Card.h"
 #include "components/scrolling/ScrollView.h"
 
@@ -140,6 +141,23 @@ private:
     bool m_exposurePending = false;
     bool m_fullExposurePaint = false;
 };
+// Controller rays bypass Qt's event dispatch. Respect the same menu and modal
+// boundaries while leaving pure geometric intersection queries available.
+// zh_CN: 射线不经过 Qt 事件分发，也应遵守菜单和模态输入边界。几何查询不受影响。
+bool inputBlocked(QWidget* receiver)
+{
+    auto* host = receiver->window();
+    if (auto* popup = QApplication::activePopupWidget(); popup && host != popup)
+        return true;
+    if (auto* modal = QApplication::activeModalWidget(); modal && modal != host && !modal->isAncestorOf(host)) {
+        if (modal->windowModality() == Qt::ApplicationModal
+            || (host->windowHandle() && modal->windowHandle()
+                && host->windowHandle()->isAncestorOf(modal->windowHandle(), QWindow::IncludeTransients)))
+            return true;
+    }
+    return overlay::OverlayCoordinator::blockingModal(host, receiver) != nullptr;
+}
+
 class SpatialCanvas final : public QGraphicsView {
 public:
     explicit SpatialCanvas(QWidget* parent) : QGraphicsView(parent)
@@ -212,6 +230,10 @@ public:
         if (event->button() != Qt::LeftButton)
             return false;
         cancelLabelPress();
+        if (inputBlocked(this)) {
+            event->accept();
+            return true;
+        }
         const auto* label = labelAt(fluentMousePos(event));
         if (!label)
             return false;
@@ -224,6 +246,12 @@ public:
     }
 
 protected:
+    bool viewportEvent(QEvent* event) override
+    {
+        if (event->type() == QEvent::UngrabMouse || event->type() == QEvent::WindowDeactivate)
+            cancelLabelPress();
+        return QGraphicsView::viewportEvent(event);
+    }
     void drawForeground(QPainter* painter, const QRectF& rect) override
     {
         QGraphicsView::drawForeground(painter, rect);
@@ -244,7 +272,7 @@ protected:
     {
         if (event->button() == Qt::LeftButton && pressedLabel >= 0) {
             event->accept();
-            const auto* label = labelAt(fluentMousePos(event));
+            const auto* label = inputBlocked(this) ? nullptr : labelAt(fluentMousePos(event));
             const bool activate = label && label->item == pressedItem && label->index == pressedLabel
                 && label->item->widget()->isEnabled();
             cancelLabelPress();
@@ -1110,6 +1138,8 @@ int SpatialView::itemCount() const
 bool SpatialView::activateRay(const QVector3D& origin, const QVector3D& direction)
 {
     if (!isVisible() || !isEnabled() || isHostTearingDown() || !d->spatial)
+        return false;
+    if (inputBlocked(this) || d->canvas->pressedLabel >= 0 || d->scene->mouseGrabberItem())
         return false;
     d->flushPendingGeometry();
     double nearest = std::numeric_limits<double>::infinity();

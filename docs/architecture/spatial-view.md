@@ -789,6 +789,10 @@ for a forward hit on that visible sheet, or (-1, -1) for a miss.
 and emits its `rayActivated(localPoint)` signal. A disabled front sheet blocks
 activation behind it. Hiding the view or any parent suspends ray hits and
 label geometry while preserving selection. No signal fires on a miss or in 2D.
+A menu holding the popup grab, a blocking modal surface, or a pointer press
+on an annotation or projected control suppresses ray activation. A geometric
+intersection query can still locate the sheet. The host should send one
+activation per completed controller gesture.
 The application decides how to handle that position.
 The [Gallery example](../../app/view/widgets/samples/SpatialTelemetrySample.h)
 maps it to a sensor. The host owns XR session setup, head tracking, unit

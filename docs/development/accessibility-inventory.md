@@ -1098,6 +1098,8 @@ Anchored overlays and tooltips follow the presented target bounds through scroll
 panel motion and return to 2D. First-level native menus map before screen containment;
 submenus remain in native coordinates, while dialogs and drawers retain window-relative
 placement. Existing focus, modal blocking and light-dismiss contracts are unchanged.
+An active menu, blocking modal layer or scene pointer gesture prevents a second activation by ray.
+
 Text editing and dropdowns in the local Spatial examples
 remain outside the scene. The pose workbench hosts its parameter sliders in a
 separate projected card, with a stable pose while adjusting the preview, responsive

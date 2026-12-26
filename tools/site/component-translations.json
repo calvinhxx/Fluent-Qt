@@ -487,8 +487,8 @@
     "height": 560,
     "capture_size": "1060x1000",
     "example": "调整场景透视",
-    "usage": "调整镜头角度和缩放预览透视效果。activateRay() 可将视图空间射线发送给最近命中的平面。隐藏视图不响应射线。文字输入和弹窗使用平面模式。",
-    "usage_en": "Adjust the camera and zoom, then move the pointer over the cards. Use activateRay() to target the nearest sheet with a view-space ray. Hidden views ignore rays. Use the native layout for text input and popups."
+    "usage": "调整镜头角度和缩放预览透视效果。activateRay() 可将视图空间射线发送给最近命中的平面。视图隐藏、菜单或模态浮层阻挡输入、场景内指针手势未结束时均不激活。文字输入和弹窗使用平面模式。",
+    "usage_en": "Adjust the camera and zoom, then move the pointer over the cards. Use activateRay() to target the nearest sheet with a view-space ray. Activation pauses while hidden, blocked by a menu or modal overlay, or handling a pointer gesture in the scene. Use the native layout for text input and popups."
   },
   "spatial-item": {
     "name": "空间项",

@@ -60,7 +60,7 @@
 "property-panel":{"name":"屬性面板","description":"根據屬性定義自動產生分組編輯表單。","example":"修改文件標題","usage":"定義屬性項目後即可自動呈現分組表單、篩選方塊與預設值重設按鈕。"},
 "list-detail-view":{"name":"清單詳細資料檢視","description":"寬螢幕時並排顯示清單與詳細資料，窄螢幕時自動切換為單欄顯示。","example":"單欄與雙欄","usage":"使用 setCompactThreshold() 設定切換寬度；在雙欄與單欄間切換時詳細頁面控制項不會重建，編輯狀態會保留。"},
 "particle-backdrop":{"name":"粒子背景","description":"可設定的粒子動畫背景。","example":"流動絲帶","usage":"使用 setEffect() 選擇粒子風格，setParticleCount() 與 setMaximumFrameRate() 調整密度與影格率；在減少動態效果模式下會自動靜止。"},
-"spatial-view":{"name":"空間檢視","description":"為現有控制項提供透視效果與指標傾斜動態。請將文字編輯與彈出視窗保留在一般版面配置中；無法嵌入原生視窗與 OpenGL 子控制項。","example":"場景透視","usage":"調整鏡頭與縮放，使用 activateRay() 以檢視空間射線選取最近命中的平面。文字輸入和彈出視窗請使用原生平面版面配置。"},
+"spatial-view":{"name":"空間檢視","description":"為現有控制項提供透視效果與指標傾斜動態。請將文字編輯與彈出視窗保留在一般版面配置中；無法嵌入原生視窗與 OpenGL 子控制項。","example":"場景透視","usage":"調整鏡頭與縮放，使用 activateRay() 以檢視空間射線選取最近命中的平面。文字輸入和彈出視窗請使用原生平面版面配置。選單或強制回應介面阻擋輸入，或場景中的指標手勢尚未完成時，也不會啟用。"},
 "spatial-item":{"name":"空間項目","description":"調整 SpatialView 中控制項的位置、旋轉與縮放。","example":"卡片外觀與姿態","usage":"SpatialView::addWidget() 會傳回 SpatialItem。透過 addAnnotation() 以元件的正規化座標加入自動避讓標註。空間不足時保留錨點。"},
 "qml-view":{"name":"QML 檢視","description":"可與周圍 Widgets 共用應用程式模型與 Fluent 主題權杖的 QML 介面。","example":"載入 QML 頁面","usage":"先啟用 QmlSession，透過 QmlSession::createView() 建立 QmlView，並載入 QML URL。若與 OpenGL 檢視共用視窗，請在建立第一個 Quick 檢視前先選擇 Quick 圖形後端。"},
 "chart-tools-session":{"name":"圖表連動與標註","description":"切換散點色彩、臨界線與標註，同步游標、選取項目與縮放。","example":"切換標記並複製圖表","usage":"啟動 activate() 後，使用 setVisualMap() 設定散點色彩或以 linkXAxis() 同步圖表。deactivate() 會移除連結與標記，保留選取項目與範圍。變更預設色階（-1）會保留各序列的設定。資料空檔仍可顯示臨界線、標註與框選範圍。"},

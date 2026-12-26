@@ -60,8 +60,10 @@ public:
 
     /**
      * @brief Emits rayActivated on the closest visible sheet. Returns false for a miss, a disabled target or 2D mode.
+     * A blocking menu, modal overlay or active pointer gesture in the scene also suppresses activation.
      * View-space units are logical pixels centered in the view, +Y down, +Z towards the viewer, before camera projection.
      * zh_CN: 在最近命中的可见平面上发出 rayActivated，未命中、目标禁用或处于 2D 模式时返回 false。
+     * 菜单或模态浮层阻挡输入、场景内指针手势未结束时也不触发。
      * 使用投影前的视图空间逻辑像素，以视图中心为原点，+Y 向下，+Z 朝向观察者。
      */
     bool activateRay(const QVector3D& origin, const QVector3D& direction);

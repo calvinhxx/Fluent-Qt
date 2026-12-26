@@ -491,6 +491,60 @@ TEST_F(SpatialViewTest, Contract_AnnotationConsumesDoubleClickAndDisabledPressAb
     EXPECT_EQ(clicked.count(), 1);
 }
 
+TEST_F(SpatialViewTest, Contract_RayRespectsMenuModalAndAnnotationGestures)
+{
+    QWidget host;
+    host.resize(560, 360);
+    SpatialView view(&host);
+    view.resize(host.size());
+    view.setRenderMode(SpatialView::RenderMode::Raster);
+    view.setPointerTrackingEnabled(false);
+    auto* button = new fluent::basicinput::Button("Background");
+    button->setFixedSize(400, 200);
+    auto* item = view.addWidget(button, WidgetOwnership::Owned);
+    ASSERT_TRUE(item);
+    item->addAnnotation({.5, .5}, "Reading");
+    host.show();
+    QApplication::processEvents();
+    auto* canvas = view.findChild<QGraphicsView*>();
+    ASSERT_TRUE(canvas);
+    auto* viewport = canvas->viewport();
+    const auto pin = viewport->mapFrom(&view, item->annotationPosition(0).toPoint());
+    QSignalSpy hits(item, &SpatialItem::rayActivated);
+    QSignalSpy clicks(button, &fluent::basicinput::Button::clicked);
+    const QVector3D origin(0, 0, 1000), direction(0, 0, -1);
+    const auto fire = [&] { return view.activateRay(origin, direction); };
+    ASSERT_TRUE(fire());
+
+    fluent::menus_toolbars::FluentMenu menu(QStringLiteral("Readings"), &host);
+    menu.addAction(QStringLiteral("Pin"));
+    menu.popup(host.mapToGlobal(QPoint(16, 16)));
+    ASSERT_EQ(QApplication::activePopupWidget(), &menu);
+    EXPECT_FALSE(fire());
+    EXPECT_NE(item->rayIntersection(origin, direction), QPointF(-1, -1));
+    menu.hide();
+
+    fluent::dialogs_flyouts::Popup popup(&host);
+    popup.setAnimationEnabled(false);
+    popup.setModal(true);
+    popup.open();
+    ASSERT_TRUE(popup.isOpen());
+    EXPECT_FALSE(fire());
+    popup.close();
+    QApplication::processEvents();
+
+    QTest::mousePress(viewport, Qt::LeftButton, Qt::NoModifier, pin);
+    EXPECT_FALSE(fire());
+    QTest::mouseRelease(viewport, Qt::LeftButton, Qt::NoModifier, pin + QPoint(100, 0));
+    EXPECT_EQ(item->currentAnnotation(), -1);
+    QTest::mouseClick(viewport, Qt::LeftButton, Qt::NoModifier, pin);
+    EXPECT_EQ(item->currentAnnotation(), 0);
+    EXPECT_EQ(clicks.count(), 0);
+    EXPECT_EQ(hits.count(), 1);
+    EXPECT_TRUE(fire());
+    EXPECT_EQ(hits.count(), 2);
+}
+
 TEST_F(SpatialViewTest, Contract_AnnotationPinCyclesThroughCollapsedReadingsInInsertionOrder)
 {
     SpatialView view;
