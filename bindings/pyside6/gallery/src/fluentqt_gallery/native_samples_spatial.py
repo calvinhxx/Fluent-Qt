@@ -893,7 +893,8 @@ _SCRIPTS["spatial-view-compare"] = _panel(268, camera=1200) + _INSTRUMENT + _sou
         def paintEvent(self, event):
             super().paintEvent(event)
             colors = fluentqt.widget_theme_tokens(self).colors
-            with QPainter(self) as painter:
+            painter = QPainter(self)
+            try:
                 painter.setRenderHint(QPainter.Antialiasing)
                 painter.setPen(QPen(colors["accentDefault"], 2))
                 painter.drawLine(self.anchor(self.first), self.anchor(self.second))
@@ -909,6 +910,8 @@ _SCRIPTS["spatial-view-compare"] = _panel(268, camera=1200) + _INSTRUMENT + _sou
                     painter.drawEllipse(center, 11, 11)
                     painter.setPen(colors["textOnAccent"])
                     painter.drawText(QRectF(center.x() - 11, center.y() - 11, 22, 22), Qt.AlignCenter, label)
+            finally:
+                painter.end()
 
     board = SensorPairBoard()
     grid = QGridLayout(board)
@@ -1016,7 +1019,8 @@ _SCRIPTS["spatial-view-patrol"] = _panel(268, camera=1200, attach=False) + _INST
                 leg = min(ms // 5000, 5)
                 return route[leg] + (route[leg + 1] - route[leg]) * (ms / 5000 - leg)
 
-            with QPainter(self) as painter:
+            painter = QPainter(self)
+            try:
                 painter.setRenderHint(QPainter.Antialiasing)
                 painter.setPen(QPen(colors["strokeStrong"], 2, Qt.DashLine))
                 painter.drawPolyline(QPolygonF(route))
@@ -1037,6 +1041,8 @@ _SCRIPTS["spatial-view-patrol"] = _panel(268, camera=1200, attach=False) + _INST
                 painter.setPen(QPen(colors["bgLayer"], 2))
                 painter.setBrush(colors["accentDefault"])
                 painter.drawEllipse(position(self.time_ms), 8, 8)
+            finally:
+                painter.end()
 
     column.setSpacing(8)
     board = PatrolMap()
