@@ -150,6 +150,8 @@ class ReleasePreflightTest(unittest.TestCase):
                                         "v1.7.2", "v1.8.0", Path("notes.md"))
         output = Path("stage/notes.md")
         checks = dict(MODULE.lightweight_checks(context, output))
+        self.assertEqual(checks["tracked file size limits"],
+                         [sys.executable, "tools/dev/fluent_qt_repository_size.py"])
         for label in ("C++ build and install matrix", "Designer registrations",
                       "Studio metadata and translations", "Studio interactions",
                       "GitHub publication protocol", "vcpkg submission protocol"):
