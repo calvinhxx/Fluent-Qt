@@ -322,6 +322,52 @@ TEST_F(ButtonTest, SemanticForegroundTracksThemeWithoutOverridingStateContrast)
     }
 }
 
+TEST_F(ButtonTest, AccentMatchesStandardHeightAndOmitsHeavyBorderOutsideHighContrast)
+{
+    Button standard(QStringLiteral("Save"));
+    Button accent(QStringLiteral("Save"));
+    accent.setFluentStyle(Button::Accent);
+    EXPECT_EQ(accent.sizeHint().height(), standard.sizeHint().height());
+
+    const QSize fixed(96, standard.sizeHint().height());
+    standard.setFixedSize(fixed);
+    accent.setFixedSize(fixed);
+    accent.setInteractionState(Button::Rest);
+
+    const auto channelDistance = [](const QColor& a, const QColor& b) {
+        return qAbs(a.red() - b.red()) + qAbs(a.green() - b.green()) + qAbs(a.blue() - b.blue());
+    };
+    const auto composite = [](const QColor& bg, const QColor& fg) {
+        const qreal a = fg.alphaF();
+        return QColor::fromRgbF(fg.redF() * a + bg.redF() * (1.0 - a), fg.greenF() * a + bg.greenF() * (1.0 - a),
+            fg.blueF() * a + bg.blueF() * (1.0 - a));
+    };
+
+    for (auto theme : {FluentElement::Light, FluentElement::Dark}) {
+        SCOPED_TRACE(theme);
+        accent.setProperty("fluentThemeOverride", static_cast<int>(theme));
+        accent.onThemeUpdated();
+        const auto& colors = accent.themeColorsRef();
+        const QImage img = renderButtonToImage(accent);
+        const QColor topEdge = img.pixelColor(img.width() / 2, 0);
+        const QColor leftEdge = img.pixelColor(0, img.height() / 2);
+        const QColor rightEdge = img.pixelColor(img.width() - 1, img.height() / 2);
+        const QColor expectedSubtleTop = composite(colors.accentDefault, QColor(255, 255, 255, 20));
+        const QColor heavyStroke = composite(colors.accentDefault, colors.strokeStrong);
+        EXPECT_LT(channelDistance(topEdge, expectedSubtleTop), channelDistance(topEdge, heavyStroke));
+        EXPECT_LT(channelDistance(leftEdge, expectedSubtleTop), channelDistance(leftEdge, heavyStroke));
+        EXPECT_LT(channelDistance(rightEdge, expectedSubtleTop), channelDistance(rightEdge, heavyStroke));
+    }
+
+    accent.setProperty("fluentThemeOverride", static_cast<int>(FluentElement::HighContrast));
+    accent.onThemeUpdated();
+    const auto& hcColors = accent.themeColorsRef();
+    const QImage hcImg = renderButtonToImage(accent);
+    const QColor hcTop = hcImg.pixelColor(hcImg.width() / 2, 0);
+    const QColor hcStroke = composite(hcColors.accentDefault, hcColors.strokeStrong);
+    EXPECT_LT(channelDistance(hcTop, hcStroke), channelDistance(hcTop, hcColors.accentDefault));
+}
+
 TEST_F(ButtonTest, DefaultFontRoleUsesBodyTypography)
 {
     Button emptyButton;
