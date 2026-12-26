@@ -1,4 +1,13 @@
 {
+"af2afd1b":"En `TreeView` puede ajustar la altura mínima de las filas, alternar sus colores y mostrar líneas horizontales o verticales.",
+"84a0a505":"`AddressBar` agrupa el inicio de las rutas largas en el menú «…». Puede desplazarse por las listas largas de carpetas.",
+"b196256c":"Los botones de color de énfasis tienen un borde más sutil en los temas claro y oscuro. En el modo de alto contraste conservan un borde marcado.",
+"5b74fbc0":"Active `dragToFlipEnabled` en `FlipView` para pasar de página al arrastrar. Pulse Esc para cancelar el arrastre.",
+"6d1965aa":"`SpatialView` bloquea la activación por rayo cuando un menú o una capa modal intercepta la entrada o hay un gesto del puntero en curso.",
+"da19d953":"Compare las filas de proyectos desplegables en los ejemplos de `DataGrid` y `TreeView`. Pruebe a cambiar la densidad de las filas, las líneas de la cuadrícula y las opciones de edición en cada uno.",
+"fc4fea25":"El ejemplo de `DataGridToolBar` conserva los proyectos seleccionados al cambiar los filtros. Puede elegir si la actualización por lotes incluye las filas ocultas.",
+"6102b98b":"Arrastre el separador del ejemplo de `ImageViewer` para comparar dos imágenes con el mismo nivel de zoom.",
+"f89caacc":"Comparta una vista previa configurada en Playground o Page Studio mediante un enlace o archivo JSON. Cada vez puede elegir si incluye texto y datos personalizados.",
 "5659838a":"`DataGrid` y `TreeView` con varias columnas copian las celdas y filas seleccionadas en el orden visible. Se pueden incluir encabezados y activar un menú de copia.",
 "bfa1e61d":"`DataGridEditModel` guarda los cambios para revisarlos y comprueba si hay conflictos antes de aplicarlos.",
 "3a332120":"`DataGridToolBar` guarda la búsqueda, los filtros y la disposición de las columnas como una vista con nombre.",
