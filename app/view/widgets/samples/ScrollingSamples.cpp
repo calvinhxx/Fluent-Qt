@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include <QEvent>
+#include <QFile>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QImage>
@@ -28,6 +29,7 @@
 #include "components/scrolling/ScrollView.h"
 #include "components/textfields/Label.h"
 #include "design/Typography.h"
+#include "ImageComparisonSample.h"
 #include "SampleBuilders.h"
 
 namespace fluent::gallery {
@@ -2060,6 +2062,26 @@ QVector<GallerySample> imageViewerSamples()
                 layout->addWidget(status);
                 return surface;
             }),
+        [] {
+            QFile source(QStringLiteral(":/app/samples/ImageComparisonSample.h"));
+            source.open(QIODevice::ReadOnly);
+            auto comparison = makeSample(
+                QStringLiteral("image-viewer-compare"), QStringLiteral("Compare two images"),
+                QStringLiteral(
+                    "Drag the divider between the original and the marked image. Zoom and pan either side. "
+                    "Focus the slider to adjust with arrow keys or press Home and End to switch images."),
+                QString::fromUtf8(source.readAll()),
+                [](QWidget* parent) {
+                    return new ImageComparisonSample(imageViewerScene(QSize(1600, 1000), 0), parent);
+                },
+                true);
+            comparison.usageSnippet = QStringLiteral(
+                "#include \"ImageComparisonSample.h\"\n\n"
+                "auto* comparison = new fluent::gallery::ImageComparisonSample(landscapePixmap, this);");
+            comparison.sourceFiles = {{QStringLiteral("ImageComparisonSample.h"), QStringLiteral("cpp"),
+                comparison.codeSnippet, comparison.usageSnippet}};
+            return comparison;
+        }(),
     };
 }
 

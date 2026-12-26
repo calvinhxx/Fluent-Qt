@@ -1539,7 +1539,7 @@ _IMAGE_VIEWER_IMPORTS = (
     + "\nfrom PySide6.QtGui import QImage, QPolygonF"
 )
 
-_IMAGE_VIEWER_HELPER = dedent(
+_LANDSCAPE_SCENE = dedent(
     """
     # Generated scenes keep the samples self-contained; variants 0-2 are
     # dusk, forest and coast.
@@ -1609,6 +1609,11 @@ _IMAGE_VIEWER_HELPER = dedent(
 
 
     # A 32 x 20 pixel-art landscape for comparing sampling modes.
+    """
+)
+
+_IMAGE_VIEWER_HELPER = _LANDSCAPE_SCENE + dedent(
+    """
     def image_viewer_pixel_art():
         image = QImage(32, 20, QImage.Format.Format_RGB32)
         painter = QPainter(image)
@@ -1860,5 +1865,176 @@ register_source_samples(
                 _IMAGE_VIEWER_IMPORTS,
             ),
         ),
+        "image-viewer-compare": (
+            "comparison",
+            _script(
+                _LANDSCAPE_SCENE
+                + dedent("""
+                class Divider(QWidget):
+                    def __init__(self, parent, split):
+                        super().__init__(parent)
+                        self.horizontal = False
+                        self.setFocusProxy(split)
+
+                    def mousePressEvent(self, event):
+                        if event.button() == Qt.MouseButton.LeftButton:
+                            event.accept()
+                        else:
+                            super().mousePressEvent(event)
+
+                    def paintEvent(self, event):
+                        with QPainter(self) as painter:
+                            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                            painter.translate(self.rect().center())
+                            if self.horizontal:
+                                painter.rotate(90)
+                            extent = max(self.width(), self.height())
+                            shadow = QColor(0, 0, 0, 90)
+                            for color, width in ((shadow, 4), (Qt.white, 2)):
+                                painter.setPen(QPen(color, width))
+                                painter.drawLine(0, -extent, 0, extent)
+                            painter.setBrush(Qt.white)
+                            painter.setPen(QPen(shadow, 1))
+                            painter.drawEllipse(QPoint(), 12, 12)
+                            painter.setPen(QPen(Qt.black, 1.5))
+                            for d in (-1, 1):
+                                painter.drawLine(3 * d, -3, 6 * d, 0)
+                                painter.drawLine(3 * d, 3, 6 * d, 0)
+
+
+                def marked_image(original):
+                    result = QPixmap(original)
+                    with QPainter(result) as painter:
+                        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                        scale = result.devicePixelRatio()
+                        painter.scale(
+                            result.width() / (1600 * scale),
+                            result.height() / (1000 * scale),
+                        )
+                        for color, width in (
+                            (QColor(0, 0, 0, 110), 12), (QColor(255, 244, 191), 6)
+                        ):
+                            pen = QPen(color, width)
+                            painter.setPen(pen)
+                            painter.drawEllipse(QPoint(1136, 560), 125, 125)
+                            pen.setDashPattern([48 / width, 24 / width])
+                            painter.setPen(pen)
+                            painter.drawLine(0, 690, 1600, 690)
+                    return result
+
+
+                class ImageComparison(QWidget):
+                    def __init__(self, source, parent=None):
+                        super().__init__(parent)
+                        self.setMaximumWidth(460)
+                        body = QVBoxLayout(self)
+                        body.setContentsMargins(0, 0, 0, 0)
+                        body.setSpacing(10)
+                        self.canvas = QWidget(self)
+                        self.canvas.setFixedHeight(288)
+                        body.addWidget(self.canvas)
+                        self.original = fluentqt.ImageViewer(self.canvas)
+                        self.marked = fluentqt.ImageViewer(self.canvas)
+                        self.original.setObjectName("compareOriginal")
+                        self.original.setAccessibleName("Original landscape")
+                        self.marked.setObjectName("compareMarked")
+                        self.marked.setAccessibleName(
+                            "Landscape with sun and horizon marked"
+                        )
+                        self.marked.setAttribute(Qt.WA_TransparentForMouseEvents)
+                        self.marked.setFocusPolicy(Qt.NoFocus)
+                        for viewer in (self.original, self.marked):
+                            viewer.setFrameVisible(False)
+                            viewer.setZoomIndicatorEnabled(False)
+                            viewer.setControlsVisibility(
+                                fluentqt.ImageViewer.ControlsVisibility.Hidden
+                            )
+                        self.original.setPixmap(source)
+                        self.marked.setPixmap(marked_image(source))
+                        self.original.zoomFactorChanged.connect(self.sync_view)
+                        self.original.viewCenterChanged.connect(self.sync_view)
+
+                        controls = QHBoxLayout()
+                        controls.setSpacing(10)
+                        self.split = fluentqt.Slider(Qt.Horizontal, self)
+                        self.split.setObjectName("compareSplit")
+                        self.split.setAccessibleName("Original image percentage")
+                        self.split.setRange(0, 100)
+                        self.split.setValue(50)
+                        self.horizontal = fluentqt.CheckBox("Horizontal", self)
+                        self.horizontal.setObjectName("compareHorizontal")
+                        fit = fluentqt.Button("Fit", self)
+                        fit.setObjectName("compareFit")
+                        controls.addWidget(self.split, 1)
+                        controls.addWidget(self.horizontal)
+                        controls.addWidget(fit)
+                        body.addLayout(controls)
+
+                        self.handle = Divider(self.canvas, self.split)
+                        self.handle.setObjectName("compareHandle")
+                        self.handle.installEventFilter(self)
+                        self.canvas.installEventFilter(self)
+                        self.split.valueChanged.connect(self.update_split)
+                        self.horizontal.toggled.connect(self.update_split)
+                        fit.clicked.connect(self.fit)
+
+                    def fit(self):
+                        self.original.fitToView()
+
+                    def eventFilter(self, watched, event):
+                        if watched is self.canvas and event.type() == QEvent.Type.Resize:
+                            for viewer in (self.original, self.marked):
+                                viewer.setGeometry(self.canvas.rect())
+                            self.sync_view()
+                            self.update_split()
+                        elif (watched is self.handle and event.type() == QEvent.Type.MouseMove
+                              and event.buttons() & Qt.MouseButton.LeftButton):
+                            pos = self.handle.mapTo(self.canvas, event.position().toPoint())
+                            horizontal = self.horizontal.isChecked()
+                            offset = pos.y() if horizontal else pos.x()
+                            span = self.canvas.height() if horizontal else self.canvas.width()
+                            self.split.setValue(int(offset * 100 / max(1, span) + 0.5))
+                            return True
+                        return super().eventFilter(watched, event)
+
+                    def sync_view(self):
+                        self.marked.setZoomFactor(self.original.zoomFactor())
+                        self.marked.setViewCenter(self.original.viewCenter())
+
+                    def update_split(self):
+                        horizontal = self.horizontal.isChecked()
+                        rect = self.canvas.rect()
+                        span = rect.height() if horizontal else rect.width()
+                        cut = (span * self.split.value() + 50) // 100
+                        visible = rect.adjusted(0 if horizontal else cut, cut if horizontal else 0, 0, 0)
+                        if horizontal:
+                            self.handle.setGeometry(0, cut - 14, rect.width(), 28)
+                        else:
+                            self.handle.setGeometry(cut - 14, 0, 28, rect.height())
+                        self.marked.setVisible(not visible.isEmpty())
+                        self.marked.setMask(QRegion(visible))
+                        self.handle.horizontal = horizontal
+                        self.handle.setCursor(
+                            Qt.SplitVCursor if horizontal else Qt.SplitHCursor
+                        )
+                        self.handle.update()
+
+
+                landscape = image_viewer_scene(QSize(1600, 1000), 0)
+                comparison = ImageComparison(landscape, globals().get("gallery_parent"))
+                """),
+                "from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, QSize, Qt\n"
+                "from PySide6.QtGui import (QColor, QLinearGradient, QPainter, QPen, "
+                "QPixmap, QPolygonF, QRegion)\n" + _WIDGETS,
+            ),
+        ),
     },
 )
+
+
+def comparison_source_files(result):
+    from .native_source_files import complete_sample_source_files
+
+    return complete_sample_source_files(
+        result, "image_comparison.py", root_name="comparison"
+    )

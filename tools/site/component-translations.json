@@ -595,7 +595,8 @@
     "name": "图片查看器",
     "description": "支持以指针为中心缩放与拖拽平移的图片视图。",
     "example": "平移和缩放图片",
-    "usage": "用 setPixmap() 或 setImage() 加载图片，默认按 ScaleDown 适配窗口；fitToView()、zoomToActualSize() 和 resetView() 可切换显示比例。",
+    "usage": "用 setPixmap() 或 setImage() 加载图片，默认按 ScaleDown 适配窗口。用 fitToView()、zoomToActualSize() 和 resetView() 切换显示比例。Gallery 的对照示例同步两个 ImageViewer 的缩放和视图中心，用滑块控制上层图片的可见区域。",
+    "usage_en": "Load an image with setPixmap() or setImage(). The default ScaleDown mode fits large images. Use fitToView(), zoomToActualSize() or resetView() to change the scale. The Gallery comparison sample synchronizes two viewers' zoom and view center and clips the top image with a slider.",
     "capture_size": "920x640"
   },
   "pips-pager": {

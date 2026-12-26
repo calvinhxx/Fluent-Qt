@@ -7,6 +7,8 @@ from ._teaching import _source, focused
 
 def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
+    if key == ("image-viewer", "image-viewer-compare"):
+        return _source("comparison = ImageComparison(landscape_pixmap)")
     if key == ("pips-pager", "pips-pager-flipview"):
         return focused(
             """

@@ -77,7 +77,7 @@
 "stepper":{"name":"步驟導覽","description":"呈現由應用程式控制的步驟，包含完成、錯誤與可用狀態。","example":"由應用程式控制的步驟","usage":"點按步驟即可請求導覽。完成、錯誤與可用狀態皆獨立於目前步驟之外。"},
 "tab-view":{"name":"索引標籤檢視","description":"支援選取、關閉與拖曳重新排序的索引標籤列；頁面由您的應用程式承載。","example":"搭配承載頁面的 TabView","usage":"連接 currentChanged 以同步 StackContentHost，並在開啟 setTabReorderEnabled(true) 時處理 tabMoved。"},
 "annotated-scrollbar":{"name":"標註捲軸","description":"附帶標籤的捲軸，讓長篇內容更易於導覽。","example":"具詳細資訊的標籤捲動範圍","usage":"標籤用於標記重要位移位置，詳細資訊提供者則負責解析懸停文字。"},
-"image-viewer":{"name":"圖片檢視器","description":"支援以指標為中心縮放並平移單張圖片，具備符合視窗與實際大小檢視模式。","example":"平移與縮放圖片","usage":"滾輪、雙指捏合或 Ctrl/Command + 滾輪會以指標為中心縮放，拖曳可平移，且工具列會在懸停時顯示。"},
+"image-viewer":{"name":"圖片檢視器","description":"支援以指標為中心縮放並平移單張圖片，具備符合視窗與實際大小檢視模式。","example":"平移與縮放圖片","usage":"滾輪、雙指捏合或 Ctrl/Command + 滾輪會以指標為中心縮放，拖曳可平移，且工具列會在懸停時顯示。Gallery 的比較範例同步兩個檢視器的縮放比例與檢視中心，以滑桿調整上層圖片的可見區域。"},
 "pips-pager":{"name":"圓點分頁器","description":"用於瀏覽少量頁面的圓點樣式分頁器。","example":"與 FlipView 整合的 PipsPager","usage":"使用 setNumberOfPages() 設定總頁數，並連接目前頁面訊號以與 FlipView 保持同步。"},
 "scrollbar":{"name":"捲軸","description":"具備懸停展開效果的 Fluent 樣式捲軸。","example":"水平與垂直數值","usage":"水平與垂直方向皆保留 QScrollBar 的範圍、頁面步進與數值語意。"},
 "scroll-view":{"name":"捲動檢視","description":"配備 Fluent 捲軸並支援選用縮放功能的可捲動檢視區。","example":"內容捲動與縮放","usage":"大型內容表面可雙向捲動，並在設定的範圍內進行縮放。"},

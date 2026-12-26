@@ -15,6 +15,7 @@
         <file alias="samples/FileQueueSample.h">view/widgets/samples/FileQueueSample.h</file>
         <file alias="samples/FileTransferSample.h">view/widgets/samples/FileTransferSample.h</file>
         <file alias="samples/ProjectTreeSample.h">view/widgets/samples/ProjectTreeSample.h</file>
+        <file alias="samples/ImageComparisonSample.h">view/widgets/samples/ImageComparisonSample.h</file>
         <file alias="samples/TreeCopySample.h">view/widgets/samples/TreeCopySample.h</file>
         <file alias="samples/DataGridCopySample.h">view/widgets/samples/DataGridCopySample.h</file>
         <file alias="samples/DataGridCustomCellsSample.h">view/widgets/samples/DataGridCustomCellsSample.h</file>

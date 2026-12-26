@@ -348,7 +348,8 @@ def run_gallery_search_contract(browser: object, base_url: str, artifact_dir: Pa
 
         query("RangeSlider")
         query("ImageViewer")
-        expect(cells).to_have_count(5)
+        expect(cells).to_have_count(6)
+        expect(cells.filter(has_text="Compare two images")).to_have_count(1)
         expect(cells.filter(has_text="Pan and zoom an image")).to_have_count(1)
         if any("ImageViewer" not in name for name in cells.all_text_contents()):
             raise RuntimeError("An older query replaced the ImageViewer results")

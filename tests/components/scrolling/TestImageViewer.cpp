@@ -1079,5 +1079,16 @@ TEST_F(ImageViewerContractTest, VisualCheck)
     layout->addWidget(viewer);
 
     window.show();
+    if (tests::support::shouldCaptureVisualSnapshot()) {
+        tests::support::VisualSnapshotOptions options;
+        options.windowSize = window.size();
+        options.variant = QStringLiteral("light");
+        options.theme = tests::support::VisualSnapshotTheme::Light;
+        ASSERT_TRUE(tests::support::captureVisualSnapshot(&window, options));
+        options.variant = QStringLiteral("dark");
+        options.theme = tests::support::VisualSnapshotTheme::Dark;
+        ASSERT_TRUE(tests::support::captureVisualSnapshot(&window, options));
+        return;
+    }
     qApp->exec();
 }

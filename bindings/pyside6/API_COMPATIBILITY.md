@@ -201,7 +201,8 @@ copy menu, keep Qt's default context menu policy and call
 
 `FlipView` supports `setDragToFlipEnabled(True)`, `isDragToFlipEnabled()`
 and `dragToFlipEnabledChanged` in PySide6. By default dragging is off.
-Child widgets that handle the press keep their own gestures.
+Child widgets that handle the press keep their own gestures. The Gallery
+image comparison example combines two existing `ImageViewer` instances.
 
 ## Gates
 
