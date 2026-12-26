@@ -14,6 +14,7 @@
         <file alias="samples/ConnectionForm.h">view/widgets/samples/ConnectionForm.h</file>
         <file alias="samples/FileQueueSample.h">view/widgets/samples/FileQueueSample.h</file>
         <file alias="samples/FileTransferSample.h">view/widgets/samples/FileTransferSample.h</file>
+        <file alias="samples/PreviewLinksSample.h">view/widgets/samples/PreviewLinksSample.h</file>
         <file alias="samples/ProjectTreeSample.h">view/widgets/samples/ProjectTreeSample.h</file>
         <file alias="samples/ImageComparisonSample.h">view/widgets/samples/ImageComparisonSample.h</file>
         <file alias="samples/TreeCopySample.h">view/widgets/samples/TreeCopySample.h</file>

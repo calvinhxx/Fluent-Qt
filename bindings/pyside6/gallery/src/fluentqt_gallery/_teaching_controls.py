@@ -7,6 +7,20 @@ from ._teaching import _source, focused
 
 def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
+    if key == ("hyperlink-button", "hyperlink-button-preview-links"):
+        return focused(
+            """
+            # Use a preset with public data only.
+            token = QJsonDocument(state).toJson(QJsonDocument.JsonFormat.Compact).toBase64(
+                QByteArray.Base64UrlEncoding | QByteArray.OmitTrailingEquals
+            )
+            url = QUrl("https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1")
+            url.setFragment("preview=v1." + bytes(token).decode("ascii"))
+            link = fluentqt.HyperlinkButton("Playground · Dark · C++", panel)
+            link.setUrl(url)
+            """,
+            imports="from PySide6.QtCore import QByteArray, QJsonDocument, QUrl",
+        )
     if key == ("file-drop-zone", "file-drop-zone-workspace"):
         return focused(
             """

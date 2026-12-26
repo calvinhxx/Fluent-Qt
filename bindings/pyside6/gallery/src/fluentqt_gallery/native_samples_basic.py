@@ -23,6 +23,11 @@ def team_selection_source_files(result):
     return complete_sample_source_files(result, "project_teams.py", root_name="root")
 
 
+def preview_links_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "preview_links.py")
+
+
 register_source_samples(
     "tree-select",
     ("TreeSelect", "Field", "Label", "CheckBox", "Button"),
@@ -926,6 +931,60 @@ register_source_samples(
                 )
                 link.setShowUnderline(True)
                 """
+            ),
+        ),
+        "hyperlink-button-preview-links": (
+            "panel",
+            _script(
+                """
+                panel = QWidget(globals().get("gallery_parent"))
+                row = fluentqt.FlexLayout(panel)
+                row.setContentsMargins(0, 0, 0, 0)
+                row.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+                row.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
+                row.setColumnGap(12)
+                row.setRowGap(8)
+                preview = fluentqt.Button("Continue", panel)
+                preview.setObjectName("previewPreset")
+                preview.setMinimumWidth(preview.sizeHint().width())
+                preview.setAccessibleDescription("Switch the Button Playground preset")
+                playground = fluentqt.HyperlinkButton("Playground · Light · Python", panel)
+                playground.setObjectName("previewPlaygroundLink")
+                playground.setMinimumWidth(playground.sizeHint().width())
+                studio = fluentqt.HyperlinkButton("Page Studio · Device monitor", panel)
+                studio.setObjectName("previewStudioLink")
+                studio.setUrl(QUrl("https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0"))
+                row.addWidget(preview)
+                row.addWidget(playground)
+                row.addWidget(studio)
+
+                def set_preset(review):
+                    text = "Review" if review else "Continue"
+                    style = fluentqt.Button.ButtonStyle
+                    preview.setText(text)
+                    preview.setFluentStyle(style.Accent if review else style.Standard)
+                    preview.setProperty("fluentThemeOverride", int(fluentqt.Theme.Dark if review else fluentqt.Theme.Light))
+                    preview.onThemeUpdated()
+                    # Encode only built-in values, never user-entered data.
+                    state = {
+                        "route": "button", "sample": "button-styles", "state": "styles",
+                        "target": 1, "theme": "dark" if review else "light",
+                        "language": "cpp" if review else "python", "width": 900, "height": 650,
+                        "values": {"text": text, "fluentStyle": "Accent" if review else "Standard"},
+                    }
+                    token = QJsonDocument(state).toJson(QJsonDocument.JsonFormat.Compact).toBase64(
+                        QByteArray.Base64UrlEncoding | QByteArray.OmitTrailingEquals
+                    )
+                    url = QUrl("https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1")
+                    url.setFragment("preview=v1." + bytes(token).decode("ascii"))
+                    playground.setUrl(url)
+                    playground.setText("Playground · Dark · C++" if review else "Playground · Light · Python")
+
+                set_preset(True)
+                preview.clicked.connect(lambda: set_preset(preview.fluentStyle() != fluentqt.Button.ButtonStyle.Accent))
+                """,
+                "from PySide6.QtCore import QByteArray, QJsonDocument, QUrl\n"
+                "from PySide6.QtWidgets import QWidget",
             ),
         ),
     },

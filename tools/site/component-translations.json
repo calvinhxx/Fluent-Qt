@@ -46,8 +46,8 @@
     "name": "链接按钮",
     "description": "超链接样式的按钮，点击后打开目标网址。",
     "example": "打开网址",
-    "usage": "用 setUrl() 设置链接地址，点击时通过系统默认程序（如浏览器）打开；调用 setShowUnderline(true) 可在悬停时显示下划线。图标布局与变换接口同 Button。",
-    "usage_en": "Set a target URL with setUrl(); clicking opens it via QDesktopServices. Call setShowUnderline(true) to show an underline on hover. Icon options follow Button."
+    "usage": "用 setUrl() 设置链接地址，点击后由系统默认程序打开。调用 setShowUnderline(true) 可在悬停时显示下划线。图标选项与 Button 相同。Gallery 示例在本地将两种内置按钮预设编码为 Playground 链接，切换预设不会打开浏览器或上传数据。",
+    "usage_en": "Set the target with setUrl(). Activation opens it via QDesktopServices. Call setShowUnderline(true) to underline on hover. Icon options follow Button. The Gallery sample builds Playground links locally from two built-in button presets. Switching presets never opens a browser or uploads data."
   },
   "multi-select-combobox": {
     "name": "多选下拉框",

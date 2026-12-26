@@ -1245,6 +1245,36 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertFalse(selection.hasSelection())
         self.assertFalse(clear.isEnabled())
 
+    def test_preview_links_encode_only_the_selected_preset(self):
+        import base64
+
+        panel = build_sample("hyperlink-button", "hyperlink-button-preview-links").widget
+        self.addCleanup(delete_qobject, panel)
+        preview = panel.findChild(fluentqt.Button, "previewPreset")
+        playground = panel.findChild(fluentqt.HyperlinkButton, "previewPlaygroundLink")
+        studio = panel.findChild(fluentqt.HyperlinkButton, "previewStudioLink")
+        original = playground.url()
+        activated = QSignalSpy(playground.clicked)
+        for review in (True, False):
+            url = playground.url().toString()
+            prefix, token = url.split("#preview=v1.")
+            self.assertEqual(prefix, "https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1")
+            self.assertEqual(studio.url().toString(),
+                             "https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0")
+            self.assertRegex(token, r"^[A-Za-z0-9_-]+$")
+            state = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+            self.assertEqual(state, {
+                "route": "button", "sample": "button-styles", "state": "styles", "target": 1,
+                "theme": "dark" if review else "light", "language": "cpp" if review else "python",
+                "width": 900, "height": 650,
+                "values": {"text": "Review" if review else "Continue", "fluentStyle": "Accent" if review else "Standard"},
+            })
+            self.assertEqual(preview.text(), state["values"]["text"])
+            self.assertEqual(preview.fluentStyle(), getattr(fluentqt.Button.ButtonStyle, state["values"]["fluentStyle"]))
+            preview.click()
+        self.assertEqual(original, playground.url())
+        self.assertEqual(activated.count(), 0)
+
     def test_file_queue_partially_accepts_batches_and_retries_waiting_rows(self):
         from PySide6.QtCore import QMimeData
         from PySide6.QtGui import QDragEnterEvent, QDropEvent
