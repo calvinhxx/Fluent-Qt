@@ -68,24 +68,6 @@ namespace {
 constexpr int kScrollBarInset = ::Spacing::XSmall / 2;
 constexpr int kRowHeight = ::Spacing::ControlHeight::Standard + ::Spacing::XSmall;
 
-QColor blendOpaque(const QColor& a, const QColor& b, qreal weightB)
-{
-    const qreal w = std::clamp(weightB, 0.0, 1.0);
-    return QColor(qRound((a.redF() + (b.redF() - a.redF()) * w) * 255.0),
-        qRound((a.greenF() + (b.greenF() - a.greenF()) * w) * 255.0),
-        qRound((a.blueF() + (b.blueF() - a.blueF()) * w) * 255.0));
-}
-
-QColor alternateRowBackground(const FluentElement::Colors& colors)
-{
-    if (colors.bgLayer == colors.bgLayerAlt)
-        return colors.bgLayer;
-    // Light mode stripes softly toward bgCanvas; dark mode steps subtly above bgLayer without reaching selection tint.
-    if (colors.bgLayer.lightness() > colors.bgLayerAlt.lightness())
-        return blendOpaque(colors.bgLayerAlt, colors.bgCanvas, 0.4);
-    return blendOpaque(colors.bgLayer, colors.bgLayerAlt, 0.35);
-}
-
 QRect clearOfVerticalScrollBar(const DataGrid* grid, const QWidget* viewport, QRect rect)
 {
     const auto* bar = grid->verticalFluentScrollBar();
@@ -1229,7 +1211,7 @@ void DataGrid::applyThemePalette()
     const auto& colors = themeColorsRef();
     const QColor transparent = Qt::transparent;
     const QColor base = m_backgroundVisible ? colors.bgLayer : transparent;
-    const QColor alternate = m_backgroundVisible ? alternateRowBackground(colors) : transparent;
+    const QColor alternate = m_backgroundVisible ? detail::alternateRowBackground(colors) : transparent;
 
     QPalette viewPalette = palette();
     viewPalette.setColor(QPalette::Base, base);

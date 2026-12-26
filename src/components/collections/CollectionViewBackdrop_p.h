@@ -4,12 +4,40 @@
 #include <QLabel>
 #include <QPainter>
 #include <QPalette>
+#include <algorithm>
 
 #include "components/foundation/FluentElement.h"
 
 #include "components/windowing/WindowBackdrop.h"
 
 namespace fluent::collections::detail {
+
+inline QColor blendOpaque(const QColor& a, const QColor& b, qreal weightB)
+{
+    const qreal w = std::clamp(weightB, 0.0, 1.0);
+    return QColor(qRound((a.redF() + (b.redF() - a.redF()) * w) * 255.0),
+        qRound((a.greenF() + (b.greenF() - a.greenF()) * w) * 255.0),
+        qRound((a.blueF() + (b.blueF() - a.blueF()) * w) * 255.0));
+}
+
+inline QColor alternateRowBackground(const FluentElement::Colors& colors)
+{
+    if (colors.bgLayer == colors.bgLayerAlt)
+        return colors.bgLayer;
+    // Light mode stripes softly toward bgCanvas; dark mode steps subtly above bgLayer without reaching selection tint.
+    if (colors.bgLayer.lightness() > colors.bgLayerAlt.lightness())
+        return blendOpaque(colors.bgLayerAlt, colors.bgCanvas, 0.4);
+    return blendOpaque(colors.bgLayer, colors.bgLayerAlt, 0.35);
+}
+
+inline QColor alternateRowStripe(const FluentElement::Colors& colors, bool backgroundVisible)
+{
+    if (backgroundVisible)
+        return alternateRowBackground(colors);
+    if (colors.bgLayer == colors.bgLayerAlt)
+        return QColor(Qt::transparent);
+    return colors.subtleTertiary;
+}
 
 inline bool preservesParentSurface(const QAbstractItemView* view)
 {

@@ -9,6 +9,7 @@
 #include <QImage>
 #include <QItemSelectionModel>
 #include <QLabel>
+#include <QLineEdit>
 #include <QHeaderView>
 #include <QMetaType>
 #include <QPaintEvent>
@@ -2845,4 +2846,252 @@ TEST_F(TreeViewTest, DefaultDelegateShowsSelectionAndSupportsPointerExpansion)
         EXPECT_TRUE(view.isExpanded(index));
     }
     FluentElement::setTheme(FluentElement::Light);
+}
+
+TEST_F(TreeViewTest, GridLinesVisibilityAndAlternatingRowsRenderAcrossColumnsAndThemes)
+{
+    TreeView tree;
+    EXPECT_EQ(tree.gridLinesVisibility(), TreeView::GridLinesVisibility::None);
+    QSignalSpy gridSpy(&tree, &TreeView::gridLinesVisibilityChanged);
+    for (auto mode : {TreeView::GridLinesVisibility::Horizontal, TreeView::GridLinesVisibility::Horizontal,
+             TreeView::GridLinesVisibility::Vertical, TreeView::GridLinesVisibility::Both,
+             TreeView::GridLinesVisibility::None}) {
+        tree.setGridLinesVisibility(mode);
+    }
+    ASSERT_EQ(gridSpy.count(), 4);
+    EXPECT_EQ(tree.gridLinesVisibility(), TreeView::GridLinesVisibility::None);
+
+    QStandardItemModel model;
+    model.setHorizontalHeaderLabels({QStringLiteral("Project"), QStringLiteral("Owner"), QStringLiteral("Tasks")});
+    auto* desktop = new QStandardItem(QStringLiteral("Desktop"));
+    desktop->appendRow({new QStandardItem(QStringLiteral("Tables")), new QStandardItem(QStringLiteral("Ian")),
+        new QStandardItem(QStringLiteral("20"))});
+    desktop->appendRow({new QStandardItem(QStringLiteral("Charts")), new QStandardItem(QStringLiteral("Ada")),
+        new QStandardItem(QStringLiteral("12"))});
+    model.appendRow({desktop, new QStandardItem(QStringLiteral("Maya")), new QStandardItem(QStringLiteral("32"))});
+    model.appendRow({new QStandardItem(QStringLiteral("Mobile")), new QStandardItem(QStringLiteral("Noah")),
+        new QStandardItem(QStringLiteral("15"))});
+    tree.setModel(&model);
+    tree.setHeaderHidden(false);
+    tree.setColumnWidth(0, 160);
+    tree.setColumnWidth(1, 100);
+    tree.setColumnWidth(2, 80);
+    tree.setColumnHidden(1, false);
+    tree.resize(380, 220);
+    tree.setAlternatingRowColors(true);
+    tree.expandAll();
+    showOffscreen(&tree);
+
+    const auto composite = [](const QColor& bg, const QColor& fg) {
+        const qreal a = fg.alphaF();
+        return QColor::fromRgbF(fg.redF() * a + bg.redF() * (1.0 - a), fg.greenF() * a + bg.greenF() * (1.0 - a),
+            fg.blueF() * a + bg.blueF() * (1.0 - a));
+    };
+    const auto closeColor = [](const QColor& a, const QColor& b) {
+        return qAbs(a.red() - b.red()) <= 3 && qAbs(a.green() - b.green()) <= 3 && qAbs(a.blue() - b.blue()) <= 3;
+    };
+
+    for (auto theme : {FluentElement::Light, FluentElement::Dark}) {
+        SCOPED_TRACE(theme);
+        FluentElement::setTheme(theme);
+        for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+            SCOPED_TRACE(direction);
+            tree.setLayoutDirection(direction);
+            tree.setGridLinesVisibility(TreeView::GridLinesVisibility::None);
+            processEvents();
+
+            const QRect row0 = tree.visualRect(model.index(0, 0));
+            const QRect row1 = tree.visualRect(desktop->child(0, 0)->index());
+            const QRect row2 = tree.visualRect(desktop->child(1, 0)->index());
+            const QRect row3 = tree.visualRect(model.index(1, 0));
+            const int sampleX = direction == Qt::LeftToRight ? 6 : tree.viewport()->width() - 6;
+
+            const QImage plain = renderWidget(tree.viewport());
+            const QColor baseRow = plain.pixelColor(sampleX, row0.top() + 4);
+            const QColor altRow = plain.pixelColor(sampleX, row1.top() + 4);
+            EXPECT_NE(baseRow, altRow);
+            EXPECT_EQ(plain.pixelColor(sampleX, row2.top() + 4), baseRow);
+            EXPECT_EQ(plain.pixelColor(sampleX, row3.top() + 4), altRow);
+
+            // Hide one child so collapsing the remaining child actually changes parity.
+            tree.setRowHidden(1, desktop->index(), true);
+            processEvents();
+            EXPECT_EQ(renderWidget(tree.viewport()).pixelColor(sampleX, row2.top() + 4), baseRow);
+            tree.collapse(desktop->index());
+            processEvents();
+            const QRect collapsedRow1 = tree.visualRect(model.index(1, 0));
+            EXPECT_EQ(renderWidget(tree.viewport()).pixelColor(sampleX, collapsedRow1.top() + 4), altRow);
+            tree.setRowHidden(1, desktop->index(), false);
+            tree.expandAll();
+            processEvents();
+
+            tree.setGridLinesVisibility(TreeView::GridLinesVisibility::Horizontal);
+            processEvents();
+            const QImage hImg = renderWidget(tree.viewport());
+            const QColor expectedH = composite(baseRow, tree.themeColorsRef().strokeDivider);
+            EXPECT_TRUE(closeColor(hImg.pixelColor(sampleX, row0.bottom()), expectedH));
+            EXPECT_EQ(hImg.pixelColor(sampleX, row3.bottom()), altRow);
+
+            tree.setGridLinesVisibility(TreeView::GridLinesVisibility::Vertical);
+            processEvents();
+            const QImage vImg = renderWidget(tree.viewport());
+            const int pos0 = tree.header()->sectionViewportPosition(0);
+            const int size0 = tree.header()->sectionSize(0);
+            const int edge0 = direction == Qt::LeftToRight ? pos0 + size0 - 1 : pos0;
+            EXPECT_TRUE(closeColor(vImg.pixelColor(edge0, row0.top() + 4), expectedH));
+            EXPECT_NE(vImg.pixelColor(sampleX, row0.bottom()), expectedH);
+
+            tree.setGridLinesVisibility(TreeView::GridLinesVisibility::Both);
+            processEvents();
+            const QImage bothImg = renderWidget(tree.viewport());
+            EXPECT_TRUE(closeColor(bothImg.pixelColor(sampleX, row0.bottom()), expectedH));
+            EXPECT_TRUE(closeColor(bothImg.pixelColor(edge0, row0.top() + 4), expectedH));
+        }
+    }
+
+    FluentElement::setTheme(FluentElement::HighContrast);
+    tree.setLayoutDirection(Qt::LeftToRight);
+    tree.setBackgroundVisible(false);
+    tree.setGridLinesVisibility(TreeView::GridLinesVisibility::None);
+    processEvents();
+    const QRect hcRow0 = tree.visualRect(model.index(0, 0));
+    const QRect hcRow1 = tree.visualRect(desktop->child(0, 0)->index());
+    const QImage hcImg = renderWidget(tree.viewport());
+    EXPECT_NE(hcImg.pixelColor(6, hcRow1.top() + 4), QColor(0x40, 0x40, 0x40));
+    EXPECT_EQ(hcImg.pixelColor(6, hcRow1.top() + 4), hcImg.pixelColor(6, hcRow0.top() + 4));
+    tree.setBackgroundVisible(true);
+    FluentElement::setTheme(FluentElement::Light);
+}
+
+TEST_F(TreeViewTest, DefaultRowHeightRespectsContentSelectionAndCustomDelegates)
+{
+    QStandardItemModel model(3, 2);
+    TreeView tree;
+    tree.setModel(&model);
+    tree.resize(360, 260);
+    const auto first = model.index(0, 0);
+    model.setData(model.index(1, 1), QSize(80, 60), Qt::SizeHintRole);
+    tree.setSelectedItem(first);
+    showOffscreen(&tree);
+    QSignalSpy changes(&tree, &TreeView::defaultRowHeightChanged);
+    EXPECT_EQ(tree.defaultRowHeight(), 32);
+    tree.setDefaultRowHeight(32);
+    tree.setDefaultRowHeight(-1);
+    tree.setDefaultRowHeight(0);
+    EXPECT_EQ(tree.defaultRowHeight(), 24);
+    EXPECT_EQ(changes.count(), 1);
+    for (int height : {30, 36, 44}) {
+        tree.setDefaultRowHeight(height);
+        EXPECT_EQ(tree.visualRect(first).height(), height);
+        EXPECT_EQ(tree.visualRect(model.index(1, 0)).height(), 60);
+        EXPECT_EQ(tree.indexAt(tree.visualRect(first).center()), first);
+        EXPECT_EQ(tree.selectedItem(), first);
+    }
+    EXPECT_EQ(changes.count(), 4);
+    attachFluentDelegate(&tree, 38);
+    tree.setDefaultRowHeight(50);
+    EXPECT_EQ(tree.visualRect(first).height(), 38);
+}
+
+TEST_F(TreeViewTest, DensityChangeDuringCollapseHonorsNewerRequest)
+{
+    auto* tree = new TreeView(window);
+    auto* model = attachSampleModel(tree);
+    tree->setFixedSize(350, 400);
+    showOffscreen(window);
+    tree->expandAll();
+    processEvents();
+    const auto parent = model->index(0, 0);
+    QSignalSpy changes(tree, &TreeView::defaultRowHeightChanged);
+    tree->toggleExpanded(parent);
+    ASSERT_TRUE(tree->isExpanded(parent));
+    QObject::connect(tree, &QTreeView::collapsed, tree, [tree] { tree->setDefaultRowHeight(44); });
+    tree->setDefaultRowHeight(30);
+    EXPECT_FALSE(tree->isExpanded(parent));
+    EXPECT_EQ(tree->defaultRowHeight(), 44);
+    EXPECT_EQ(changes.count(), 1);
+}
+
+TEST_F(TreeViewTest, ScrolledStripesAndDividersHonorVisibleSectionsAndSpans)
+{
+    QStandardItemModel model(2000, 5);
+    TreeView tree;
+    tree.setModel(&model);
+    tree.setHeaderHidden(false);
+    tree.header()->setStretchLastSection(false);
+    tree.setUniformRowHeights(true);
+    tree.setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
+    tree.setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    tree.resize(240, 190);
+    for (int col = 0; col < 5; ++col)
+        tree.setColumnWidth(col, 90 + col * 5);
+    tree.setColumnHidden(1, true);
+    tree.header()->moveSection(3, 2);
+    tree.setFirstColumnSpanned(1001, QModelIndex(), true);
+    tree.setAlternatingRowColors(true);
+    showOffscreen(&tree);
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        SCOPED_TRACE(direction);
+        tree.setLayoutDirection(direction);
+        tree.verticalScrollBar()->setValue(1001);
+        tree.horizontalScrollBar()->setValue(47);
+        tree.setGridLinesVisibility(TreeView::GridLinesVisibility::None);
+        processEvents();
+        const auto plain = renderWidget(tree.viewport());
+        const int y = tree.visualRect(model.index(1001, 0)).top() + 5;
+        const int next = tree.visualRect(model.index(1002, 0)).top() + 5;
+        ASSERT_TRUE(plain.valid(8, y));
+        ASSERT_TRUE(plain.valid(8, next));
+        EXPECT_NE(plain.pixelColor(8, y), plain.pixelColor(8, next));
+        EXPECT_EQ(plain.pixelColor(8, next), tree.themeColorsRef().bgLayer);
+        tree.setGridLinesVisibility(TreeView::GridLinesVisibility::Vertical);
+        const auto lines = renderWidget(tree.viewport());
+        int edges = 0;
+        for (int x = 0; x < plain.width(); ++x) {
+            EXPECT_EQ(plain.pixel(x, y), lines.pixel(x, y)) << x;
+            const int neighbor = x + (direction == Qt::LeftToRight ? 1 : -1);
+            const bool divider = tree.header()->logicalIndexAt(x) != tree.header()->logicalIndexAt(neighbor);
+            EXPECT_EQ(plain.pixel(x, next) != lines.pixel(x, next), divider) << x;
+            if (divider)
+                ++edges;
+        }
+        EXPECT_GE(edges, 2);
+    }
+}
+
+TEST_F(TreeViewTest, EditorHidesOldValueAndEscapeRestoresCellPainting)
+{
+    QStandardItemModel model(2, 2);
+    const auto cell = model.index(1, 1);
+    model.setData(cell, QStringLiteral("Original value"));
+    TreeView tree;
+    tree.resize(350, 136);
+    tree.setModel(&model);
+    tree.setAlternatingRowColors(true);
+    tree.setDefaultRowHeight(30);
+    tree.setCurrentIndex(cell);
+    showOffscreen(&tree);
+    tree.edit(cell);
+    processEvents();
+    auto* editor = qobject_cast<QLineEdit*>(tree.indexWidget(cell));
+    ASSERT_TRUE(editor && editor->isVisible());
+    editor->setText(QStringLiteral("Draft"));
+    const QRect area = tree.visualRect(cell).adjusted(12, 5, -12, -5);
+    ASSERT_FALSE(area.isEmpty());
+    QImage under(tree.viewport()->size(), QImage::Format_ARGB32_Premultiplied);
+    under.fill(Qt::transparent);
+    tree.viewport()->render(&under, QPoint(), QRegion(), QWidget::DrawWindowBackground);
+    const auto base = under.pixel(area.topLeft());
+    for (int y = area.top(); y <= area.bottom(); ++y)
+        for (int x = area.left(); x <= area.right(); ++x)
+            ASSERT_EQ(under.pixel(x, y), base);
+    QTest::keyClick(editor, Qt::Key_Escape);
+    processEvents();
+    EXPECT_EQ(cell.data().toString(), QStringLiteral("Original value"));
+    const auto restored = renderWidget(tree.viewport());
+    bool hasText = false;
+    for (int y = area.top(); y <= area.bottom(); ++y)
+        for (int x = area.left(); x <= area.right(); ++x)
+            hasText |= restored.pixel(x, y) != restored.pixel(area.topLeft());
+    EXPECT_TRUE(hasText);
 }

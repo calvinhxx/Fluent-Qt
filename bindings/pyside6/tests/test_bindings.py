@@ -9656,6 +9656,37 @@ class FluentQtBindingTest(unittest.TestCase):
                 "Inward",
             )
         )
+        self.assertEqual(
+            view.gridLinesVisibility(),
+            fluentqt.TreeView.GridLinesVisibility.None_,
+        )
+        self.assertEqual(view.defaultRowHeight(), 32)
+        row_heights = []
+        view.defaultRowHeightChanged.connect(lambda: row_heights.append(view.defaultRowHeight()))
+        for height in (32, 30, 30, 36, 44, 0, 32):
+            view.setDefaultRowHeight(height)
+        self.assertEqual(row_heights, [30, 36, 44, 24, 32])
+        tree_grid_changes = []
+        view.gridLinesVisibilityChanged.connect(
+            lambda: tree_grid_changes.append(view.gridLinesVisibility())
+        )
+        for mode in (
+            fluentqt.TreeView.GridLinesVisibility.Horizontal,
+            fluentqt.TreeView.GridLinesVisibility.Horizontal,
+            fluentqt.TreeView.GridLinesVisibility.Vertical,
+            fluentqt.TreeView.GridLinesVisibility.Both,
+        ):
+            view.setGridLinesVisibility(mode)
+        self.assertEqual(
+            tree_grid_changes,
+            [
+                fluentqt.TreeView.GridLinesVisibility.Horizontal,
+                fluentqt.TreeView.GridLinesVisibility.Vertical,
+                fluentqt.TreeView.GridLinesVisibility.Both,
+            ],
+        )
+        view.setAlternatingRowColors(True)
+        self.assertTrue(view.alternatingRowColors())
 
         model = QStandardItemModel()
         parent = QStandardItem("Parent")

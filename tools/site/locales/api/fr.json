@@ -1879,5 +1879,10 @@
 "d57162a2":"Renvoie les index modifiés du proxy, y compris les cellules masquées par un filtre placé au-dessus.",
 "dba4b701":"Renvoie les parents ouverts depuis la racine jusqu’à l’étape actuelle. La liste est vide à la racine.",
 "f798a5d2":"Désinscrit une commande et ses descendants sans supprimer les actions.",
-"fff81761":"Affiche l’emplacement confirmé dans un fil d’Ariane et reçoit les demandes de navigation dans un champ sur une ligne."
+"fff81761":"Affiche l’emplacement confirmé dans un fil d’Ariane et reçoit les demandes de navigation dans un champ sur une ligne.",
+"018b0927":"Contrôle quelles fines lignes de grille internes TreeView trace entre les lignes et les colonnes.",
+"499dadbf":"Indique quelles fines lignes de grille internes TreeView trace entre les lignes et les colonnes.",
+"74e39fe5":"Définit les séparateurs internes entre les lignes et les colonnes visibles pour les délégués par défaut et personnalisés.",
+"6269140b":"Hauteur minimale des lignes du délégué par défaut en pixels logiques. La valeur par défaut est de 32. Toute valeur inférieure à 24 est ramenée à 24.",
+"21b75fd1":"Définit la hauteur minimale des lignes du délégué par défaut. Les hauteurs suggérées supérieures et les dimensions définies par les délégués personnalisés sont conservées."
 }

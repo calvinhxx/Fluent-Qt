@@ -18,6 +18,8 @@
 #include <QProxyStyle>
 #include <QResizeEvent>
 #include <QScopeGuard>
+#include <QScopedValueRollback>
+#include <QVarLengthArray>
 #include <QScrollBar>
 #include <QShowEvent>
 #include <QStyledItemDelegate>
@@ -94,13 +96,20 @@ public:
                               : Typography::Icons::ChevronRight));
             painter->restore();
         }
+        // Only the viewport has overlaid editors. Keep the value in sticky rows and drag previews.
+        // zh_CN: 仅视口有编辑器覆盖，吸顶行和拖拽预览仍需绘制原值。
+        const auto* editor = painter->device() == m_view->viewport() ? m_view->indexWidget(index) : nullptr;
+        const bool editing = editor && editor->isVisible();
         auto content = contentOption(option, index);
         content.state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
-        if (m_view->header()->count() <= 1) {
+        content.features &= ~QStyleOptionViewItem::Alternate;
+        if (!editing && m_view->header()->count() <= 1) {
             QStyledItemDelegate::paint(painter, content, index);
             return;
         }
         initStyleOption(&content, index);
+        if (editing)
+            content.text.clear();
         if (option.state & (QStyle::State_Selected | QStyle::State_MouseOver))
             content.backgroundBrush = Qt::NoBrush;
         painter->save();
@@ -112,7 +121,7 @@ public:
     {
         const auto size = QStyledItemDelegate::sizeHint(option, index);
         const int padding = isTreeColumn(index) ? 40 : 2 * cellInset(option);
-        return QSize(size.width() + padding, qMax(size.height(), int(Spacing::ControlHeight::Standard)));
+        return QSize(size.width() + padding, qMax(size.height(), m_view->defaultRowHeight()));
     }
 
     void updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option, const QModelIndex& index)
@@ -177,32 +186,6 @@ constexpr int kExpandRevealDuration = ::Animation::Duration::Fast;
 
 // Pixels scrolled per 120-delta wheel notch, matching ListView.
 constexpr qreal kDiscreteWheelStepPx = ::Spacing::ControlHeight::Large;
-
-// Suppress native PE_PanelItemViewRow (which paints across the indent gutter instead of the content edge)
-// and QFrame::NoFrame (Cocoa's frame painter requests a raster CGContext even for NoFrame, breaking GPU composition).
-class DelegateOwnedRowStyle final : public QProxyStyle {
-public:
-    void drawControl(ControlElement element,
-        const QStyleOption* option,
-        QPainter* painter,
-        const QWidget* widget = nullptr) const override
-    {
-        const auto* frame = qobject_cast<const QFrame*>(widget);
-        if (element == CE_ShapedFrame && frame && frame->frameShape() == QFrame::NoFrame)
-            return;
-        QProxyStyle::drawControl(element, option, painter, widget);
-    }
-
-    void drawPrimitive(PrimitiveElement element,
-        const QStyleOption* option,
-        QPainter* painter,
-        const QWidget* widget = nullptr) const override
-    {
-        if (element == PE_PanelItemViewRow)
-            return;
-        QProxyStyle::drawPrimitive(element, option, painter, widget);
-    }
-};
 
 bool qrealFuzzyEquals(qreal lhs, qreal rhs)
 {
@@ -426,13 +409,87 @@ private:
     TreeView* view;
 };
 
-TreeView::TreeView(QWidget* parent) : QTreeView(parent)
+// Geometry is valid for one viewport paint, including non-contiguous damage and nested paints.
+struct TreeView::PaintContext {
+    QRect pendingRow;
+    QColor highlight;
+    QColor stripe;
+    int left = 0;
+    int right = -1;
+    QVarLengthArray<int, 16> dividers;
+
+    void prepareGrid(const QHeaderView& header, int width, bool vertical)
+    {
+        const bool rtl = header.isRightToLeft();
+        const int remaining = header.length() - header.offset();
+        const int span = qMin(width, remaining);
+        left = rtl ? width - span : 0;
+        right = left + span - 1;
+        if (!vertical)
+            return;
+
+        // Jump from one visible section to the next, skipping hidden and scrolled-out sections.
+        for (int offset = 0; offset < span;) {
+            const int column = header.logicalIndexAt(rtl ? width - 1 - offset : offset);
+            if (column < 0)
+                break;
+            const int next = header.sectionPosition(column) + header.sectionSize(column) - header.offset();
+            if (next <= offset || next > span || next == remaining)
+                break;
+            dividers.append(rtl ? width - next : next - 1);
+            offset = next;
+        }
+    }
+};
+
+class TreeView::RowStyle final : public QProxyStyle {
+public:
+    explicit RowStyle(TreeView* tree) : m_tree(tree) { setParent(tree); }
+
+    // Cocoa requests a raster context even for NoFrame, breaking GPU composition.
+    void drawControl(ControlElement element,
+        const QStyleOption* option,
+        QPainter* painter,
+        const QWidget* widget = nullptr) const override
+    {
+        const auto* frame = qobject_cast<const QFrame*>(widget);
+        if (element == CE_ShapedFrame && frame && frame->frameShape() == QFrame::NoFrame)
+            return;
+        QProxyStyle::drawControl(element, option, painter, widget);
+    }
+
+    void drawPrimitive(PrimitiveElement element,
+        const QStyleOption* option,
+        QPainter* painter,
+        const QWidget* widget = nullptr) const override
+    {
+        if (element == PE_PanelItemViewRow) {
+            // Qt determines visible-row parity after entering drawRow. The first panel
+            // (possibly the indent) owns the full stripe, then the selection, before any cells.
+            // zh_CN: Qt 进入 drawRow 后才确定交替行。首个面板负责整行底色和选中层，避免重复叠色。
+            auto* pass = m_tree->m_paintContext;
+            if (pass && pass->pendingRow.isValid()) {
+                const QRect row = pass->pendingRow;
+                pass->pendingRow = {};
+                const auto* item = qstyleoption_cast<const QStyleOptionViewItem*>(option);
+                if (item && item->features.testFlag(QStyleOptionViewItem::Alternate))
+                    painter->fillRect(row, pass->stripe);
+                paintRowSurface(painter, row, pass->highlight);
+            }
+            return;
+        }
+        QProxyStyle::drawPrimitive(element, option, painter, widget);
+    }
+
+private:
+    const TreeView* m_tree;
+};
+
+TreeView::TreeView(QWidget* parent) : QTreeView(parent), m_defaultRowHeight(::Spacing::ControlHeight::Standard)
 {
     ::compatibility::detail::disableNativeFocusRing(this);
 
-    auto* rowStyle = new DelegateOwnedRowStyle;
-    rowStyle->setParent(this);
-    setStyle(rowStyle);
+    setStyle(new RowStyle(this));
 
     m_fontRole = Typography::FontRole::Body;
 
@@ -730,6 +787,24 @@ void TreeView::setBackgroundVisible(bool visible)
     if (viewport())
         viewport()->update();
     emit backgroundVisibleChanged();
+}
+
+void TreeView::setDefaultRowHeight(int height)
+{
+    height = qBound(int(::Spacing::ControlHeight::Small), height, int(QWIDGETSIZE_MAX));
+    if (m_defaultRowHeight == height)
+        return;
+    const int previous = m_defaultRowHeight;
+    const QPointer<TreeView> guard(this);
+    completeActiveExpandReveal();
+    if (!guard || m_defaultRowHeight != previous)
+        return;
+    m_defaultRowHeight = height;
+    doItemsLayout();
+    if (guard && m_defaultRowHeight == height)
+        updateStickyParent();
+    if (guard && m_defaultRowHeight == height)
+        emit defaultRowHeightChanged();
 }
 
 void TreeView::setStickyParentEnabled(bool enabled)
@@ -1082,7 +1157,15 @@ void TreeView::paintEvent(QPaintEvent* event)
         if (auto* delegate = dynamic_cast<DefaultTreeItemDelegate*>(itemDelegate()))
             delegate->hoverY = viewport()->underMouse() ? viewport()->mapFromGlobal(QCursor::pos()).y() : -1;
     }
-    QTreeView::paintEvent(event);
+    {
+        PaintContext pass;
+        if (alternatingRowColors())
+            pass.stripe = detail::alternateRowStripe(c, backgroundVisible());
+        if (m_gridLinesVisibility != GridLinesVisibility::None)
+            pass.prepareGrid(*header(), viewport()->width(), m_gridLinesVisibility != GridLinesVisibility::Horizontal);
+        QScopedValueRollback<PaintContext*> active(m_paintContext, &pass);
+        QTreeView::paintEvent(event);
+    }
     // Model edits and expansion can change the top row without moving the scrollbar.
     if (m_stickyParentEnabled && event->rect().top() < qMax(1, m_stickyButton->height()))
         updateStickyParent();
@@ -1321,26 +1404,61 @@ void TreeView::drawRow(QPainter* painter, const QStyleOptionViewItem& options, c
     if (dim)
         painter->setOpacity(0.3);
 
+    const QRect rowRect(0, top, viewport()->width(), options.rect.height());
+    QColor highlight(Qt::transparent);
     // One continuous background, including the child indentation. Keep the
     // per-cell delegate path for item selection and caller-provided delegates.
     // zh_CN: 整行背景覆盖子级缩进。单元格选择和自定义委托仍由各自负责绘制。
     if (usesRowSurface(this) && !itemDelegateForRow(index.row())) {
         if (auto* delegate = dynamic_cast<DefaultTreeItemDelegate*>(itemDelegate())) {
-            const QRect row(0, top, viewport()->width(), options.rect.height());
             const int y = delegate->hoverY;
-            const bool hovered = y >= 0 && row.contains(0, y - qRound(dy));
+            const bool hovered = y >= 0 && rowRect.contains(0, y - qRound(dy));
             const bool selected = selectionModel() && selectionModel()->isSelected(index);
             if (hovered || selected) {
                 QStyle::State state;
                 detail::applyCollectionItemState(state, isEnabled() && (index.flags() & Qt::ItemIsEnabled), selected,
                     hovered, false, hasFocus());
-                paintRowSurface(painter, row, detail::collectionItemVisualStyle(state, themeColorsRef()).background);
+                highlight = detail::collectionItemVisualStyle(state, themeColorsRef()).background;
             }
         }
     }
+    auto* pass = m_paintContext;
+    // Applications that replace the row style retain the original full-width highlight.
+    if (pass && pass->stripe.isValid() && (highlight.alpha() == 0 || dynamic_cast<RowStyle*>(style()))) {
+        pass->pendingRow = rowRect;
+        pass->highlight = highlight;
+    } else {
+        paintRowSurface(painter, rowRect, highlight);
+    }
     QTreeView::drawRow(painter, options, index);
+    if (pass)
+        pass->pendingRow = {};
+
+    if (pass && m_gridLinesVisibility != GridLinesVisibility::None && pass->left <= pass->right) {
+        painter->save();
+        painter->setPen(QPen(themeColorsRef().strokeDivider, 1));
+        const int bottom = rowRect.bottom();
+        if (m_gridLinesVisibility != GridLinesVisibility::Vertical && indexBelow(index).isValid())
+            painter->drawLine(pass->left, bottom, pass->right, bottom);
+        if (!pass->dividers.isEmpty() && !isFirstColumnSpanned(index.row(), index.parent())) {
+            for (int x : pass->dividers)
+                painter->drawLine(x, top, x, bottom);
+        }
+        painter->restore();
+    }
+
     if (clipSubtree || dim)
         painter->restore();
+}
+
+void TreeView::setGridLinesVisibility(GridLinesVisibility visibility)
+{
+    if (m_gridLinesVisibility == visibility)
+        return;
+    m_gridLinesVisibility = visibility;
+    if (viewport())
+        viewport()->update();
+    emit gridLinesVisibilityChanged();
 }
 
 qreal TreeView::chevronRotation(const QModelIndex& index) const
@@ -1966,9 +2084,10 @@ void TreeView::finalizeDeferredCollapse()
     m_animParent = QPersistentModelIndex();
     m_animExpanding = true;
     m_animSubtreeHeight = 0.0;
+    const QPointer<TreeView> guard(this);
     if (parent.isValid())
         setExpanded(parent, false); // real collapse → fires collapsed()
-    if (viewport())
+    if (guard && viewport())
         viewport()->update();
 }
 
