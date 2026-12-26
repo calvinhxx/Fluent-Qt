@@ -6619,6 +6619,10 @@ TEST_F(GallerySpatialTest, NativeOriginalMenuOpensThreeLevelsAndActivatesOnce)
         QRect previous;
         const bool settled = QTest::qWaitFor(
             [&] {
+                auto* entrance = popup->findChild<QAbstractAnimation*>("fluentMenuEntranceAnimation",
+                    Qt::FindDirectChildrenOnly);
+                if (entrance && entrance->state() == QAbstractAnimation::Running)
+                    return false;
                 const QRect current = popup->geometry();
                 const bool stable = current.isValid() && current == previous;
                 previous = current;
@@ -6628,15 +6632,18 @@ TEST_F(GallerySpatialTest, NativeOriginalMenuOpensThreeLevelsAndActivatesOnce)
         if (!settled)
             return false;
         const QPoint center = popup->actionGeometry(branch).center();
-        // Enter through a distinct position before hovering: QMenu discards the enter-generated move.
-        // zh_CN: 先移入不同位置再悬停，QMenu 会忽略进入时产生的首次移动。
-        const QPoint entry = center - QPoint(12, 0);
-        QTest::mouseMove(popup, entry);
+        // Enter, then move across the row. QMenu can discard the first move after native Enter.
+        // zh_CN: 先移入再沿菜单项移动。QMenu 可能丢弃原生 Enter 后的第一次移动。
+        QCursor::setPos(popup->mapToGlobal(center - QPoint(36, 0)));
         if (!QTest::qWaitFor([&] { return popup->underMouse(); }, 1000))
             return false;
-        QTest::qWait(20);
-        QTest::mouseMove(popup->windowHandle(), center);
-        return true;
+        for (int offset : {24, 12, 0}) {
+            QTest::qWait(16);
+            const QPoint position = center - QPoint(offset, 0);
+            QCursor::setPos(popup->mapToGlobal(position));
+            QTest::mouseMove(popup->windowHandle(), position);
+        }
+        return popup->actionAt(popup->mapFromGlobal(QCursor::pos())) == branch;
     };
     for (bool spatial : {false, true, false}) {
         SCOPED_TRACE(spatial);
