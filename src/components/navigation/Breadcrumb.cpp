@@ -467,11 +467,11 @@ Breadcrumb::Metrics Breadcrumb::metrics() const
         current.overflowPixelSize = 24;
         current.cornerRadius = 5;
     } else {
-        current.rowHeight = kStandardRowHeight;
+        current.rowHeight = m_interactiveSeparators ? qMax(kStandardRowHeight, 24) : kStandardRowHeight;
         current.textHeight = Typography::LineHeight::Body;
-        current.separatorWidth = 16;
-        current.overflowWidth = 16;
-        current.itemHorizontalPadding = ::Spacing::XSmall;
+        current.separatorWidth = m_interactiveSeparators ? 20 : 16;
+        current.overflowWidth = m_interactiveSeparators ? 24 : 16;
+        current.itemHorizontalPadding = m_interactiveSeparators ? 6 : ::Spacing::XSmall;
         current.chevronPixelSize = 12;
         current.overflowPixelSize = 16;
         current.cornerRadius = CornerRadius::Control;
@@ -803,9 +803,42 @@ bool Breadcrumb::isRecordInteractive(int recordIndex) const
     return record.itemIndex < m_items.size() - 1 && m_items.at(record.itemIndex).enabled;
 }
 
+bool Breadcrumb::isRecordHoverable(int recordIndex) const
+{
+    if (isRecordInteractive(recordIndex))
+        return true;
+    if (!m_interactiveSeparators || !isEnabled() || recordIndex < 0 || recordIndex >= m_records.size())
+        return false;
+    const DisplayRecord& record = m_records.at(recordIndex);
+    if (record.rect.isEmpty())
+        return false;
+    if (record.type == RecordType::Separator)
+        return true;
+    return record.type == RecordType::Item && isValidIndex(record.itemIndex) && m_items.at(record.itemIndex).enabled;
+}
+
+void Breadcrumb::setInteractiveSeparators(bool enabled)
+{
+    if (m_interactiveSeparators == enabled)
+        return;
+    m_interactiveSeparators = enabled;
+    m_hoveredRecord = -1;
+    m_activeRecord = -1;
+    invalidateLayout();
+}
+
+void Breadcrumb::setActiveRecord(int recordIndex)
+{
+    const int normalized = (recordIndex >= 0 && recordIndex < m_records.size()) ? recordIndex : -1;
+    if (m_activeRecord == normalized)
+        return;
+    m_activeRecord = normalized;
+    update();
+}
+
 void Breadcrumb::setHoveredRecord(int recordIndex)
 {
-    const int normalized = isRecordInteractive(recordIndex) ? recordIndex : -1;
+    const int normalized = isRecordHoverable(recordIndex) ? recordIndex : -1;
     if (m_hoveredRecord == normalized)
         return;
     m_hoveredRecord = normalized;
@@ -879,10 +912,45 @@ void Breadcrumb::updateAccessibleText()
     m_autoAccessibleName = path;
 }
 
+void Breadcrumb::paintRecordChrome(QPainter& painter, const QRect& rect, bool hovered, bool pressedOrActive) const
+{
+    if ((!hovered && !pressedOrActive) || rect.isEmpty())
+        return;
+
+    const Metrics currentMetrics = metrics();
+    const QRectF chipRect = QRectF(rect).adjusted(0.5, 1.0, -0.5, -1.0);
+    const auto& colors = themeColorsRef();
+    QColor fill = Qt::transparent;
+    QColor border = Qt::transparent;
+    if (effectiveTheme() == HighContrast) {
+        border = colors.strokeStrong;
+        if (pressedOrActive)
+            fill = colors.subtleSecondary;
+    } else if (effectiveThemeUsesDarkAppearance()) {
+        fill = pressedOrActive ? QColor(255, 255, 255, 42) : QColor(255, 255, 255, 28);
+        border = pressedOrActive ? QColor(255, 255, 255, 38) : QColor(255, 255, 255, 26);
+    } else {
+        fill = pressedOrActive ? QColor(0, 0, 0, 28) : QColor(0, 0, 0, 18);
+        border = pressedOrActive ? QColor(0, 0, 0, 32) : QColor(0, 0, 0, 22);
+    }
+
+    painter.save();
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setBrush(fill);
+    painter.setPen(border == Qt::transparent ? Qt::NoPen : QPen(border, 1.0));
+    painter.drawRoundedRect(chipRect, currentMetrics.cornerRadius, currentMetrics.cornerRadius);
+    painter.restore();
+}
+
 void Breadcrumb::paintItem(QPainter& painter, const DisplayRecord& record, int recordIndex)
 {
     if (record.rect.isEmpty() || !isValidIndex(record.itemIndex))
         return;
+
+    const bool hovered = m_hoveredRecord == recordIndex;
+    const bool pressedOrActive = m_pressedRecord == recordIndex || m_activeRecord == recordIndex;
+    if (isRecordHoverable(recordIndex) && (hovered || pressedOrActive))
+        paintRecordChrome(painter, record.rect, hovered, pressedOrActive);
 
     painter.save();
     painter.setFont(contentFont());
@@ -904,15 +972,25 @@ void Breadcrumb::paintIconRecord(QPainter& painter, const DisplayRecord& record,
     if (record.rect.isEmpty())
         return;
 
-    const bool interactive = record.type == RecordType::Overflow;
+    const bool interactive = record.type == RecordType::Overflow
+        || (m_interactiveSeparators && record.type == RecordType::Separator);
+    const bool hovered = m_hoveredRecord == recordIndex;
+    const bool pressedOrActive = m_pressedRecord == recordIndex || m_activeRecord == recordIndex;
+    if (interactive && (hovered || pressedOrActive))
+        paintRecordChrome(painter, record.rect, hovered, pressedOrActive);
+
     QColor iconColor = isEnabled() ? themeColorsRef().textSecondary : themeColorsRef().textDisabled;
-    if (interactive && (m_hoveredRecord == recordIndex || m_pressedRecord == recordIndex))
+    if (interactive && isEnabled() && (hovered || pressedOrActive))
         iconColor = themeColorsRef().textPrimary;
+    const bool activeSeparator = m_interactiveSeparators && record.type == RecordType::Separator
+        && m_activeRecord == recordIndex;
     const QString glyph = record.type == RecordType::Overflow
         ? Typography::Icons::More
-        : (layoutDirection() == Qt::RightToLeft
-                  ? Typography::Icons::ChevronLeftMed
-                  : Typography::Icons::ChevronRightMed);
+        : (activeSeparator
+                  ? Typography::Icons::ChevronDown
+                  : (layoutDirection() == Qt::RightToLeft
+                            ? Typography::Icons::ChevronLeftMed
+                            : Typography::Icons::ChevronRightMed));
     const Metrics currentMetrics = metrics();
     const int pixelSize =
         record.type == RecordType::Overflow ? currentMetrics.overflowPixelSize : currentMetrics.chevronPixelSize;
@@ -926,7 +1004,7 @@ QColor Breadcrumb::textColorForRecord(const DisplayRecord& record, int recordInd
 {
     if (!isEnabled() || !isValidIndex(record.itemIndex) || !m_items.at(record.itemIndex).enabled)
         return themeColorsRef().textDisabled;
-    if (m_hoveredRecord == recordIndex || m_pressedRecord == recordIndex)
+    if (m_pressedRecord == recordIndex)
         return themeColorsRef().textSecondary;
     return themeColorsRef().textPrimary;
 }

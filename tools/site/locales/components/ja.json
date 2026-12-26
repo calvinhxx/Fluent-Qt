@@ -70,7 +70,7 @@
 "command-bar":{"name":"コマンドバー","description":"プライマリアクションとオーバーフローアクションを備えたレスポンシブなコマンドストリップです。","example":"レスポンシブなドキュメントコマンドストリップ","usage":"優先度に応じたオーバーフロー、アイコンまたは右側のラベル、プライマリとセカンダリのセクション、区切り線、オプションのコマンドバー背景を試せます。"},
 "command-palette":{"name":"コマンドパレット","description":"名前を入力してアクションを検索・実行します。キーボードで候補を選び、Enter キーで実行できます。","example":"コマンドの検索と実行","usage":"ページ名を検索し、矢印キーで選択して Enter キーを押します。Escape キーでパレットを閉じます。"},
 "command-bar-flyout":{"name":"コマンドバーフライアウト","description":"プライマリおよびセカンダリアクションを備えたコンテキストコマンドサーフェスです。","example":"写真のコンテキストアクション","usage":"addPrimaryAction() と addSecondaryAction() でコマンドを追加し、クリックやコンテキスト呼び出しに合わせて Standard または Transient モードを showAt() に渡します。"},
-"breadcrumb":{"name":"パンくずリスト","description":"現在位置までの階層パスを表示し、上位の階層へ戻ることができます。","example":"BreadcrumbSize","usage":"Standard はコンパクトな 20 px の行、Large は 40 px の行と大きめの項目パディングを使用します。"},
+"breadcrumb":{"name":"パンくずリスト","description":"現在位置までの階層パスを表示し、上位の階層へ戻ることができます。","example":"BreadcrumbSize","usage":"Standard はコンパクトな 20 px の行、Large は 40 px の行と大きめの項目パディングを使用します。 AddressBar では長いパスが先頭から ... で省略され、子フォルダーは最大サイズ付きのスクロール可能なポップアップに表示されます。"},
 "navigation-view":{"name":"ナビゲーションビュー","description":"トップレベルナビゲーション用の適応型左ペインとコンテンツ領域を提供します。","example":"クロームスロット","usage":"ヘッダー、メイン、フッターのクロームは呼び出し側が所有するウィジェットで、NavigationView はシェルジオメトリの割り当てのみを行います。"},
 "pivot":{"name":"ピボット","description":"アニメーション付きインジケーターを備え、ヘッダーで同階層のビュー間を切り替えるナビゲーションです。","example":"ページをホストした Pivot","usage":"currentChanged を接続して StackContentHost 内のページを切り替えます。無効化されたタブは表示されたままですが選択できません。"},
 "selector-bar":{"name":"セレクターバー","description":"ビューを切り替えるための選択可能な項目を並べたバーです。","example":"ページをホストした SelectorBar","usage":"addItem() で項目を追加し、currentChanged または selectionChanged を処理してページやフィルターを切り替えます。"},

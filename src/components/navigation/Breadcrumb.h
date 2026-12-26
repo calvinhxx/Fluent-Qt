@@ -194,12 +194,16 @@ private:
     int lastInteractiveRecord() const;
     int nextInteractiveRecord(int from, int direction) const;
     bool isRecordInteractive(int recordIndex) const;
+    bool isRecordHoverable(int recordIndex) const;
+    void setInteractiveSeparators(bool enabled);
+    void setActiveRecord(int recordIndex);
     void setHoveredRecord(int recordIndex);
     void resetPressedRecord();
     void activateRecord(int recordIndex);
     void activateItem(int itemIndex);
     void truncateAfter(int itemIndex);
     void updateAccessibleText();
+    void paintRecordChrome(QPainter& painter, const QRect& rect, bool hovered, bool pressedOrActive) const;
     void paintItem(QPainter& painter, const DisplayRecord& record, int recordIndex);
     void paintIconRecord(QPainter& painter, const DisplayRecord& record, int recordIndex);
     QColor textColorForRecord(const DisplayRecord& record, int recordIndex) const;
@@ -217,8 +221,10 @@ private:
     BreadcrumbSize m_breadcrumbSize = BreadcrumbSize::Standard;
     OverflowMode m_overflowMode = OverflowMode::None;
     bool m_autoTruncateOnItemClick = false;
+    bool m_interactiveSeparators = false;
     int m_hoveredRecord = -1;
     int m_pressedRecord = -1;
+    int m_activeRecord = -1;
     int m_focusedRecord = -1;
     QString m_autoAccessibleName;
     Typography::FontRole m_standardFontRole = Typography::FontRole::Body;

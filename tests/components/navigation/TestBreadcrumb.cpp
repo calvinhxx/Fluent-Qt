@@ -7,6 +7,7 @@
 #include <QSignalSpy>
 #include <QTest>
 
+#include "QtTestEnvironment.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/QMLPlus.h"
 #include "components/basicinput/Button.h"
@@ -664,5 +665,18 @@ TEST_F(BreadcrumbTest, VisualCheck)
     });
 
     visual->show();
+    if (tests::support::shouldCaptureVisualSnapshot()) {
+        tests::support::VisualSnapshotOptions options;
+        options.windowSize = visual->size();
+        options.variant = QStringLiteral("light");
+        options.theme = tests::support::VisualSnapshotTheme::Light;
+        EXPECT_TRUE(tests::support::captureVisualSnapshot(visual, options));
+        themeButton->click();
+        options.variant = QStringLiteral("dark");
+        options.theme = tests::support::VisualSnapshotTheme::Dark;
+        EXPECT_TRUE(tests::support::captureVisualSnapshot(visual, options));
+        delete visual;
+        return;
+    }
     qApp->exec();
 }
