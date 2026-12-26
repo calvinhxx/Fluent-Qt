@@ -22,6 +22,8 @@ _FACTORIES = {
     "data-grid-batch-edit": ("collections", "data_grid_batch_source_files"),
     "date-time-range-reporting-periods": ("datetime", "reporting_periods_source_files"),
     "data-grid-tool-bar-basic": ("collections", "data_grid_source_files"),
+    "file-drop-zone-workspace": ("files", "file_queue_source_files"),
+    "file-list-view-basic": ("files", "file_queue_source_files"),
     "list-detail-file-browser": ("layout", "file_browser_source_files"),
     "chart-tools-marks": ("charttools", "marks_source_files"),
     "chart-tools-links": ("charttools", "links_source_files"),

@@ -1243,7 +1243,10 @@ status, and guarded remove/retry actions through a private accessible adapter;
 its model remains caller-owned. Their focused owner tests cover these boundaries.
 FileListView keeps status beside its supporting text and retains 32-pixel action
 targets in compact rows. Long text still wraps fully, and keyboard focus remains
-visible independently of hover.
+visible independently of hover. The Gallery queue labels accepted, rejected
+and waiting counts. Keyboard users can add a sample batch, retry waiting files
+after removing an accepted file, and clear rejected rows without dragging.
+The transfer sample shows a separate Retry failed action for eligible rows.
 
 Transfer composes named native search editors, multi-select ListViews, and
 Fluent buttons. Membership is distinct from the temporary selection within each

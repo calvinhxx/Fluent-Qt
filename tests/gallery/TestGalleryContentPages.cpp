@@ -4482,6 +4482,69 @@ TEST_F(GalleryContentPagesTest, FileSamplesKeepEntryAndModelIndependent)
     EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("filesDropped")));
 }
 
+TEST_F(GalleryContentPagesTest, FileQueueAcceptsPartialBatchesAndRecoversOnlyWaitingRows)
+{
+    using Files = fluent::collections::FileListView;
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("file-drop-zone", "file-drop-zone-workspace", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* drop = panel->findChild<fluent::basicinput::FileDropZone*>();
+    auto* files = panel->findChild<Files*>("selectedFiles");
+    auto* demo = panel->findChild<Button*>("fileQueueDemo");
+    auto* retry = panel->findChild<Button*>("fileQueueRetry");
+    auto* remove = panel->findChild<Button*>("fileQueueRemove");
+    auto* summary = panel->findChild<fluent::textfields::Label*>("fileQueueSummary");
+    ASSERT_TRUE(drop && files && files->model() && demo && retry && remove && summary);
+    auto* model = files->model();
+    EXPECT_TRUE(drop->errorMessage().isEmpty());
+    demo->click();
+    ASSERT_EQ(model->rowCount(), 8);
+    EXPECT_TRUE(summary->text().contains("5 accepted · 0 slots left · 3 rejected (1 waiting)"));
+    EXPECT_EQ(model->index(4, 0).data(Files::StatusRole).toInt(), Files::Rejected);
+    EXPECT_TRUE(model->index(5, 0).data(Files::MetadataRole).toString().contains("Possible duplicate"));
+    EXPECT_TRUE(model->index(7, 0).data(Files::RetryableRole).toBool());
+    EXPECT_FALSE(retry->isEnabled());
+    files->removeRequested(model->index(0, 0));
+    EXPECT_TRUE(retry->isEnabled());
+    retry->click();
+    EXPECT_FALSE(retry->isEnabled());
+    EXPECT_EQ(model->index(6, 0).data(Files::StatusRole).toInt(), Files::Ready);
+    EXPECT_FALSE(model->index(6, 0).data(Files::RetryableRole).toBool());
+    EXPECT_TRUE(summary->text().contains("2 rejected"));
+    EXPECT_FALSE(drop->errorMessage().isEmpty());
+    remove->click();
+    EXPECT_EQ(model->rowCount(), 5);
+    EXPECT_EQ(model->index(0, 0).data(Files::StatusRole).toInt(), Files::Uploading);
+    EXPECT_TRUE(drop->errorMessage().isEmpty());
+    EXPECT_FALSE(remove->isEnabled());
+}
+
+TEST_F(GalleryContentPagesTest, RetryFailedTransfersPreservesCompletedAndInFlightProgress)
+{
+    using Files = fluent::collections::FileListView;
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("file-list-view", "file-list-view-basic", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* files = panel->findChild<Files*>("fileList");
+    auto* retry = panel->findChild<Button*>("retryFailedTransfers");
+    auto* advance = panel->findChild<Button*>("advanceTransfer");
+    auto* summary = panel->findChild<fluent::textfields::Label*>("transferSummary");
+    ASSERT_TRUE(files && files->model() && retry && advance && summary);
+    auto* model = files->model();
+    files->retryRequested(model->index(2, 0));
+    advance->click();
+    retry->click();
+    EXPECT_FALSE(retry->isEnabled());
+    EXPECT_EQ(model->index(0, 0).data(Files::StatusRole).toInt(), Files::Ready);
+    EXPECT_NEAR(model->index(1, 0).data(Files::ProgressRole).toDouble(), 0.81, 1e-5);
+    EXPECT_NEAR(model->index(2, 0).data(Files::ProgressRole).toDouble(), 0.19, 1e-5);
+    EXPECT_TRUE(summary->text().contains("3 uploading · 0 failed"));
+    for (int i = 0; i < 6; ++i)
+        advance->click();
+    EXPECT_TRUE(summary->text().contains("4 ready"));
+    EXPECT_FALSE(advance->isEnabled());
+}
+
 TEST_F(GalleryContentPagesTest, EverySampleHasCppAndGeneratedPythonTeachingSource)
 {
     int auditedSamples = 0;

@@ -13,83 +13,189 @@ def _script(body):
     )
 
 
+def file_queue_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, result.sample_id.replace("-", "_") + ".py")
+
+
 _MODEL = '''
-panel = QWidget()
+panel = QWidget(globals().get("gallery_parent"))
+panel.setMaximumWidth(720)
 layout = QVBoxLayout(panel)
 layout.setContentsMargins(0, 0, 0, 0)
-layout.setSpacing(24)
+layout.setSpacing(12)
 model = QStandardItemModel(panel)
 roles = fluentqt.FileListView.DataRole
 states = fluentqt.FileListView.Status
-
-def add_file(name, detail, state, progress):
-    item = QStandardItem(name)
-    item.setData(detail, roles.MetadataRole)
-    item.setData(state, roles.StatusRole)
-    item.setData(progress, roles.ProgressRole)
-    model.appendRow(item)
-
-add_file("brand-guidelines.pdf", "2.4 MB · Ready to use", states.Ready, 1.0)
-add_file("product-shot.png", "3.6 / 5.8 MB · Uploading", states.Uploading, 0.62)
 '''
 
 _VIEW = '''
 files = fluentqt.FileListView(panel)
-files.setObjectName("selectedFiles")
-files.setAccessibleName("Selected files")
 files.setBackgroundVisible(False)
 files.setBorderVisible(False)
 files.setProperty("fluentPreserveParentSurface", True)
 files.viewport().setProperty("fluentPreserveParentSurface", True)
-files.setMinimumHeight(260)
 files.setModel(model)
 layout.addWidget(files)
-files.removeRequested.connect(lambda index: model.removeRow(index.row()))
+actions = fluentqt.FlexLayout()
+actions.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+actions.setColumnGap(10)
+actions.setRowGap(8)
 '''
 
 register_source_samples("file-drop-zone", ("FileDropZone", "FileListView", "Label"), {
     "file-drop-zone-workspace": ("panel", _script(_MODEL + '''
-add_file("archive.zip", "28 MB · Exceeds the 20 MB limit", states.Rejected, 0.0)
 drop = fluentqt.FileDropZone(panel)
 drop.setObjectName("fileDropZone")
 drop.setDescription("Add documents, images or a ZIP archive.")
-drop.setHintText("PDF, PNG, JPG, ZIP · Up to 20 MB per file")
+drop.setHintText("PDF, PNG, JPG, ZIP · Up to 20 MB each · 5 files")
 layout.addWidget(drop)
-heading = fluentqt.Label("Files", panel)
-heading.setFluentTypography(fluentqt.FontRole.BodyStrong)
-layout.addWidget(heading)
+summary = fluentqt.Label(panel)
+summary.setObjectName("fileQueueSummary")
+summary.setFluentTypography(fluentqt.FontRole.BodyStrong)
+summary.setWordWrap(True)
+layout.addWidget(summary)
 ''' + _VIEW + '''
-def accept_file(path):
-    file = QFileInfo(path)
-    if not file.isFile():
-        return
-    type_allowed = file.suffix().lower() in ("pdf", "png", "jpg", "jpeg", "zip")
-    size_allowed = file.size() <= 20 * 1024 * 1024
-    if not type_allowed or not size_allowed:
-        reason = "Choose a file under 20 MB."
-        if not type_allowed:
-            reason = "This file type is not supported."
-        drop.setErrorMessage(file.fileName() + " · " + reason)
-        add_file(file.fileName(), reason, states.Rejected, 0.0)
-        return
-    drop.clearError()
-    detail = f"{file.size() / (1024 * 1024):.1f} MB · Ready to use"
-    add_file(file.fileName(), detail, states.Ready, 1.0)
+files.setObjectName("selectedFiles")
+files.setAccessibleName("Selected files")
+files.setMinimumHeight(260)
+demo = fluentqt.Button("Add sample batch", panel)
+demo.setObjectName("fileQueueDemo")
+retry = fluentqt.Button("Retry waiting", panel)
+retry.setObjectName("fileQueueRetry")
+remove = fluentqt.Button("Remove rejected", panel)
+remove.setObjectName("fileQueueRemove")
+remove.setFluentStyle(fluentqt.Button.ButtonStyle.Subtle)
+for button in (demo, retry, remove):
+    actions.addWidget(button)
+layout.addLayout(actions)
+size_role = Qt.ItemDataRole.UserRole + 100
+capacity = 5
+mib = 1024 * 1024
+accepted = 0
+waiting = 0
 
-def dropped(urls):
-    for url in urls:
-        accept_file(url.toLocalFile())
+def refresh():
+    rejected = model.rowCount() - accepted
+    text = f"{accepted} accepted · {capacity - accepted} slots left · {rejected} rejected"
+    summary.setText(text + (f" ({waiting} waiting)" if waiting else ""))
+    retry.setEnabled(waiting > 0 and accepted < capacity)
+    remove.setEnabled(rejected > 0)
+    if not rejected:
+        drop.clearError()
+    elif waiting and accepted == capacity:
+        drop.setErrorMessage("Remove an accepted file before retrying.")
+    else:
+        drop.setErrorMessage("Some files need attention. Check the list below.")
+
+def accept(item):
+    global accepted
+    size = int(item.data(size_role))
+    detail = f"{size / mib:.1f} MB"
+    # Matching names and sizes are a hint. Keep both files.
+    for row in range(model.rowCount()):
+        other = model.item(row)
+        if (other.data(roles.StatusRole) != states.Rejected
+                and other.text() == item.text() and other.data(size_role) == size):
+            detail += " · Possible duplicate"
+            break
+    item.setData(detail, roles.MetadataRole)
+    item.setData(states.Ready, roles.StatusRole)
+    item.setData(False, roles.RetryableRole)
+    item.setData(1.0, roles.ProgressRole)
+    accepted += 1
+
+def add_file(name, size):
+    global waiting
+    item = QStandardItem(name)
+    item.setData(size, size_role)
+    reason = ""
+    if QFileInfo(name).suffix().lower() not in ("pdf", "png", "jpg", "jpeg", "zip"):
+        reason = "Unsupported file type"
+    elif size > 20 * mib:
+        reason = "File exceeds 20 MB"
+    elif accepted == capacity:
+        reason = "Remove an accepted file, then retry"
+        item.setData(True, roles.RetryableRole)
+        waiting += 1
+    if reason:
+        item.setData(reason, roles.MetadataRole)
+        item.setData(states.Rejected, roles.StatusRole)
+        item.setData(0.0, roles.ProgressRole)
+    else:
+        accept(item)
+    model.appendRow(item)
+    refresh()
+
+def remove_file(index):
+    global accepted, waiting
+    if not index.isValid() or index.model() is not model:
+        return
+    if index.data(roles.StatusRole) != states.Rejected:
+        accepted -= 1
+    elif bool(index.data(roles.RetryableRole)):
+        waiting -= 1
+    model.removeRow(index.row())
+    refresh()
+
+def retry_file(index):
+    global waiting
+    if index.model() is model and index.data(roles.RetryableRole) and accepted < capacity:
+        waiting -= 1
+        accept(model.item(index.row()))
+        refresh()
+
+def retry_waiting():
+    for row in range(model.rowCount()):
+        if accepted == capacity:
+            break
+        retry_file(model.index(row, 0))
+
+def remove_rejected():
+    global waiting
+    for row in reversed(range(model.rowCount())):
+        if model.item(row).data(roles.StatusRole) == states.Rejected:
+            model.removeRow(row)
+    waiting = 0
+    refresh()
+
+def add_batch():
+    add_file("brief.pdf", 2 * mib)
+    add_file("notes.txt", 128)
+    add_file("brief.pdf", 2 * mib)
+    add_file("profile.jpg", mib)
+    add_file("report.zip", 4 * mib)
+    files.scrollToBottom()
+
+def add_paths(paths):
+    for path in paths:
+        file = QFileInfo(path)
+        if file.isFile():
+            add_file(file.fileName(), file.size())
 
 def browse():
     dialog = QFileDialog(panel, "Choose files")
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     dialog.setFileMode(QFileDialog.FileMode.ExistingFiles)
     dialog.setNameFilter("Documents (*.pdf *.png *.jpg *.jpeg *.zip)")
-    dialog.filesSelected.connect(lambda paths: [accept_file(path) for path in paths])
+    dialog.filesSelected.connect(add_paths)
     dialog.open()
     panel._file_dialog = dialog
 
-drop.filesDropped.connect(dropped)
+add_file("brand-guidelines.pdf", round(2.4 * mib))
+add_file("product-shot.png", round(5.8 * mib))
+upload = model.item(1)
+upload.setData(states.Uploading, roles.StatusRole)
+upload.setData("3.6 / 5.8 MB · Uploading", roles.MetadataRole)
+upload.setData(0.62, roles.ProgressRole)
+add_file("archive.zip", 28 * mib)
+drop.clearError()
+demo.clicked.connect(add_batch)
+retry.clicked.connect(retry_waiting)
+remove.clicked.connect(remove_rejected)
+files.removeRequested.connect(remove_file)
+files.retryRequested.connect(retry_file)
+drop.filesDropped.connect(lambda urls: add_paths(url.toLocalFile() for url in urls))
 drop.browseRequested.connect(browse)
 ''')),
     "file-drop-zone-states": ("panel", _script('''
@@ -118,26 +224,58 @@ drop.browseRequested.connect(browse)
 
 register_source_samples("file-list-view", ("FileListView", "Button"), {
     "file-list-view-basic": ("panel", _script(_MODEL + '''
+def add_file(name, detail, state, progress):
+    item = QStandardItem(name)
+    item.setData(detail, roles.MetadataRole)
+    item.setData(state, roles.StatusRole)
+    item.setData(progress, roles.ProgressRole)
+    item.setData(state == states.Rejected, roles.RetryableRole)
+    model.appendRow(item)
+
+add_file("brand-guidelines.pdf", "2.4 MB · Ready to use", states.Ready, 1.0)
+add_file("product-shot.png", "3.6 / 5.8 MB · Uploading", states.Uploading, 0.62)
 add_file("research-notes-for-the-autumn-product-release-and-accessibility-review.pdf",
          "Connection lost · Retry when you are ready", states.Rejected, 0.0)
-model.item(2).setData(True, roles.RetryableRole)
+add_file("icons.zip", "Timed out · Retry when you are ready", states.Rejected, 0.0)
 ''' + _VIEW + '''
-panel.setMaximumWidth(720)
-layout.setSpacing(16)
 files.setObjectName("fileList")
 files.setAccessibleName("Transfer examples")
-files.setMinimumHeight(240)
+files.setMinimumHeight(288)
+summary = fluentqt.Label(panel)
+summary.setObjectName("transferSummary")
+summary.setWordWrap(True)
+layout.addWidget(summary)
+retry_failed = fluentqt.Button("Retry failed", panel)
+retry_failed.setObjectName("retryFailedTransfers")
+actions.addWidget(retry_failed)
+advance = fluentqt.Button("Advance example transfers", panel)
+advance.setObjectName("advanceTransfer")
+advance.setFluentStyle(fluentqt.Button.ButtonStyle.Subtle)
+actions.addWidget(advance)
+layout.addLayout(actions)
+
+def refresh():
+    uploading = failed = 0
+    for row in range(model.rowCount()):
+        item = model.item(row)
+        uploading += item.data(roles.StatusRole) == states.Uploading
+        failed += bool(item.data(roles.RetryableRole))
+    retry_failed.setEnabled(failed > 0)
+    advance.setEnabled(uploading > 0)
+    summary.setText(f"{model.rowCount() - uploading - failed} ready · {uploading} uploading · {failed} failed")
 
 def retry(index):
+    if not index.data(roles.RetryableRole):
+        return
     model.setData(index, states.Uploading, roles.StatusRole)
     model.setData(index, False, roles.RetryableRole)
     model.setData(index, "Reconnected · Uploading", roles.MetadataRole)
     model.setData(index, 0.0, roles.ProgressRole)
 
-files.retryRequested.connect(retry)
-advance = fluentqt.Button("Advance example transfers", panel)
-advance.setObjectName("advanceTransfer")
-advance.setFluentStyle(fluentqt.Button.ButtonStyle.Subtle)
+def retry_all():
+    for row in range(model.rowCount()):
+        retry(model.index(row, 0))
+    refresh()
 
 def advance_transfers():
     for row in range(model.rowCount()):
@@ -149,9 +287,15 @@ def advance_transfers():
         model.setData(index, "Ready to use" if progress >= 1 else "Uploading", roles.MetadataRole)
         if progress >= 1:
             model.setData(index, states.Ready, roles.StatusRole)
+    refresh()
 
+files.removeRequested.connect(lambda index: model.removeRow(index.row()))
+model.rowsRemoved.connect(refresh)
+files.retryRequested.connect(retry)
+files.retryRequested.connect(refresh)
+retry_failed.clicked.connect(retry_all)
 advance.clicked.connect(advance_transfers)
-layout.addWidget(advance, 0, Qt.AlignmentFlag.AlignLeft)
+refresh()
 ''')),
 })
 

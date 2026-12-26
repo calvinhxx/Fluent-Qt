@@ -39,8 +39,8 @@
     "description_en": "Accept local file drops and ask the application to open a picker when Browse is clicked.",
     "capture_size": "1060x1000",
     "example": "添加文件",
-    "usage": "filesDropped 提供本地 URL；连接 browseRequested 打开应用的文件选择器。文件类型和大小检查由应用处理。",
-    "usage_en": "filesDropped provides local URLs from a drop. Connect browseRequested to open your file picker, and check file types and sizes in your application."
+    "usage": "filesDropped 提供本地文件 URL。连接 browseRequested 打开文件选择器。Gallery 示例逐项检查类型、大小和剩余名额，保留合规文件并允许释放名额后重试。文件名与大小相同只提示可能重复。校验和传输均由应用负责。",
+    "usage_en": "filesDropped supplies local URLs. Connect browseRequested to open your file picker. The Gallery sample checks type, size and remaining slots per file, keeps valid files and lets you retry after freeing a slot. Matching names and sizes only flag a possible duplicate. Your app owns validation and transfers."
   },
   "hyperlink-button": {
     "name": "链接按钮",
@@ -240,7 +240,8 @@
     "name": "文件列表",
     "description": "显示文件列表、传输进度和处理状态。",
     "example": "文件与进度",
-    "usage": "通过模型角色提供每个文件的说明、状态和进度；用 retryRequested 和 removeRequested 响应重试与移除。"
+    "usage": "通过模型角色提供文件说明、状态和进度。连接 retryRequested 和 removeRequested 处理单项重试与移除。Gallery 示例还演示了如何仅重试可恢复的失败项，保留其他文件的进度。",
+    "usage_en": "Provide file details, status and progress through your model. Connect retryRequested and removeRequested to handle individual actions. The Gallery sample also retries eligible failed transfers as a group while preserving progress on other files."
   },
   "flip-view": {
     "name": "翻页视图",
