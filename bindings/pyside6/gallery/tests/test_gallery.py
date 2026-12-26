@@ -1245,6 +1245,80 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertFalse(selection.hasSelection())
         self.assertFalse(clear.isEnabled())
 
+    def test_file_queue_partially_accepts_batches_and_retries_waiting_rows(self):
+        from PySide6.QtCore import QMimeData
+        from PySide6.QtGui import QDragEnterEvent, QDropEvent
+
+        panel = build_sample("file-drop-zone", "file-drop-zone-workspace").widget
+        self.addCleanup(delete_qobject, panel)
+        drop = panel.findChild(fluentqt.FileDropZone)
+        files = panel.findChild(fluentqt.FileListView, "selectedFiles")
+        summary = panel.findChild(fluentqt.Label, "fileQueueSummary")
+        retry = panel.findChild(fluentqt.Button, "fileQueueRetry")
+        remove = panel.findChild(fluentqt.Button, "fileQueueRemove")
+        model = files.model()
+        roles = fluentqt.FileListView.DataRole
+        states = fluentqt.FileListView.Status
+        self.assertFalse(drop.errorMessage())
+        panel.findChild(fluentqt.Button, "fileQueueDemo").click()
+        self.assertEqual(model.rowCount(), 8)
+        self.assertIn("5 accepted · 0 slots left · 3 rejected (1 waiting)", summary.text())
+        self.assertEqual(model.index(4, 0).data(roles.StatusRole), states.Rejected)
+        self.assertIn("Possible duplicate", model.index(5, 0).data(roles.MetadataRole))
+        self.assertTrue(model.index(7, 0).data(roles.RetryableRole))
+        self.assertFalse(retry.isEnabled())
+        files.removeRequested.emit(model.index(0, 0))
+        self.assertTrue(retry.isEnabled())
+        retry.click()
+        self.assertFalse(retry.isEnabled())
+        self.assertEqual(model.index(6, 0).data(roles.StatusRole), states.Ready)
+        self.assertFalse(model.index(6, 0).data(roles.RetryableRole))
+        self.assertIn("2 rejected", summary.text())
+        self.assertTrue(drop.errorMessage())
+        remove.click()
+        self.assertEqual(model.rowCount(), 5)
+        self.assertEqual(model.index(0, 0).data(roles.StatusRole), states.Uploading)
+        self.assertFalse(drop.errorMessage())
+        self.assertFalse(remove.isEnabled())
+        files.removeRequested.emit(model.index(0, 0))
+        panel.show()
+        QApplication.processEvents()
+        with TemporaryDirectory() as folder:
+            paths = [Path(folder) / name for name in ("invalid.txt", "valid.PNG")]
+            for path in paths:
+                path.write_bytes(b"abc")
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
+            for event_type in (QDragEnterEvent, QDropEvent):
+                event = event_type(QPoint(40, 40), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier)
+                QApplication.sendEvent(drop, event)
+                self.assertTrue(event.isAccepted())
+        self.assertTrue(drop.errorMessage())
+        self.assertEqual(model.index(4, 0).data(roles.StatusRole), states.Rejected)
+        self.assertEqual(model.index(5, 0).data(roles.StatusRole), states.Ready)
+
+    def test_file_list_bulk_retry_preserves_in_flight_progress(self):
+        panel = build_sample("file-list-view", "file-list-view-basic").widget
+        self.addCleanup(delete_qobject, panel)
+        files = panel.findChild(fluentqt.FileListView, "fileList")
+        retry = panel.findChild(fluentqt.Button, "retryFailedTransfers")
+        advance = panel.findChild(fluentqt.Button, "advanceTransfer")
+        summary = panel.findChild(fluentqt.Label, "transferSummary")
+        model = files.model()
+        roles = fluentqt.FileListView.DataRole
+        files.retryRequested.emit(model.index(2, 0))
+        advance.click()
+        retry.click()
+        self.assertFalse(retry.isEnabled())
+        self.assertEqual(model.index(0, 0).data(roles.StatusRole), fluentqt.FileListView.Status.Ready)
+        self.assertAlmostEqual(model.index(1, 0).data(roles.ProgressRole), 0.81)
+        self.assertAlmostEqual(model.index(2, 0).data(roles.ProgressRole), 0.19)
+        self.assertIn("3 uploading · 0 failed", summary.text())
+        for _ in range(6):
+            advance.click()
+        self.assertIn("4 ready", summary.text())
+        self.assertFalse(advance.isEnabled())
+
     def test_palette_steps_return_and_choose_export_options(self):
         panel = build_sample("command-palette", "command-palette-steps").widget
         self.addCleanup(delete_qobject, panel)

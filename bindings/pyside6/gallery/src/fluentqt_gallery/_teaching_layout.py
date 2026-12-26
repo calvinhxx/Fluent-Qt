@@ -76,6 +76,18 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             """,
             imports="from PySide6.QtCore import Qt",
         )
+    if key == ("file-list-view", "file-list-view-basic"):
+        return focused(
+            """
+            files = fluentqt.FileListView(panel)
+            files.setModel(model)
+            files.removeRequested.connect(lambda index: model.removeRow(index.row()))
+            files.retryRequested.connect(retry)
+            # Only retry rows marked retryable by the application's model.
+            retry_failed = fluentqt.Button("Retry failed", panel)
+            retry_failed.clicked.connect(retry_all)
+            """
+        )
     if key == ("data-grid-tool-bar", "data-grid-tool-bar-basic"):
         return focused(
             """

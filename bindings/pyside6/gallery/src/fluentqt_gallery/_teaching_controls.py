@@ -7,6 +7,20 @@ from ._teaching import _source, focused
 
 def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
+    if key == ("file-drop-zone", "file-drop-zone-workspace"):
+        return focused(
+            """
+            # The application checks file type, size and remaining slots.
+            drop = fluentqt.FileDropZone(panel)
+            drop.setHintText("PDF, PNG, JPG, ZIP · Up to 20 MB each · 5 files")
+            drop.filesDropped.connect(lambda urls: add_paths(url.toLocalFile() for url in urls))
+            drop.browseRequested.connect(browse)
+            files = fluentqt.FileListView(panel)
+            files.setModel(model)
+            files.removeRequested.connect(remove_file)
+            files.retryRequested.connect(retry_file)
+            """
+        )
     if key == ("date-time-range-picker", "date-time-range-reporting-periods"):
         return focused(
             """
