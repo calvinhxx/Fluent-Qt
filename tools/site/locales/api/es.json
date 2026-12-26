@@ -1879,5 +1879,10 @@
 "d57162a2":"Devuelve los índices modificados del proxy, incluidas las celdas ocultas por un filtro situado encima.",
 "dba4b701":"Devuelve los elementos superiores abiertos desde la raíz hasta el paso actual. La lista está vacía en la raíz.",
 "f798a5d2":"Anula el registro de un comando y sus descendientes sin eliminar sus acciones.",
-"fff81761":"Muestra la ubicación confirmada como ruta de navegación y acepta solicitudes en un campo de una línea."
+"fff81761":"Muestra la ubicación confirmada como ruta de navegación y acepta solicitudes en un campo de una línea.",
+"018b0927":"Controla qué líneas divisorias internas finas pinta TreeView entre filas y columnas.",
+"499dadbf":"Devuelve qué líneas divisorias internas finas pinta TreeView entre filas y columnas.",
+"74e39fe5":"Establece los divisores internos entre filas y columnas visibles para delegados predeterminados y personalizados.",
+"6269140b":"Altura mínima de las filas del delegado predeterminado en píxeles lógicos. El valor predeterminado es 32. Los valores inferiores a 24 se ajustan a 24.",
+"21b75fd1":"Establece la altura mínima de las filas del delegado predeterminado. Se respetan las alturas sugeridas mayores y los tamaños definidos por los delegados personalizados."
 }

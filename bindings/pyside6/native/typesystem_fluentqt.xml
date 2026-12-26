@@ -943,6 +943,7 @@ if (!paletteGuard) {
             <object-type name="TreeView">
                 <enum-type name="IndicatorVerticalDirection"/>
                 <enum-type name="IndicatorHierarchyTransition"/>
+                <enum-type name="GridLinesVisibility"/>
                 <!-- TreeView overrides these QAbstractItemView entry points.
                      Preserve PySide's caller-owned references without
                      transferring C++ ownership or applying parent heuristics. -->

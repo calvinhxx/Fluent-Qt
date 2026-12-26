@@ -182,6 +182,15 @@ dividers for default and custom delegates in both panes. The default delegate pa
 `Qt.BackgroundRole` brush and uses `Qt.ItemIsUserCheckable` and `Qt.CheckStateRole` for check indicators.
 Custom delegates can read their host colors with `fluentqt.widget_theme_tokens(grid).colors`.
 
+Multi-column `TreeView` exposes matching `setAlternatingRowColors(True)` striping and
+`TreeView.GridLinesVisibility` (`None_`, `Horizontal`, `Vertical`, `Both`) via
+`setGridLinesVisibility()` / `gridLinesVisibility()` / `gridLinesVisibilityChanged`.
+Use `tree.setDefaultRowHeight(36)` to adjust the minimum height of built-in rows.
+The default is 32 logical pixels. Values below 24 clamp to 24. Larger size hints
+and custom delegates retain their own sizing. To enable double-click editing, set
+`tree.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked)` and allow
+edits in the model. Gallery's Project tasks example limits editing to Owner and Status.
+
 `DataGrid` and multi-column `TreeView` can copy read-only data. Use
 `view.copyCell(index)` for one value, `view.copyRow(index)` for the visible
 columns in a row, or `view.copySelection(True)` for the selection with column

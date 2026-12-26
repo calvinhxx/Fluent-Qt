@@ -19,6 +19,9 @@ class DocumentationClaimsTest(unittest.TestCase):
         self.assertFalse(check_text('ChartModel::setPoints()', set(), 'example', set())[0])
 
     def test_inherited_qt_members_are_type_scoped(self):
+        for name in ('TreeView', 'DataGrid'):
+            self.assertIn('setEditTriggers', public_methods(name))
+        self.assertNotIn('setEditTriggers', public_methods('Button'))
         self.assertFalse(check_text('setTristate(true)', public_methods('CheckBox'), 'checkbox', set())[0])
         self.assertTrue(check_text('setTristate(true)', public_methods('Button'), 'button', set())[0])
         self.assertFalse(check_text('setFluentStyle(Button::Accent)', public_methods('CompoundButton'), 'compound', set())[0])

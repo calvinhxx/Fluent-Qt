@@ -46,6 +46,18 @@ public:
     Q_ENUM(IndicatorHierarchyTransition)
 
     /**
+     * @brief Controls which interior hairline grid dividers TreeView paints between rows and columns.
+     * zh_CN: 控制 TreeView 在行列之间绘制哪些细网格分隔线。
+     */
+    enum class GridLinesVisibility {
+        None,
+        Horizontal,
+        Vertical,
+        Both,
+    };
+    Q_ENUM(GridLinesVisibility)
+
+    /**
      * @brief Style parameters used by the moving selection indicator overlay.
      * zh_CN: 移动选中指示器覆盖层使用的样式参数。
      */
@@ -116,6 +128,19 @@ public:
      * zh_CN: 是否绘制控件背景。
      */
     Q_PROPERTY(bool backgroundVisible READ backgroundVisible WRITE setBackgroundVisible NOTIFY backgroundVisibleChanged)
+    /**
+     * @brief Minimum height of built-in rows in logical pixels. Defaults to 32 and clamps to at least 24.
+     * zh_CN: 内置行的最小高度，单位为逻辑像素。默认 32，最小 24。
+     */
+    Q_PROPERTY(int defaultRowHeight READ defaultRowHeight WRITE setDefaultRowHeight NOTIFY defaultRowHeightChanged)
+    /**
+     * @brief Controls which interior hairline grid dividers TreeView paints between rows and columns.
+     * zh_CN: 控制 TreeView 在行列之间绘制哪些细网格分隔线。
+     */
+    Q_PROPERTY(GridLinesVisibility gridLinesVisibility
+        READ gridLinesVisibility
+        WRITE setGridLinesVisibility
+        NOTIFY gridLinesVisibilityChanged)
     /**
      * @brief Optional caption above the column header and rows.
      * Column headers are hidden by default; use setHeaderHidden(false) to show model header data.
@@ -198,6 +223,24 @@ public:
     bool backgroundVisible() const { return m_backgroundVisible; }
     bool isBackgroundVisible() const { return backgroundVisible(); }
     void setBackgroundVisible(bool visible);
+
+    int defaultRowHeight() const { return m_defaultRowHeight; }
+    /**
+     * @brief Sets the built-in row height floor. Taller size hints and custom delegates retain their own sizing.
+     * zh_CN: 设置内置行高下限，保留更高的尺寸提示和自定义委托的尺寸策略。
+     */
+    void setDefaultRowHeight(int height);
+
+    /**
+     * @brief Returns which interior hairline grid dividers TreeView paints between rows and columns.
+     * zh_CN: 返回 TreeView 在行列之间绘制的细网格分隔线模式。
+     */
+    GridLinesVisibility gridLinesVisibility() const { return m_gridLinesVisibility; }
+    /**
+     * @brief Sets interior dividers for default and custom delegates across rows and visible columns.
+     * zh_CN: 设置行与可见列之间的内部分隔线，默认委托和自定义委托均生效。
+     */
+    void setGridLinesVisibility(GridLinesVisibility visibility);
 
     QString headerText() const { return m_headerText; }
     void setHeaderText(const QString& text);
@@ -322,6 +365,8 @@ signals:
     void viewportHoveredChanged();
     void borderVisibleChanged();
     void backgroundVisibleChanged();
+    void gridLinesVisibilityChanged();
+    void defaultRowHeightChanged();
     void headerTextChanged();
     void stickyParentEnabledChanged();
     void headerlessTopInsetChanged();
@@ -426,6 +471,11 @@ private:
     // --- Container visuals ---
     bool m_borderVisible = true;
     bool m_backgroundVisible = true;
+    GridLinesVisibility m_gridLinesVisibility = GridLinesVisibility::None;
+    int m_defaultRowHeight;
+    class RowStyle;
+    struct PaintContext;
+    PaintContext* m_paintContext = nullptr;
     QString m_headerText;
     int m_headerlessTopInset = 2;
     QString m_placeholderText;

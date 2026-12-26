@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 #include "components/collections/FlowView.h"
 #include "components/collections/GridView.h"
+#include "components/collections/ListView.h"
 
 namespace {
 QImage paintItem(QAbstractItemView* view, QAbstractItemDelegate* delegate, const QModelIndex& index)
@@ -25,6 +26,38 @@ QImage paintItem(QAbstractItemView* view, QAbstractItemDelegate* delegate, const
     option.state = QStyle::State_Enabled;
     delegate->paint(&painter, option, index);
     return image;
+}
+
+TEST(CollectionModelRoles, ListAndGridRetainAlternatingColorsAcrossPaletteRefresh)
+{
+    auto verify = [](auto& view) {
+        QStandardItemModel model;
+        for (int row = 0; row < 4; ++row)
+            model.appendRow(new QStandardItem(QStringLiteral("Item %1").arg(row)));
+        view.setModel(&model);
+        view.resize(420, 240);
+        view.setAttribute(Qt::WA_DontShowOnScreen);
+        view.show();
+        QApplication::processEvents();
+        EXPECT_GT(view.palette().color(QPalette::AlternateBase).alpha(), 0);
+        const auto plain = view.viewport()->grab().toImage();
+        view.setAlternatingRowColors(true);
+        EXPECT_NE(view.viewport()->grab().toImage(), plain);
+
+        QPalette palette = view.palette();
+        const QColor stripe(212, 118, 37);
+        palette.setColor(QPalette::AlternateBase, stripe);
+        view.setPalette(palette);
+        view.setEnabled(false);
+        view.setEnabled(true);
+        EXPECT_EQ(view.palette().color(QPalette::AlternateBase), stripe);
+        EXPECT_EQ(view.viewport()->palette().color(QPalette::AlternateBase), stripe);
+        EXPECT_NE(view.viewport()->grab().toImage(), plain);
+    };
+    fluent::collections::ListView list;
+    verify(list);
+    fluent::collections::GridView grid;
+    verify(grid);
 }
 
 TEST(CollectionModelRoles, GridAndFlowRetainStandardRolesAndIndependentRows)

@@ -1879,5 +1879,10 @@
 "d57162a2":"Gibt die geänderten Proxy-Indizes einschließlich der durch einen übergeordneten Filter ausgeblendeten Zellen zurück.",
 "dba4b701":"Gibt die geöffneten übergeordneten Einträge von der Wurzel bis zum aktuellen Schritt zurück. An der Wurzel ist die Liste leer.",
 "f798a5d2":"Meldet einen Befehl und alle untergeordneten Einträge ab, ohne ihre Aktionen zu löschen.",
-"fff81761":"Zeigt den bestätigten Ort als Pfad an und nimmt Navigationsanfragen über ein einzeiliges Eingabefeld entgegen."
+"fff81761":"Zeigt den bestätigten Ort als Pfad an und nimmt Navigationsanfragen über ein einzeiliges Eingabefeld entgegen.",
+"018b0927":"Steuert, welche feinen inneren Trennlinien TreeView zwischen Zeilen und Spalten zeichnet.",
+"499dadbf":"Gibt zurück, welche feinen inneren Trennlinien TreeView zwischen Zeilen und Spalten zeichnet.",
+"74e39fe5":"Legt innere Trennlinien zwischen Zeilen und sichtbaren Spalten für Standard- und benutzerdefinierte Delegates fest.",
+"6269140b":"Mindesthöhe der Standardzeilen in logischen Pixeln. Der Standardwert ist 32. Werte unter 24 werden auf 24 angehoben.",
+"21b75fd1":"Legt die Mindesthöhe der Standardzeilen fest. Größere empfohlene Zeilenhöhen bleiben erhalten. Benutzerdefinierte Delegates legen die Größe selbst fest."
 }

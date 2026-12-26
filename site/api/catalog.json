@@ -7731,6 +7731,7 @@
         "SelectionIndicatorStyle",
         "IndicatorVerticalDirection",
         "IndicatorHierarchyTransition",
+        "GridLinesVisibility",
         "DropMode"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/collections/TreeView.h"
