@@ -41,6 +41,7 @@ NON_DOCUMENTATION_PATHS = {
 
 STUDIO_PREFIXES = ("site/studio/", "tools/site/studio-check/")
 STUDIO_FILES = {
+    "site/preview-share.mjs", "site/preview-share.css",
     "site/field-condition.mjs", "tools/site/generate_studio_metadata.py",
     "tools/site/test_studio.mjs", "tools/site/test_studio_browser.py",
 }

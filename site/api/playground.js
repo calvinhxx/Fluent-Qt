@@ -151,7 +151,9 @@ window.FluentQtPlayground = {
     close.title = `${words.close} (Esc)`;
     close.setAttribute('aria-label', `${words.close} (Esc)`);
 
-    headerActions.append(reset, close);
+    const share = action('', '', 'playground-share');
+    share.disabled = true;
+    headerActions.append(share, reset, close);
     header.append(headerTitle, headerActions);
     popup.append(header);
 
@@ -1531,7 +1533,7 @@ window.FluentQtPlayground = {
       const waiting = expected > 0 || pending.size > 0;
       const unavailable = !ready || !current;
       if (liveFrame) liveFrame.style.pointerEvents = waiting || unavailable ? 'none' : '';
-      copy.disabled = !ready || !current || waiting;
+      copy.disabled = share.disabled = !ready || !current || waiting;
       reset.disabled = unavailable;
       if (stateTextToggle) stateTextToggle.disabled = unavailable || waiting;
       for (const entry of rows.values()) {
@@ -1567,6 +1569,8 @@ window.FluentQtPlayground = {
     }
     function clearPending() { clearTimeout(timer); clearTimeout(replyTimer); pending.clear(); expected = 0; }
     function dismiss(restoreFocus = true, notify = true) {
+      if (sharing.dialog.open) sharing.dialog.close();
+      restoreAfterOpen = null;
       const wasActive = opened;
       rows.forEach(entry => {
         entry.tableEditor?.clearDraft();
@@ -1603,9 +1607,60 @@ window.FluentQtPlayground = {
       }
       if (wasActive && restoreFocus) opener.focus({preventScroll: true});
     }
+    let restoreAfterOpen = null;
+    let activeTarget;
+    let checkLink = true;
+    const {encodePreview, decodePreview, playgroundValues, usePreviewShare} = transport.sharing;
+    const sharing = usePreviewShare(share, {
+      parent: popup, kind: 'playground', language: document.documentElement.lang,
+      capture(includeContent) {
+        const changes = Object.fromEntries(current.modified.map(id => [id, current.values[id]]));
+        return {
+          ...transport.example(), target: activeTarget, theme: popup.dataset.theme, language,
+          width: popup.offsetWidth, height: popup.offsetHeight,
+          values: playgroundValues(current.schema, changes, includeContent),
+        };
+      },
+      url(data) {
+        const url = new URL(location.pathname, location.origin);
+        url.searchParams.set('playground', '1');
+        url.hash = 'preview=' + encodePreview(data);
+        return url.href;
+      },
+      restore(data) {
+        if (!validPreview(data) || !current) return false;
+        const checked = playgroundValues(current.schema, data.values, true);
+        if (Object.keys(checked).length !== Object.keys(data.values).length) return false;
+        queueMicrotask(() => openPreview({shared: data}));
+        return true;
+      },
+    });
+    function validPreview(data) {
+      return data?.route === root.dataset.component && data.values && typeof data.values === 'object'
+        && (data.target === undefined || (Number.isSafeInteger(data.target) && data.target >= 0 && data.target < 1024))
+        && !Array.isArray(data.values) && [...root.querySelectorAll('.state-tabs [role="tab"]')].some(
+          tab => tab.dataset.sample === data.sample && tab.dataset.state === data.state);
+    }
     function openPreview(command) {
       if (!ready) return;
       dismiss(false);
+      let shared = command?.shared;
+      let invalidLink = false;
+      if (checkLink && location.hash.startsWith('#preview=')) {
+        try { shared = decodePreview(location.hash.slice(9)); } catch { invalidLink = true; }
+        if (!validPreview(shared)) { shared = null; invalidLink = true; }
+      }
+      checkLink = false;
+      if (shared) {
+        if (!sameExample(shared)) {
+          const tab = [...root.querySelectorAll('.state-tabs [role="tab"]')].find(
+            tab => tab.dataset.sample === shared.sample && tab.dataset.state === shared.state);
+          tab?.click();
+        }
+        if (['light', 'dark', 'high-contrast'].includes(shared.theme)) transport.setPreviewTheme(shared.theme);
+        selectLanguage(shared.language === 'python' ? 'python' : 'cpp');
+        restoreAfterOpen = shared;
+      } else if (invalidLink) restoreAfterOpen = {invalid: true};
       opened = true;
       backdrop.hidden = false;
       popup.hidden = false;
@@ -1617,13 +1672,21 @@ window.FluentQtPlayground = {
       switchCategoryTab(firstCategory);
       showMobileView('controls');
       status.hidden = true; status.textContent = ''; setPreviewState('loading');
-      themeChanged(); position(); close.focus({preventScroll: true});
+      themeChanged(); position();
+      if (Number.isFinite(shared?.width) && Number.isFinite(shared?.height) && innerWidth >= 1100) {
+        userResized = true;
+        popup.style.width = Math.min(innerWidth - 28, Math.max(680, shared.width)) + 'px';
+        popup.style.height = Math.min(innerHeight - 28, Math.max(360, shared.height)) + 'px';
+        position();
+      }
+      close.focus({preventScroll: true});
       isolateBackground();
       backgroundObserver.observe(document.body, {childList: true});
       // Generic controls are initialized from their own fixture. Only Button borrows source values.
+      activeTarget = undefined;
       if (root.dataset.component !== 'button') { beginLive(); return; }
-      const target = command?.target !== undefined ? command.target : (root.dataset.component === 'button' ? 1 : (targets[0]?.id ?? 0));
-      send({operation: 'open', target}, true);
+      activeTarget = Number.isSafeInteger(shared?.target) && shared.target >= 0 ? shared.target : command?.target ?? 1;
+      send({operation: 'open', target: activeTarget}, true);
     }
     function receiveTargets(state) {
       if (!sameExample(state?.example) || !Array.isArray(state.targets)) return;
@@ -2177,6 +2240,17 @@ window.FluentQtPlayground = {
       }
       popup.dataset.revision = String(state.revision); busy();
       updateCodeDisplay();
+      if (restoreAfterOpen) {
+        const snapshot = restoreAfterOpen;
+        restoreAfterOpen = null;
+        const values = playgroundValues(state.schema, snapshot.values || {}, true);
+        if (snapshot.invalid || Object.keys(values).length !== Object.keys(snapshot.values).length) {
+          status.hidden = false;
+          status.textContent = sharing.error;
+        } else if (Object.keys(values).length) {
+          send({operation: 'set', values});
+        }
+      }
     }
     function unavailable() {
       clearPending(); current = null;
@@ -2310,6 +2384,7 @@ window.FluentQtPlayground = {
       } else event.preventDefault();
     }, {passive: false});
     document.addEventListener('keydown', event => {
+      if (sharing.dialog.open) return;
       if (event.key === 'Escape' && opened) { event.preventDefault(); dismiss(); }
       if (event.key !== 'Tab' || !opened) return;
       const controls = focusableControls();

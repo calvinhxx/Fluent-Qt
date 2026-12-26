@@ -1,3 +1,4 @@
+import { encodePreview, decodePreview, usePreviewShare } from '../preview-share.mjs';
 import { evalConditionExpr } from '../field-condition.mjs';
 import { matrixMessages, matrixIssueText, parseHeatMapRows, renderHeatMapPreview } from './studio-heatmap.mjs';
 import { normalizeStudioLang } from './studio-locale.mjs';
@@ -24,6 +25,9 @@ import {
   createNode,
   dateTimeOffsetSuffix,
   decodeShareState,
+  encodeShareState,
+  studioShareDocument,
+  studioView,
   deriveOklchAccentRamp,
   duplicateMultipleNodes,
   duplicateNode,
@@ -613,9 +617,16 @@ if (requestedLang !== 'en' && requestedLang !== 'zh') {
 const initialTemplate = Object.hasOwn(STUDIO_TEMPLATES, params.get('template'))
   ? params.get('template')
   : 'starter';
-const decodedHashResult = window.location.hash ? decodeShareState(window.location.hash) : null;
+const [documentHash, viewHash] = location.hash.split('&view=', 2);
+const decodedHashResult = documentHash ? decodeShareState(documentHash) : null;
 const decodedHashDoc = decodedHashResult?.document ?? null;
 const initialDoc = decodedHashDoc || cloneDoc(STUDIO_TEMPLATES[initialTemplate].document);
+
+let initialView = null;
+if (decodedHashDoc && viewHash) {
+  // Invalid view preferences must not prevent recovery of a valid document.
+  try { initialView = studioView(decodePreview(viewHash, 8192), initialDoc); } catch { /* Use defaults. */ }
+}
 
 const state = {
   lang: displayLang,
@@ -625,7 +636,8 @@ const state = {
   mode: 'edit',
   openCategories: new Set(['layout']),
   searchExpandedSnapshot: null,
-  viewportWidth: 860,
+  viewportWidth: initialView?.width || 860,
+  previewTheme: initialView?.theme || null,
   viewportTimerId: null,
   inspectorTab: 'props',
   inspectorActiveTabs: new Map(),
@@ -1128,6 +1140,7 @@ function getSelectedNonRootIds(doc = currentDoc()) {
 
 function commitDocument(nextDoc, nextSelectedOrIds = state.selectedIds, pushHistory = true, userInitiated = true) {
   closeActiveComboMenu(false);
+  if (userInitiated && compactPaletteOpen()) setCompactPalette(false);
   if (state.propSyncTimerId) {
     clearTimeout(state.propSyncTimerId);
     state.propSyncTimerId = null;
@@ -1156,6 +1169,7 @@ function setSelection(idsOrSingle, { userInitiated = true, flagsChanged = false 
   flushLiveDraft({ syncWasm: true });
   const doc = currentDoc();
   const nextIds = normalizeSelectionIds(doc, idsOrSingle);
+  if (userInitiated) setCompactPalette(false);
   closeActiveComboMenu(false);
   state.selectedIds = nextIds;
   state.selectedId = nextIds[0];
@@ -2872,7 +2886,7 @@ function applyDocumentDesign(doc) {
   const design = doc?.design && typeof doc.design === 'object' ? doc.design : null;
   const nextCanvasTheme = forcedColorsQuery.matches || state.theme === 'high-contrast'
     ? 'high-contrast'
-    : ((design?.theme === 'light' || design?.theme === 'dark') ? design.theme : state.theme);
+    : ((design?.theme === 'light' || design?.theme === 'dark') ? design.theme : state.previewTheme || state.theme);
   const themeChanged = state.canvasTheme !== nextCanvasTheme;
   state.canvasTheme = nextCanvasTheme;
 
@@ -5941,29 +5955,27 @@ window.addEventListener('pageshow', inheritTheme);
 systemThemeQuery.addEventListener('change', inheritTheme);
 forcedColorsQuery.addEventListener('change', inheritTheme);
 
-els.widthButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const width = Number(btn.dataset.width) || 860;
-    state.viewportWidth = width;
-    els.widthButtons.forEach((b) => {
-      const active = b === btn;
-      b.classList.toggle('is-active', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
-    els.stageFrame.style.setProperty('--stage-width', `${width}px`);
-    if (els.artboardTitle) els.artboardTitle.textContent = `Artboard · ${width}px`;
-    syncViewportTier(width);
-    clearTimeout(state.viewportTimerId);
-    requestAnimationFrame(() => {
-      postToWasm({ type: 'studio-refresh', session: state.wasmSession });
-      syncOverlay();
-    });
-    state.viewportTimerId = setTimeout(() => {
-      postToWasm({ type: 'studio-refresh', session: state.wasmSession });
-      syncOverlay();
-    }, 100);
+function setViewportWidth(width) {
+  state.viewportWidth = width;
+  els.widthButtons.forEach((b) => {
+    const active = Number(b.dataset.width) === width;
+    b.classList.toggle('is-active', active);
+    b.setAttribute('aria-pressed', String(active));
   });
-});
+  els.stageFrame.style.setProperty('--stage-width', `${width}px`);
+  if (els.artboardTitle) els.artboardTitle.textContent = `Artboard · ${width}px`;
+  syncViewportTier(width);
+  clearTimeout(state.viewportTimerId);
+  requestAnimationFrame(() => {
+    postToWasm({ type: 'studio-refresh', session: state.wasmSession });
+    syncOverlay();
+  });
+  state.viewportTimerId = setTimeout(() => {
+    postToWasm({ type: 'studio-refresh', session: state.wasmSession });
+    syncOverlay();
+  }, 100);
+}
+els.widthButtons.forEach(btn => btn.addEventListener('click', () => setViewportWidth(Number(btn.dataset.width) || 860)));
 
 els.btnUndo.addEventListener('click', () => {
   flushLiveDraft({ syncWasm: false });
@@ -6068,13 +6080,59 @@ els.drawerTabs.forEach((tab) => {
   });
 });
 
+function applySharedView(view) {
+  state.previewTheme = view.theme;
+  setViewportWidth(view.width);
+  setSelection(view.selection);
+  applyDocumentDesign(currentDoc());
+  toggleLayer3d(Boolean(view.camera));
+  if (view.camera) {
+    const {depth, ...camera} = view.camera;
+    Object.assign(state.layer3d, camera);
+    els.layer3dDepth.value = String(depth);
+    els.layer3dStage.style.setProperty('--layer3d-spacing', depth + 'px');
+    renderLayer3d();
+  }
+}
+
+const sharing = usePreviewShare(qs('#btn-share-preview'), {
+  parent: document.body, language: displayLang, kind: 'studio',
+  capture(includeContent) {
+    flushLiveDraft();
+    const doc = studioShareDocument(currentDoc(), includeContent);
+    const view = studioView({
+      width: state.viewportWidth, theme: state.canvasTheme, selection: state.selectedIds,
+      camera: state.layer3d.active ? {...state.layer3d, depth: els.layer3dDepth.valueAsNumber} : null,
+    }, doc);
+    return {doc, view};
+  },
+  url({doc, view}) {
+    const url = new URL(location.pathname, location.origin);
+    url.searchParams.set('lang', displayLang);
+    if (params.get('renderer') === 'schematic') url.searchParams.set('renderer', 'schematic');
+    url.hash = 'state=' + encodeShareState(doc) + '&view=' + encodePreview(view, 8192);
+    return url.href;
+  },
+  restore({doc, view}) {
+    // Rebuild from the validated schema. Never import history, scripts or provider settings.
+    const safeDoc = studioShareDocument(doc, true);
+    const safeView = studioView(view, safeDoc);
+    if (state.mode !== 'edit') setMode('edit');
+    if (state.layer3d.active) toggleLayer3d(false);
+    flushLiveDraft();
+    commitDocument(safeDoc, safeView.selection);
+    applySharedView(safeView);
+    return true;
+  },
+});
+
 els.btnCopyCode.addEventListener('click', async () => {
   const txt = els.codeOutput.textContent || '';
   try {
     await navigator.clipboard.writeText(txt);
     showToast(t('copiedCode'));
   } catch (_) {
-    showToast(t('copiedCode'));
+    window.getSelection()?.selectAllChildren(els.codeOutput);
   }
 });
 
@@ -7551,6 +7609,13 @@ window.addEventListener('resize', () => {
 });
 
 document.addEventListener('keydown', (e) => {
+  if (sharing.dialog.open) return;
+  if (e.key === 'Escape' && compactPaletteOpen()) {
+    setCompactPalette(false);
+    paletteToggle.focus();
+    e.preventDefault();
+    return;
+  }
   if (els.templatesModal?.open || els.layerPicker.open || document.body.inert) return;
   if (state.tourOpen) {
     if (e.key === 'Escape') {
@@ -7713,6 +7778,30 @@ new ResizeObserver(() => {
   }
 }).observe(els.canvasShell);
 
+// In a short landscape viewport the palette and inspector take turns in the right pane.
+const compactLandscape = matchMedia('(min-width: 660px) and (max-width: 1080px) and (max-height: 540px)');
+const paletteToggle = qs('#btn-palette-toggle');
+function compactPaletteOpen() { return paletteToggle.getAttribute('aria-expanded') === 'true'; }
+function setCompactPalette(open) {
+  const visible = compactLandscape.matches && open;
+  qs('#studio-workspace').classList.toggle('show-palette', visible);
+  paletteToggle.setAttribute('aria-expanded', String(visible));
+}
+paletteToggle.addEventListener('click', () => setCompactPalette(!compactPaletteOpen()));
+compactLandscape.addEventListener('change', () => setCompactPalette(false));
+qs('#inspector-body').addEventListener('focusin', () => {
+  if (!compactLandscape.matches || state.layer3d.active) return;
+  requestAnimationFrame(() => {
+    const cell = els.editOverlay.querySelector('[data-canvas-node="' + state.selectedId + '"]');
+    if (!cell) return;
+    const scroller = qs('#stage-scroll');
+    const area = scroller.getBoundingClientRect();
+    const target = cell.getBoundingClientRect();
+    if (target.height <= area.height && (target.top < area.top || target.bottom > area.bottom))
+      scroller.scrollTop += target.top - area.top - (area.height - target.height) / 2;
+  });
+});
+
 /* Boot */
 syncViewportTier(state.viewportWidth);
 setInspectorTab(state.inspectorTab);
@@ -7720,6 +7809,8 @@ syncAiSettingsUi();
 applyLanguage();
 renderPalette();
 renderAll();
+if (initialView) applySharedView(initialView);
+if (documentHash.startsWith('#state=') && !decodedHashDoc) showToast(sharing.error);
 document.documentElement.dataset.i18nReady = '1';
 document.body.inert = false;
 initWasmStage(wasmProbe);

@@ -260,12 +260,70 @@ def run_preview_entries(browser, base_url):
         page.close()
 
 
+def verify_share_preview(browser, base_url):
+    from playwright.sync_api import expect
+    page = browser.new_page(viewport={"width": 1360, "height": 890})
+    errors = []
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    try:
+        page.goto(urljoin(base_url, 'api/button/?playground=1'))
+        share = page.locator('.playground-share')
+        expect(share).to_be_enabled(timeout=60000)
+        text = page.locator('#playground-text')
+        text.fill('Sample status')
+        enabled = page.locator('#playground-enabled')
+        enabled.uncheck()
+        expect(share).to_be_enabled()
+        page.locator('.playground-code-tab[data-lang="python"]').click()
+        share.click()
+        panel = page.locator('.preview-share')
+        link = panel.locator('input[readonly]')
+        safe = link.input_value()
+        panel.locator('[type=checkbox]').check()
+        custom = link.input_value()
+        assert safe != custom and '#preview=v1.' in safe
+        with page.expect_download() as download:
+            panel.get_by_role('button', name='Save file').click()
+        saved = download.value.path().read_bytes()
+        assert json.loads(saved)['data']['values']['text'] == 'Sample status'
+        picker = panel.locator('input[type=file]')
+        picker.set_input_files({'name': 'invalid.json', 'mimeType': 'application/json', 'buffer': b'{}'})
+        expect(panel.get_by_role('status')).to_contain_text('Cannot')
+        expect(text).to_have_value('Sample status')
+        page.keyboard.press('Escape')
+        text.fill('Unsaved edit')
+        expect(share).to_be_enabled()
+        share.click()
+        expect(panel.locator('[type=checkbox]')).not_to_be_checked()
+        picker.set_input_files({'name': 'preview.json', 'mimeType': 'application/json', 'buffer': saved})
+        expect(panel).to_be_hidden()
+        expect(text).to_have_value('Sample status')
+        for address, include in [(safe, False), (custom, True)]:
+            page.goto('about:blank')
+            page.goto(address)
+            expect(share).to_be_enabled(timeout=60000)
+            expect(enabled).not_to_be_checked()
+            expect(page.locator('.playground-code-tab[aria-selected="true"]')).to_have_attribute('data-lang', 'python')
+            if include:
+                expect(text).to_have_value('Sample status')
+            else:
+                expect(text).not_to_have_value('Sample status')
+            share.click()
+            page.keyboard.press('Escape')
+            expect(panel).to_be_hidden()
+            expect(page.locator('.playground-popover')).to_be_visible()
+        assert not errors, errors
+    finally:
+        page.close()
+
+
 def run(browser, base_url, output, screenshots=False):
     spec = importlib.util.spec_from_file_location('playground_layout', Path(__file__).with_name('test_playground_layout_browser.py'))
     layout = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(layout)
     layout.run(browser, base_url, output / 'layout', screenshots)
     run_loading_states(browser, base_url, output / 'loading', screenshots)
+    verify_share_preview(browser, base_url)
     run_preview_entries(browser, base_url)
     return load_audit().run(browser, base_url, output, screenshots, routes=['button'])
 
