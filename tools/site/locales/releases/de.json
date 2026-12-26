@@ -1,4 +1,13 @@
 {
+"af2afd1b":"In `TreeView` können Sie die Mindesthöhe der Zeilen festlegen, Zeilen abwechselnd einfärben und horizontale oder vertikale Gitternetzlinien einblenden.",
+"84a0a505":"`AddressBar` fasst den Anfang langer Pfade im Menü „…“ zusammen. Durch lange Ordnerlisten können Sie scrollen.",
+"b196256c":"Schaltflächen in der Akzentfarbe haben im hellen und dunklen Design einen dezenteren Rand. Im Hochkontrastmodus bleibt der Rand kräftig.",
+"5b74fbc0":"Aktivieren Sie `dragToFlipEnabled` in `FlipView`, um durch Ziehen umzublättern. Mit Esc brechen Sie den Vorgang ab.",
+"6d1965aa":"`SpatialView` blockiert die Aktivierung per Strahl, solange ein Menü oder eine modale Ebene die Eingabe abfängt oder eine Zeigergeste läuft.",
+"da19d953":"Vergleichen Sie aufklappbare Projektzeilen in den Beispielen für `DataGrid` und `TreeView`. Passen Sie jeweils Zeilendichte, Gitternetzlinien und Bearbeitungsoptionen an.",
+"fc4fea25":"Im Beispiel für `DataGridToolBar` bleiben Projekte beim Ändern der Filter ausgewählt. Sie entscheiden, ob ausgeblendete Zeilen mit aktualisiert werden.",
+"6102b98b":"Ziehen Sie im Beispiel für `ImageViewer` die Trennlinie, um zwei Bilder bei gleicher Vergrößerung zu vergleichen.",
+"f89caacc":"Teilen Sie Ihre Vorschau aus Playground oder Page Studio per Link oder JSON-Datei. Sie entscheiden jedes Mal, ob eigene Texte und Daten enthalten sind.",
 "5659838a":"`DataGrid` und mehrspaltige `TreeView` kopieren ausgewählte Zellen und Zeilen in der angezeigten Reihenfolge. Spaltenüberschriften und Kopiermenü sind optional.",
 "bfa1e61d":"`DataGridEditModel` merkt Änderungen zur Prüfung vor und erkennt Konflikte vor dem Anwenden.",
 "3a332120":"`DataGridToolBar` speichert Suchtext, Filter und Spaltenlayout als benannte Ansicht.",

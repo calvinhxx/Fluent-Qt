@@ -1,4 +1,13 @@
 {
+"af2afd1b":"Dans `TreeView`, vous pouvez régler la hauteur minimale des lignes, alterner leurs couleurs et afficher des séparateurs horizontaux ou verticaux.",
+"84a0a505":"`AddressBar` regroupe le début des chemins longs dans le menu « … ». Vous pouvez faire défiler les longues listes de dossiers.",
+"b196256c":"Les boutons de couleur d’accentuation ont un contour plus discret dans les thèmes clair et sombre. En mode de contraste élevé, le contour reste marqué.",
+"5b74fbc0":"Activez `dragToFlipEnabled` dans `FlipView` pour tourner les pages par glissement. Appuyez sur Échap pour annuler le geste.",
+"6d1965aa":"`SpatialView` bloque l’activation par rayon lorsqu’un menu ou un panneau modal intercepte la saisie ou qu’un geste du pointeur est en cours.",
+"da19d953":"Comparez les lignes de projet dépliables dans les exemples `DataGrid` et `TreeView`. Dans chacun, modifiez la densité des lignes, les séparateurs et les options d’édition.",
+"fc4fea25":"L’exemple `DataGridToolBar` conserve les projets sélectionnés quand vous changez les filtres. Vous pouvez inclure ou exclure les lignes masquées lors d’une mise à jour groupée.",
+"6102b98b":"Faites glisser le séparateur dans l’exemple `ImageViewer` pour comparer deux images au même niveau de zoom.",
+"f89caacc":"Partagez un aperçu configuré dans Playground ou Page Studio par lien ou fichier JSON. À chaque partage, choisissez si vous souhaitez inclure vos propres textes et données.",
 "5659838a":"`DataGrid` et `TreeView` à plusieurs colonnes copient les cellules et lignes sélectionnées dans l’ordre affiché. Vous pouvez inclure les en-têtes et activer un menu de copie.",
 "bfa1e61d":"`DataGridEditModel` permet de vérifier les modifications et détecte les conflits avant de les appliquer.",
 "3a332120":"`DataGridToolBar` enregistre la recherche, les filtres et la disposition des colonnes dans une vue nommée.",

@@ -2,6 +2,90 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.14.2",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "4685081235480fb208f87bb953696196efbd6567e70ebd5798c463444c3b6a08",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "`TreeView` lets you set a minimum row height, alternate row colors and show horizontal or vertical grid lines.",
+            "zh": "`TreeView` 可设置最小行高、交替行背景色，以及横向或纵向分隔线。"
+          },
+          "changes": [
+            {
+              "en": "`AddressBar` folds the start of a long path into an ellipsis menu. You can scroll through long lists of folders.",
+              "zh": "`AddressBar` 将长路径的前几级收进「…」菜单。文件夹较多时，可滚动查看。"
+            },
+            {
+              "en": "Accent buttons have a subtler outline in light and dark themes. High contrast mode keeps a strong border.",
+              "zh": "强调色按钮在浅色和深色主题下的描边更淡，高对比度模式仍保留清晰的边框。"
+            },
+            {
+              "en": "Enable `dragToFlipEnabled` in `FlipView` to turn pages by dragging. Press Esc to cancel a drag.",
+              "zh": "开启 `FlipView` 的 `dragToFlipEnabled` 后即可拖动翻页。按 Esc 可取消拖动。"
+            },
+            {
+              "en": "`SpatialView` blocks ray activation while a menu or modal overlay intercepts input or a pointer gesture is in progress.",
+              "zh": "菜单或模态浮层拦截输入时，或指针手势尚未结束时，`SpatialView` 会阻止射线激活目标。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "tree-view",
+            "breadcrumb",
+            "button",
+            "flip-view",
+            "spatial-view"
+          ],
+          "headers": [
+            "src/components/collections/TreeView.h",
+            "src/components/navigation/AddressBar.h",
+            "src/components/basicinput/Button.h",
+            "src/components/collections/FlipView.h",
+            "src/components/spatial/SpatialView.h"
+          ]
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "Compare expandable project rows in separate `DataGrid` and `TreeView` examples. Try changing the row density, grid lines and editing options in each.",
+            "zh": "在 `DataGrid` 和 `TreeView` 各自的示例中展开项目分组，试着调整行密度、分隔线和编辑选项，对比两种实现。"
+          },
+          "changes": [
+            {
+              "en": "The `DataGridToolBar` example remembers selected projects across filter changes. You can choose whether a batch update includes hidden rows.",
+              "zh": "`DataGridToolBar` 示例会在筛选条件改变后记住已选项目。批量更新时，可选择是否包含隐藏行。"
+            },
+            {
+              "en": "Drag the divider in the `ImageViewer` example to compare two images at the same zoom level.",
+              "zh": "拖动 `ImageViewer` 示例中的分隔线，以相同的缩放比例对比两张图片。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "data-grid",
+            "tree-view",
+            "data-grid-tool-bar",
+            "image-viewer"
+          ],
+          "headers": []
+        },
+        {
+          "scope": "project",
+          "summary": {
+            "en": "Share a configured preview from Playground or Page Studio by link or JSON file. Each time you share, you choose whether to include custom text and data.",
+            "zh": "在 Playground 或 Page Studio 中，可通过链接或 JSON 文件分享配置好的预览。每次分享都能选择是否包含自定义文本和数据。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.14.1",
       "status": "published",
       "published_at": "2026-12-24T14:03:29Z",
