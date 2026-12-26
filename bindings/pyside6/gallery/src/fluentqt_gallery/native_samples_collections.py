@@ -2421,6 +2421,47 @@ register_source_samples("data-grid-tool-bar", ("DataGridToolBar",), {
     "data-grid-tool-bar-basic": ("workspace", _DATA_GRID_WORKSPACE_SOURCE),
 })
 
+_PROJECT_CONTROLS = dedent("""
+    panel = QWidget(globals().get("gallery_parent"))
+    panel.setMaximumWidth(720)
+    layout = QVBoxLayout(panel)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(12)
+    controls = fluentqt.FlexLayout()
+    controls.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+    controls.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
+    controls.setColumnGap(16)
+    controls.setRowGap(8)
+    layout.addLayout(controls)
+
+    def add_choice(name, caption, options):
+        group = QWidget(panel)
+        row = QHBoxLayout(group)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        label = fluentqt.Label(caption, group)
+        label.setFluentTypography(fluentqt.FontRole.Caption)
+        choice = fluentqt.ComboBox(group)
+        choice.setObjectName(name)
+        choice.setAccessibleName(caption)
+        choice.addItems(options)
+        choice.setCurrentIndex(1)
+        row.addWidget(label)
+        row.addWidget(choice)
+        controls.addWidget(group)
+        return choice
+
+    def add_toggle(name, caption, enabled):
+        toggle = fluentqt.ToggleSwitch(panel)
+        toggle.setObjectName(name)
+        toggle.setAccessibleName(caption)
+        toggle.setOnContent(caption)
+        toggle.setOffContent(caption)
+        toggle.setIsOn(enabled)
+        controls.addWidget(toggle)
+        return toggle
+    """)
+
 _COPY_IMPORTS = (
     "from PySide6.QtCore import QItemSelection, QItemSelectionModel, QMargins, Qt\n"
     "from PySide6.QtGui import QStandardItem, QStandardItemModel\n"
@@ -3426,46 +3467,7 @@ register_source_samples(
         "tree-view-projects": (
             "panel",
             _script(
-                dedent("""
-                panel = QWidget(globals().get("gallery_parent"))
-                panel.setMaximumWidth(720)
-                layout = QVBoxLayout(panel)
-                layout.setContentsMargins(0, 0, 0, 0)
-                layout.setSpacing(12)
-                controls = fluentqt.FlexLayout()
-                controls.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
-                controls.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
-                controls.setColumnGap(16)
-                controls.setRowGap(8)
-                layout.addLayout(controls)
-
-                def add_choice(name, caption, options):
-                    group = QWidget(panel)
-                    row = QHBoxLayout(group)
-                    row.setContentsMargins(0, 0, 0, 0)
-                    row.setSpacing(6)
-                    label = fluentqt.Label(caption, group)
-                    label.setFluentTypography(fluentqt.FontRole.Caption)
-                    choice = fluentqt.ComboBox(group)
-                    choice.setObjectName(name)
-                    choice.setAccessibleName(caption)
-                    choice.addItems(options)
-                    choice.setCurrentIndex(1)
-                    row.addWidget(label)
-                    row.addWidget(choice)
-                    controls.addWidget(group)
-                    return choice
-
-                def add_toggle(name, caption, enabled):
-                    toggle = fluentqt.ToggleSwitch(panel)
-                    toggle.setObjectName(name)
-                    toggle.setAccessibleName(caption)
-                    toggle.setOnContent(caption)
-                    toggle.setOffContent(caption)
-                    toggle.setIsOn(enabled)
-                    controls.addWidget(toggle)
-                    return toggle
-
+                _PROJECT_CONTROLS + dedent("""
                 density = add_choice(
                     "treeDensity", "Density", ["Compact", "Standard", "Comfortable"]
                 )
