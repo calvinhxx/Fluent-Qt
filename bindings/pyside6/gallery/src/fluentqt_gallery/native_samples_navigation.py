@@ -1731,7 +1731,7 @@ _NAV_EXACT_HELPER = dedent(
             painter = QPainter(self)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-            item_rect = QRectF(self.rect().adjusted(4, 2, -4, -2))
+            item_rect = QRectF(self.rect().adjusted(0, 2, 0, -2))
             fill = None
             if self.pressed:
                 fill = colors["subtleTertiary"]
@@ -1743,7 +1743,7 @@ _NAV_EXACT_HELPER = dedent(
                 painter.drawRoundedRect(item_rect, 4.0, 4.0)
             if self.selected and not self.compact:
                 indicator = QRectF(
-                    item_rect.left() + 4,
+                    item_rect.left() + 2,
                     item_rect.center().y() - 7,
                     3,
                     14,
@@ -1752,13 +1752,12 @@ _NAV_EXACT_HELPER = dedent(
                 painter.drawRoundedRect(indicator, 1.5, 1.5)
 
             centered = (self.width() - 20) // 2
-            compact = self.nav.compactPaneWidth()
-            span = max(1, self.nav.expandedPaneWidth() - compact)
-            expanded = max(0, min(1, (self.parentWidget().width() - compact) / span))
-            start = (compact - 20) // 2 - self.x()
-            icon_x = centered
-            if self.nav.displayMode() != fluentqt.NavigationView.DisplayMode.Top:
-                icon_x = min(centered, int(start + (22 - start) * expanded + 0.5))
+            start = (self.nav.compactPaneWidth() - 20) // 2 - self.x()
+            icon_x = (
+                centered
+                if self.nav.displayMode() == fluentqt.NavigationView.DisplayMode.Top
+                else start
+            )
             icon_font = QFont("FluentQt Icons")
             icon_font.setPixelSize(16)
             painter.setFont(icon_font)
@@ -1773,6 +1772,7 @@ _NAV_EXACT_HELPER = dedent(
                 self.icon_glyph,
             )
             if not self.compact:
+                text_left = icon_x + 20 + 12
                 painter.setFont(
                     fluentqt.font_for_role(
                         fluentqt.FontRole.BodyStrong
@@ -1782,7 +1782,7 @@ _NAV_EXACT_HELPER = dedent(
                 )
                 painter.setPen(colors["textPrimary"])
                 painter.drawText(
-                    QRect(52, 0, max(0, self.width() - 64), self.height()),
+                    QRect(text_left, 0, max(0, self.width() - text_left - 12), self.height()),
                     Qt.AlignmentFlag.AlignVCenter
                     | Qt.AlignmentFlag.AlignLeft
                     | Qt.TextFlag.TextSingleLine,

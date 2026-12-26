@@ -5154,9 +5154,9 @@ TEST_F(GalleryContentPagesTest, NavigationViewSampleIconsFollowPaneWidth)
             SCOPED_TRACE(::testing::Message() << mode << " " << progress);
             ASSERT_TRUE(nav->setProperty("layoutTransitionProgress", progress));
             pane->layout()->activate();
-            // Exclude the selection gutter, label and rounded corners. A centered icon on a wide
-            // compacting row misses this area completely.
-            const QRect slot(12, 8, qMin(40, home->width() - 18), 24);
+            // Exclude the selection gutter, label and rounded corners. Side-mode icons stay pinned at
+            // the compact slot across pane width transitions.
+            const QRect slot(6, 8, 24, 24);
             ASSERT_TRUE(slot.isValid());
             auto image = home->grab(slot).toImage();
             ASSERT_FALSE(image.isNull());
@@ -5173,8 +5173,7 @@ TEST_F(GalleryContentPagesTest, NavigationViewSampleIconsFollowPaneWidth)
             }
             ASSERT_LE(left, right);
             const auto center = home->x() + slot.x() + (left + right + 1) / (2 * image.devicePixelRatio());
-            const qreal expanded = qstrcmp(mode, "Compact") == 0 ? 1.0 - progress : progress;
-            EXPECT_NEAR(center, 26.0 + 14.0 * expanded, 2.0);
+            EXPECT_NEAR(center, 26.0, 2.0);
         }
     }
 }

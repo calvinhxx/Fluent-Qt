@@ -583,7 +583,7 @@ class PythonGalleryTest(unittest.TestCase):
                     self.assertTrue(nav.setProperty("layoutTransitionProgress", progress))
                     pane.layout().activate()
                     # Exclude the selection gutter, label and rounded corners.
-                    slot = QRect(12, 8, min(40, home.width() - 18), 24)
+                    slot = QRect(6, 8, 24, 24)
                     self.assertTrue(slot.isValid())
                     image = home.grab(slot).toImage()
                     background = image.pixelColor(0, 0).lightness()
@@ -591,8 +591,7 @@ class PythonGalleryTest(unittest.TestCase):
                            if abs(image.pixelColor(x, y).lightness() - background) > 60]
                     self.assertTrue(ink)
                     center = home.x() + slot.x() + (min(ink) + max(ink) + 1) / (2 * image.devicePixelRatio())
-                    expanded = 1.0 - progress if mode == "Compact" else progress
-                    self.assertAlmostEqual(center, 26.0 + 14.0 * expanded, delta=2.0)
+                    self.assertAlmostEqual(center, 26.0, delta=2.0)
 
     def test_navigation_nested_menu_shares_selection(self):
         result = build_sample("navigation-view", "navigation-view-nested-menu")
