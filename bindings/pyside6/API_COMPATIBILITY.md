@@ -199,6 +199,10 @@ that accepts a Boolean to check the clipboard result. To enable the built-in
 copy menu, keep Qt's default context menu policy and call
 `view.setCopyMenuEnabled(True)`.
 
+`FlipView` supports `setDragToFlipEnabled(True)`, `isDragToFlipEnabled()`
+and `dragToFlipEnabledChanged` in PySide6. By default dragging is off.
+Child widgets that handle the press keep their own gestures.
+
 ## Gates
 
 On Qt/PySide6 6.2.4, use `QObject.deleteLater()` for application object teardown.

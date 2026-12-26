@@ -899,7 +899,11 @@ Sort by → Order with mutually exclusive choices.
 
 FlipView independently repaints its navigation and page-indicator overlay when
 hover, current page, orientation or visibility settings change, including above
-opaque page widgets. Existing keyboard and accessibility actions remain intact. In the full
+opaque page widgets. With drag-to-flip enabled, previewing a neighbor leaves
+the current index unchanged. Escape cancels and only a committed turn reports
+a new page. Arrow keys and accessible navigation remain available.
+
+In the full
 Gallery, projected input now enters and leaves the complete widget ancestor
 chain, retaining common parents when moving between child widgets. The native
 FlipView regression exercises the real window input path in 2D and projected

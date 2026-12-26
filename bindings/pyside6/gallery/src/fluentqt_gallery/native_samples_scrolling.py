@@ -1817,6 +1817,7 @@ register_source_samples(
                 layout = root.layout()
 
                 album = fluentqt.FlipView(root)
+                album.setDragToFlipEnabled(True)
                 album.setMaximumWidth(460)
                 album.setFixedHeight(290)
                 album.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)

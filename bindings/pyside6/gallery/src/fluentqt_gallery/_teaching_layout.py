@@ -795,12 +795,14 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             "flip_view.addOwnedPage(sunrise_photo)",
             "flip_view.addOwnedPage(ocean_photo)",
             "flip_view.addOwnedPage(forest_photo)",
+            "flip_view.setDragToFlipEnabled(True)",
             "flip_view.setShowPageIndicator(True)",
         )
     if key == ("flip-view", "flip-view-vertical"):
         return _source(
             "flip_view = fluentqt.FlipView()",
             "flip_view.setOrientation(Qt.Orientation.Vertical)",
+            "flip_view.setDragToFlipEnabled(True)",
             "flip_view.setShowPageIndicator(True)",
             "flip_view.addOwnedPage(first_page)",
             "flip_view.addOwnedPage(second_page)",

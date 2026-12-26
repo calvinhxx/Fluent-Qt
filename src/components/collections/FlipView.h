@@ -39,6 +39,15 @@ class FLUENT_QT_EXPORT FlipView : public QWidget, public FluentElement, public Q
      */
     Q_PROPERTY(Qt::Orientation orientation READ orientation WRITE setOrientation NOTIFY orientationChanged)
     /**
+     * @brief Allow dragging unhandled page content to turn one page on release. Off by default.
+     * Child controls keep their own gestures. Escape cancels a drag without changing the index.
+     * zh_CN: 允许拖动子控件未处理的页面区域，在松开时翻一页。默认关闭。按 Esc 可取消，不改变当前索引。
+     */
+    Q_PROPERTY(bool dragToFlipEnabled
+        READ isDragToFlipEnabled
+        WRITE setDragToFlipEnabled
+        NOTIFY dragToFlipEnabledChanged)
+    /**
      * @brief Whether previous/next navigation buttons appear on hover.
      * zh_CN: 悬停时是否显示上一页/下一页按钮。
      */
@@ -52,8 +61,8 @@ class FLUENT_QT_EXPORT FlipView : public QWidget, public FluentElement, public Q
      */
     Q_PROPERTY(bool showPageIndicator READ showPageIndicator WRITE setShowPageIndicator NOTIFY showPageIndicatorChanged)
     /**
-     * @brief Current slide transition offset in pixels.
-     * zh_CN: 当前滑动过渡的像素偏移量。
+     * @brief Signed offset of the current page in units of the viewport width or height.
+     * zh_CN: 当前页面的有符号滑动偏移量，以视口宽度或高度为单位。
      */
     Q_PROPERTY(qreal slideOffset READ slideOffset WRITE setSlideOffset)
 
@@ -106,6 +115,9 @@ public:
     Qt::Orientation orientation() const { return m_orientation; }
     void setOrientation(Qt::Orientation orientation);
 
+    bool isDragToFlipEnabled() const { return bool(m_drag); }
+    void setDragToFlipEnabled(bool enabled);
+
     bool showNavigationButtons() const { return m_showNavButtons; }
     bool areNavigationButtonsVisible() const { return showNavigationButtons(); }
     void setShowNavigationButtons(bool show);
@@ -126,10 +138,12 @@ public:
 signals:
     void currentIndexChanged(int index);
     void orientationChanged();
+    void dragToFlipEnabledChanged();
     void showNavigationButtonsChanged();
     void showPageIndicatorChanged();
 
 protected:
+    bool event(QEvent* event) override;
     void paintEvent(QPaintEvent* event) override;
     void resizeEvent(QResizeEvent* event) override;
     void changeEvent(QEvent* event) override;
@@ -159,7 +173,12 @@ private:
 
     // ── Internals. zh_CN: 内部 ──
     void layoutPages();
-    void animateSlide(int fromIndex, int toIndex);
+    void positionVisiblePages();
+    void setSlideNeighbor(int index);
+    void animateSlide(qreal startOffset);
+    void cancelDrag(bool animate);
+    void updateDrag(const QPoint& position);
+    void finishDrag(const QPoint& position);
     void drawNavButton(QPainter& p, const QRect& rect, bool isNext, bool hovered, bool pressed);
     void drawPageIndicator(QPainter& p);
     void updateMask();
@@ -184,6 +203,8 @@ private:
     qreal m_slideOffset = 0.0;
     QPropertyAnimation* m_slideAnimation = nullptr;
     int m_animatingFromIndex = -1;
+    struct DragState;
+    std::unique_ptr<DragState> m_drag;
 
     // Hover state. zh_CN: 悬停状态。
     bool m_isHovered = false;

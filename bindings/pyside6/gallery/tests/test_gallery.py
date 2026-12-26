@@ -4978,6 +4978,8 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
 
         result = build_sample("flip-view", "flip-view-basic")
         try:
+            self.assertTrue(result.widget.isDragToFlipEnabled())
+            self.assertIn("setDragToFlipEnabled(True)", result.source)
             pages = result.widget.findChildren(QLabel)
             self.assertEqual(len(pages), 3)
             self.assertTrue(all(page.text() == "" for page in pages))
@@ -4995,6 +4997,7 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
 
         result = build_sample("flip-view", "flip-view-vertical")
         try:
+            self.assertTrue(result.widget.isDragToFlipEnabled())
             self.assertEqual(result.widget.pageCount(), 3)
             self.assertEqual(
                 result.widget.orientation(), Qt.Orientation.Vertical
