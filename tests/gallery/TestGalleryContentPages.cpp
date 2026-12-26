@@ -62,6 +62,7 @@
 #include "components/basicinput/TreeSelect.h"
 #include "components/basicinput/CheckBox.h"
 #include "components/basicinput/FileDropZone.h"
+#include "components/basicinput/HyperlinkButton.h"
 #include "components/collections/FileListView.h"
 #include "components/collections/DataGrid.h"
 #include "components/collections/DataGridEditModel.h"
@@ -4516,6 +4517,43 @@ TEST_F(GalleryContentPagesTest, SaveViewFeedbackPreservesTheSelectionSummary)
     EXPECT_EQ(toast->message(), QStringLiteral("View restored"));
     EXPECT_TRUE(summary->text().contains("projects"));
     EXPECT_EQ(preview->findChildren<Toast*>().size(), 1);
+}
+
+TEST_F(GalleryContentPagesTest, PreviewLinksEncodeOnlyTheSelectedPresetWithoutOpeningTheBrowser)
+{
+    using fluent::basicinput::HyperlinkButton;
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("hyperlink-button", "hyperlink-button-preview-links", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* preview = panel->findChild<Button*>("previewPreset");
+    auto* playground = panel->findChild<HyperlinkButton*>("previewPlaygroundLink");
+    auto* studio = panel->findChild<HyperlinkButton*>("previewStudioLink");
+    ASSERT_TRUE(preview && playground && studio);
+    QSignalSpy activated(playground, &QAbstractButton::clicked);
+    const auto original = playground->url();
+    for (bool review : {true, false}) {
+        const auto url = playground->url();
+        EXPECT_EQ(url.adjusted(QUrl::RemoveFragment).toString(),
+            "https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1");
+        EXPECT_EQ(studio->url().toString(),
+            "https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0");
+        const QString prefix = QStringLiteral("preview=v1.");
+        ASSERT_TRUE(url.fragment().startsWith(prefix));
+        const auto token = url.fragment().mid(prefix.size()).toLatin1();
+        EXPECT_FALSE(token.contains('='));
+        const auto payload = QJsonDocument::fromJson(QByteArray::fromBase64(token, QByteArray::Base64UrlEncoding));
+        const QJsonObject values{{"text", review ? "Review" : "Continue"},
+            {"fluentStyle", review ? "Accent" : "Standard"}};
+        const QJsonObject expected{{"route", "button"}, {"sample", "button-styles"}, {"state", "styles"}, {"target", 1},
+            {"theme", review ? "dark" : "light"}, {"language", review ? "cpp" : "python"}, {"width", 900},
+            {"height", 650}, {"values", values}};
+        EXPECT_EQ(payload.object(), expected);
+        EXPECT_EQ(preview->text(), values.value("text").toString());
+        EXPECT_EQ(preview->fluentStyle(), review ? Button::Accent : Button::Standard);
+        preview->click();
+    }
+    EXPECT_EQ(playground->url(), original);
+    EXPECT_EQ(activated.count(), 0);
 }
 
 TEST_F(GalleryContentPagesTest, FileSamplesKeepEntryAndModelIndependent)

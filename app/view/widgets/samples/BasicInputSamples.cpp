@@ -1,6 +1,7 @@
 #include "view/support/GalleryToast.h"
 #include "BasicInputSamples.h"
 #include "InputSampleColumns.h"
+#include "PreviewLinksSample.h"
 #include "TeamSelectionSample.h"
 #include <QFile>
 #include <cmath>
@@ -993,7 +994,22 @@ QVector<GallerySample> hyperlinkButtonSamples()
                 auto* link = new HyperlinkButton(QStringLiteral("Show underline"), parent);
                 link->setShowUnderline(true);
                 return link;
-            })};
+            }),
+        [] {
+            QFile source(QStringLiteral(":/app/samples/PreviewLinksSample.h"));
+            source.open(QIODevice::ReadOnly);
+            auto sample = makeSample(QStringLiteral("hyperlink-button-preview-links"),
+                QStringLiteral("Open a configured preview"),
+                QStringLiteral(
+                    "Press the sample button to switch presets. Only the links open the website. "
+                    "Both presets are built locally without uploading your data."),
+                QString::fromUtf8(source.readAll()), createPreviewLinks, true);
+            sample.usageSnippet = QStringLiteral(
+                "#include \"PreviewLinksSample.h\"\n\nauto* panel = fluent::gallery::createPreviewLinks(this);");
+            sample.sourceFiles = {{QStringLiteral("PreviewLinksSample.h"), QStringLiteral("cpp"), sample.codeSnippet,
+                sample.usageSnippet}};
+            return sample;
+        }()};
 }
 
 QVector<GallerySample> radioButtonSamples()

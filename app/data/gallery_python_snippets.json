@@ -4,7 +4,7 @@
   "summary": {
     "component_count": 109,
     "foundation_topic_count": 1,
-    "sample_count": 346
+    "sample_count": 347
   },
   "samples": [
     {
@@ -149,6 +149,19 @@
       "route_id": "hyperlink-button",
       "sample_id": "hyperlink-button-underline",
       "source": "link = fluentqt.HyperlinkButton(\"Show underline\")\nlink.setShowUnderline(True)\n"
+    },
+    {
+      "route_id": "hyperlink-button",
+      "sample_id": "hyperlink-button-preview-links",
+      "source": "from PySide6.QtCore import QByteArray, QJsonDocument, QUrl\n\n# Use a preset with public data only.\ntoken = QJsonDocument(state).toJson(QJsonDocument.JsonFormat.Compact).toBase64(\n    QByteArray.Base64UrlEncoding | QByteArray.OmitTrailingEquals\n)\nurl = QUrl(\"https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1\")\nurl.setFragment(\"preview=v1.\" + bytes(token).decode(\"ascii\"))\nlink = fluentqt.HyperlinkButton(\"Playground · Dark · C++\", panel)\nlink.setUrl(url)\n",
+      "source_files": [
+        {
+          "name": "preview_links.py",
+          "language": "python",
+          "code": "import fluentqt\nfrom PySide6.QtWidgets import QApplication\napplication = QApplication.instance()\nif application is None:\n    fluentqt.prepare_high_dpi_application()\n    application = QApplication([])\n    fluentqt.initialize_resources()\n    application.setFont(fluentqt.font_for_role(fluentqt.FontRole.Body))\nfrom PySide6.QtCore import QByteArray, QJsonDocument, QUrl\nfrom PySide6.QtWidgets import QWidget\n\npanel = QWidget(globals().get(\"gallery_parent\"))\nrow = fluentqt.FlexLayout(panel)\nrow.setContentsMargins(0, 0, 0, 0)\nrow.setWrap(fluentqt.FlexLayout.Wrap.Wrap)\nrow.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)\nrow.setColumnGap(12)\nrow.setRowGap(8)\npreview = fluentqt.Button(\"Continue\", panel)\npreview.setObjectName(\"previewPreset\")\npreview.setMinimumWidth(preview.sizeHint().width())\npreview.setAccessibleDescription(\"Switch the Button Playground preset\")\nplayground = fluentqt.HyperlinkButton(\"Playground · Light · Python\", panel)\nplayground.setObjectName(\"previewPlaygroundLink\")\nplayground.setMinimumWidth(playground.sizeHint().width())\nstudio = fluentqt.HyperlinkButton(\"Page Studio · Device monitor\", panel)\nstudio.setObjectName(\"previewStudioLink\")\nstudio.setUrl(QUrl(\"https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0\"))\nrow.addWidget(preview)\nrow.addWidget(playground)\nrow.addWidget(studio)\n\ndef set_preset(review):\n    text = \"Review\" if review else \"Continue\"\n    style = fluentqt.Button.ButtonStyle\n    preview.setText(text)\n    preview.setFluentStyle(style.Accent if review else style.Standard)\n    preview.setProperty(\"fluentThemeOverride\", int(fluentqt.Theme.Dark if review else fluentqt.Theme.Light))\n    preview.onThemeUpdated()\n    # Encode only built-in values, never user-entered data.\n    state = {\n        \"route\": \"button\", \"sample\": \"button-styles\", \"state\": \"styles\",\n        \"target\": 1, \"theme\": \"dark\" if review else \"light\",\n        \"language\": \"cpp\" if review else \"python\", \"width\": 900, \"height\": 650,\n        \"values\": {\"text\": text, \"fluentStyle\": \"Accent\" if review else \"Standard\"},\n    }\n    token = QJsonDocument(state).toJson(QJsonDocument.JsonFormat.Compact).toBase64(\n        QByteArray.Base64UrlEncoding | QByteArray.OmitTrailingEquals\n    )\n    url = QUrl(\"https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1\")\n    url.setFragment(\"preview=v1.\" + bytes(token).decode(\"ascii\"))\n    playground.setUrl(url)\n    playground.setText(\"Playground · Dark · C++\" if review else \"Playground · Light · Python\")\n\nset_preset(True)\npreview.clicked.connect(lambda: set_preset(preview.fluentStyle() != fluentqt.Button.ButtonStyle.Accent))\n\nif __name__ == \"__main__\":\n    panel.show()\n    application.exec()\n",
+          "usage_snippet": "from PySide6.QtCore import QByteArray, QJsonDocument, QUrl\n\n# Use a preset with public data only.\ntoken = QJsonDocument(state).toJson(QJsonDocument.JsonFormat.Compact).toBase64(\n    QByteArray.Base64UrlEncoding | QByteArray.OmitTrailingEquals\n)\nurl = QUrl(\"https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1\")\nurl.setFragment(\"preview=v1.\" + bytes(token).decode(\"ascii\"))\nlink = fluentqt.HyperlinkButton(\"Playground · Dark · C++\", panel)\nlink.setUrl(url)\n"
+        }
+      ]
     },
     {
       "route_id": "multi-select-combobox",

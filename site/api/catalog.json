@@ -575,7 +575,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/basicinput/TestHyperlinkButton.cpp"
         }
       ],
-      "sample_count": 2,
+      "sample_count": 3,
       "documentation": {
         "name": {
           "en": "HyperlinkButton",

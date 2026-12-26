@@ -25,6 +25,7 @@ _FACTORIES = {
     "data-grid-tool-bar-basic": ("collections", "data_grid_source_files"),
     "file-drop-zone-workspace": ("files", "file_queue_source_files"),
     "file-list-view-basic": ("files", "file_queue_source_files"),
+    "hyperlink-button-preview-links": ("basic", "preview_links_source_files"),
     "list-detail-file-browser": ("layout", "file_browser_source_files"),
     "chart-tools-marks": ("charttools", "marks_source_files"),
     "chart-tools-links": ("charttools", "links_source_files"),
