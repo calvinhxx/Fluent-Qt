@@ -2034,6 +2034,187 @@ register_source_samples(
                 "QPixmap, QPolygonF, QRegion)\n" + _WIDGETS,
             ),
         ),
+        "image-viewer-review": (
+            "review",
+            _script(
+                """
+                class InspectionImage(fluentqt.ImageViewer):
+                    def __init__(self, grid, parent):
+                        super().__init__(parent)
+                        self.grid = grid
+                        self.hit = -1
+                        self.start = QPoint()
+                        self.setObjectName("inspectionImage")
+                        self.setAccessibleName("Thermal image of the sensor board")
+                        self.setControlsVisibility(fluentqt.ImageViewer.ControlsVisibility.Hidden)
+                        self.setFixedHeight(240)
+                        alerts = QStandardItemModel(grid)
+                        alerts.setHorizontalHeaderLabels(["Sensor", "Reading", "Status"])
+                        image = QPixmap(960, 480)
+                        image.fill(QColor("#111B33"))
+                        painter = QPainter(image)
+                        try:
+                            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                            readings = [48, 82, 51, 39, 45, 52, 89, 40, 50, 85, 47, 43]
+                            for i, value in enumerate(readings):
+                                center = QPointF(120 + 240 * (i % 4), 80 + 160 * (i // 4))
+                                hot = value >= 80
+                                heat = QRadialGradient(center, 110)
+                                heat.setColorAt(0, QColor("#FFF4AB" if hot else "#47C1CB"))
+                                heat.setColorAt(.35, QColor("#F26642" if hot else "#2D769A"))
+                                heat.setColorAt(.75, QColor("#823879" if hot else "#2B3764"))
+                                heat.setColorAt(1, QColor("#222D54"))
+                                painter.setBrush(heat)
+                                painter.setPen(QPen(QColor("#404F75"), 2))
+                                tile = QRectF(center - QPointF(112, 72), QSizeF(224, 144))
+                                painter.drawRoundedRect(tile, 14, 14)
+                                if hot:
+                                    sensor = QStandardItem(f"T{i + 1:02d}")
+                                    region = QRectF(center - QPointF(68, 42), QSizeF(136, 84))
+                                    sensor.setData(region, Qt.UserRole)
+                                    alerts.appendRow([sensor, QStandardItem(f"{value} °C"), QStandardItem("Open")])
+                        finally:
+                            painter.end()
+                        self.setPixmap(image)
+                        grid.setModel(alerts)
+
+                    def locate(self, row):
+                        index = self.grid.model().index(row, 0)
+                        if index.isValid():
+                            source = QRectF(index.data(Qt.UserRole))
+                            self.setZoomFactor(self.fitZoomFactor() * 3)
+                            self.setViewCenter(source.center())
+                            self.update()
+
+                    def tag_rect(self, region):
+                        anchor = self.mapFromImage(QPointF(region.center().x(), region.top()))
+                        metrics = self.fontMetrics()
+                        size = QSizeF(metrics.horizontalAdvance("T00") + 14, metrics.height() + 4)
+                        return QRectF(anchor - QPointF(size.width() / 2, size.height() / 2), size)
+
+                    def paintEvent(self, event):
+                        super().paintEvent(event)
+                        painter = QPainter(self)
+                        try:
+                            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                            model = self.grid.model()
+                            for row in range(model.rowCount()):
+                                index = model.index(row, 0)
+                                source = index.data(Qt.UserRole)
+                                box = QRectF(self.mapFromImage(source.topLeft()), self.mapFromImage(source.bottomRight()))
+                                current = row == self.grid.currentIndex().row()
+                                reviewed = model.index(row, 2).data(Qt.UserRole)
+                                ink = QColor("#FFDC72") if current else QColor(Qt.white)
+                                painter.setBrush(Qt.NoBrush)
+                                painter.setPen(QPen(Qt.black, 4 if current else 3))
+                                painter.drawRect(box)
+                                style = Qt.DashLine if reviewed else Qt.SolidLine
+                                painter.setPen(QPen(ink, 2.5 if current else 1.5, style))
+                                painter.drawRect(box)
+                                painter.setPen(QPen(Qt.black, 1.5))
+                                painter.setBrush(ink)
+                                painter.drawEllipse(box.center(), 4, 4)
+                                label = self.tag_rect(source)
+                                painter.drawRoundedRect(label, 4, 4)
+                                painter.drawText(label, Qt.AlignCenter, index.data())
+                        finally:
+                            painter.end()
+
+                    def hit_at(self, point):
+                        image_point = self.mapToImage(point)
+                        model = self.grid.model()
+                        for row in range(model.rowCount()):
+                            region = model.index(row, 0).data(Qt.UserRole)
+                            if region.contains(image_point) or self.tag_rect(region).contains(point):
+                                return row
+                        return -1
+
+                    def mousePressEvent(self, event):
+                        self.start = event.position().toPoint()
+                        self.hit = self.hit_at(self.start) if event.button() == Qt.LeftButton else -1
+                        super().mousePressEvent(event)
+                        if self.hit >= 0:
+                            event.accept()
+
+                    def mouseMoveEvent(self, event):
+                        if (event.position().toPoint() - self.start).manhattanLength() >= QApplication.startDragDistance():
+                            self.hit = -1
+                        super().mouseMoveEvent(event)
+
+                    def mouseReleaseEvent(self, event):
+                        super().mouseReleaseEvent(event)
+                        row, self.hit = self.hit, -1
+                        pos = event.position().toPoint()
+                        if (row >= 0 and event.button() == Qt.LeftButton
+                                and (pos - self.start).manhattanLength() < QApplication.startDragDistance()
+                                and self.hit_at(pos) == row):
+                            event.accept()
+                            if self.grid.currentIndex().row() == row:
+                                self.locate(row)
+                            else:
+                                self.grid.selectRow(row)
+
+
+                class ImageReview(QWidget):
+                    def __init__(self, parent=None):
+                        super().__init__(parent)
+                        self.setMaximumWidth(520)
+                        body = QVBoxLayout(self)
+                        body.setContentsMargins(0, 0, 0, 0)
+                        body.setSpacing(10)
+                        grid = fluentqt.DataGrid(self)
+                        grid.setObjectName("inspectionGrid")
+                        grid.setAccessibleName("Thermal alerts at or above 80 °C")
+                        grid.setSelectionBehavior(QAbstractItemView.SelectRows)
+                        grid.setEditTriggers(QAbstractItemView.NoEditTriggers)
+                        grid.setFixedHeight(160)
+                        image = InspectionImage(grid, self)
+                        grid.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+                        grid.selectRow(1)
+                        body.addWidget(image)
+                        controls = QHBoxLayout()
+                        reviewed = fluentqt.CheckBox("Reviewed", self)
+                        reviewed.setObjectName("inspectionReviewed")
+                        locate = fluentqt.Button("Locate", self)
+                        locate.setObjectName("inspectionLocate")
+                        fit = fluentqt.Button("Fit", self)
+                        fit.setObjectName("inspectionFit")
+                        controls.addWidget(reviewed)
+                        controls.addStretch()
+                        controls.addWidget(locate)
+                        controls.addWidget(fit)
+                        body.addLayout(controls)
+                        body.addWidget(grid)
+
+                        def select(index):
+                            reviewed.setChecked(bool(index.sibling(index.row(), 2).data(Qt.UserRole)))
+                            image.locate(index.row())
+
+                        def mark_reviewed(checked):
+                            status = grid.model().index(grid.currentIndex().row(), 2)
+                            grid.model().setData(status, checked, Qt.UserRole)
+                            grid.model().setData(status, "Reviewed" if checked else "Open")
+                            image.update()
+
+                        def locate_after_fit(index):
+                            if image.fitMode() != fluentqt.ImageViewer.FitMode.Manual:
+                                image.locate(index.row())
+
+                        grid.selectionModel().currentRowChanged.connect(select)
+                        grid.clicked.connect(locate_after_fit)
+                        locate.clicked.connect(lambda: image.locate(grid.currentIndex().row()))
+                        fit.clicked.connect(lambda: image.fitToView())
+                        reviewed.clicked.connect(mark_reviewed)
+
+
+                review = ImageReview(globals().get("gallery_parent"))
+                """,
+                "from PySide6.QtCore import QPoint, QPointF, QRectF, QSizeF, Qt\n"
+                "from PySide6.QtGui import QColor, QPainter, QPen, QPixmap, QRadialGradient, QStandardItem, QStandardItemModel\n"
+                "from PySide6.QtWidgets import QAbstractItemView, QApplication, QHeaderView\n"
+                + _WIDGETS,
+            ),
+        ),
     },
 )
 
@@ -2044,3 +2225,9 @@ def comparison_source_files(result):
     return complete_sample_source_files(
         result, "image_comparison.py", root_name="comparison"
     )
+
+
+def review_source_files(result):
+    from .native_source_files import complete_sample_source_files
+
+    return complete_sample_source_files(result, "image_review.py", root_name="review")

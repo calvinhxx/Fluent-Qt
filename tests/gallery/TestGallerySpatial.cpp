@@ -6849,7 +6849,9 @@ TEST_F(GallerySpatialTest, SpatialTelemetryRaySelectionAndFallback)
     auto* ray = panel->findChild<basicinput::Button*>("spatialTelemetryRay");
     auto* yaw = panel->findChild<basicinput::Slider*>("spatialTelemetryYaw");
     auto* selector = panel->findChild<basicinput::ComboBox*>("spatialTelemetrySensor");
-    ASSERT_TRUE(view && ray && yaw && selector);
+    auto* reviewed = panel->findChild<basicinput::CheckBox*>("spatialAlertReviewed");
+    auto* next = panel->findChild<basicinput::Button*>("spatialNextAlert");
+    ASSERT_TRUE(view && ray && yaw && selector && reviewed && next);
     view->setSpatialEnabled(true);
     QApplication::processEvents();
     EXPECT_EQ(selector->layoutDirection(), Qt::RightToLeft);
@@ -6884,6 +6886,27 @@ TEST_F(GallerySpatialTest, SpatialTelemetryRaySelectionAndFallback)
     view->setSpatialEnabled(true);
     EXPECT_EQ(item->currentAnnotation(), 8);
     EXPECT_TRUE(ray->isEnabled());
+    EXPECT_FALSE(reviewed->isEnabled());
+    next->click();
+    EXPECT_EQ(item->currentAnnotation(), 9);
+    reviewed->click();
+    view->setSpatialEnabled(false);
+    for (int index : {1, 6}) {
+        next->click();
+        EXPECT_EQ(item->currentAnnotation(), index);
+        EXPECT_FALSE(reviewed->isChecked());
+        reviewed->click();
+    }
+    EXPECT_FALSE(next->isEnabled());
+    selector->setCurrentIndex(9);
+    EXPECT_TRUE(reviewed->isChecked());
+    reviewed->click();
+    EXPECT_TRUE(next->isEnabled());
+    view->setSpatialEnabled(true);
+    selector->setCurrentIndex(0);
+    next->click();
+    EXPECT_EQ(item->currentAnnotation(), 9);
+    EXPECT_FALSE(reviewed->isChecked());
 }
 
 TEST_F(GallerySpatialTest, SpatialComparisonKeepsDistinctSensorsAcrossProjectionAndFallback)

@@ -941,6 +941,13 @@ keyboard-operable “Album page” slider synchronized with all 30 pages.
 The Gallery image comparison uses a named percentage slider for keyboard access to the
 divider. Home and End reveal each whole image. A checkbox switches axes.
 
+In **Review thermal alerts**, the named DataGrid lists each marked sensor,
+its temperature and its review status. Moving to another row with the keyboard
+zooms the ImageViewer to that alert. **Locate** returns to the selected alert
+after panning. **Fit** restores the full image. **Reviewed** changes the
+status text and switches the outline from solid to dashed. Every marked area
+can be reviewed without pointing at the image or distinguishing colors.
+
 In the full
 Gallery, projected input now enters and leaves the complete widget ancestor
 chain, retaining common parents when moving between child widgets. The native
@@ -996,6 +1003,10 @@ The telemetry example pairs its projected sensor labels with a keyboard
 selector. The physical board keeps its sensor order in RTL layouts while
 the surrounding controls mirror. A collapsed label remains reachable using the selector. View-space
 rays are an application input path. The native selector also works in 2D.
+**Next alert** shows the number of open readings at or above 80 °C and skips
+reviewed sensors. **Reviewed** can reopen a reading and is disabled for cooler
+sensors. Both actions use the same per-sensor state across 2D and projected
+views. The ImageViewer example has its own independent review state.
 Hardware XR input and headset accessibility require device verification.
 
 `SpatialView` is a C++ composition surface in the **Spatial** category. Its

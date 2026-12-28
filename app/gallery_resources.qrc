@@ -18,6 +18,7 @@
         <file alias="samples/PreviewLinksSample.h">view/widgets/samples/PreviewLinksSample.h</file>
         <file alias="samples/ProjectTreeSample.h">view/widgets/samples/ProjectTreeSample.h</file>
         <file alias="samples/ImageComparisonSample.h">view/widgets/samples/ImageComparisonSample.h</file>
+        <file alias="samples/ImageReviewSample.h">view/widgets/samples/ImageReviewSample.h</file>
         <file alias="samples/TreeCopySample.h">view/widgets/samples/TreeCopySample.h</file>
         <file alias="samples/DataGridCopySample.h">view/widgets/samples/DataGridCopySample.h</file>
         <file alias="samples/DataGridHierarchySample.h">view/widgets/samples/DataGridHierarchySample.h</file>

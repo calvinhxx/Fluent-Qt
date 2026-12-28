@@ -5279,7 +5279,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/scrolling/TestImageViewer.cpp"
         }
       ],
-      "sample_count": 5,
+      "sample_count": 6,
       "documentation": {
         "name": {
           "en": "ImageViewer",

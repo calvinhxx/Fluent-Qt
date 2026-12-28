@@ -74,6 +74,15 @@ inline void populateSpatialTelemetry(QWidget* panel, spatial::SpatialView* view)
     actions->addWidget(sensor, 1);
     actions->addWidget(ray);
     column->addLayout(actions);
+    auto* review = new QHBoxLayout;
+    auto* reviewed = new basicinput::CheckBox(QStringLiteral("Reviewed"), panel);
+    reviewed->setObjectName(QStringLiteral("spatialAlertReviewed"));
+    auto* next = new basicinput::Button(panel);
+    next->setObjectName(QStringLiteral("spatialNextAlert"));
+    review->addWidget(reviewed);
+    review->addStretch();
+    review->addWidget(next);
+    column->addLayout(review);
 
     QObject::connect(yaw, &basicinput::Slider::valueChanged, item, [item, angle](int degrees) {
         angle->setText(QStringLiteral("Yaw %1°").arg(degrees));
@@ -86,6 +95,34 @@ inline void populateSpatialTelemetry(QWidget* panel, spatial::SpatialView* view)
         sensor->setCurrentIndex(index);
         for (int i = 0; i < tiles.size(); ++i)
             tiles[i]->setFluentStyle(i == index ? basicinput::Button::Accent : basicinput::Button::Standard);
+    });
+    // Keep review state on each sensor, independent of the projected or native presentation.
+    // zh_CN: 复核状态保留在对应传感器上，切换投影与原生布局时保持不变。
+    const auto refreshReview = [sensor, reviewed, next, temperatures] {
+        const int index = sensor->currentIndex();
+        reviewed->setEnabled(temperatures.value(index) >= 80);
+        reviewed->setChecked(sensor->itemData(index).toBool());
+        int open = 0;
+        for (int i = 0; i < temperatures.size(); ++i) {
+            if (temperatures[i] >= 80 && !sensor->itemData(i).toBool())
+                ++open;
+        }
+        next->setText(QStringLiteral("Next alert (%1)").arg(open));
+        next->setEnabled(open > 0);
+    };
+    QObject::connect(item, &spatial::SpatialItem::currentAnnotationChanged, reviewed, refreshReview);
+    QObject::connect(reviewed, &QAbstractButton::clicked, sensor, [sensor, refreshReview](bool checked) {
+        sensor->setItemData(sensor->currentIndex(), checked);
+        refreshReview();
+    });
+    QObject::connect(next, &QAbstractButton::clicked, sensor, [sensor, temperatures] {
+        for (int step = 1; step <= sensor->count(); ++step) {
+            const int i = (sensor->currentIndex() + step) % sensor->count();
+            if (temperatures[i] >= 80 && !sensor->itemData(i).toBool()) {
+                sensor->setCurrentIndex(i);
+                break;
+            }
+        }
     });
     item->setCurrentAnnotation(6);
     const auto setMode = [board, grid, tiles, sensor, ray, yaw, angle](bool projected) {

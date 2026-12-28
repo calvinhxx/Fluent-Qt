@@ -9,6 +9,13 @@ def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
     if key == ("image-viewer", "image-viewer-compare"):
         return _source("comparison = ImageComparison(landscape_pixmap)")
+    if key == ("image-viewer", "image-viewer-review"):
+        return _source(
+            "from image_review import ImageReview\n\n"
+            "review = ImageReview()\n"
+            "# Store alert regions in image coordinates.\n"
+            "# Draw with mapFromImage() and pick with mapToImage()."
+        )
     if key == ("pips-pager", "pips-pager-flipview"):
         return focused(
             """
