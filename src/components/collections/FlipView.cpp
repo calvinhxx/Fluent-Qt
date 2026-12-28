@@ -28,6 +28,8 @@ constexpr int kNavBtnRadius = 3;
 constexpr int kIndicatorDotSize = 6;
 constexpr int kIndicatorSpacing = 8;
 constexpr int kIndicatorMargin = 12;
+constexpr int kIndicatorPitch = kIndicatorDotSize + kIndicatorSpacing;
+constexpr int kMaxVisibleDots = 7;
 constexpr int kArrowFontSize = 10;
 constexpr int kGestureThreshold = 50; // Accumulated trackpad pixel/angle threshold
 // Gaps > 120 ms start a new NoScrollPhase gesture cluster; covers ~20-100 ms RDP wheel jitter.
@@ -461,22 +463,19 @@ QRect FlipView::nextButtonRect() const
 
 QRect FlipView::pageIndicatorRect() const
 {
-    QRect cr = contentRect();
-    int dotCount = m_pages.size();
-    if (dotCount <= 0)
-        return QRect();
-
-    if (m_orientation == Qt::Horizontal) {
-        int totalW = dotCount * kIndicatorDotSize + (dotCount - 1) * kIndicatorSpacing;
-        int x = cr.center().x() - totalW / 2;
-        int y = cr.bottom() - kIndicatorMargin - kIndicatorDotSize;
-        return QRect(x, y, totalW, kIndicatorDotSize);
-    } else {
-        int totalH = dotCount * kIndicatorDotSize + (dotCount - 1) * kIndicatorSpacing;
-        int x = cr.right() - kIndicatorMargin - kIndicatorDotSize;
-        int y = cr.center().y() - totalH / 2;
-        return QRect(x, y, kIndicatorDotSize, totalH);
-    }
+    const QRect cr = contentRect();
+    if (cr.width() < kIndicatorDotSize || cr.height() < kIndicatorDotSize || m_pages.isEmpty())
+        return {};
+    const bool horizontal = m_orientation == Qt::Horizontal;
+    const int extent = horizontal ? cr.width() : cr.height();
+    const int capacity = qMax(1, (extent - 2 * kIndicatorMargin + kIndicatorSpacing) / kIndicatorPitch);
+    const int count = qMin(pageCount(), qMin(kMaxVisibleDots, capacity));
+    const int length = count * kIndicatorPitch - kIndicatorSpacing;
+    if (horizontal)
+        return QRect(qMax(cr.left(), cr.center().x() - length / 2),
+            qMax(cr.top(), cr.bottom() - kIndicatorMargin - kIndicatorDotSize), length, kIndicatorDotSize);
+    return QRect(qMax(cr.left(), cr.right() - kIndicatorMargin - kIndicatorDotSize),
+        qMax(cr.top(), cr.center().y() - length / 2), kIndicatorDotSize, length);
 }
 
 // ── Layout. zh_CN: 布局 ──────────────────────────────────────────────────────
@@ -597,22 +596,22 @@ void FlipView::drawPageIndicator(QPainter& p)
     if (indRect.isNull())
         return;
 
-    QColor selectedColor, unselectedColor;
-    selectedColor = isEnabled() ? c.textPrimary : c.textDisabled;
-    unselectedColor = isEnabled() ? c.textTertiary : c.strokeDivider;
-
-    for (int i = 0; i < m_pages.size(); ++i) {
-        QRect dotRect;
-        if (m_orientation == Qt::Horizontal) {
-            int x = indRect.x() + i * (kIndicatorDotSize + kIndicatorSpacing);
-            dotRect = QRect(x, indRect.y(), kIndicatorDotSize, kIndicatorDotSize);
-        } else {
-            int y = indRect.y() + i * (kIndicatorDotSize + kIndicatorSpacing);
-            dotRect = QRect(indRect.x(), y, kIndicatorDotSize, kIndicatorDotSize);
-        }
-        QColor dotColor = (i == m_currentIndex) ? selectedColor : unselectedColor;
-        p.setPen(Qt::NoPen);
-        p.setBrush(dotColor);
+    const QColor selectedColor = isEnabled() ? c.textPrimary : c.textDisabled;
+    const QColor unselectedColor = isEnabled() ? c.textTertiary : c.strokeDivider;
+    const bool horizontal = m_orientation == Qt::Horizontal;
+    const int length = horizontal ? indRect.width() : indRect.height();
+    const int count = (length + kIndicatorSpacing) / kIndicatorPitch;
+    const int first = qBound(0, m_currentIndex - count / 2, pageCount() - count);
+    const QPoint step = horizontal ? QPoint(kIndicatorPitch, 0) : QPoint(0, kIndicatorPitch);
+    p.setPen(Qt::NoPen);
+    for (int i = 0; i < count; ++i) {
+        const int page = first + i;
+        QRect dotRect(indRect.topLeft() + i * step, QSize(kIndicatorDotSize, kIndicatorDotSize));
+        // A smaller end dot signals additional pages beyond this window.
+        // zh_CN: 缩小首尾的非当前圆点，表示该方向还有更多页。
+        if (page != m_currentIndex && ((i == 0 && first > 0) || (i == count - 1 && page + 1 < pageCount())))
+            dotRect.adjust(1, 1, -1, -1);
+        p.setBrush(page == m_currentIndex ? selectedColor : unselectedColor);
         p.drawEllipse(dotRect);
     }
 }

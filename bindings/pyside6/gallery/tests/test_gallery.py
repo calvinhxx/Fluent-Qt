@@ -1142,6 +1142,19 @@ class PythonGalleryTest(unittest.TestCase):
                 self.assertIn("showOrUpdateToast", result.preview_source or result.source)
                 delete_qobject(panel)
 
+    def test_flip_view_long_album_syncs_position_and_slider(self):
+        root = build_sample("flip-view", "flip-view-long-album").widget
+        self.addCleanup(delete_qobject, root)
+        album = root.findChild(fluentqt.FlipView)
+        slider = root.findChild(fluentqt.Slider)
+        self.assertEqual(album.pageCount(), 30)
+        self.assertTrue(album.isDragToFlipEnabled())
+        self.assertTrue(album.showPageIndicator())
+        slider.setValue(30)
+        self.assertEqual(album.currentIndex(), 29)
+        album.setCurrentIndex(0)
+        self.assertEqual(slider.value(), 1)
+
     def test_order_drafts_validate_hidden_rows_and_commit_only_on_apply(self):
         result = build_sample("data-grid", "data-grid-batch-edit")
         panel = result.widget

@@ -237,6 +237,46 @@ TEST(FlipViewTest, TogglePageIndicator)
     EXPECT_FALSE(fv.isPageIndicatorVisible());
 }
 
+TEST(FlipViewTest, Contract_IndicatorKeepsFirstMiddleAndLastVisibleAfterResize)
+{
+    using fluent::MotionPolicy;
+    auto& motion = MotionPolicy::instance();
+    const auto previous = motion.mode();
+    const auto guard = qScopeGuard([&] { motion.setMode(previous); });
+    motion.setMode(MotionPolicy::Mode::Disabled);
+    FlipView view;
+    view.setShowNavigationButtons(false);
+    view.show();
+    for (int pages : {5, 30, 100}) {
+        while (view.pageCount() < pages)
+            view.addPage(new QWidget);
+        for (auto direction : {Qt::Horizontal, Qt::Vertical}) {
+            view.setOrientation(direction);
+            for (const auto& size : {QSize(320, 180), QSize(100, 60)}) {
+                SCOPED_TRACE(
+                    ::testing::Message() << pages << " pages, axis " << direction << ", width " << size.width());
+                view.resize(size);
+                QApplication::processEvents();
+                // Identical empty pages isolate the indicator from page content and navigation chrome.
+                const auto render = [&](int index) {
+                    view.setCurrentIndex(index);
+                    return view.grab().toImage();
+                };
+                const auto first = render(0);
+                const auto middle = render(pages / 2);
+                const auto last = render(pages - 1);
+                EXPECT_NE(first, middle);
+                EXPECT_NE(last, middle);
+                EXPECT_NE(first, last);
+                view.setShowPageIndicator(false);
+                EXPECT_EQ(render(0), render(pages - 1));
+                view.setShowPageIndicator(true);
+                EXPECT_EQ(render(0), first);
+            }
+        }
+    }
+}
+
 TEST(FlipViewTest, DragFollowsPointerUntilReleaseAndReusesTheVisibleOffset)
 {
     FlipView view;

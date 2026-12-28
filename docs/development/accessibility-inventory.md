@@ -922,8 +922,11 @@ FlipView independently repaints its navigation and page-indicator overlay when
 hover, current page, orientation or visibility settings change, including above
 opaque page widgets. With drag-to-flip enabled, previewing a neighbor leaves
 the current index unchanged. Escape cancels and only a committed turn reports
-a new page. Arrow keys and accessible navigation remain available. The Gallery
-image comparison uses a named percentage slider for keyboard access to the
+a new page. Arrow keys and accessible navigation remain available. Up to seven
+dots follow the current page, with smaller end dots for additional pages.
+The Gallery's long album displays the page number and total and provides a
+keyboard-operable “Album page” slider synchronized with all 30 pages.
+The Gallery image comparison uses a named percentage slider for keyboard access to the
 divider. Home and End reveal each whole image. A checkbox switches axes.
 
 In the full

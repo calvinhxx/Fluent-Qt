@@ -65,6 +65,7 @@
 #include "components/basicinput/HyperlinkButton.h"
 #include "components/collections/FileListView.h"
 #include "components/collections/DataGrid.h"
+#include "components/collections/FlipView.h"
 #include "components/collections/DataGridEditModel.h"
 #include "components/layout/DataGridToolBar.h"
 #include "components/layout/PropertyPanel.h"
@@ -4404,6 +4405,23 @@ TEST_F(GalleryContentPagesTest, CopyFeedbackUsesOneToastWithoutAddingResultRows)
     EXPECT_EQ(QApplication::focusWidget(), focus);
     EXPECT_EQ(preview->layout()->count(), rows);
     EXPECT_TRUE(sample.codeSnippet.contains("showOrUpdateToast"));
+}
+
+TEST_F(GalleryContentPagesTest, FlipViewLongAlbumSynchronizesPositionAndSlider)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("flip-view", "flip-view-long-album", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* album = panel->findChild<fluent::collections::FlipView*>();
+    auto* slider = panel->findChild<fluent::basicinput::Slider*>();
+    ASSERT_TRUE(album && slider);
+    ASSERT_EQ(album->pageCount(), 30);
+    EXPECT_TRUE(album->isDragToFlipEnabled());
+    EXPECT_TRUE(album->showPageIndicator());
+    slider->setValue(30);
+    EXPECT_EQ(album->currentIndex(), 29);
+    album->setCurrentIndex(0);
+    EXPECT_EQ(slider->value(), 1);
 }
 
 TEST_F(GalleryContentPagesTest, BatchEditValidatesHiddenOrdersBeforeApply)

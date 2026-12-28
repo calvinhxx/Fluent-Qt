@@ -4,7 +4,7 @@
   "summary": {
     "component_count": 109,
     "foundation_topic_count": 1,
-    "sample_count": 349
+    "sample_count": 350
   },
   "samples": [
     {
@@ -605,6 +605,11 @@
       "route_id": "flip-view",
       "sample_id": "flip-view-vertical",
       "source": "from PySide6.QtCore import Qt\n\nflip_view = fluentqt.FlipView()\nflip_view.setOrientation(Qt.Orientation.Vertical)\nflip_view.setDragToFlipEnabled(True)\nflip_view.setShowPageIndicator(True)\nflip_view.addOwnedPage(first_page)\nflip_view.addOwnedPage(second_page)\nflip_view.addOwnedPage(third_page)\n"
+    },
+    {
+      "route_id": "flip-view",
+      "sample_id": "flip-view-long-album",
+      "source": "from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QVBoxLayout\n\nalbum = fluentqt.FlipView()\nalbum.setMaximumWidth(320)\nalbum.setFixedHeight(140)\nalbum.setDragToFlipEnabled(True)\nfor number in range(1, 31):\n    page = fluentqt.Label(f\"Page {number} of 30\", album)\n    page.setAlignment(Qt.AlignmentFlag.AlignCenter)\n    page.setFluentTypography(fluentqt.FontRole.Subtitle)\n    page.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)\n    album.addOwnedPage(page)\nslider = fluentqt.Slider(Qt.Orientation.Horizontal)\nslider.setAccessibleName(\"Album page\")\nslider.setMaximumWidth(320)\nslider.setRange(1, album.pageCount())\nslider.setTracking(False)\nslider.valueChanged.connect(lambda n: album.setCurrentIndex(n - 1))\nalbum.currentIndexChanged.connect(lambda i: slider.setValue(i + 1))\nlayout = QVBoxLayout()\nlayout.addWidget(album)\nlayout.addWidget(slider)\n"
     },
     {
       "route_id": "flip-view",
