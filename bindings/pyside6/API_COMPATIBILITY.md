@@ -282,6 +282,10 @@ individual views. Data transforms require no session. Read Qt models on
 their owning thread, build `dataset.toChartData()` on a worker, then call
 `model.replaceIfCurrent(snapshot, revision)` on the model thread. Native
 drawing callbacks are C++ only. The base `fluentqt.charts` import is unchanged.
+Within an active session, `saveBookmark(chart, name, note)` and
+`restoreBookmark(chart, name)` resolve the current series and selected
+point by stable IDs. Use `bookmarkSeriesIds(chart, name)` when reattaching
+series. A missing ID prevents restoration. Deactivation clears bookmarks.
 Gallery builds include ChartTools. With a custom binding that omits the
 module, the standalone Gallery hides **Plugins → ChartTools**. All basic
 **Charts** samples, including **ScatterChart**, remain available.

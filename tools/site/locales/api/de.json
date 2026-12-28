@@ -1,4 +1,10 @@
 {
+"71819f48":"Speichert oder ersetzt ein Lesezeichen für diese Ansicht im Arbeitsspeicher, solange die Sitzung aktiv ist. Jede Reihe benötigt eine ID und ein ausgewählter Punkt eine Daten-ID.",
+"dcdf2bb6":"Stellt den X-Bereich, die Auswahl und die Markierungen wieder her. Fehlt eine Reihen- oder Punkt-ID, schlägt die Wiederherstellung fehl. Die Daten des Aufrufers bleiben erhalten.",
+"25b31574":"Gibt die Namen der Lesezeichen in lexikografischer Reihenfolge zurück.",
+"86240d15":"Liest die vom Aufrufer gespeicherte Notiz.",
+"b604f7bf":"Gibt die gespeicherten Reihen-IDs in Anzeigereihenfolge zurück. Die Anwendung kann fehlende Reihen vor der Wiederherstellung wieder einbinden.",
+"1694be29":"Entfernt ein Lesezeichen, ohne die Ansicht zu ändern.",
 "6f837f39":"Wird beim Einfügen nicht leerer Inhalte vor dem Anfordern von Zeilen oder dem Schreiben in Zellen ausgelöst. Mit pasteCompleted() lässt sich der Vorgang in einem Schritt rückgängig machen. Verschachtelte Einfügevorgänge werden beim Schreiben ignoriert.",
 "fc321a39":"Ermittelt die Trefferbereiche eines Widgets in lokalen Koordinaten, ohne Eingabeereignisse zu senden. Für Fluent CheckBox und RadioButton werden die Trefferbereiche von Beschriftung und Inhalt verwendet, für andere Widgets die geschätzten Grenzen.",
 "32f84b1a":"Aktiviert das integrierte Kopiermenü, wenn die Standardrichtlinie für Kontextmenüs von Qt gilt. Standardmäßig deaktiviert.",

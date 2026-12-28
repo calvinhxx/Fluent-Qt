@@ -1255,7 +1255,9 @@ accessible role and keyboard navigation. The ChartToolsSession
 oven sample exposes the temperature limit and peak through the chart
 description and a DataGrid. Zoom to peak and Reset range provide keyboard
 alternatives to Shift-drag. The system palette wins in High Contrast.
-Under **Plugins → ChartTools**, each example has a named switch. Separate
+Under **Plugins → ChartTools**, the bookmark sample offers keyboard-accessible
+buttons to restore a zoomed view or the full series, a named note field and
+a text readout of the active data ID and row. The other examples have named switches. Separate
 checkboxes control individual marks and links in the first two samples.
 Turning off a session disables only its dependent controls. Zooming into a gap
 keeps the selection rectangle visible. Edge annotations retain their full ring.

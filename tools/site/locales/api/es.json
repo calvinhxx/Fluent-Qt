@@ -1,4 +1,10 @@
 {
+"71819f48":"Guarda o reemplaza en memoria un marcador para esta vista mientras dure la activación actual. Asigna un ID a cada serie y un ID de datos al punto seleccionado, si lo hay.",
+"dcdf2bb6":"Restaura el intervalo del eje X, la selección y las marcas. Si falta el ID de una serie o un punto, la restauración falla sin reemplazar los datos de la aplicación.",
+"25b31574":"Devuelve los nombres de los marcadores en orden lexicográfico.",
+"86240d15":"Lee la nota guardada por la aplicación.",
+"b604f7bf":"Devuelve los ID de las series guardadas en el orden de visualización. La aplicación puede volver a conectar las series que faltan antes de restaurar la vista.",
+"1694be29":"Elimina un marcador sin cambiar la vista.",
 "6f837f39":"Se emite al iniciar un pegado con contenido, antes de solicitar filas o escribir en las celdas. Úsalo con pasteCompleted() para deshacer el pegado en un solo paso. Se ignoran los pegados anidados durante la escritura.",
 "fc321a39":"Determina las zonas de interacción del puntero en las coordenadas locales de un widget sin enviar eventos de entrada. Para Fluent CheckBox y RadioButton incluye las zonas de la etiqueta y del contenido. En otros widgets estima la zona a partir de sus límites.",
 "32f84b1a":"Activa el menú de copia integrado cuando se usa la política predeterminada de menús contextuales de Qt. Está desactivado de forma predeterminada.",

@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QHash>
 #include <QItemSelectionModel>
+#include <QMap>
 #include <QScopedValueRollback>
 #include <QSet>
 #include <QTimer>
@@ -178,11 +179,42 @@ struct SelectionLink {
     }
 };
 
+// A bookmark must not pin a sliding data snapshot or borrow a model address.
+// zh_CN: 书签仅记录稳定标识，不持有流式数据快照或模型地址。
+struct Bookmark {
+    QString note;
+    QStringList series;
+    QString selectedSeries;
+    QString selectedPoint;
+    bool automatic = true;
+    double minimum = 0;
+    double maximum = 0;
+    QVector<ChartLayer::Mark> marks;
+    QStringList trends;
+    QHash<QString, ChartLayer::Mapping> mappings;
+
+    bool hasMatchingSeries(const ChartView& chart) const
+    {
+        return !series.isEmpty() && series.size() == chart.seriesCount()
+            && std::all_of(series.cbegin(), series.cend(), [&chart](const QString& id) {
+                   return chart.seriesIndex(id) >= 0;
+               });
+    }
+
+    bool hasMatchingRange(const ChartView& chart) const
+    {
+        // Auto ranges follow the refreshed data, only manual bounds are fixed.
+        return chart.isAutoRange() == automatic
+            && (automatic || (chart.minimumX() == minimum && chart.maximumX() == maximum));
+    }
+};
+
 // One activation owns the connections, never the application views.
 class Attachments final : public QObject {
 public:
     QHash<ChartView*, QPointer<ChartLayer>> layers;
     QHash<QAbstractItemView*, std::shared_ptr<SelectionLink>> links;
+    QHash<ChartView*, QMap<QString, Bookmark>> bookmarks;
     ~Attachments() override
     {
         const auto tracked = layers;
@@ -556,6 +588,126 @@ void ChartToolsSession::clearMarks(ChartView* chart)
             d->plugin.bindings->releaseIdle();
         }
     }
+}
+
+bool ChartToolsSession::saveBookmark(ChartView* chart, const QString& name, const QString& note)
+{
+    if (!isActive() || !onGuiThread(chart) || !detail::supported(chart) || !chart->seriesCount()
+        || name.trimmed().isEmpty())
+        return false;
+    auto& bindings = *d->plugin.bindings;
+    const auto layer = bindings.layers.value(chart);
+    Bookmark saved;
+    saved.note = note;
+    saved.automatic = chart->isAutoRange();
+    saved.minimum = chart->minimumX();
+    saved.maximum = chart->maximumX();
+    saved.selectedSeries = chart->currentSeriesId();
+    saved.selectedPoint = chart->currentDataId();
+    if (chart->currentRow() >= 0 && (saved.selectedSeries.isEmpty() || saved.selectedPoint.isEmpty()))
+        return false;
+
+    for (int i = 0; i < chart->seriesCount(); ++i) {
+        const auto id = chart->seriesId(i);
+        if (id.isEmpty())
+            return false;
+        saved.series.append(id);
+        if (layer && layer->trends.contains(chart->seriesModel(i)))
+            saved.trends.append(id);
+    }
+    if (layer) {
+        saved.marks = layer->marks;
+        const auto saveMap = [&](ChartModel* model, const QString& id) {
+            const auto it = layer->mappings.constFind(model);
+            if (it != layer->mappings.cend())
+                saved.mappings.insert(id, {it->minimum, it->maximum, it->low, it->high, {}});
+        };
+        saveMap(nullptr, {});
+        for (int i = 0; i < chart->seriesCount(); ++i)
+            saveMap(chart->seriesModel(i), saved.series.at(i));
+    }
+    if (!bindings.bookmarks.contains(chart)) {
+        connect(chart, &QObject::destroyed, &bindings, [scope = &bindings, chart] { scope->bookmarks.remove(chart); });
+    }
+    bindings.bookmarks[chart].insert(name, saved);
+    return true;
+}
+
+bool ChartToolsSession::restoreBookmark(ChartView* chart, const QString& name)
+{
+    if (!isActive() || !onGuiThread(chart) || !detail::supported(chart))
+        return false;
+    QPointer<Attachments> scope(d->plugin.bindings.get());
+    const auto saved = scope->bookmarks.value(chart).value(name);
+    if (!saved.hasMatchingSeries(*chart))
+        return false;
+    const auto modelFor = [chart](const QString& id) { return chart->seriesModel(chart->seriesIndex(id)); };
+    if (!saved.selectedSeries.isEmpty()) {
+        const auto* model = modelFor(saved.selectedSeries);
+        if (!model || model->rowForId(saved.selectedPoint) < 0)
+            return false;
+    }
+
+    auto layer = scope->layers.value(chart);
+    if (!saved.marks.isEmpty() || !saved.trends.isEmpty() || !saved.mappings.isEmpty()) {
+        layer = scope->layer(chart, this);
+        if (!layer)
+            return false;
+    }
+    if (layer) {
+        layer->cancelDrag();
+        layer->marks = saved.marks;
+        layer->trends.clear();
+        for (const auto& id : saved.trends)
+            layer->trends.append(modelFor(id));
+        layer->mappings.clear();
+        for (auto it = saved.mappings.cbegin(); it != saved.mappings.cend(); ++it)
+            layer->mappings.insert(it.key().isEmpty() ? nullptr : modelFor(it.key()), it.value());
+        layer->update();
+        scope->releaseIdle();
+    }
+
+    // Observers may veto the requested state, tear down the view or stop the session.
+    QPointer<ChartView> target(chart);
+    const auto matches = [&] {
+        return scope && target && saved.hasMatchingRange(*target) && saved.hasMatchingSeries(*target);
+    };
+    if (saved.automatic)
+        chart->resetXRange();
+    else
+        chart->setXRange(saved.minimum, saved.maximum);
+    if (!matches())
+        return false;
+    if (saved.selectedSeries.isEmpty())
+        target->setCurrentPoint(-1, -1);
+    else if (!target->setCurrentPointById(saved.selectedSeries, saved.selectedPoint))
+        return false;
+    return matches() && target->currentSeriesId() == saved.selectedSeries
+        && target->currentDataId() == saved.selectedPoint;
+}
+
+QStringList ChartToolsSession::bookmarkNames(ChartView* chart) const
+{
+    return isActive() ? QStringList(d->plugin.bindings->bookmarks.value(chart).keys()) : QStringList{};
+}
+
+QString ChartToolsSession::bookmarkNote(ChartView* chart, const QString& name) const
+{
+    return isActive() ? d->plugin.bindings->bookmarks.value(chart).value(name).note : QString();
+}
+
+QStringList ChartToolsSession::bookmarkSeriesIds(ChartView* chart, const QString& name) const
+{
+    return isActive() ? d->plugin.bindings->bookmarks.value(chart).value(name).series : QStringList{};
+}
+
+bool ChartToolsSession::removeBookmark(ChartView* chart, const QString& name)
+{
+    if (!isActive())
+        return false;
+    auto& saved = d->plugin.bindings->bookmarks;
+    const auto it = saved.find(chart);
+    return it != saved.end() && it->remove(name);
 }
 
 } // namespace fluent::charttools

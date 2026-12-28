@@ -4111,6 +4111,27 @@ TEST_F(GalleryContentPagesTest, PropertyTitlePreviewUpdatesClearsAndResets)
 }
 
 #ifdef FLUENT_QT_HAS_CHART_TOOLS
+TEST_F(GalleryContentPagesTest, ChartToolsBookmarksRecoverPeakAcrossRefresh)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("chart-tools-session", "chart-tools-bookmarks", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* chart = panel->findChild<fluent::charts::ChartView*>("bookmarkChart");
+    auto* full = panel->findChild<fluent::basicinput::Button*>("bookmarkOverview");
+    auto* peak = panel->findChild<fluent::basicinput::Button*>("bookmarkPeak");
+    auto* refresh = panel->findChild<fluent::basicinput::Button*>("bookmarkRefresh");
+    ASSERT_TRUE(chart && full && peak && refresh);
+    EXPECT_EQ(chart->currentRow(), 7);
+    full->click();
+    EXPECT_TRUE(chart->isAutoRange());
+    EXPECT_EQ(chart->seriesCount(), 2);
+    refresh->click();
+    peak->click();
+    EXPECT_EQ(chart->seriesCount(), 1);
+    EXPECT_EQ(chart->currentDataId(), "T7");
+    EXPECT_EQ(chart->currentRow(), 8);
+}
+
 TEST_F(GalleryContentPagesTest, ChartToolsSwitchRestoresVisualsAndKeepsRawExport)
 {
     fluent::gallery::GallerySample sample;

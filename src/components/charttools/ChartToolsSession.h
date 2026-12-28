@@ -68,6 +68,22 @@ public:
     /** @brief Clear visual mappings and marks while keeping interaction links. zh_CN: 清除颜色映射与标记，保留交互联动。 */
     void clearMarks(charts::ChartView* chart);
 
+    /** @brief Save or replace an in-memory bookmark for this view and activation. Assign series IDs and give any selected point a data ID.
+     * zh_CN: 为当前视图和激活周期保存或替换内存书签。需要序列 ID 和已选点的数据 ID。 */
+    bool saveBookmark(charts::ChartView* chart, const QString& name, const QString& note = QString());
+    /** @brief Restore the X range, selection and marks. Missing series or point IDs fail without replacing caller-owned data.
+     * zh_CN: 恢复 X 范围、选中点与标记。序列或数据 ID 缺失时失败，不替换调用方的数据。 */
+    bool restoreBookmark(charts::ChartView* chart, const QString& name);
+    /** @brief Return bookmark names in lexical order. zh_CN: 按名称顺序返回当前视图的书签。 */
+    QStringList bookmarkNames(charts::ChartView* chart) const;
+    /** @brief Read the caller's note. zh_CN: 读取书签备注。 */
+    QString bookmarkNote(charts::ChartView* chart, const QString& name) const;
+    /** @brief Series IDs saved in display order. Applications can reattach missing series before restoring.
+     * zh_CN: 按显示顺序返回保存的序列 ID，应用可在恢复前重新挂接缺失的序列。 */
+    QStringList bookmarkSeriesIds(charts::ChartView* chart, const QString& name) const;
+    /** @brief Forget a bookmark without changing the view. zh_CN: 删除书签，不改变当前视图。 */
+    bool removeBookmark(charts::ChartView* chart, const QString& name);
+
 signals:
     void activeChanged(bool active);
     void rangeBrushed(charts::ChartView* chart, double minimum, double maximum);

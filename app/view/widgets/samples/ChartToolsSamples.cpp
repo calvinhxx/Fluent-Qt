@@ -1,4 +1,5 @@
 #include "ChartToolsSamples.h"
+#include "ChartBookmarksSample.h"
 #include "ChartDatasetSample.h"
 #include "ChartLinksSample.h"
 #include "ChartMarksSample.h"
@@ -22,6 +23,8 @@ QVector<GallerySample> sessionSamples()
     QFile marks(QStringLiteral(":/app/samples/ChartMarksSample.h"));
     QFile links(QStringLiteral(":/app/samples/ChartLinksSample.h"));
     QFile oven(QStringLiteral(":/app/samples/ChartOvenSample.h"));
+    QFile bookmarks(QStringLiteral(":/app/samples/ChartBookmarksSample.h"));
+    bookmarks.open(QIODevice::ReadOnly);
     oven.open(QIODevice::ReadOnly);
     marks.open(QIODevice::ReadOnly);
     links.open(QIODevice::ReadOnly);
@@ -75,6 +78,22 @@ if (tools->activate()) {
     tools->addThreshold(temperature, 68, "Limit · 68 °C");
     tools->addAnnotation(temperature, {7, 76}, "Peak · 76 °C");
     tools->addTrendLine(power);
+})")),
+        withExample(
+            makeSample(
+                QStringLiteral("chart-tools-bookmarks"), QStringLiteral("Save an analysis view"),
+                QStringLiteral("Switch between Overview and Peak. Refresh data to insert an earlier row. "
+                               "Shift-drag to zoom, edit the note and save My view. Restore it by stable ID."),
+                QString::fromUtf8(bookmarks.readAll()),
+                [](QWidget* parent) { return new ChartBookmarksSample(parent); }, true),
+            QStringLiteral("ChartBookmarksSample.h"),
+            QStringLiteral(R"(auto* tools = new fluent::charttools::ChartToolsSession(this);
+if (tools->activate()) {
+    chart->setSeriesId(0, "sensor");
+    chart->setCurrentPointById("sensor", "T7");
+    tools->saveBookmark(chart, "Peak", "Check cooling at minute 7");
+    // After refreshing the data, restore only if the IDs are still present.
+    tools->restoreBookmark(chart, "Peak");
 })"))};
 }
 

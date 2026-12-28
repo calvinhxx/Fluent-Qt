@@ -161,7 +161,7 @@ For linked analysis, build the SDK with `-DFLUENT_QT_BUILD_CHART_TOOLS=ON`.
 Standalone builds default to off. In the C++, PySide6 and WebAssembly
 Galleries, open **Plugins → ChartTools** or search for the page name.
 
-- **ChartToolsSession** has three independent examples. Use the first switch to remove
+- **ChartToolsSession** has four independent examples. Use the first switch to remove
   and restore scatter colors, a threshold, a peak annotation and a trend
   line. Image export includes active marks. CSV export keeps the source values.
   In the second sample, select a row in the reverse-ordered table, hover
@@ -169,12 +169,26 @@ Galleries, open **Plugins → ChartTools** or search for the page name.
   the session. Disconnecting keeps the current range. Use **Reset range**
   to return to the full series. In **Oven readings**, toggle the combined
   temperature and heater power example to compare both effects at once.
+  In **Save an analysis view**, select **Overview**, **Refresh data**, then
+  **Peak**. The new first row moves reading T7 from row 8 to row 9. The
+  selection follows T7 and restores the zoom, threshold and annotation.
+  Zoom again, enter a note and choose **Save my view** to keep another view.
 - **ChartDataset** compares 60 incoming records with time sorting, filtering,
   downsampling and five-minute reductions. The switch selects raw or processed
   data. These transforms need no active session.
 
 **Charts → ScatterChart** demonstrates basic plotting and tracking a record
 by ID. Both examples work without ChartTools.
+
+For a bookmark, assign a stable ID to each series and to any selected point.
+Call `saveBookmark(chart, name, note)` to save or replace the current X range,
+selection, marks, color mappings and note. The session holds no copy of the
+dataset. The application can inspect `bookmarkSeriesIds(chart, name)` to
+reattach the same series before calling `restoreBookmark(chart, name)`.
+The order may change. A different set of series or a missing selected point
+returns false without selecting a neighbor. Read the note with
+`bookmarkNote(chart, name)`. Bookmarks expire when the chart is destroyed
+or the session is deactivated.
 
 ```cmake
 find_package(FluentQt CONFIG REQUIRED COMPONENTS ChartTools)

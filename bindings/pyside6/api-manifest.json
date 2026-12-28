@@ -2908,7 +2908,13 @@
           "addThreshold",
           "addTrendLine",
           "addAnnotation",
-          "clearMarks"
+          "clearMarks",
+          "saveBookmark",
+          "restoreBookmark",
+          "bookmarkNames",
+          "bookmarkNote",
+          "bookmarkSeriesIds",
+          "removeBookmark"
         ]
       }
     },

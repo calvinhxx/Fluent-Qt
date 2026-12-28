@@ -44,6 +44,111 @@ void fill(QStandardItemModel& table)
     }
 }
 
+TEST(ChartToolsTest, Contract_BookmarksRestoreMarksAndResolveIdsAfterRefresh)
+{
+    ChartModel model;
+    ASSERT_TRUE(model.setSamples({{1, 2}, {2, 7}, {3, 4}}, ChartData::SortedX, {"a", "b", "c"}));
+    ScatterChart chart;
+    chart.setModel(&model);
+    chart.setYRange(0, 10);
+    chart.resize(500, 280);
+    ChartToolsSession tools;
+    ASSERT_TRUE(tools.activate());
+    EXPECT_FALSE(tools.saveBookmark(&chart, "anonymous"));
+    ASSERT_TRUE(chart.setSeriesId(0, "probe"));
+    ASSERT_TRUE(tools.saveBookmark(&chart, "all"));
+    chart.setXRange(1.5, 2.5);
+    ASSERT_TRUE(chart.setCurrentPointById("probe", "b"));
+    ASSERT_TRUE(tools.addThreshold(&chart, 6, "Limit"));
+    ASSERT_TRUE(tools.addAnnotation(&chart, {2, 7}, "Peak"));
+    ASSERT_TRUE(tools.setVisualMap(&chart, 0, 10, Qt::green, Qt::red, 0));
+    ASSERT_TRUE(tools.saveBookmark(&chart, "peak", "Fan"));
+    EXPECT_EQ(tools.bookmarkSeriesIds(&chart, "peak"), QStringList{"probe"});
+    EXPECT_EQ(tools.bookmarkNote(&chart, "peak"), "Fan");
+    const auto marked = chart.exportImage();
+    ASSERT_FALSE(marked.isNull());
+    tools.clearMarks(&chart);
+    EXPECT_NE(chart.exportImage(), marked);
+    ASSERT_TRUE(tools.restoreBookmark(&chart, "peak"));
+    EXPECT_EQ(chart.exportImage(), marked);
+    ASSERT_TRUE(tools.restoreBookmark(&chart, "all"));
+    EXPECT_TRUE(chart.isAutoRange());
+    EXPECT_EQ(chart.currentRow(), -1);
+
+    ASSERT_TRUE(model.setSamples({{2, 9}, {3, 4}}, ChartData::SortedX, {"b", "c"}));
+    ASSERT_TRUE(tools.restoreBookmark(&chart, "peak"));
+    EXPECT_EQ(chart.currentRow(), 0);
+    EXPECT_EQ(chart.currentDataId(), "b");
+    EXPECT_EQ(chart.minimumX(), 1.5);
+    EXPECT_EQ(model.pointAt(0).y(), 9);
+    ASSERT_TRUE(tools.restoreBookmark(&chart, "all"));
+    ASSERT_TRUE(model.setSamples({{3, 4}}, ChartData::SortedX, {"c"}));
+    ASSERT_TRUE(chart.setCurrentPointById("probe", "c"));
+    EXPECT_FALSE(tools.restoreBookmark(&chart, "peak"));
+    EXPECT_TRUE(chart.isAutoRange());
+    EXPECT_EQ(chart.currentDataId(), "c");
+    EXPECT_TRUE(tools.removeBookmark(&chart, "peak"));
+    EXPECT_EQ(tools.bookmarkNames(&chart), QStringList{"all"});
+    ASSERT_TRUE(tools.deactivate());
+    ASSERT_TRUE(tools.activate());
+    EXPECT_TRUE(tools.bookmarkNames(&chart).isEmpty());
+}
+
+TEST(ChartToolsTest, Contract_BookmarksRequireMatchingSeriesAndStopOnDeactivation)
+{
+    LineChart chart;
+    ChartModel data;
+    ChartModel reference;
+    data.setPoints({{0, 1}, {1, 2}});
+    reference.setPoints({{0, 2}, {1, 3}});
+    chart.setModel(&data);
+    chart.addSeries(&reference);
+    ASSERT_TRUE(chart.setSeriesId(0, "data"));
+    ASSERT_TRUE(chart.setSeriesId(1, "base"));
+    ChartToolsSession tools;
+    ASSERT_TRUE(tools.activate());
+    ASSERT_TRUE(tools.saveBookmark(&chart, "both"));
+    chart.removeSeries(&reference);
+    chart.setXRange(0, 1);
+    EXPECT_FALSE(tools.restoreBookmark(&chart, "both"));
+    EXPECT_FALSE(chart.isAutoRange());
+    chart.addSeries(&reference);
+    ASSERT_TRUE(chart.setSeriesId(1, "base"));
+    QObject::connect(&chart, &ChartView::xRangeChanged, &tools, [&] { tools.deactivate(); });
+    EXPECT_FALSE(tools.restoreBookmark(&chart, "both"));
+    EXPECT_FALSE(tools.isActive());
+}
+
+TEST(ChartToolsTest, Contract_BookmarksReportObserverOverridesAfterRangeOrSelectionSignals)
+{
+    ChartModel model;
+    ASSERT_TRUE(model.setSamples({{0, 3}, {1, 4}}, ChartData::SortedX, {"a", "b"}));
+    LineChart chart;
+    chart.setModel(&model);
+    ASSERT_TRUE(chart.setSeriesId(0, "sensor"));
+    ChartToolsSession tools;
+    ASSERT_TRUE(tools.activate());
+    ASSERT_TRUE(tools.saveBookmark(&chart, "auto"));
+    chart.setXRange(0, 1);
+    ASSERT_TRUE(tools.saveBookmark(&chart, "zoom"));
+    chart.setXRange(2, 3);
+    auto clamp = QObject::connect(&chart, &ChartView::xRangeChanged, &tools, [&] { chart.setXRange(10, 11); });
+    EXPECT_FALSE(tools.restoreBookmark(&chart, "zoom"));
+    EXPECT_EQ(chart.minimumX(), 10);
+    EXPECT_FALSE(tools.restoreBookmark(&chart, "auto"));
+    EXPECT_FALSE(chart.isAutoRange());
+    QObject::disconnect(clamp);
+    auto rename = QObject::connect(&chart, &ChartView::xRangeChanged, &tools, [&] { chart.setSeriesId(0, "another"); });
+    EXPECT_FALSE(tools.restoreBookmark(&chart, "zoom"));
+    EXPECT_EQ(chart.seriesId(0), "another");
+    QObject::disconnect(rename);
+    ASSERT_TRUE(chart.setSeriesId(0, "sensor"));
+    ASSERT_TRUE(chart.setCurrentPointById("sensor", "b"));
+    QObject::connect(&chart, &ChartView::currentPointChanged, &tools, [&] { chart.resetXRange(); });
+    EXPECT_FALSE(tools.restoreBookmark(&chart, "zoom"));
+    EXPECT_TRUE(chart.isAutoRange());
+}
+
 TEST(ChartToolsTest, Contract_SnapshotMappingTransformsAndConflicts)
 {
     ChartDataset data;
