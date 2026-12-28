@@ -248,8 +248,8 @@
     "name": "翻页视图",
     "description": "一次显示一页，逐页浏览图片或其他内容。",
     "example": "翻看照片",
-    "usage": "用 addPage() 添加页面，setShowPageIndicator(true) 显示页码圆点。可使用悬停箭头、滚轮或键盘翻页。拖动翻页默认关闭。调用 setDragToFlipEnabled(true) 后，可拖动页面预览相邻页，松手确认或按 Esc 取消。子控件仍可自行处理拖动，例如平移放大的图片。",
-    "usage_en": "Use addPage() to add pages and setShowPageIndicator(true) to show page dots. Use the hover arrows, wheel or keyboard to navigate. Dragging is off by default. Call setDragToFlipEnabled(true) to preview an adjacent page while dragging. Release to turn the page or press Esc to cancel. Child controls can still handle drags, such as panning a zoomed image."
+    "usage": "用 addPage() 添加页面，setShowPageIndicator(true) 显示页码圆点。可使用悬停箭头、滚轮或键盘翻页。拖动翻页默认关闭。调用 setDragToFlipEnabled(true) 后，可拖动页面预览相邻页，松手确认或按 Esc 取消。子控件仍可自行处理拖动，例如平移放大的图片。页码区最多显示 7 个圆点，随当前页移动。边缘的小圆点表示该方向还有页面。",
+    "usage_en": "Use addPage() to add pages and setShowPageIndicator(true) to show page dots. Use the hover arrows, wheel or keyboard to navigate. Dragging is off by default. Call setDragToFlipEnabled(true) to preview an adjacent page while dragging. Release to turn the page or press Esc to cancel. Child controls can still handle drags, such as panning a zoomed image. Up to seven dots follow the current page. A smaller dot at either end indicates more pages in that direction."
   },
   "flow-view": {
     "name": "流式视图",

@@ -38,6 +38,7 @@
 
 #include "compatibility/QtCompat.h"
 #include "components/basicinput/Button.h"
+#include "components/basicinput/Slider.h"
 #include "components/collections/DataGrid.h"
 #include "components/collections/DrawerView.h"
 #include "components/collections/FlipView.h"
@@ -988,6 +989,59 @@ QVector<GallerySample> flipViewSamples()
                     flipView->addPage(page);
                 }
                 return flipView;
+            }),
+        makeSample(QStringLiteral("flip-view-long-album"), QStringLiteral("Navigate a long album"),
+            QStringLiteral("Jump to a page with the slider or drag across the album. Smaller dots at an edge "
+                           "indicate more pages in that direction."),
+            QStringLiteral(
+                "auto* layout = new QVBoxLayout(this);\n"
+                "auto* album = new FlipView(this);\n"
+                "album->setMaximumWidth(320);\n"
+                "album->setFixedHeight(140);\n"
+                "album->setDragToFlipEnabled(true);\n"
+                "for (int i = 1; i <= 30; ++i) {\n"
+                "    auto* page = new Label(QStringLiteral(\"Page %1 of 30\").arg(i), album);\n"
+                "    page->setAlignment(Qt::AlignCenter);\n"
+                "    page->setFluentTypography(Typography::FontRole::Subtitle);\n"
+                "    page->setAttribute(Qt::WA_TransparentForMouseEvents);\n"
+                "    album->addPage(page);\n"
+                "}\n"
+                "auto* slider = new Slider(Qt::Horizontal, this);\n"
+                "slider->setAccessibleName(\"Album page\");\n"
+                "slider->setMaximumWidth(320);\n"
+                "slider->setRange(1, album->pageCount());\n"
+                "slider->setTracking(false);\n"
+                "connect(slider, &Slider::valueChanged, album, [album](int n) { album->setCurrentIndex(n - 1); });\n"
+                "connect(album, &FlipView::currentIndexChanged, slider, [slider](int i) { slider->setValue(i + 1); });\n"
+                "layout->addWidget(album);\n"
+                "layout->addWidget(slider);"),
+            [](QWidget* parent) {
+                QWidget* group = verticalGroup(parent, 10);
+                auto* album = new FlipView(group);
+                album->setMaximumWidth(320);
+                album->setFixedHeight(140);
+                album->setDragToFlipEnabled(true);
+                for (int i = 1; i <= 30; ++i) {
+                    auto* page = new Label(QStringLiteral("Page %1 of 30").arg(i), album);
+                    page->setAlignment(Qt::AlignCenter);
+                    page->setFluentTypography(Typography::FontRole::Subtitle);
+                    page->setAttribute(Qt::WA_TransparentForMouseEvents);
+                    album->addPage(page);
+                }
+                auto* slider = new basicinput::Slider(Qt::Horizontal, group);
+                slider->setAccessibleName(QStringLiteral("Album page"));
+                slider->setMaximumWidth(320);
+                slider->setRange(1, album->pageCount());
+                slider->setTracking(false);
+                QObject::connect(slider, &basicinput::Slider::valueChanged, album, [album](int n) {
+                    album->setCurrentIndex(n - 1);
+                });
+                QObject::connect(album, &FlipView::currentIndexChanged, slider, [slider](int i) {
+                    slider->setValue(i + 1);
+                });
+                group->layout()->addWidget(album);
+                group->layout()->addWidget(slider);
+                return group;
             }),
         makeSample(QStringLiteral("flip-view-external-navigation"), QStringLiteral("External navigation buttons"),
             QStringLiteral("Navigation chrome can be hidden while the app drives currentIndex with "

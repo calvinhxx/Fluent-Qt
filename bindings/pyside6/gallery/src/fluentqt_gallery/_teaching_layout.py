@@ -823,6 +823,32 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             "flip_view.addOwnedPage(third_page)",
             imports="from PySide6.QtCore import Qt",
         )
+    if key == ("flip-view", "flip-view-long-album"):
+        return focused(
+            """
+            album = fluentqt.FlipView()
+            album.setMaximumWidth(320)
+            album.setFixedHeight(140)
+            album.setDragToFlipEnabled(True)
+            for number in range(1, 31):
+                page = fluentqt.Label(f"Page {number} of 30", album)
+                page.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                page.setFluentTypography(fluentqt.FontRole.Subtitle)
+                page.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                album.addOwnedPage(page)
+            slider = fluentqt.Slider(Qt.Orientation.Horizontal)
+            slider.setAccessibleName("Album page")
+            slider.setMaximumWidth(320)
+            slider.setRange(1, album.pageCount())
+            slider.setTracking(False)
+            slider.valueChanged.connect(lambda n: album.setCurrentIndex(n - 1))
+            album.currentIndexChanged.connect(lambda i: slider.setValue(i + 1))
+            layout = QVBoxLayout()
+            layout.addWidget(album)
+            layout.addWidget(slider)
+            """,
+            imports="from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QVBoxLayout",
+        )
     if key == ("flip-view", "flip-view-external-navigation"):
         return _source(
             "flip_view = fluentqt.FlipView()",

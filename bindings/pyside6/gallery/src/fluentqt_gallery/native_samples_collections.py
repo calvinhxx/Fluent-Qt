@@ -1983,6 +1983,37 @@ register_source_samples(
                 _GRADIENT_IMPORTS,
             ),
         ),
+        "flip-view-long-album": (
+            "root",
+            _script(
+                """
+                root = QWidget(globals().get("gallery_parent"))
+                layout = QVBoxLayout(root)
+                layout.setContentsMargins(0, 0, 0, 0)
+                layout.setSpacing(10)
+                album = fluentqt.FlipView(root)
+                album.setMaximumWidth(320)
+                album.setFixedHeight(140)
+                album.setDragToFlipEnabled(True)
+                for number in range(1, 31):
+                    page = fluentqt.Label("Page {0} of 30".format(number), album)
+                    page.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                    page.setFluentTypography(fluentqt.FontRole.Subtitle)
+                    page.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                    album.addOwnedPage(page)
+                slider = fluentqt.Slider(Qt.Orientation.Horizontal, root)
+                slider.setAccessibleName("Album page")
+                slider.setMaximumWidth(320)
+                slider.setRange(1, album.pageCount())
+                slider.setTracking(False)
+                slider.valueChanged.connect(lambda number: album.setCurrentIndex(number - 1))
+                album.currentIndexChanged.connect(lambda index: slider.setValue(index + 1))
+                layout.addWidget(album)
+                layout.addWidget(slider)
+                """,
+                "from PySide6.QtCore import Qt\nfrom PySide6.QtWidgets import QVBoxLayout, QWidget",
+            ),
+        ),
         "flip-view-external-navigation": (
             "root",
             _script(
