@@ -10,6 +10,7 @@
 #include <QSignalSpy>
 #include <QStandardItemModel>
 #include <QStringListModel>
+#include <QStyle>
 #include <QTimer>
 #include <QWheelEvent>
 #include <QtTest/QTest>
@@ -88,6 +89,13 @@ QRect visiblePopupGeometry(const QWidget& popup, const QWidget& window)
 {
     const QRect visible = fluent::overlay::visibleCardRect(QRect(QPoint(), popup.size()));
     return QRect(popup.mapTo(&window, visible.topLeft()), visible.size());
+}
+
+QPoint selectAllLabelTail(const CheckBox* header)
+{
+    const int textStart = header->boxMargin() + header->boxSize() + header->textGap();
+    const int textEnd = textStart + header->fontMetrics().horizontalAdvance(header->text());
+    return QStyle::visualPos(header->layoutDirection(), header->rect(), QPoint(textEnd - 2, header->height() / 2));
 }
 
 bool sendWheel(QWidget* target, QPoint pixelDelta, QPoint angleDelta, Qt::ScrollPhase phase)
@@ -217,6 +225,10 @@ TEST_F(MultiSelectComboBoxTest, PopupFollowsOwnerLayoutDirection)
     EXPECT_EQ(search->layoutDirection(), Qt::RightToLeft);
     EXPECT_EQ(selectAll->layoutDirection(), Qt::RightToLeft);
     EXPECT_EQ(list->layoutDirection(), Qt::RightToLeft);
+
+    QTest::mouseClick(selectAll, Qt::LeftButton, Qt::NoModifier, selectAllLabelTail(selectAll));
+    EXPECT_EQ(box.selectedRows(), (QList<int>{0, 1}));
+    EXPECT_TRUE(box.isOpen());
 }
 
 TEST_F(MultiSelectComboBoxTest, DisabledRowsStayUnselectedByActions)
@@ -622,7 +634,13 @@ TEST_F(MultiSelectComboBoxTest, SearchAndKeyboardToggleKeepPopupOpen)
 
 TEST_F(MultiSelectComboBoxTest, SelectAllHeaderTargetsFilteredRows)
 {
-    QStringListModel model({QStringLiteral("Alpha"), QStringLiteral("Beta"), QStringLiteral("Gamma")});
+    QStandardItemModel model;
+    model.appendRow(new QStandardItem(QStringLiteral("Alpha")));
+    model.appendRow(new QStandardItem(QStringLiteral("Beta")));
+    model.appendRow(new QStandardItem(QStringLiteral("Gamma")));
+    auto* disabled = new QStandardItem(QStringLiteral("Gamma disabled"));
+    disabled->setEnabled(false);
+    model.appendRow(disabled);
     MultiSelectComboBox box(window);
     box.setGeometry(40, 40, 260, Spacing::ControlHeight::Standard);
     box.setModel(&model);
@@ -631,14 +649,21 @@ TEST_F(MultiSelectComboBoxTest, SelectAllHeaderTargetsFilteredRows)
     ASSERT_NE(openPopup(box, *window), nullptr);
     auto* search = window->findChild<fluent::textfields::LineEdit*>(QStringLiteral("MultiSelectComboBox.Search"));
     auto* selectAll = window->findChild<CheckBox*>(QStringLiteral("MultiSelectComboBox.SelectAll"));
+    auto* list = window->findChild<fluent::collections::ListView*>(QStringLiteral("MultiSelectComboBox.ListView"));
     ASSERT_NE(search, nullptr);
     ASSERT_NE(selectAll, nullptr);
+    ASSERT_NE(list, nullptr);
 
     search->setText(QStringLiteral("mm"));
     QApplication::processEvents();
     EXPECT_EQ(selectAll->checkState(), Qt::Unchecked);
     ASSERT_TRUE(selectAll->isEnabled());
-    selectAll->click();
+    ASSERT_GT(selectAll->width(), selectAll->sizeHint().width());
+    const auto blank = QStyle::visualPos(selectAll->layoutDirection(), selectAll->rect(),
+        QPoint(selectAll->width() - 1, selectAll->height() / 2));
+    QTest::mouseClick(selectAll, Qt::LeftButton, Qt::NoModifier, blank);
+    EXPECT_TRUE(box.selectedRows().isEmpty());
+    QTest::mouseClick(selectAll, Qt::LeftButton, Qt::NoModifier, selectAllLabelTail(selectAll));
     QApplication::processEvents();
     EXPECT_EQ(box.selectedRows(), (QList<int>{2}));
     EXPECT_EQ(selectAll->checkState(), Qt::Checked);
@@ -647,13 +672,18 @@ TEST_F(MultiSelectComboBoxTest, SelectAllHeaderTargetsFilteredRows)
     QApplication::processEvents();
     EXPECT_EQ(selectAll->checkState(), Qt::PartiallyChecked);
 
-    selectAll->click();
+    QTest::mouseClick(selectAll, Qt::LeftButton, Qt::NoModifier, selectAllLabelTail(selectAll));
     QApplication::processEvents();
     EXPECT_EQ(box.selectedRows(), (QList<int>{0, 1, 2}));
     EXPECT_EQ(selectAll->checkState(), Qt::Checked);
 
+    list->setFocus(Qt::OtherFocusReason);
+    QTest::keySequence(list, QKeySequence(QKeySequence::SelectAll));
+    EXPECT_TRUE(box.selectedRows().isEmpty());
+    EXPECT_EQ(selectAll->checkState(), Qt::Unchecked);
+    EXPECT_TRUE(box.isOpen());
+
 #if QT_CONFIG(accessibility)
-    box.clearSelection();
     box.setSelectedRows({0});
     QApplication::processEvents();
     ASSERT_EQ(selectAll->checkState(), Qt::PartiallyChecked);
