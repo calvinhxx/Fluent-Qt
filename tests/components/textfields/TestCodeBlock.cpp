@@ -90,9 +90,13 @@ TEST_F(CodeBlockTest, CopyAndSelectionPreserveSourceInHighlightedPlainAndHighCon
         for (auto theme : {fluent::FluentElement::Light, fluent::FluentElement::HighContrast}) {
             fluent::FluentElement::setTheme(theme);
             QApplication::processEvents();
+            const auto previousCopies = copied.count();
+            QApplication::clipboard()->setText(QStringLiteral("before button copy"));
             block.copy();
+            ASSERT_EQ(copied.count(), previousCopies + 1);
             EXPECT_EQ(QApplication::clipboard()->text(), source);
             EXPECT_TRUE(copied.last().at(0).toBool());
+            QApplication::clipboard()->setText(QStringLiteral("before keyboard copy"));
             QTest::keySequence(label, QKeySequence(QKeySequence::SelectAll));
             QTest::keySequence(label, QKeySequence(QKeySequence::Copy));
             EXPECT_EQ(QApplication::clipboard()->text(), source);
@@ -104,6 +108,57 @@ TEST_F(CodeBlockTest, CopyAndSelectionPreserveSourceInHighlightedPlainAndHighCon
             EXPECT_EQ(QApplication::clipboard()->text(), source.mid(6, source.indexOf(QStringLiteral("suffix")) - 6));
         }
     }
+}
+
+TEST_F(CodeBlockTest, Contract_UnicodeWhitespacePreservesSelectionOffsetsAndKeyboardCopy)
+{
+    const QString source = QStringLiteral("+A\u3000\u3000B \u2003\u2003  \r\n-\t\"C\u202f\u2009D<&>\"\r\n\u3000\u3000");
+    QString expected = source;
+    expected.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char('\t'), QStringLiteral("    "));
+    CodeBlock block(source);
+    block.resize(420, block.sizeHint().height());
+    block.show();
+    auto* label = block.findChild<Label*>(QStringLiteral("fluentCodeBlockText"));
+    ASSERT_NE(label, nullptr);
+    for (const QString& language : {QStringLiteral("plain"), QStringLiteral("cpp"), QStringLiteral("python"),
+             QStringLiteral("qml"), QStringLiteral("diff")}) {
+        SCOPED_TRACE(language.toStdString());
+        block.setLanguage(language);
+        QApplication::processEvents();
+        QTextDocument rendered;
+        rendered.setHtml(label->text());
+        EXPECT_EQ(rendered.toPlainText(), expected);
+        const int position = rendered.toPlainText().indexOf(QLatin1Char('B'));
+        ASSERT_GE(position, 0);
+        label->setSelection(position, 1);
+        QApplication::clipboard()->setText(QStringLiteral("before selection copy"));
+        QTest::keySequence(label, QKeySequence(QKeySequence::Copy));
+        EXPECT_EQ(QApplication::clipboard()->text(), QStringLiteral("B"));
+        QApplication::clipboard()->setText(QStringLiteral("before select all"));
+        QTest::keySequence(label, QKeySequence(QKeySequence::SelectAll));
+        QTest::keySequence(label, QKeySequence(QKeySequence::Copy));
+        EXPECT_EQ(QApplication::clipboard()->text(), source);
+    }
+}
+
+TEST_F(CodeBlockTest, Contract_PartialCopySkipsOnlySyntheticWrapPointsAtSelectionEdges)
+{
+    CodeBlock block(QStringLiteral("left,\tA\u200bB,right"));
+    block.setLanguage(QStringLiteral("cpp"));
+    block.resize(360, block.sizeHint().height());
+    block.show();
+    auto* label = block.findChild<Label*>(QStringLiteral("fluentCodeBlockText"));
+    ASSERT_NE(label, nullptr);
+    QTextDocument rendered;
+    rendered.setHtml(label->text());
+    const QString text = rendered.toPlainText();
+    const int first = text.indexOf(QChar(0x200b));
+    const int last = text.lastIndexOf(QChar(0x200b));
+    ASSERT_EQ(text.count(QChar(0x200b)), 3);
+    label->setSelection(first, last - first + 1);
+    QApplication::clipboard()->setText(QStringLiteral("before partial copy"));
+    QTest::keySequence(label, QKeySequence(QKeySequence::Copy));
+    EXPECT_EQ(QApplication::clipboard()->text(), QStringLiteral("\tA\u200bB,"));
 }
 
 TEST_F(CodeBlockTest, CopyButtonIsKeyboardReachableAndDoesNotToggleFolding)
