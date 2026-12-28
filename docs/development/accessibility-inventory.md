@@ -671,6 +671,12 @@ not certify contrast on every application background or custom palette.
 the additional Cocoa focus ring. Tab and Space retain native checkbox behavior,
 and mouse input removes the keyboard-only cue. C++ and PySide6 regression checks
 cover this contract; the native documentation focus capture supplies visual evidence.
+
+The pointer target of `CheckBox` and `RadioButton` includes the indicator, gap,
+full label and padding in either layout direction. Extra space after a stretched
+control's content is inactive. The `MultiSelectComboBox` select-all checkbox
+uses the same target and acts on selectable rows in the current filter.
+
 `RadioButton` reserves space around its indicator so the keyboard cue does not
 overpaint the selected circle and fractional scaling does not clip its edge.
 At an explicitly fixed legacy size, optional horizontal padding yields to the

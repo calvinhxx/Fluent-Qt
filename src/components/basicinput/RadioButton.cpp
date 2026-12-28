@@ -1,6 +1,7 @@
 #include "compatibility/InputEventCompat.h"
 #include "components/foundation/private/FocusCue_p.h"
 #include "RadioButton.h"
+#include "private/SelectionButtonGeometry_p.h"
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
 #include "design/Typography.h"
@@ -116,6 +117,11 @@ QSize RadioButton::sizeHint() const
 QSize RadioButton::minimumSizeHint() const
 {
     return sizeHint();
+}
+
+bool RadioButton::hitButton(const QPoint& pos) const
+{
+    return detail::hitSelectionButton(*this, pos);
 }
 
 void RadioButton::paintEvent(QPaintEvent*)

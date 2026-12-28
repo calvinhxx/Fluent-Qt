@@ -148,6 +148,41 @@ TEST(RadioButtonTest, CheckedState)
     EXPECT_TRUE(rb2.isChecked());
 }
 
+TEST(RadioButtonTest, Contract_LabelClicksRespectExclusiveSelectionAndCompactSizing)
+{
+    for (const auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        SCOPED_TRACE(::testing::Message() << "direction=" << direction);
+        QWidget host;
+        RadioButton first(QStringLiteral("Low"), &host);
+        RadioButton second(QStringLiteral("Medium"), &host);
+        second.setLayoutDirection(direction);
+        second.resize(second.sizeHint() + QSize(100, 0));
+        const auto click = [&](int x) {
+            const QPoint pos = QStyle::visualPos(direction, second.rect(), QPoint(x, second.height() / 2));
+            QTest::mouseClick(&second, Qt::LeftButton, Qt::NoModifier, pos);
+        };
+        first.setChecked(true);
+        click(second.width() - 10);
+        EXPECT_TRUE(first.isChecked());
+        EXPECT_FALSE(second.isChecked());
+        click(second.sizeHint().width() - second.themeSpacing().gap.tight - 3);
+        EXPECT_TRUE(second.isChecked());
+        EXPECT_FALSE(first.isChecked());
+
+        first.setChecked(true);
+        QFont font = second.textFont();
+        font.setPixelSize(18);
+        second.setTextFont(font);
+        second.setCircleSize(24);
+        second.setTextGap(14);
+        const int inset = second.themeSpacing().gap.tight;
+        second.setFixedSize(second.sizeHint() - QSize(2 * inset, 2 * inset));
+        click(second.width() - 3);
+        EXPECT_TRUE(second.isChecked());
+        EXPECT_FALSE(first.isChecked());
+    }
+}
+
 TEST(RadioButtonTest, DisabledState)
 {
     RadioButton rb("Disabled");
