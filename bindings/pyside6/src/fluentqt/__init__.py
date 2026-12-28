@@ -23,6 +23,7 @@ if _sys.platform == "win32":
 from ._fluentqt import (
     bindingBuildInfo,
     initializeResources,
+    inspectHitRegionsForBinding,
     inspectWidgetForBinding,
     prepareHighDpiApplication,
 )
@@ -235,6 +236,13 @@ def initialize_resources():
 def binding_build_info():
     """Return the FluentQt and Qt versions used to compile this extension."""
     return dict(bindingBuildInfo())
+
+
+def inspect_hit_regions(widget):
+    """Return local pointer regions for a widget without synthesizing clicks."""
+    if not isinstance(widget, _QtWidgets.QWidget):
+        raise TypeError("widget must be a QWidget")
+    return dict(inspectHitRegionsForBinding(widget))
 
 
 def inspect_widget(
@@ -496,6 +504,7 @@ __all__ = [
     "parse_dtcg_overrides",
     "initialize_resources",
     "initializeResources",
+    "inspect_hit_regions",
     "inspect_widget",
     "prepare_high_dpi_application",
     "prepareHighDpiApplication",

@@ -41,6 +41,30 @@ the minimum hit area, spacing grid, and enabled checks. Layout-grid checking
 is opt-in. Generated C++ and PySide6 Workbench projects also expose the default
 report through `--quality-report`.
 
+## Inspect one pointer target
+
+Call `fluent::diagnostics::Inspector::hitRegions(widget)` or
+`fluentqt.inspect_hit_regions(widget)` on the GUI thread after layout.
+This separate query sends no input and leaves the v1 report unchanged.
+The Gallery example **CheckBox → Inspect pointer regions** lets you cover
+the end of a label and compare the two selection controls.
+
+`basis` is `selection` for the built-in CheckBox and RadioButton hit geometry.
+Other widgets return a `bounds` estimate. Each region is a list of local
+logical-pixel rectangles with `x`, `y`, `width` and `height`.
+
+| Region | Meaning |
+|---|---|
+| `hit` | Target remaining after clipping, masks and visible obstructions |
+| `blocked` | Part of the target excluded by those checks or by disabled or hidden state |
+| `inactive` | Space in the widget outside its target |
+| `label` | Visible text bounds before applying obstructions, for selection controls |
+| `unreachable_label` | Part of the label outside `hit` |
+
+The query treats nontransparent child widgets and higher siblings as
+obstructions. Custom event filters, propagation, separate windows and native
+compositors can change delivery. Verify custom routing with actual input.
+
 ## Report shape
 
 `Inspector::report(root)` returns one JSON object. The normative shape is also

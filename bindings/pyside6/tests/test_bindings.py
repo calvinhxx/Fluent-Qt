@@ -4313,6 +4313,26 @@ class FluentQtBindingTest(unittest.TestCase):
             self.assertIsNone(archive.testzip())
             self.assertEqual(archive.getinfo("crash.dmp").file_size, 16 * 1024 * 1024)
 
+    def test_inspector_pointer_regions_are_local_and_read_only(self):
+        button = fluentqt.CheckBox("Enable selected items")
+        button.resize(button.sizeHint().width() + 60, button.sizeHint().height())
+        button.show()
+        try:
+            result = fluentqt.inspect_hit_regions(button)
+            self.assertEqual(result["basis"], "selection")
+            self.assertEqual(result["inactive"][0]["width"], 60)
+            self.assertFalse(result["unreachable_label"])
+            blocker = QWidget(button)
+            label = result["label"][0]
+            blocker.setGeometry(label["x"], label["y"], 10, label["height"])
+            blocker.show()
+            self.assertTrue(fluentqt.inspect_hit_regions(button)["unreachable_label"])
+            self.assertFalse(button.isChecked())
+            with self.assertRaises(TypeError):
+                fluentqt.inspect_hit_regions(object())
+        finally:
+            button.close()
+
     def test_inspector_report_and_options(self):
         root = QWidget()
         root.setObjectName("bindingInspectorRoot")

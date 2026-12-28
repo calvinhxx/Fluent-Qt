@@ -4,7 +4,7 @@
   "summary": {
     "component_count": 109,
     "foundation_topic_count": 1,
-    "sample_count": 350
+    "sample_count": 351
   },
   "samples": [
     {
@@ -71,6 +71,19 @@
       "route_id": "checkbox",
       "sample_id": "checkbox-metrics",
       "source": "large = fluentqt.CheckBox('Larger box')\nlarge.setBoxSize(24)\ncompact = fluentqt.CheckBox('Compact spacing')\ncompact.setBoxSize(16)\ncompact.setBoxMargin(4)\ncompact.setTextGap(6)\nhover_row = fluentqt.CheckBox('Hover row background')\nhover_row.setHoverBackgroundEnabled(True)\n"
+    },
+    {
+      "route_id": "checkbox",
+      "sample_id": "checkbox-hit-regions",
+      "source": "check = fluentqt.CheckBox(\"Enable selected items\", panel)\n# Inspect after showing the window and settling the layout.\nregions = fluentqt.inspect_hit_regions(check)\nhit = regions[\"hit\"]\nmissed = regions[\"unreachable_label\"]\n",
+      "source_files": [
+        {
+          "name": "pointer_regions.py",
+          "language": "python",
+          "code": "import fluentqt\nfrom PySide6.QtWidgets import QApplication\napplication = QApplication.instance()\nif application is None:\n    fluentqt.prepare_high_dpi_application()\n    application = QApplication([])\n    fluentqt.initialize_resources()\n    application.setFont(fluentqt.font_for_role(fluentqt.FontRole.Body))\nfrom PySide6.QtCore import QEvent, QRect, Qt\nfrom PySide6.QtGui import QBrush, QPainter, QPen\nfrom PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget\n\nclass HitOverlay(QWidget):\n    def __init__(self, target):\n        blocker = QWidget(target)\n        super().__init__(target)\n        self.blocker = blocker\n        blocker.setObjectName(\"regionObstruction\")\n        blocker.setAttribute(Qt.WidgetAttribute.WA_NoMousePropagation)\n        blocker.hide()\n        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)\n        self.setGeometry(target.rect())\n        target.installEventFilter(self)\n\n    def obstruct(self, enabled):\n        labels = fluentqt.inspect_hit_regions(self.parentWidget())[\"label\"]\n        if labels:\n            r = labels[0]\n            width = min(28, r[\"width\"])\n            x = r[\"x\"] if self.isRightToLeft() else r[\"x\"] + r[\"width\"] - width\n            self.blocker.setGeometry(x, 0, width, self.height())\n        self.blocker.setVisible(enabled and bool(labels))\n        self.update()\n\n    def eventFilter(self, target, event):\n        if event.type() in (QEvent.Type.Resize, QEvent.Type.LayoutDirectionChange, QEvent.Type.FontChange):\n            self.setGeometry(target.rect())\n            if not self.blocker.isHidden():\n                self.obstruct(True)\n        return False\n\n    def paintEvent(self, event):\n        regions = fluentqt.inspect_hit_regions(self.parentWidget())\n        ink = self.palette().windowText().color()\n        tint = self.palette().highlight().color()\n        tint.setAlpha(42)\n        painter = QPainter(self)\n        try:\n            for key, brush, pen in (\n                (\"hit\", tint, QPen(self.palette().highlight().color())),\n                (\"inactive\", QBrush(ink, Qt.BrushStyle.Dense7Pattern), Qt.PenStyle.NoPen),\n                (\"label\", Qt.BrushStyle.NoBrush, QPen(ink, 1, Qt.PenStyle.DashLine)),\n                (\"blocked\", QBrush(ink, Qt.BrushStyle.BDiagPattern), Qt.PenStyle.NoPen),\n            ):\n                painter.setBrush(brush)\n                painter.setPen(pen)\n                for r in regions[key]:\n                    rect = QRect(r[\"x\"], r[\"y\"], r[\"width\"], r[\"height\"])\n                    painter.drawRect(rect.adjusted(0, 0, -1, -1))\n        finally:\n            painter.end()\n\npanel = QWidget(globals().get('gallery_parent'))\npanel.setMaximumWidth(460)\ncolumn = QVBoxLayout(panel)\ncolumn.setContentsMargins(0, 0, 0, 0)\ncolumn.setSpacing(12)\ncheck = fluentqt.CheckBox(\"Enable selected items\", panel)\nradio = fluentqt.RadioButton(\"Use project settings\", panel)\nregions = fluentqt.CheckBox(\"Show pointer regions\", panel)\ncover = fluentqt.CheckBox(\"Cover the last letters\", panel)\ncheck.setObjectName(\"regionTarget\")\nregions.setObjectName(\"regionToggle\")\ncover.setObjectName(\"regionCover\")\nregions.setChecked(True)\nfor button in (check, radio):\n    button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)\n    column.addWidget(button)\n    overlay = HitOverlay(button)\n    regions.toggled.connect(overlay.setVisible)\n    cover.toggled.connect(overlay.obstruct)\n\ndef enable_cover(enabled):\n    if not enabled:\n        cover.setChecked(False)\n    cover.setEnabled(enabled)\n\nregions.toggled.connect(enable_cover)\ncolumn.addWidget(fluentqt.Divider(panel))\ncolumn.addWidget(regions)\ncolumn.addWidget(cover)\n\nif __name__ == \"__main__\":\n    panel.show()\n    application.exec()\n",
+          "usage_snippet": "check = fluentqt.CheckBox(\"Enable selected items\", panel)\n# Inspect after showing the window and settling the layout.\nregions = fluentqt.inspect_hit_regions(check)\nhit = regions[\"hit\"]\nmissed = regions[\"unreachable_label\"]\n"
+        }
+      ]
     },
     {
       "route_id": "color-picker",

@@ -1,5 +1,6 @@
 {
 "6f837f39":"Wird beim Einfügen nicht leerer Inhalte vor dem Anfordern von Zeilen oder dem Schreiben in Zellen ausgelöst. Mit pasteCompleted() lässt sich der Vorgang in einem Schritt rückgängig machen. Verschachtelte Einfügevorgänge werden beim Schreiben ignoriert.",
+"fc321a39":"Ermittelt die Trefferbereiche eines Widgets in lokalen Koordinaten, ohne Eingabeereignisse zu senden. Für Fluent CheckBox und RadioButton werden die Trefferbereiche von Beschriftung und Inhalt verwendet, für andere Widgets die geschätzten Grenzen.",
 "32f84b1a":"Aktiviert das integrierte Kopiermenü, wenn die Standardrichtlinie für Kontextmenüs von Qt gilt. Standardmäßig deaktiviert.",
 "4cd08979":"Kopiert den angezeigten Text einer sichtbaren Zelle, ohne die Auswahl zu ändern.",
 "a11a0824":"Kopiert die sichtbaren Spalten einer Zeile in der angezeigten Reihenfolge. Wahlweise stehen die Spaltennamen in der ersten Zeile.",

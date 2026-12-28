@@ -673,6 +673,11 @@ QVariantMap themeTokensForWidgetForBinding(const QWidget* widget)
     return themeTokens(probe);
 }
 
+QVariantMap inspectHitRegionsForBinding(QWidget* widget)
+{
+    return fluent::diagnostics::Inspector::hitRegions(widget).toVariantMap();
+}
+
 QVariantMap inspectWidgetForBinding(QWidget* widget,
     int minimumHitWidth,
     int minimumHitHeight,

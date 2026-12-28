@@ -23,6 +23,11 @@ def team_selection_source_files(result):
     return complete_sample_source_files(result, "project_teams.py", root_name="root")
 
 
+def hit_regions_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "pointer_regions.py")
+
+
 def preview_links_source_files(result):
     from .native_source_files import complete_sample_source_files
     return complete_sample_source_files(result, "preview_links.py")
@@ -503,6 +508,95 @@ register_source_samples(
                 layout.addWidget(children)
                 """,
                 "from PySide6.QtCore import Qt\n" + _WIDGETS,
+            ),
+        ),
+        "checkbox-hit-regions": (
+            "panel",
+            _script(
+                """
+                class HitOverlay(QWidget):
+                    def __init__(self, target):
+                        blocker = QWidget(target)
+                        super().__init__(target)
+                        self.blocker = blocker
+                        blocker.setObjectName("regionObstruction")
+                        blocker.setAttribute(Qt.WidgetAttribute.WA_NoMousePropagation)
+                        blocker.hide()
+                        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+                        self.setGeometry(target.rect())
+                        target.installEventFilter(self)
+
+                    def obstruct(self, enabled):
+                        labels = fluentqt.inspect_hit_regions(self.parentWidget())["label"]
+                        if labels:
+                            r = labels[0]
+                            width = min(28, r["width"])
+                            x = r["x"] if self.isRightToLeft() else r["x"] + r["width"] - width
+                            self.blocker.setGeometry(x, 0, width, self.height())
+                        self.blocker.setVisible(enabled and bool(labels))
+                        self.update()
+
+                    def eventFilter(self, target, event):
+                        if event.type() in (QEvent.Type.Resize, QEvent.Type.LayoutDirectionChange, QEvent.Type.FontChange):
+                            self.setGeometry(target.rect())
+                            if not self.blocker.isHidden():
+                                self.obstruct(True)
+                        return False
+
+                    def paintEvent(self, event):
+                        regions = fluentqt.inspect_hit_regions(self.parentWidget())
+                        ink = self.palette().windowText().color()
+                        tint = self.palette().highlight().color()
+                        tint.setAlpha(42)
+                        painter = QPainter(self)
+                        try:
+                            for key, brush, pen in (
+                                ("hit", tint, QPen(self.palette().highlight().color())),
+                                ("inactive", QBrush(ink, Qt.BrushStyle.Dense7Pattern), Qt.PenStyle.NoPen),
+                                ("label", Qt.BrushStyle.NoBrush, QPen(ink, 1, Qt.PenStyle.DashLine)),
+                                ("blocked", QBrush(ink, Qt.BrushStyle.BDiagPattern), Qt.PenStyle.NoPen),
+                            ):
+                                painter.setBrush(brush)
+                                painter.setPen(pen)
+                                for r in regions[key]:
+                                    rect = QRect(r["x"], r["y"], r["width"], r["height"])
+                                    painter.drawRect(rect.adjusted(0, 0, -1, -1))
+                        finally:
+                            painter.end()
+
+                panel = QWidget()
+                panel.setMaximumWidth(460)
+                column = QVBoxLayout(panel)
+                column.setContentsMargins(0, 0, 0, 0)
+                column.setSpacing(12)
+                check = fluentqt.CheckBox("Enable selected items", panel)
+                radio = fluentqt.RadioButton("Use project settings", panel)
+                regions = fluentqt.CheckBox("Show pointer regions", panel)
+                cover = fluentqt.CheckBox("Cover the last letters", panel)
+                check.setObjectName("regionTarget")
+                regions.setObjectName("regionToggle")
+                cover.setObjectName("regionCover")
+                regions.setChecked(True)
+                for button in (check, radio):
+                    button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+                    column.addWidget(button)
+                    overlay = HitOverlay(button)
+                    regions.toggled.connect(overlay.setVisible)
+                    cover.toggled.connect(overlay.obstruct)
+
+                def enable_cover(enabled):
+                    if not enabled:
+                        cover.setChecked(False)
+                    cover.setEnabled(enabled)
+
+                regions.toggled.connect(enable_cover)
+                column.addWidget(fluentqt.Divider(panel))
+                column.addWidget(regions)
+                column.addWidget(cover)
+                """,
+                "from PySide6.QtCore import QEvent, QRect, Qt\n"
+                "from PySide6.QtGui import QBrush, QPainter, QPen\n"
+                "from PySide6.QtWidgets import QSizePolicy, QVBoxLayout, QWidget",
             ),
         ),
         "checkbox-metrics": (

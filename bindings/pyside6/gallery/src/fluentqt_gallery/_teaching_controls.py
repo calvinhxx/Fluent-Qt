@@ -7,6 +7,16 @@ from ._teaching import _source, focused
 
 def display_source(route_id: str, sample_id: str) -> str | None:
     key = (route_id, sample_id)
+    if key == ("checkbox", "checkbox-hit-regions"):
+        return focused(
+            """
+            check = fluentqt.CheckBox("Enable selected items", panel)
+            # Inspect after showing the window and settling the layout.
+            regions = fluentqt.inspect_hit_regions(check)
+            hit = regions["hit"]
+            missed = regions["unreachable_label"]
+            """
+        )
     if key == ("hyperlink-button", "hyperlink-button-preview-links"):
         return focused(
             """
