@@ -17,10 +17,10 @@ class CodeScroll;
  * @brief Read-only, selectable code block with syntax highlighting, folding, and bounded scrolling.
  * zh_CN: 支持语法高亮、原始复制、折叠与限高滚动的只读代码块。
  *
- * Highlights C++, Python, and QML (other languages render as plain text), keeps
- * original whitespace and line endings when copied, and starts expanded.
- * zh_CN: 支持 C++、Python 和 QML 语法高亮（其余语言按纯文本显示）；复制时保留原始空白与换行；
- * 默认展开，继承自 Expander 以支持折叠。
+ * Highlights C++, Python, QML and unified diffs (`diff` or `patch`). Other languages use plain text.
+ * Starts expanded. Copying preserves source whitespace and line endings.
+ * zh_CN: 支持 C++、Python、QML 和统一差异格式（`diff` 或 `patch`）高亮，其他语言以纯文本显示。
+ * 默认展开，复制时保留原始空白与换行。
  */
 class FLUENT_QT_EXPORT CodeBlock : public layout::Expander {
     Q_OBJECT

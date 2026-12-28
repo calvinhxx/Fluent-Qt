@@ -5169,6 +5169,20 @@ TEST_F(GalleryContentPagesTest, CodeBlockSampleUsesPublicComponentAndWrapControl
     EXPECT_TRUE(code->isWordWrapEnabled());
 }
 
+TEST_F(GalleryContentPagesTest, CodeBlockDiffSampleShowsUnifiedPatch)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("code-block"), QStringLiteral("code-block-diff"), &sample));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* code = qobject_cast<fluent::textfields::CodeBlock*>(preview.get());
+    ASSERT_NE(code, nullptr);
+    EXPECT_EQ(code->language(), QStringLiteral("diff"));
+    EXPECT_TRUE(code->code().contains(QStringLiteral("@@ -1,2 +1,2 @@\n [network]\n-timeout = 30\n+timeout = 60")));
+    EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("setLanguage(\"diff\")")));
+    for (const auto& line : code->code().split(QLatin1Char('\n')))
+        EXPECT_TRUE(sample.codeSnippet.contains(line));
+}
+
 TEST_F(GalleryContentPagesTest, TextEditLogSampleAppendsPlainTextAndClears)
 {
     fluent::gallery::GallerySample sample;

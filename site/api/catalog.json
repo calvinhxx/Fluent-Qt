@@ -6255,7 +6255,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/textfields/TestCodeBlock.cpp"
         }
       ],
-      "sample_count": 2,
+      "sample_count": 3,
       "documentation": {
         "name": {
           "en": "CodeBlock",

@@ -119,7 +119,7 @@ extractSyntaxFormats(const QString& text, const QString& normalizedLang, bool da
     QTextDocument doc;
     QString normalized = text;
     normalized.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char('\r'), QLatin1Char('\n'));
-    doc.setHtml(detail::highlightCodeToHtml(normalized, normalizedLang, dark));
+    doc.setHtml(detail::highlightSourceToHtml(normalized, normalizedLang, dark));
     QVector<QVector<QTextLayout::FormatRange>> perLine;
     perLine.reserve(doc.blockCount());
     for (auto block = doc.begin(); block.isValid(); block = block.next())

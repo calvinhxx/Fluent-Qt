@@ -5912,6 +5912,21 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             result.widget.deleteLater()
             QApplication.processEvents()
 
+    def test_public_code_block_diff_sample(self):
+        result = build_sample("code-block", "code-block-diff")
+        try:
+            code = result.widget
+            self.assertIsInstance(code, fluentqt.CodeBlock)
+            self.assertEqual(code.language(), "diff")
+            self.assertIn("@@ -1,2 +1,2 @@\n [network]\n-timeout = 30\n+timeout = 60", code.code())
+            self.assertIn('setLanguage("diff")', result.source)
+            for line in code.code().splitlines():
+                self.assertIn(line, result.source)
+        finally:
+            result.widget.close()
+            result.widget.deleteLater()
+            QApplication.processEvents()
+
     def test_code_block_wraps_long_python_at_narrow_width(self):
         block = GalleryCodeBlock(
             "result = fluentqt.Button.ButtonStyle.Accent "

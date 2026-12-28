@@ -1150,6 +1150,32 @@ QVector<GallerySample> codeBlockSamples()
                 layout->addWidget(code);
                 return root;
             },
+            true),
+        makeSample(
+            QStringLiteral("code-block-diff"), QStringLiteral("Read a unified diff"),
+            QStringLiteral("Use diff or patch to highlight changes. Copying keeps the + and - prefixes."),
+            QStringLiteral(
+                "auto* code = new CodeBlock(this);\n"
+                "code->setLanguage(\"diff\");\n"
+                "code->setCode(\"--- a/settings.ini\\n\"\n"
+                "              \"+++ b/settings.ini\\n\"\n"
+                "              \"@@ -1,2 +1,2 @@\\n\"\n"
+                "              \" [network]\\n\"\n"
+                "              \"-timeout = 30\\n\"\n"
+                "              \"+timeout = 60\");"),
+            [](QWidget* parent) -> QWidget* {
+                auto* code = new CodeBlock(parent);
+                code->setObjectName(QStringLiteral("sampleCodeBlock"));
+                code->setLanguage(QStringLiteral("diff"));
+                code->setCode(QStringLiteral(
+                    "--- a/settings.ini\n"
+                    "+++ b/settings.ini\n"
+                    "@@ -1,2 +1,2 @@\n"
+                    " [network]\n"
+                    "-timeout = 30\n"
+                    "+timeout = 60"));
+                return code;
+            },
             true)};
 }
 

@@ -1587,6 +1587,24 @@ register_source_samples(
                 _WIDGETS + "\nfrom PySide6.QtCore import Qt",
             ),
         ),
+        "code-block-diff": (
+            "code",
+            _script(
+                '''
+                code = fluentqt.CodeBlock(globals().get("gallery_parent"))
+                code.setObjectName("sampleCodeBlock")
+                code.setLanguage("diff")
+                code.setCode(
+                    "--- a/settings.ini\\n"
+                    "+++ b/settings.ini\\n"
+                    "@@ -1,2 +1,2 @@\\n"
+                    " [network]\\n"
+                    "-timeout = 30\\n"
+                    "+timeout = 60"
+                )
+                '''
+            ),
+        ),
     },
 )
 

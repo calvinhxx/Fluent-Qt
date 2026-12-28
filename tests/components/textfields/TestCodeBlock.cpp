@@ -23,7 +23,9 @@
 #include "components/textfields/private/CodeHighlighter_p.h"
 #include "compatibility/private/ClipboardCompat_p.h"
 #include "components/basicinput/Button.h"
+#include "components/foundation/ThemeRegistry.h"
 #include "components/scrolling/ScrollView.h"
+#include "design/Oklch.h"
 
 using fluent::textfields::CodeBlock;
 using fluent::textfields::Label;
@@ -60,6 +62,15 @@ TEST_F(CodeBlockTest, SmallPublicContractNormalizesValuesAndDoesNotRepeatSignals
     EXPECT_EQ(block.headerText(), QStringLiteral("C++"));
     block.setLanguage(QStringLiteral("py"));
     EXPECT_EQ(block.language(), QStringLiteral("python"));
+    block.setLanguage(QStringLiteral(" Patch "));
+    block.setLanguage(QStringLiteral("patch"));
+    EXPECT_EQ(block.language(), QStringLiteral("patch"));
+    EXPECT_EQ(languageChanged.count(), 3);
+    EXPECT_EQ(block.headerText(), QStringLiteral("Diff"));
+    block.setLanguage(QStringLiteral("diff"));
+    EXPECT_EQ(block.language(), QStringLiteral("diff"));
+    EXPECT_EQ(languageChanged.count(), 4);
+    EXPECT_EQ(block.headerText(), QStringLiteral("Diff"));
     block.setLanguage(QStringLiteral("JSON"));
     EXPECT_EQ(block.language(), QStringLiteral("json"));
     QSignalSpy limitChanged(&block, &CodeBlock::maxVisibleLinesChanged);
@@ -622,4 +633,173 @@ TEST_F(CodeBlockTest, Contract_LongLineRenderingIsStableAcrossFocusAndSelection)
     EXPECT_NE(before, label->grab().toImage());
     label->setSelection(0, 0);
     EXPECT_EQ(before, label->grab().toImage());
+}
+
+namespace {
+QColor firstTextColor(const QTextBlock& block)
+{
+    QTextCursor cursor(block);
+    cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+    return cursor.charFormat().foreground().color();
+}
+} // namespace
+
+TEST_F(CodeBlockTest, Contract_DiffHeadersAndBodyUseHunkBoundaries)
+{
+    const QString source = QStringLiteral(
+        "--- a/a.sql\n+++ b/a.sql\n@@ -1,3 +1,3 @@ queries\n"
+        "--- old comment\n+-- new comment\n same\n---\told\n+++\tnew\n"
+        "--- a/empty\n+++ b/empty\n@@ -1,2 +1,2 @@\n\n-old\n+new\n"
+        "--- a/b.sql\n+++ b/b.sql\n@@ -4 +4 @@\n"
+        "--- old\n\\ No newline at end of file\n+++ new\n"
+        "@@ -5 +4,0 @@\n--- removed\n@@ -5,0 +5 @@\n+++ added\n"
+        "diff --git a/c b/c\n--- a/c\n+++ b/c\n"
+        "@@ -8,12 +8,12 @@\n-removed\ndiff --git a/d b/d\n--- a/d\n+++ b/d");
+    QTextDocument doc;
+    doc.setHtml(fluent::textfields::detail::highlightCodeToHtml(source, QStringLiteral("diff"), false));
+    QString expected = source;
+    expected.replace(QLatin1Char('\t'), QStringLiteral("    "));
+    ASSERT_EQ(doc.toPlainText(), expected);
+    const auto rows = source.split(QLatin1Char('\n'));
+    const auto background = [&](int i) { return doc.findBlockByNumber(i).blockFormat().background(); };
+    const auto removed = background(rows.indexOf(QStringLiteral("-removed")));
+    const auto added = background(rows.indexOf(QStringLiteral("+-- new comment")));
+    ASSERT_NE(removed.style(), Qt::NoBrush);
+    ASSERT_NE(added.style(), Qt::NoBrush);
+    EXPECT_GT(removed.color().red(), removed.color().green());
+    EXPECT_GT(added.color().green(), added.color().red());
+    for (int i = 0; i < rows.size(); ++i) {
+        const auto& row = rows.at(i);
+        SCOPED_TRACE(row.toStdString());
+        if (row.startsWith(QStringLiteral("--- a/")) || row.startsWith(QStringLiteral("+++ b/")))
+            EXPECT_EQ(background(i).style(), Qt::NoBrush);
+        else if (row.startsWith(QLatin1Char('-')))
+            EXPECT_EQ(background(i), removed);
+        else if (row.startsWith(QLatin1Char('+')))
+            EXPECT_EQ(background(i), added);
+        else if (!row.startsWith(QStringLiteral("@@")))
+            EXPECT_EQ(background(i).style(), Qt::NoBrush);
+    }
+}
+
+TEST_F(CodeBlockTest, Contract_DiffHighlightingPreservesLinesSourceAndContrast)
+{
+    const QString source = QStringLiteral(
+        "diff --git a/retry.cpp b/retry.cpp\r\n"
+        "index 1111111..2222222 100644\r\n"
+        "--- a/retry.cpp\r\n"
+        "+++ b/retry.cpp\r\n"
+        "@@ -1,3 +1,2 @@\r\n"
+        " int ok = 1;\r\n"
+        "---\r\n"
+        "-\treturn attempt <= limit;\r\n"
+        "+\treturn attempt < limit;\r\n"
+        "\\ No newline at end of file\n");
+    QString expected = source;
+    expected.replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    for (bool dark : {false, true}) {
+        SCOPED_TRACE(dark ? "dark" : "light");
+        fluent::textfields::detail::CodeSourceMap map;
+        const QString html = fluent::textfields::detail::highlightCodeToHtml(source, QStringLiteral("diff"), dark,
+            &map);
+        QTextDocument document;
+        document.setHtml(html);
+        const QString rendered = document.toPlainText();
+        QString expectedRendered = expected;
+        expectedRendered.replace(QLatin1Char('\t'), QStringLiteral("    "));
+        EXPECT_EQ(rendered, expectedRendered);
+        ASSERT_EQ(map.size(), rendered.size());
+        EXPECT_EQ(document.blockCount(), expected.count(QLatin1Char('\n')) + 1);
+
+        QString reconstructed;
+        int sourceEnd = 0;
+        for (int i = 0; i < map.size(); ++i) {
+            const auto& span = map.at(i);
+            ASSERT_GE(span.start, 0);
+            ASSERT_GE(span.end, span.start);
+            ASSERT_LE(span.end, source.size());
+            if (span.end > sourceEnd) {
+                EXPECT_EQ(span.start, sourceEnd);
+                reconstructed += source.mid(span.start, span.end - span.start);
+                sourceEnd = span.end;
+            }
+        }
+        EXPECT_EQ(reconstructed, source);
+
+        const auto theme = dark ? fluent::FluentElement::Dark : fluent::FluentElement::Light;
+        const auto& colors = fluent::ThemeRegistry::instance().colors(theme);
+        const auto surface = Oklch::compositeOverOpaque(colors.bgLayer, colors.bgCanvas);
+        const auto metadata = firstTextColor(document.firstBlock());
+        for (int i = 0; i < 10; ++i) {
+            SCOPED_TRACE(i);
+            const auto line = document.findBlockByNumber(i);
+            const auto format = line.blockFormat();
+            const auto brush = format.background();
+            const auto fg = firstTextColor(line);
+            const bool tinted = i == 4 || (i >= 6 && i <= 8);
+            EXPECT_EQ(brush.style() != Qt::NoBrush, tinted);
+            if (tinted) {
+                QTextCursor cursor(line);
+                cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+                EXPECT_EQ(cursor.charFormat().background().style(), Qt::NoBrush)
+                    << "A character brush would tint the row twice under the text";
+                EXPECT_GT(brush.color().alpha(), 0);
+                EXPECT_LT(brush.color().alpha(), 255);
+                EXPECT_NE(fg, metadata);
+            } else {
+                EXPECT_EQ(fg == metadata, i != 5);
+            }
+            EXPECT_GE(Oklch::contrastRatio(fg, tinted ? Oklch::compositeOverOpaque(brush.color(), surface) : surface),
+                4.5);
+            EXPECT_EQ(format.topMargin(), 0);
+            EXPECT_EQ(format.bottomMargin(), 0);
+        }
+    }
+
+    CodeBlock block(source);
+    block.setLanguage(QStringLiteral("patch"));
+    EXPECT_EQ(block.language(), QStringLiteral("patch"));
+    block.resize(520, block.sizeHint().height());
+    block.show();
+    auto* label = block.findChild<Label*>(QStringLiteral("fluentCodeBlockText"));
+    ASSERT_NE(label, nullptr);
+    QSignalSpy copied(&block, &CodeBlock::copyFinished);
+
+    for (auto theme :
+        {fluent::FluentElement::Light, fluent::FluentElement::Dark, fluent::FluentElement::HighContrast}) {
+        fluent::FluentElement::setTheme(theme);
+        QApplication::processEvents();
+        QTextDocument doc;
+        doc.setHtml(label->text());
+        if (theme == fluent::FluentElement::HighContrast) {
+            const auto primary = fluent::ThemeRegistry::instance().colors(theme).textPrimary;
+            for (int row : {0, 4, 5, 7, 8}) {
+                const auto line = doc.findBlockByNumber(row);
+                EXPECT_EQ(line.blockFormat().background().style(), Qt::NoBrush);
+                EXPECT_EQ(firstTextColor(line), primary);
+            }
+        } else {
+            EXPECT_NE(doc.findBlockByNumber(7).blockFormat().background().style(), Qt::NoBrush);
+            EXPECT_NE(doc.findBlockByNumber(8).blockFormat().background().style(), Qt::NoBrush);
+        }
+        const auto previousCopies = copied.count();
+        QApplication::clipboard()->setText(QStringLiteral("before button copy"));
+        block.copy();
+        ASSERT_EQ(copied.count(), previousCopies + 1);
+        EXPECT_EQ(QApplication::clipboard()->text(), source);
+        EXPECT_TRUE(copied.last().at(0).toBool());
+        QApplication::clipboard()->setText(QStringLiteral("before keyboard copy"));
+        QTest::keySequence(label, QKeySequence(QKeySequence::SelectAll));
+        QTest::keySequence(label, QKeySequence(QKeySequence::Copy));
+        EXPECT_EQ(QApplication::clipboard()->text(), source);
+        const int remStart = doc.toPlainText().indexOf(QStringLiteral("return attempt <= limit;"));
+        const int addEnd = doc.toPlainText().indexOf(QStringLiteral("return attempt < limit;"))
+            + QStringLiteral("return attempt < limit;").size();
+        const int srcStart = source.indexOf(QStringLiteral("return attempt <= limit;"));
+        const int srcEnd = source.indexOf(QStringLiteral("return attempt < limit;"))
+            + QStringLiteral("return attempt < limit;").size();
+        label->setSelection(remStart, addEnd - remStart);
+        QTest::keySequence(label, QKeySequence(QKeySequence::Copy));
+        EXPECT_EQ(QApplication::clipboard()->text(), source.mid(srcStart, srcEnd - srcStart));
+    }
 }

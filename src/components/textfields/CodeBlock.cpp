@@ -434,6 +434,7 @@ void CodeBlock::setLanguage(const QString& language)
     setHeaderText(value == QStringLiteral("cpp") ? QStringLiteral("C++")
             : value == QStringLiteral("python")  ? QStringLiteral("Python")
             : value == QStringLiteral("qml")     ? QStringLiteral("QML")
+            : detail::isDiffLanguage(value)      ? QStringLiteral("Diff")
             : value == QStringLiteral("plain")
             ? tr("Plain text")
             : value);

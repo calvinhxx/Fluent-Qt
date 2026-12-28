@@ -2,7 +2,9 @@
 #include "design/CodeTokens_p.h"
 
 #include <QChar>
+#include <QRegularExpression>
 #include <QSet>
+#include <QStringView>
 
 namespace fluent::textfields::detail {
 namespace {
@@ -65,19 +67,23 @@ const QSet<QString>& pythonKeywords()
     return keywords;
 }
 
-QString escapeChar(QChar c)
+void appendEscapedChar(QString& out, QChar c)
 {
     switch (c.unicode()) {
     case '&':
-        return QStringLiteral("&amp;");
+        out += QStringLiteral("&amp;");
+        break;
     case '<':
-        return QStringLiteral("&lt;");
+        out += QStringLiteral("&lt;");
+        break;
     case '>':
-        return QStringLiteral("&gt;");
+        out += QStringLiteral("&gt;");
+        break;
     case '"':
-        return QStringLiteral("&quot;");
+        out += QStringLiteral("&quot;");
+        break;
     default:
-        return QString(c);
+        out += c;
     }
 }
 
@@ -91,7 +97,7 @@ public:
             m_sourceMap->clear();
     }
 
-    QString escape(const QString& text)
+    QString escape(QStringView text)
     {
         QString out;
         out.reserve(text.size());
@@ -123,7 +129,7 @@ public:
                     out += QLatin1Char(' ');
             } else {
                 recordSourceCharacter();
-                out += escapeChar(c);
+                appendEscapedChar(out, c);
                 m_lineStart = false;
             }
         }
@@ -146,6 +152,15 @@ public:
         if (m_sourceMap)
             m_sourceMap->append({m_sourceOffset, m_sourceOffset});
         return QStringLiteral("&#8203;");
+    }
+
+    void recordLineBreak(int length)
+    {
+        if (m_sourceMap)
+            m_sourceMap->append({m_sourceOffset, m_sourceOffset + length});
+        m_sourceOffset += length;
+        m_lineStart = true;
+        m_previousWasCarriageReturn = false;
     }
 
 private:
@@ -422,13 +437,129 @@ QString highlightPythonToHtml(const QString& code, bool darkTheme, CodeSourceMap
     return codeDocument(html, pal.text);
 }
 
+namespace {
+
+// Inside a hunk, "--- comment" can be the deletion of a SQL comment.
+// zh_CN: 在补丁区间内，"--- comment" 可能是被删除的 SQL 注释。
+struct DiffHunk {
+    int oldLines = 0;
+    int newLines = 0;
+
+    void start(QStringView line)
+    {
+        static const QRegularExpression header(
+            QStringLiteral(R"(^@@ -[0-9]+(?:,([0-9]+))? \+[0-9]+(?:,([0-9]+))? @@)"));
+        const auto match = header.match(line.toString());
+        const auto count = [&](int group) {
+            return match.capturedStart(group) < 0 ? 1 : match.captured(group).toInt();
+        };
+        oldLines = match.hasMatch() ? count(1) : 0;
+        newLines = match.hasMatch() ? count(2) : 0;
+    }
+
+    bool consume(QChar prefix)
+    {
+        if (oldLines > 0 && prefix == QLatin1Char('-')) {
+            --oldLines;
+        } else if (newLines > 0 && prefix == QLatin1Char('+')) {
+            --newLines;
+        } else if (oldLines > 0 && newLines > 0 && prefix == QLatin1Char(' ')) {
+            --oldLines;
+            --newLines;
+        } else {
+            // The missing-newline marker does not consume either side.
+            if (prefix != QLatin1Char('\\'))
+                oldLines = newLines = 0;
+            return false;
+        }
+        return true;
+    }
+};
+
+bool isDiffMetaLine(QStringView line)
+{
+    return line.startsWith(u"diff --git ") || line.startsWith(u"index ") || line.startsWith(u"--- ")
+        || line.startsWith(u"---\t") || line.startsWith(u"+++ ") || line.startsWith(u"+++\t")
+        || line.startsWith(u"new file mode ") || line.startsWith(u"deleted file mode ") || line.startsWith(u"old mode ")
+        || line.startsWith(u"new mode ") || line.startsWith(u"rename from ") || line.startsWith(u"rename to ")
+        || line.startsWith(u"Binary files ") || line.startsWith(u"\\ No newline at end of file");
+}
+
+QString highlightDiffToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap)
+{
+    // A nested span keeps Qt from painting the translucent paragraph brush twice under text.
+    // zh_CN: 文字单独放入 span，避免 Qt 在字形下方重复绘制半透明行底色。
+    struct Paragraph {
+        QString opening;
+        QString closing = QStringLiteral("</p>");
+    };
+    const auto tinted = [](const code_tokens::DiffLineColors& colors) {
+        return Paragraph{
+            QStringLiteral("<p style=\"margin:0;background-color:%1;\"><span style=\"color:%2;\">")
+                .arg(colors.background, colors.text),
+            QStringLiteral("</span></p>")};
+    };
+    const auto& pal = code_tokens::diffPaletteFor(darkTheme);
+    const Paragraph added = tinted(pal.added);
+    const Paragraph removed = tinted(pal.removed);
+    const Paragraph header = tinted(pal.hunk);
+    const Paragraph meta{QStringLiteral("<p style=\"margin:0;color:%1;\">").arg(pal.metadata)};
+    const Paragraph context{kParagraph};
+    DiffHunk hunk;
+    const auto paragraphFor = [&](QStringView line) -> const Paragraph& {
+        if (line.startsWith(u"@@")) {
+            hunk.start(line);
+            return header;
+        }
+        if (!hunk.consume(line.front()) && isDiffMetaLine(line))
+            return meta;
+        if (line.front() == QLatin1Char('+'))
+            return added;
+        if (line.front() == QLatin1Char('-'))
+            return removed;
+        return context;
+    };
+
+    CodeEscaper escaper(sourceMap);
+    QString html = kCodeBody.arg(paletteFor(darkTheme).text);
+    html.reserve(code.size() * 2 + 64);
+    const QStringView source(code);
+    const int n = code.size();
+    int pos = 0;
+    while (true) {
+        int end = pos;
+        while (end < n && source.at(end) != QLatin1Char('\n') && source.at(end) != QLatin1Char('\r'))
+            ++end;
+        const auto line = source.mid(pos, end - pos);
+        if (line.isEmpty()) {
+            // Git can omit the context prefix on blank lines (diff.suppressBlankEmpty).
+            hunk.consume(QLatin1Char(' '));
+            html += kEmptyParagraph;
+        } else {
+            const auto& paragraph = paragraphFor(line);
+            html += paragraph.opening;
+            html += escaper.escape(line);
+            html += paragraph.closing;
+        }
+        if (end == n)
+            break;
+        const bool crlf = source.at(end) == QLatin1Char('\r') && end + 1 < n && source.at(end + 1) == QLatin1Char('\n');
+        pos = end + (crlf ? 2 : 1);
+        escaper.recordLineBreak(pos - end);
+    }
+    html += QStringLiteral("</body>");
+    return html;
+}
+
+} // namespace
+
 QString highlightPlainToHtml(const QString& code, const QString& color, CodeSourceMap* sourceMap)
 {
     CodeEscaper escaper(sourceMap);
     return codeDocument(escaper.escape(code), color);
 }
 
-QString highlightCodeToHtml(const QString& code, const QString& language, bool dark, CodeSourceMap* sourceMap)
+QString highlightSourceToHtml(const QString& code, const QString& language, bool dark, CodeSourceMap* sourceMap)
 {
     if (language == QStringLiteral("cpp"))
         return highlightCppToHtml(code, dark, sourceMap);
@@ -437,6 +568,13 @@ QString highlightCodeToHtml(const QString& code, const QString& language, bool d
     if (language == QStringLiteral("qml"))
         return highlightQmlToHtml(code, dark, sourceMap);
     return highlightPlainToHtml(code, paletteFor(dark).text, sourceMap);
+}
+
+QString highlightCodeToHtml(const QString& code, const QString& language, bool dark, CodeSourceMap* sourceMap)
+{
+    if (isDiffLanguage(language))
+        return highlightDiffToHtml(code, dark, sourceMap);
+    return highlightSourceToHtml(code, language, dark, sourceMap);
 }
 
 } // namespace fluent::textfields::detail
