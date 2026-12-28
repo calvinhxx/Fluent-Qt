@@ -1,4 +1,5 @@
 #include "CheckBox.h"
+#include "private/SelectionButtonGeometry_p.h"
 #include "components/foundation/private/FocusCue_p.h"
 #include "compatibility/private/WidgetPlatformCompat_p.h"
 #include "components/foundation/private/MotionPolicy_p.h"
@@ -114,6 +115,11 @@ QSize CheckBox::sizeHint() const
 QSize CheckBox::minimumSizeHint() const
 {
     return sizeHint();
+}
+
+bool CheckBox::hitButton(const QPoint& pos) const
+{
+    return detail::hitSelectionButton(*this, pos);
 }
 
 void CheckBox::paintEvent(QPaintEvent*)

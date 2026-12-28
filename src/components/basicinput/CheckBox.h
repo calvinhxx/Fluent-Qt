@@ -79,6 +79,7 @@ signals:
     void hoverBackgroundEnabledChanged();
 
 protected:
+    bool hitButton(const QPoint& pos) const override;
     void paintEvent(QPaintEvent* event) override;
     void nextCheckState() override;
     void focusInEvent(QFocusEvent* event) override;

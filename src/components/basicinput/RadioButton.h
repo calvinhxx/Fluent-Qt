@@ -77,6 +77,7 @@ signals:
     void textFontChanged();
 
 protected:
+    bool hitButton(const QPoint& pos) const override;
     void paintEvent(QPaintEvent* event) override;
     void nextCheckState() override;
     void enterEvent(FluentEnterEvent* event) override;

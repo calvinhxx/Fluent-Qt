@@ -7,6 +7,7 @@
 #include <QApplication>
 #include <QImage>
 #include <QSignalSpy>
+#include <QStyle>
 #include <QTest>
 #include <QVBoxLayout>
 #include <gtest/gtest.h>
@@ -63,6 +64,46 @@ TEST(CheckBoxTest, Contract_ProgrammaticTriStateIsPreserved)
     EXPECT_EQ(checkBox.checkState(), Qt::PartiallyChecked);
     EXPECT_EQ(changeCount, 1);
     EXPECT_EQ(lastState, Qt::PartiallyChecked);
+}
+
+TEST(CheckBoxTest, Contract_ClickCoversIndicatorGapAndLabelButNotStretchedSpace)
+{
+    for (const auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        SCOPED_TRACE(::testing::Message() << "direction=" << direction);
+        CheckBox check(QStringLiteral("Enable selected items"));
+        check.setLayoutDirection(direction);
+        check.setTristate(true);
+        check.resize(check.sizeHint() + QSize(100, 0));
+        const auto click = [&](int x) {
+            const QPoint pos = QStyle::visualPos(direction, check.rect(), QPoint(x, check.height() / 2));
+            QTest::mouseClick(&check, Qt::LeftButton, Qt::NoModifier, pos);
+        };
+        const auto labelTail = [&] {
+            const int start = check.boxMargin() + check.boxSize() + check.textGap();
+            return start + check.fontMetrics().horizontalAdvance(check.text()) - 3;
+        };
+
+        click(check.width() - 10);
+        EXPECT_EQ(check.checkState(), Qt::Unchecked);
+        click(labelTail());
+        EXPECT_EQ(check.checkState(), Qt::PartiallyChecked);
+        click(check.boxMargin() + check.boxSize() + check.textGap() / 2);
+        EXPECT_EQ(check.checkState(), Qt::Checked);
+        click(check.boxMargin() + check.boxSize() / 2);
+        EXPECT_EQ(check.checkState(), Qt::Unchecked);
+
+        check.setTristate(false);
+        check.setText(QStringLiteral("Accept terms"));
+        check.setBoxMargin(14);
+        check.setBoxSize(26);
+        check.setTextGap(18);
+        check.resize(check.sizeHint());
+        click(labelTail());
+        EXPECT_TRUE(check.isChecked());
+        check.setEnabled(false);
+        click(labelTail());
+        EXPECT_TRUE(check.isChecked());
+    }
 }
 
 TEST(CheckBoxTest, Contract_LightAndDarkCheckStatesPaintDistinctly)
