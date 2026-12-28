@@ -420,29 +420,6 @@ private:
     QBoxLayout* m_actions = new QHBoxLayout;
 };
 
-class DiffScroll final : public scrolling::ScrollView {
-public:
-    explicit DiffScroll(QWidget* parent) : ScrollView(parent)
-    {
-        setObjectName(QStringLiteral("fluentDiffViewScrollView"));
-        setFrameShape(QFrame::NoFrame);
-        setFocusPolicy(Qt::NoFocus);
-        onThemeUpdated();
-    }
-
-    void onThemeUpdated() override
-    {
-        ScrollView::onThemeUpdated();
-        // Keep the internal ScrollView viewport transparent so DiffView paints one continuous card surface.
-        // zh_CN: 保持内部滚动视口透明，使差异视图在各主题下绘制连续一致的卡片背景。
-        QPalette transparent = viewport()->palette();
-        transparent.setBrush(QPalette::Window, Qt::NoBrush);
-        transparent.setBrush(QPalette::Base, Qt::NoBrush);
-        viewport()->setPalette(transparent);
-        viewport()->setAutoFillBackground(false);
-    }
-};
-
 } // namespace
 
 class DiffView::ViewportWidget final : public QWidget {
@@ -713,7 +690,10 @@ DiffView::DiffView(QWidget* parent) : QWidget(parent)
     header->commands->addWidget(m_copyButton);
     root->addWidget(m_headerBar);
 
-    m_scrollView = new DiffScroll(this);
+    m_scrollView = new scrolling::ScrollView(this);
+    m_scrollView->setObjectName(QStringLiteral("fluentDiffViewScrollView"));
+    m_scrollView->setFocusPolicy(Qt::NoFocus);
+    m_scrollView->setProperty("fluentPreserveParentSurface", true);
     m_viewport = new ViewportWidget(this);
     m_viewport->setObjectName(QStringLiteral("fluentDiffViewViewport"));
     m_scrollView->setContentWidget(m_viewport, WidgetOwnership::Owned);

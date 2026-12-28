@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QImage>
 #include <QPainter>
+#include <QPalette>
 #include <QPointer>
 #include <QScrollBar>
 #include <QSignalSpy>
@@ -463,6 +464,10 @@ TEST_F(MarkdownViewTest, Contract_LightDarkAndHighContrastRenderCleanly)
         ASSERT_NE(heading, nullptr);
         ASSERT_NE(content, nullptr);
         EXPECT_FALSE(content->autoFillBackground());
+        const auto* scroll = view.findChild<fluent::scrolling::ScrollView*>(QStringLiteral("fluentMarkdownScrollView"));
+        ASSERT_NE(scroll, nullptr);
+        EXPECT_FALSE(scroll->viewport()->autoFillBackground());
+        EXPECT_EQ(scroll->viewport()->palette().brush(QPalette::Base).style(), Qt::NoBrush);
         const QImage img = view.grab(QRect(heading->mapTo(&view, QPoint()), heading->size())).toImage();
         ASSERT_FALSE(img.isNull());
         int darkest = 255;
