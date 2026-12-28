@@ -33,11 +33,18 @@ The four code-specific properties are `code`, `language`, `wordWrap` and
 disabled, long lines scroll horizontally. The inherited Expander API controls
 folding; CodeBlock starts expanded.
 
-C++, Python and QML receive syntax colors. Language identifiers are normalized:
-`c++` and `cxx` become `cpp`, `py` becomes `python`, and an empty identifier,
-`text` or `plaintext` becomes `plain`. Other identifiers display plain text.
-High contrast uses the theme's primary text color. Highlighting is intended for
-reading snippets, not language analysis or diagnostics.
+C++, Python and QML receive syntax colors. The identifiers `c++` and `cxx`
+become `cpp`, `py` becomes `python`, and an empty identifier, `text` or
+`plaintext` becomes `plain`.
+
+Use `diff` or `patch` to display an existing unified diff. Both show a **Diff**
+heading and highlight file headers, hunk headers and changed lines. Inside a
+hunk, deleting the SQL comment `-- old` produces a red `--- old` line. The
+language property and MarkdownView's `codeCopied` signal retain the chosen
+identifier. To compare two source files, use `DiffView`.
+
+Other identifiers display plain text. High contrast uses the theme's primary
+text color and keeps all patch prefixes visible without colored backgrounds.
 
 Source lines use separate Qt text blocks with zero paragraph margins. The
 renderer caches a bounded set of width measurements and draws only the exposed
@@ -64,8 +71,8 @@ mapping. `GalleryCodeBlock` adds source-language, key/full-example and file
 selection around the public component. These Gallery catalog concerns are not
 part of CodeBlock's API.
 
-Gallery's `code-block` route demonstrates selection/copy/folding and bounded
-scrolling with a wrap toggle. Gallery source panels also reuse CodeBlock, with
+Gallery's `code-block` route demonstrates selection, copying, folding, bounded
+scrolling with a wrap toggle and a unified diff. Gallery source panels also reuse CodeBlock, with
 unlimited visible lines and an initially collapsed state.
 
 <!-- docs-nav:bottom:start -->

@@ -15,6 +15,29 @@ struct Palette {
     QString preprocessor;
 };
 
+struct DiffLineColors {
+    QString text;
+    QString background;
+};
+
+struct DiffPalette {
+    DiffLineColors added;
+    DiffLineColors removed;
+    DiffLineColors hunk;
+    QString metadata;
+};
+
+inline const DiffPalette& diffPaletteFor(bool dark)
+{
+    static const DiffPalette light{{QStringLiteral("#11692D"), QStringLiteral("rgba(46, 160, 67, 0.16)")},
+        {QStringLiteral("#B11B29"), QStringLiteral("rgba(248, 81, 73, 0.16)")},
+        {QStringLiteral("#0758B5"), QStringLiteral("rgba(56, 139, 253, 0.12)")}, QStringLiteral("#57606A")};
+    static const DiffPalette darkPalette{{QStringLiteral("#7EE787"), QStringLiteral("rgba(35, 134, 54, 0.24)")},
+        {QStringLiteral("#FFB4AA"), QStringLiteral("rgba(248, 81, 73, 0.24)")},
+        {QStringLiteral("#8BCAFF"), QStringLiteral("rgba(56, 139, 253, 0.16)")}, QStringLiteral("#B6BEC8")};
+    return dark ? darkPalette : light;
+}
+
 inline const Palette& paletteFor(bool dark)
 {
     static const Palette light{QStringLiteral("#1F1F1F"), QStringLiteral("#0000FF"), QStringLiteral("#267F99"),

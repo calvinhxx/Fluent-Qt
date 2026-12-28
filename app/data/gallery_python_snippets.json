@@ -4,7 +4,7 @@
   "summary": {
     "component_count": 109,
     "foundation_topic_count": 1,
-    "sample_count": 348
+    "sample_count": 349
   },
   "samples": [
     {
@@ -1879,6 +1879,11 @@
       "route_id": "code-block",
       "sample_id": "code-block-scrolling",
       "source": "code = fluentqt.CodeBlock()\ncode.setLanguage('python')\nsource = '# Project destinations\\nprojects = [\\n'\nfor i in range(1, 17):\n    entry = f'    {{\"name\": \"Project {i}\", '\n    entry += f'\"path\": \"workspace/design/components/project-{i}\"}},\\n'\n    source += entry\ncode.setCode(source + ']')\ncode.setMaxVisibleLines(6)\nwrap = fluentqt.ToggleSwitch()\nwrap.setOnContent('Wrap long lines')\nwrap.setOffContent('Wrap long lines')\nwrap.setAccessibleName('Wrap long lines')\nwrap.setIsOn(True)\nwrap.toggled.connect(code.setWordWrap)\n"
+    },
+    {
+      "route_id": "code-block",
+      "sample_id": "code-block-diff",
+      "source": "code = fluentqt.CodeBlock()\ncode.setObjectName(\"sampleCodeBlock\")\ncode.setLanguage(\"diff\")\ncode.setCode(\n    \"--- a/settings.ini\\n\"\n    \"+++ b/settings.ini\\n\"\n    \"@@ -1,2 +1,2 @@\\n\"\n    \" [network]\\n\"\n    \"-timeout = 30\\n\"\n    \"+timeout = 60\"\n)\n"
     },
     {
       "route_id": "diff-view",

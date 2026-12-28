@@ -1016,6 +1016,10 @@ TEST(GalleryComponentPlaygroundTest, FixedVisualAuditPropertiesProducePixelDiffe
         QJsonObject{{QStringLiteral("verticalSpacing"), 24}});
     expectDiffAfter(QStringLiteral("code-block"), QJsonObject{{QStringLiteral("maxVisibleLines"), 2}},
         QJsonObject{{QStringLiteral("maxVisibleLines"), 10}});
+    expectDiffAfter(QStringLiteral("code-block"),
+        QJsonObject{{QStringLiteral("language"), QStringLiteral("plain")},
+            {QStringLiteral("code"), QStringLiteral("@@ -1 +1 @@\n-timeout = 30\n+timeout = 60")}},
+        QJsonObject{{QStringLiteral("language"), QStringLiteral("diff")}});
     expectDiffAfter(QStringLiteral("text-edit"),
         QJsonObject{{QStringLiteral("autoResizeEnabled"), true}, {QStringLiteral("maxVisibleLines"), 3}},
         QJsonObject{{QStringLiteral("autoResizeEnabled"), true}, {QStringLiteral("maxVisibleLines"), 12}});

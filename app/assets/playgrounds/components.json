@@ -4247,6 +4247,7 @@
           "cpp",
           "python",
           "qml",
+          "diff",
           "plain"
         ],
         "optionLabels": {
@@ -4262,6 +4263,10 @@
             "en": "QML (syntax highlighted)",
             "zh": "QML（支持语法高亮）"
           },
+          "diff": {
+            "en": "Diff (unified patch)",
+            "zh": "Diff（统一格式补丁）"
+          },
           "plain": {
             "en": "Plain text (unhighlighted)",
             "zh": "纯文本（无高亮 / 其他语言回退）"
@@ -4269,8 +4274,8 @@
         },
         "effect": "context",
         "effectHint": {
-          "en": "Only C++, Python, and QML have built-in syntax highlighting; any other identifier renders as plain text.",
-          "zh": "组件仅内置 C++、Python 和 QML 三种语法高亮；其余语言标识均按无高亮纯文本显示。可修改上方代码内容对比高亮效果。"
+          "en": "Try C++, Python, QML or Diff. For Diff, paste a patch with + and - lines. The patch identifier also works in setLanguage().",
+          "zh": "支持 C++、Python、QML 和 Diff。选择 Diff 后，粘贴含 + 和 - 行的补丁即可查看增删高亮。setLanguage() 也接受 patch。"
         },
         "maximumLength": 24
       },

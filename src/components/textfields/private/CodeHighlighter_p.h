@@ -39,7 +39,16 @@ QString highlightQmlToHtml(const QString& code, bool darkTheme, CodeSourceMap* s
 FLUENT_QT_TEST_EXPORT QString
 highlightPythonToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap = nullptr);
 
+inline bool isDiffLanguage(const QString& language)
+{
+    return language == QStringLiteral("diff") || language == QStringLiteral("patch");
+}
+
 QString highlightPlainToHtml(const QString& code, const QString& color, CodeSourceMap* sourceMap = nullptr);
+// DiffView compares two source files. Only a standalone snippet interprets patch markers.
+// zh_CN: DiffView 比较两份原文，只有独立代码片段才解析补丁标记。
+QString
+highlightSourceToHtml(const QString& code, const QString& language, bool dark, CodeSourceMap* sourceMap = nullptr);
 FLUENT_QT_TEST_EXPORT QString
 highlightCodeToHtml(const QString& code, const QString& language, bool dark, CodeSourceMap* sourceMap = nullptr);
 

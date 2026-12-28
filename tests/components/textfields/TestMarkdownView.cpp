@@ -172,6 +172,23 @@ TEST_F(MarkdownViewTest, Contract_ParsesHeadingsQuotesListsTablesDividersAndCode
     view.hide();
 }
 
+TEST_F(MarkdownViewTest, Contract_CodeCopiedPreservesPatchAndExistingLanguageAliases)
+{
+    MarkdownView view;
+    QSignalSpy copied(&view, &MarkdownView::codeCopied);
+    for (const auto& language : {QStringLiteral("patch"), QStringLiteral("diff"), QStringLiteral("py")}) {
+        SCOPED_TRACE(language.toStdString());
+        view.setMarkdown(QStringLiteral("```%1\n-old\n+new\n```").arg(language));
+        auto* block = view.findChild<CodeBlock*>(QStringLiteral("fluentMarkdownCodeBlock"));
+        ASSERT_NE(block, nullptr);
+        block->copy();
+        ASSERT_EQ(copied.count(), 1);
+        const auto args = copied.takeFirst();
+        EXPECT_EQ(args.at(0).toString(), language == QStringLiteral("py") ? QStringLiteral("python") : language);
+        EXPECT_EQ(args.at(1).toString(), QStringLiteral("-old\n+new"));
+    }
+}
+
 TEST_F(MarkdownViewTest, Contract_IncrementalStreamingReusesPrefixAndUpdatesLiveCodeFence)
 {
     MarkdownView view;

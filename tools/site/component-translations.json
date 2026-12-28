@@ -712,8 +712,8 @@
     "description": "只读语法高亮代码展示组件，支持折叠与一键复制。",
     "capture_size": "1060x1000",
     "example": "阅读和复制代码",
-    "usage": "用 setLanguage() 指定 C++、Python 或 QML 高亮（其他语言按纯文本显示），setCode() 传入代码；标题栏自带复制和折叠按钮。",
-    "usage_en": "Set C++, Python, or QML syntax highlighting via setLanguage() and provide text via setCode(). The header includes copy-all and collapse buttons."
+    "usage": "用 setCode() 传入代码，setLanguage() 可指定 C++、Python 或 QML。展示已有补丁时，传入 diff 或 patch 即可高亮增删行。其他语言和高对比度模式均按纯文本显示。标题栏可复制全部内容或折叠代码。",
+    "usage_en": "Pass code to setCode() and select C++, Python or QML with setLanguage(). Use diff or patch to highlight added and removed lines in an existing patch. Other languages and high contrast mode use plain text. The header lets you copy all or collapse the block."
   },
   "diff-view": {
     "name": "差异对比视图",

@@ -222,6 +222,37 @@ TEST(DiffViewTest, Contract_ThemeSwitchAndRendersAcrossModes)
     fluent::FluentElement::setTheme(previousTheme);
 }
 
+TEST(DiffViewTest, Contract_PatchPrefixesInSourceDoNotColorUnchangedLines)
+{
+    DiffView view;
+    view.resize(640, 250);
+    view.setOriginalText(QStringLiteral("+A\n-B\n@@ header\noriginal"));
+    view.setModifiedText(QStringLiteral("+A\n-B\n@@ header\nmodified"));
+    view.show();
+    auto* canvas = view.findChild<QWidget*>(QStringLiteral("fluentDiffViewViewport"));
+    ASSERT_NE(canvas, nullptr);
+    const auto previousTheme = fluent::FluentElement::currentTheme();
+    for (auto theme :
+        {fluent::FluentElement::Light, fluent::FluentElement::Dark, fluent::FluentElement::HighContrast}) {
+        SCOPED_TRACE(theme);
+        fluent::FluentElement::setTheme(theme);
+        for (auto mode : {DiffView::ViewMode::SideBySide, DiffView::ViewMode::Unified}) {
+            SCOPED_TRACE(static_cast<int>(mode));
+            view.setViewMode(mode);
+            view.setLanguage(QStringLiteral("plain"));
+            QApplication::processEvents();
+            const auto plain = canvas->grab().toImage();
+            EXPECT_FALSE(plain.isNull());
+            for (const auto& language : {QStringLiteral("diff"), QStringLiteral("patch")}) {
+                SCOPED_TRACE(language.toStdString());
+                view.setLanguage(language);
+                EXPECT_EQ(canvas->grab().toImage(), plain);
+            }
+        }
+    }
+    fluent::FluentElement::setTheme(previousTheme);
+}
+
 TEST(DiffViewTest, Contract_DistantEditsKeepSharedLinesAndRefreshWidthWhenFolded)
 {
     QStringList lines;
