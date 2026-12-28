@@ -110,6 +110,11 @@ public:
     enum class LineKind { Context = 0, Added = 1, Removed = 2, Modified = 3, Empty = 4 };
     Q_ENUM(LineKind)
 
+    /** @brief Application-confirmed decision for one visible change block.
+     * zh_CN: 应用已确认的单个变更块审核状态。 */
+    enum class ReviewState { Unreviewed, Reviewed, Accepted, Rejected };
+    Q_ENUM(ReviewState)
+
     explicit DiffView(QWidget* parent = nullptr);
     ~DiffView() override;
 
@@ -181,6 +186,24 @@ public:
      */
     QString unifiedPatch() const;
 
+    /** @brief Build a patch containing only this zero-based hunk, relative to the original text.
+     * zh_CN: 仅针对指定变更块（从零计数）生成相对原文的补丁。 */
+    QString hunkPatch(int index) const;
+    /** @brief Copy a single hunk. Invalid indices leave the clipboard untouched.
+     * zh_CN: 复制单个变更块，索引无效时不修改剪贴板。 */
+    Q_INVOKABLE bool copyHunk(int index);
+    /** @brief Request acceptance or rejection without changing the texts or review state.
+     * zh_CN: 请求接受或拒绝变更，不自动修改文本或审核状态。 */
+    Q_INVOKABLE bool requestHunkDecision(int index, bool accept);
+    ReviewState hunkReviewState(int index) const;
+    /** @brief Set confirmed review state. Replacing either text clears all review state and notes.
+     * zh_CN: 设置已确认的审核状态。更换任一侧文本时清除审核状态与标注。 */
+    bool setHunkReviewState(int index, ReviewState state);
+    /** @brief Set a plain-text note or diagnostic on a one-based line. Empty text removes it.
+     * zh_CN: 为指定行（从一计数）添加纯文本评论或诊断。空文本移除标注，默认标注修改侧。 */
+    bool setLineAnnotation(int line, const QString& text, bool original = false);
+    QString lineAnnotation(int line, bool original = false) const;
+
     /**
      * @brief Returns the number of rendered rows in the active presentation mode (excluding folded filler details).
      * zh_CN: 返回当前显示模式下的可绘制行数量（含折叠提示行）。
@@ -203,6 +226,9 @@ signals:
     void contextLinesChanged(int contextLines);
     void diffComputed(int addedLines, int removedLines, int hunks);
     void currentHunkChanged(int currentHunkIndex);
+    void hunkDecisionRequested(int index, bool accept);
+    void hunkReviewStateChanged(int index, ReviewState state);
+    void lineAnnotationChanged(int line, bool original);
     void copyFinished(bool ok);
 
 protected:

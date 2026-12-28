@@ -6,6 +6,7 @@
 #include <QImage>
 #include <QKeyEvent>
 #include <QPalette>
+#include <QPointer>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
@@ -16,6 +17,117 @@
 #include "QtTestEnvironment.h"
 
 using fluent::textfields::DiffView;
+
+TEST(DiffViewTest, Contract_ReviewRequestsDoNotApplyEditsAndStateSurvivesLayoutChanges)
+{
+    using State = DiffView::ReviewState;
+    DiffView view;
+    view.setOriginalText("old\nsame\nend\n");
+    view.setModifiedText("new\nsame\nfinish\n");
+    const auto patch = view.unifiedPatch();
+    ASSERT_EQ(view.hunkCount(), 2);
+    QSignalSpy requested(&view, &DiffView::hunkDecisionRequested);
+    QSignalSpy notes(&view, &DiffView::lineAnnotationChanged);
+    EXPECT_FALSE(view.requestHunkDecision(2, true));
+    EXPECT_FALSE(view.setHunkReviewState(-1, State::Rejected));
+    EXPECT_TRUE(view.requestHunkDecision(1, false));
+    ASSERT_EQ(requested.size(), 1);
+    EXPECT_EQ(requested.first().first().toInt(), 1);
+    EXPECT_FALSE(requested.first().last().toBool());
+    EXPECT_EQ(view.hunkReviewState(1), State::Unreviewed);
+    EXPECT_TRUE(view.setHunkReviewState(0, State::Accepted));
+    EXPECT_TRUE(view.setHunkReviewState(1, State::Rejected));
+    EXPECT_FALSE(view.setLineAnnotation(0, "Invalid"));
+    EXPECT_FALSE(view.setLineAnnotation(4, "Invalid", true));
+    EXPECT_TRUE(view.setLineAnnotation(3, "Check this"));
+    EXPECT_TRUE(view.setLineAnnotation(3, "Check this"));
+    EXPECT_TRUE(view.setLineAnnotation(3, "Obsolete", true));
+    EXPECT_EQ(notes.size(), 2);
+    view.setViewMode(DiffView::ViewMode::Unified);
+    view.setContextLines(1);
+    EXPECT_EQ(view.hunkReviewState(0), State::Accepted);
+    EXPECT_EQ(view.hunkReviewState(1), State::Rejected);
+    EXPECT_EQ(view.lineAnnotation(3), "Check this");
+    EXPECT_EQ(view.lineAnnotation(3, true), "Obsolete");
+    EXPECT_TRUE(view.accessibleDescription().contains("Check this"));
+    EXPECT_EQ(view.unifiedPatch(), patch);
+    EXPECT_TRUE(view.setHunkReviewState(1, State::Reviewed));
+    EXPECT_TRUE(view.setLineAnnotation(3, {}));
+    EXPECT_TRUE(view.lineAnnotation(3).isEmpty());
+    ASSERT_TRUE(view.setLineAnnotation(2, "Previous version"));
+    QObject::connect(&view, &DiffView::modifiedTextChanged, &view, [&] {
+        EXPECT_TRUE(view.hunkPatch(1).isEmpty());
+        EXPECT_TRUE(view.unifiedPatch().isEmpty());
+        EXPECT_FALSE(view.requestHunkDecision(1, true));
+        EXPECT_EQ(view.hunkReviewState(0), State::Unreviewed);
+        EXPECT_TRUE(view.lineAnnotation(2).isEmpty());
+        EXPECT_TRUE(view.lineAnnotation(3, true).isEmpty());
+    });
+    view.setModifiedText("different");
+    EXPECT_EQ(view.hunkReviewState(0), State::Unreviewed);
+    EXPECT_TRUE(view.lineAnnotation(3, true).isEmpty());
+}
+
+TEST(DiffViewTest, Contract_DiffComputedCanNavigateOrDestroyWithoutDuplicateHunkChanges)
+{
+    DiffView view;
+    view.setOriginalText("old\nsame\nend");
+    view.setModifiedText(view.originalText());
+    QSignalSpy changes(&view, &DiffView::currentHunkChanged);
+    QObject::connect(&view, &DiffView::diffComputed, &view, [&] { EXPECT_TRUE(view.jumpToHunk(1)); });
+    view.setModifiedText("new\nsame\nfinish");
+    ASSERT_EQ(changes.size(), 1);
+    EXPECT_EQ(changes.first().first().toInt(), 1);
+
+    QPointer<DiffView> temporary = new DiffView;
+    QObject::connect(temporary.data(), &DiffView::diffComputed, &view, [&] { delete temporary.data(); });
+    temporary->setModifiedText("anything");
+    EXPECT_TRUE(temporary.isNull());
+}
+
+TEST(DiffViewTest, Contract_HunkPatchesApplyToTheOriginalWithoutEarlierInsertions)
+{
+    DiffView view;
+    view.setOriginalText("a\r\nb\r\nend");
+    view.setModifiedText("prefix\r\na\r\nb\r\nfinish");
+    ASSERT_EQ(view.hunkCount(), 2);
+    EXPECT_TRUE(view.hunkPatch(-1).isEmpty());
+    EXPECT_FALSE(view.copyHunk(2));
+    EXPECT_TRUE(view.hunkPatch(0).contains("+prefix\r\n"));
+    EXPECT_FALSE(view.hunkPatch(0).contains("+finish"));
+    EXPECT_FALSE(view.hunkPatch(1).contains("+prefix"));
+    view.setContextLines(0);
+    const auto second = view.hunkPatch(1);
+    EXPECT_TRUE(second.contains("@@ -3,1 +3,1 @@"));
+    EXPECT_TRUE(second.contains("-end\n\\ No newline at end of file"));
+    EXPECT_TRUE(second.contains("+finish\n\\ No newline at end of file"));
+    view.setOriginalText("a\rb\rc\r");
+    view.setModifiedText("A\rb\rC\r");
+    EXPECT_TRUE(view.hunkPatch(1).contains("+a\rb\rC\r"));
+}
+
+TEST(DiffViewTest, Contract_UnifiedNotesFillViewportOnFirstShow)
+{
+    QWidget host;
+    DiffView view(&host);
+    view.setOriginalText("old\nsame");
+    view.setModifiedText("new\nsame");
+    view.setViewMode(DiffView::ViewMode::Unified);
+    ASSERT_TRUE(view.setLineAnnotation(2, "Original", true));
+    ASSERT_TRUE(view.setLineAnnotation(2, "Modified"));
+    host.resize(750, 300);
+    view.setGeometry(host.rect());
+    host.show();
+    QApplication::processEvents();
+    auto* scroll = view.findChild<fluent::scrolling::ScrollView*>();
+    auto* canvas = view.findChild<QWidget*>("fluentDiffViewViewport");
+    ASSERT_TRUE(scroll && canvas);
+    EXPECT_EQ(canvas->width(), scroll->viewport()->width());
+    ASSERT_TRUE(view.setLineAnnotation(2, QString(240, QChar('W')), true));
+    EXPECT_GT(canvas->width(), scroll->viewport()->width());
+    ASSERT_TRUE(view.setLineAnnotation(2, {}, true));
+    EXPECT_EQ(canvas->width(), scroll->viewport()->width());
+}
 
 TEST(DiffViewTest, NarrowHeaderPreservesActionsAndRestoresSingleRow)
 {

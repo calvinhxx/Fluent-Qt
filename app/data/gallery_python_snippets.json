@@ -4,7 +4,7 @@
   "summary": {
     "component_count": 109,
     "foundation_topic_count": 1,
-    "sample_count": 352
+    "sample_count": 353
   },
   "samples": [
     {
@@ -1920,6 +1920,19 @@
       "route_id": "diff-view",
       "sample_id": "diff-view-basic",
       "source": "diff = fluentqt.DiffView()\ndiff.setObjectName(\"sampleDiffView\")\ndiff.setFixedSize(760, 210)\ndiff.setOriginalTitle(\"v1/Server.cpp\")\ndiff.setModifiedTitle(\"v2/Server.cpp\")\ndiff.setLanguage(\"cpp\")\ndiff.setOriginalText(\n    \"struct ServerConfig {\\n\"\n    \"    int timeoutSeconds = 30;\\n\"\n    \"    bool autoReconnect = false;\\n\"\n    \"};\\n\"\n    \"void startServer() { listen(8080); }\"\n)\ndiff.setModifiedText(\n    \"struct ServerConfig {\\n\"\n    \"    int timeoutSeconds = 120;\\n\"\n    \"    bool autoReconnect = true;\\n\"\n    \"    int maxConnections = 64;\\n\"\n    \"};\\n\"\n    \"void startServer() { listen(8443); }\"\n)\n"
+    },
+    {
+      "route_id": "diff-view",
+      "sample_id": "diff-view-review",
+      "source": "# Use the DiffView containing the two versions.\ndiff.setLineAnnotation(4, \"TLS required\")\nstate = fluentqt.DiffView.ReviewState\n\ndef confirm(index, accepted):\n    diff.setHunkReviewState(\n        index,\n        state.Accepted if accepted else state.Rejected\n    )\n\ndiff.hunkDecisionRequested.connect(confirm)\ndiff.requestHunkDecision(diff.currentHunkIndex(), True)\ndiff.copyHunk(diff.currentHunkIndex())\n",
+      "source_files": [
+        {
+          "name": "diff_review.py",
+          "language": "python",
+          "code": "import fluentqt\nfrom PySide6.QtWidgets import QApplication\napplication = QApplication.instance()\nif application is None:\n    fluentqt.prepare_high_dpi_application()\n    application = QApplication([])\n    fluentqt.initialize_resources()\n    application.setFont(fluentqt.font_for_role(fluentqt.FontRole.Body))\nfrom PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget\nfrom PySide6.QtCore import QMargins\n\npanel = QWidget(globals().get('gallery_parent'))\nbody = QVBoxLayout(panel)\nbody.setContentsMargins(0, 0, 0, 0)\nbody.setSpacing(10)\ndiff = fluentqt.DiffView(panel)\ndiff.setObjectName(\"reviewDiff\")\ndiff.setOriginalTitle(\"Current\")\ndiff.setModifiedTitle(\"Proposed\")\ndiff.setOriginalText(\"timeout = 30\\nretry = 3\\ncache = true\\nport = 80\\n\")\ndiff.setModifiedText(\"timeout = 60\\nretry = 3\\ncache = true\\nport = 443\\n\")\ndiff.setViewMode(fluentqt.DiffView.ViewMode.Unified)\ndiff.setLineAnnotation(1, \"Check latency\")\ndiff.setLineAnnotation(4, \"TLS required\")\ndiff.setFixedHeight(240)\nbody.addWidget(diff)\nbar = fluentqt.FlexLayout()\nbar.setWrap(fluentqt.FlexLayout.Wrap.Wrap)\nbar.setColumnGap(8)\nbar.setRowGap(8)\nbody.addLayout(bar)\n\ndef action(text, name):\n    button = fluentqt.Button(text, panel)\n    button.setObjectName(name)\n    bar.addWidget(button)\n    return button\n\naccept = action(\"Accept\", \"reviewAccept\")\nreject = action(\"Reject\", \"reviewReject\")\nmark = action(\"Mark reviewed\", \"reviewMark\")\ncopy = action(\"Copy change\", \"reviewCopy\")\ncomment = fluentqt.LineEdit(panel)\ncomment.setAccessibleName(\"Modified line note\")\ncomment.setObjectName(\"reviewNote\")\ncomment.setPlaceholderText(\"Comment on this change\")\nbody.addWidget(comment)\nstate = fluentqt.DiffView.ReviewState\n\ndef confirm(index, accepted):\n    diff.setHunkReviewState(index, state.Accepted if accepted else state.Rejected)\n\ndef toggle_review():\n    index = diff.currentHunkIndex()\n    pending = diff.hunkReviewState(index) == state.Unreviewed\n    diff.setHunkReviewState(index, state.Reviewed if pending else state.Unreviewed)\n\ndef copied(ok):\n    fluentqt.Toast.showOrUpdateToast(panel, \"gallery.action-feedback\",\n        \"Patch copied\" if ok else \"Copy failed\",\n        fluentqt.Toast.Success if ok else fluentqt.Toast.Warning,\n        2200 if ok else 4500, fluentqt.Toast.Top, QMargins(16, 50, 16, 16))\n\ndef line():\n    return 1 if diff.currentHunkIndex() == 0 else 4\n\ndef sync():\n    pending = diff.hunkReviewState(diff.currentHunkIndex()) == state.Unreviewed\n    mark.setText(\"Mark reviewed\" if pending else \"Mark unreviewed\")\n    comment.setText(diff.lineAnnotation(line()))\n\ndiff.hunkDecisionRequested.connect(confirm)\naccept.clicked.connect(lambda: diff.requestHunkDecision(diff.currentHunkIndex(), True))\nreject.clicked.connect(lambda: diff.requestHunkDecision(diff.currentHunkIndex(), False))\nmark.clicked.connect(toggle_review)\ncopy.clicked.connect(lambda: diff.copyHunk(diff.currentHunkIndex()))\ndiff.copyFinished.connect(copied)\ndiff.currentHunkChanged.connect(sync)\ndiff.hunkReviewStateChanged.connect(sync)\ncomment.textEdited.connect(lambda text: diff.setLineAnnotation(line(), text))\nsync()\n\nif __name__ == \"__main__\":\n    panel.show()\n    application.exec()\n",
+          "usage_snippet": "# Use the DiffView containing the two versions.\ndiff.setLineAnnotation(4, \"TLS required\")\nstate = fluentqt.DiffView.ReviewState\n\ndef confirm(index, accepted):\n    diff.setHunkReviewState(\n        index,\n        state.Accepted if accepted else state.Rejected\n    )\n\ndiff.hunkDecisionRequested.connect(confirm)\ndiff.requestHunkDecision(diff.currentHunkIndex(), True)\ndiff.copyHunk(diff.currentHunkIndex())\n"
+        }
+      ]
     },
     {
       "route_id": "markdown-view",

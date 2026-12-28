@@ -1,4 +1,5 @@
 #include "TextFieldsSamples.h"
+#include "DiffReviewSample.h"
 #include "MemberSelectionSample.h"
 #include "AsyncSearchSample.h"
 #include "CaretCompletionSample.h"
@@ -1225,7 +1226,25 @@ QVector<GallerySample> diffViewSamples()
             return diff;
         },
         true);
-    return {basic};
+    QFile source(QStringLiteral(":/app/samples/DiffReviewSample.h"));
+    source.open(QIODevice::ReadOnly);
+    auto review = makeSample(
+        QStringLiteral("diff-view-review"), QStringLiteral("Review individual changes"),
+        QStringLiteral(
+            "Navigate with the arrows or F7. Accept, reject or mark each change. "
+            "Edit its note and copy just that change. Decisions stay in memory."),
+        QString::fromUtf8(source.readAll()), [](QWidget* parent) { return new DiffReviewSample(parent); }, true);
+    review.usageSnippet = QStringLiteral(R"(using fluent::textfields::DiffView;
+diff->setLineAnnotation(4, "TLS required");
+connect(diff, &DiffView::hunkDecisionRequested, this, [diff](int index, bool accepted) {
+    diff->setHunkReviewState(index,
+        accepted ? DiffView::ReviewState::Accepted : DiffView::ReviewState::Rejected);
+});
+diff->requestHunkDecision(diff->currentHunkIndex(), true);
+diff->copyHunk(diff->currentHunkIndex());)");
+    review.sourceFiles = {
+        {QStringLiteral("DiffReviewSample.h"), QStringLiteral("cpp"), review.codeSnippet, review.usageSnippet}};
+    return {basic, review};
 }
 
 QVector<GallerySample> markdownViewSamples()

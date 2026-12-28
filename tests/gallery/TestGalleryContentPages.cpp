@@ -4110,6 +4110,25 @@ TEST_F(GalleryContentPagesTest, PropertyTitlePreviewUpdatesClearsAndResets)
     EXPECT_TRUE(sample.fillAvailableWidth);
 }
 
+TEST_F(GalleryContentPagesTest, DiffReviewKeepsNotesAndDecisionsOnSeparateChanges)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("diff-view", "diff-view-review", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    using fluent::textfields::DiffView;
+    auto* diff = panel->findChild<DiffView*>("reviewDiff");
+    auto* accept = panel->findChild<fluent::basicinput::Button*>("reviewAccept");
+    auto* reject = panel->findChild<fluent::basicinput::Button*>("reviewReject");
+    auto* note = panel->findChild<fluent::textfields::LineEdit*>("reviewNote");
+    ASSERT_TRUE(diff && accept && reject && note);
+    accept->click();
+    ASSERT_TRUE(diff->jumpToNextHunk());
+    EXPECT_EQ(note->text(), "TLS required");
+    reject->click();
+    EXPECT_EQ(diff->hunkReviewState(0), DiffView::ReviewState::Accepted);
+    EXPECT_EQ(diff->hunkReviewState(1), DiffView::ReviewState::Rejected);
+}
+
 #ifdef FLUENT_QT_HAS_CHART_TOOLS
 TEST_F(GalleryContentPagesTest, ChartToolsBookmarksRecoverPeakAcrossRefresh)
 {

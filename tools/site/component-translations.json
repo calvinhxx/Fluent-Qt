@@ -721,8 +721,8 @@
     "description_en": "Syntax-highlighted Side-by-Side and Unified text diff viewer with inline word diffs, context folding, and hunk navigation.",
     "example": "并排与统一差异视图",
     "example_en": "Side-by-side and unified diff",
-    "usage": "用 setOriginalText() 和 setModifiedText() 设置两份文本。统一补丁保留文件末尾换行。大段文本超出精确比较预算时，摘要会标注近似结果。",
-    "usage_en": "Set both texts with setOriginalText() and setModifiedText(). Copied patches preserve final newlines. The summary marks approximate results when a large region exceeds the exact comparison budget."
+    "usage": "用 setOriginalText() 和 setModifiedText() 设置两份文本。用 copyHunk() 单独复制一处变更，用 setLineAnnotation() 添加行备注。应用确认接受或拒绝后，用 setHunkReviewState() 标记结果。原文保持不变。统一补丁保留文件末尾换行。大段文本超出精确比较预算时，摘要会标注近似结果。",
+    "usage_en": "Set both texts with setOriginalText() and setModifiedText(). Copy one change with copyHunk() or add a line note with setLineAnnotation(). After your application confirms a decision, call setHunkReviewState() to display it without editing either text. Copied patches preserve final newlines. The summary marks approximate results when a large region exceeds the exact comparison budget."
   },
   "markdown-view": {
     "capture_size": "1080x800",

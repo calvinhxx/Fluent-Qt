@@ -2032,6 +2032,20 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertEqual(model.pointAt(5).y(), 4)
         self.assertEqual(model.pointAt(6).y(), 5)
 
+    def test_diff_view_review_tracks_current_change_and_note(self):
+        panel = build_sample("diff-view", "diff-view-review").widget
+        self.addCleanup(panel.deleteLater)
+        diff = panel.findChild(fluentqt.DiffView, "reviewDiff")
+        state = fluentqt.DiffView.ReviewState
+        panel.findChild(fluentqt.Button, "reviewAccept").click()
+        self.assertTrue(diff.jumpToNextHunk())
+        self.assertEqual(panel.findChild(fluentqt.LineEdit, "reviewNote").text(), "TLS required")
+        panel.findChild(fluentqt.Button, "reviewReject").click()
+        self.assertEqual(diff.hunkReviewState(0), state.Accepted)
+        self.assertEqual(diff.hunkReviewState(1), state.Rejected)
+        panel.findChild(fluentqt.Button, "reviewMark").click()
+        self.assertEqual(diff.hunkReviewState(1), state.Unreviewed)
+
     @unittest.skipUnless(CHART_TOOLS_AVAILABLE, "optional ChartTools binding")
     def test_chart_tools_bookmarks_track_points_and_visible_series(self):
         panel = build_sample("chart-tools-session", "chart-tools-bookmarks").widget
