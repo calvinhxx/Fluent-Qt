@@ -1859,8 +1859,8 @@ QVector<GallerySample> spatialViewSamples()
             },
             true),
         makeSample(QStringLiteral("spatial-view-telemetry"), QStringLiteral("Sensor labels and ray picking"),
-            QStringLiteral("Rotate the board to see labels avoid one another. Select any sensor from the list or "
-                           "simulate a controller ray in 3D."),
+            QStringLiteral("Select a sensor, rotate the board or aim a ray in 3D. Review readings at or above "
+                           "80 °C in either mode. Next alert skips reviewed sensors."),
             QString::fromUtf8(telemetry.readAll()), spatialPanel(populateSpatialTelemetry), true),
         makeSample(QStringLiteral("spatial-view-compare"), QStringLiteral("Compare two sensors"),
             QStringLiteral(

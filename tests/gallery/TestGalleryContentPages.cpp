@@ -3291,6 +3291,60 @@ TEST_F(GalleryContentPagesTest, Contract_ImageComparisonKeepsBothLayersAligned)
     expectAligned();
 }
 
+TEST_F(GalleryContentPagesTest, Contract_ImageReviewTracksSelectionAfterPanAndZoom)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("image-viewer"), QStringLiteral("image-viewer-review"), &sample));
+    ASSERT_TRUE(sample.codeSnippet.contains("mapToImage("));
+    ASSERT_TRUE(sample.codeSnippet.contains("mapFromImage("));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    auto* image = preview->findChild<fluent::scrolling::ImageViewer*>("inspectionImage");
+    auto* grid = preview->findChild<fluent::collections::DataGrid*>("inspectionGrid");
+    auto* reviewed = preview->findChild<fluent::basicinput::CheckBox*>("inspectionReviewed");
+    auto* fit = preview->findChild<fluent::basicinput::Button*>("inspectionFit");
+    auto* locate = preview->findChild<fluent::basicinput::Button*>("inspectionLocate");
+    ASSERT_TRUE(image && grid && reviewed && fit && locate);
+    preview->resize(320, preview->sizeHint().height());
+    preview->show();
+    QApplication::processEvents();
+    const auto cell = [grid](int row, int column) { return grid->model()->index(row, column); };
+    ASSERT_EQ(grid->model()->rowCount(), 3);
+    ASSERT_EQ(grid->currentIndex(), cell(1, 0));
+    EXPECT_EQ(cell(1, 0).data().toString(), QStringLiteral("T07"));
+    EXPECT_DOUBLE_EQ(image->zoomFactor(), image->fitZoomFactor());
+    const QPointF first(360, 80);
+    EXPECT_EQ(cell(0, 0).data(Qt::UserRole).toRectF().center(), first);
+    image->setZoomFactor(.75);
+    image->setViewCenter(QPointF(480, 180));
+    const auto from = image->mapFromImage(first).toPoint();
+    const auto to = from + QPoint(QApplication::startDragDistance() + 8, 0);
+    QTest::mousePress(image, Qt::LeftButton, {}, from);
+    FLUENT_MAKE_MOUSE_EVENT(move, QEvent::MouseMove, image, to, Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+    QApplication::sendEvent(image, &move);
+    QTest::mouseRelease(image, Qt::LeftButton, {}, to);
+    EXPECT_EQ(grid->currentIndex().row(), 1);
+    EXPECT_NE(image->mapFromImage(first).toPoint(), from);
+    QTest::mouseClick(image, Qt::LeftButton, {}, image->mapFromImage(first).toPoint());
+    ASSERT_EQ(grid->currentIndex().row(), 0);
+    EXPECT_GT(image->zoomFactor(), image->fitZoomFactor());
+    reviewed->click();
+    EXPECT_EQ(cell(0, 2).data().toString(), QStringLiteral("Reviewed"));
+    grid->selectRow(1);
+    EXPECT_FALSE(reviewed->isChecked());
+    const QPointF middle(600, 240);
+    EXPECT_EQ(image->viewCenter(), middle);
+    fit->click();
+    EXPECT_DOUBLE_EQ(image->zoomFactor(), image->fitZoomFactor());
+    locate->click();
+    EXPECT_EQ(image->viewCenter(), middle);
+    fit->click();
+    preview->resize(520, preview->height());
+    QApplication::processEvents();
+    QTest::mouseClick(image, Qt::LeftButton, {}, image->mapFromImage(QPointF(360, 38)).toPoint());
+    EXPECT_EQ(grid->currentIndex().row(), 0);
+    EXPECT_TRUE(reviewed->isChecked());
+}
+
 TEST_F(GalleryContentPagesTest, Contract_SamplesFitNarrowPreviews)
 {
     const std::function<void(QWidget*)> expectContainedRows = [&](QWidget* parent) {
@@ -3313,7 +3367,7 @@ TEST_F(GalleryContentPagesTest, Contract_SamplesFitNarrowPreviews)
         }
     };
 
-    const QPair<QString, int> routes[] = {{QStringLiteral("range-slider"), 3}, {QStringLiteral("image-viewer"), 5},
+    const QPair<QString, int> routes[] = {{QStringLiteral("range-slider"), 3}, {QStringLiteral("image-viewer"), 6},
         {QStringLiteral("markdown-view"), 2}};
     for (const auto& [route, expectedCount] : routes) {
         const auto samples = fluent::gallery::gallerySamplesForRoute(route);

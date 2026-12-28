@@ -790,6 +790,40 @@ _SCRIPTS["spatial-view-telemetry"] = _panel(340, camera=1000) + _source("""
     actions.addWidget(sensor, 1)
     actions.addWidget(ray)
     column.addLayout(actions)
+    review = QHBoxLayout()
+    reviewed = fluentqt.CheckBox("Reviewed", panel)
+    reviewed.setObjectName("spatialAlertReviewed")
+    next_alert = fluentqt.Button("", panel)
+    next_alert.setObjectName("spatialNextAlert")
+    review.addWidget(reviewed)
+    review.addStretch()
+    review.addWidget(next_alert)
+    column.addLayout(review)
+
+    def open_alert(index):
+        return temperatures[index] >= 80 and not sensor.itemData(index)
+
+    def refresh_review():
+        index = sensor.currentIndex()
+        reviewed.setEnabled(index >= 0 and temperatures[index] >= 80)
+        reviewed.setChecked(bool(sensor.itemData(index)))
+        count = sum(1 for i in range(sensor.count()) if open_alert(i))
+        next_alert.setText(f"Next alert ({count})")
+        next_alert.setEnabled(count > 0)
+
+    def mark_reviewed(checked):
+        sensor.setItemData(sensor.currentIndex(), checked)
+        refresh_review()
+
+    def next_open_alert():
+        for step in range(1, sensor.count() + 1):
+            i = (sensor.currentIndex() + step) % sensor.count()
+            if open_alert(i):
+                sensor.setCurrentIndex(i)
+                break
+
+    reviewed.clicked.connect(mark_reviewed)
+    next_alert.clicked.connect(next_open_alert)
 
     def rotate(degrees):
         angle.setText(f"Yaw {degrees}°")
@@ -831,6 +865,7 @@ _SCRIPTS["spatial-view-telemetry"] = _panel(340, camera=1000) + _source("""
     yaw.setValue(55)
     sensor.currentIndexChanged.connect(lambda index: item.setCurrentAnnotation(index))
     item.currentAnnotationChanged.connect(select_sensor)
+    item.currentAnnotationChanged.connect(refresh_review)
     item.setCurrentAnnotation(6)
     view.spatialEnabledChanged.connect(set_mode)
     set_mode(view.isSpatialEnabled())

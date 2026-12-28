@@ -418,6 +418,9 @@ def _python_language_member_equivalents(module: ast.AST) -> set[str]:
         elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
               and node.func.id == "bool" and len(node.args) == 1):
             equivalents.add("toBool")
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+              and node.func.id == "QRectF" and len(node.args) == 1):
+            equivalents.add("toRectF")
         elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
               and node.func.attr == "endswith" and node.args):
             equivalents.add("endsWith")
@@ -3939,6 +3942,54 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
         self.assertNotIn("from fluentqt_gallery", full)
         compile(full, "image_comparison.py", "exec")
 
+    def test_image_review_aligns_alerts_with_grid_and_zoom(self):
+        from fluentqt_gallery.native_source_files import source_files_for_sample
+
+        result = build_sample("image-viewer", "image-viewer-review")
+        panel = result.widget
+        self.addCleanup(delete_qobject, panel)
+        panel.resize(320, panel.sizeHint().height())
+        panel.show()
+        QApplication.processEvents()
+        image = panel.findChild(fluentqt.ImageViewer, "inspectionImage")
+        grid = panel.findChild(fluentqt.DataGrid, "inspectionGrid")
+        reviewed = panel.findChild(fluentqt.CheckBox, "inspectionReviewed")
+        fit = panel.findChild(fluentqt.Button, "inspectionFit")
+        self.assertEqual(grid.currentIndex().row(), 1)
+        self.assertEqual(grid.model().index(1, 0).data(), "T07")
+        self.assertEqual(image.zoomFactor(), image.fitZoomFactor())
+        image.setZoomFactor(.75)
+        image.setViewCenter(QPointF(480, 180))
+        position = image.mapFromImage(QPointF(360, 80)).toPoint()
+        drag = position + QPoint(QApplication.startDragDistance() + 8, 0)
+        QTest.mousePress(image, Qt.LeftButton, Qt.NoModifier, position)
+        QTest.mouseMove(image, drag)
+        QTest.mouseRelease(image, Qt.LeftButton, Qt.NoModifier, drag)
+        self.assertEqual(grid.currentIndex().row(), 1)
+        moved = image.mapFromImage(QPointF(360, 80)).toPoint()
+        self.assertNotEqual(moved, position)
+        QTest.mouseClick(image, Qt.LeftButton, Qt.NoModifier, moved)
+        self.assertEqual(grid.currentIndex().row(), 0)
+        self.assertGreater(image.zoomFactor(), image.fitZoomFactor())
+        reviewed.click()
+        self.assertEqual(grid.model().index(0, 2).data(), "Reviewed")
+        grid.selectRow(1)
+        self.assertFalse(reviewed.isChecked())
+        self.assertEqual(image.viewCenter(), QPointF(600, 240))
+        fit.click()
+        self.assertEqual(image.zoomFactor(), image.fitZoomFactor())
+        panel.findChild(fluentqt.Button, "inspectionLocate").click()
+        self.assertEqual(image.viewCenter(), QPointF(600, 240))
+        fit.click()
+        panel.resize(520, panel.height())
+        QApplication.processEvents()
+        QTest.mouseClick(image, Qt.LeftButton, Qt.NoModifier, image.mapFromImage(QPointF(360, 38)).toPoint())
+        self.assertEqual(grid.currentIndex().row(), 0)
+        self.assertTrue(reviewed.isChecked())
+        full = source_files_for_sample(result.sample_id, result)[0]["code"]
+        self.assertNotIn("from fluentqt_gallery", full)
+        compile(full, "image_review.py", "exec")
+
     def test_image_viewer_status_uses_readable_fit_mode_names(self):
         for sample in ("image-viewer-basic", "image-viewer-commands", "image-viewer-pixel-art"):
             result = build_sample("image-viewer", sample)
@@ -6777,6 +6828,20 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             _python_language_member_equivalents(ast.parse(
                 'cache = {}\ncache.pop(0)\nstack = []\nstack.pop(1)\n'
                 'operation = stack.pop\nnote = "stack.pop() stack.pop(0)"'
+            )),
+            set(),
+        )
+        self.assertEqual(
+            _python_language_member_equivalents(ast.parse(
+                'labels = fluentqt.inspect_hit_regions(check)["label"]\n'
+                'rect = QRect(r["x"], r["y"], r["width"], r["height"])\n'
+                'source = QRectF(index.data(Qt.UserRole))\n'
+            )),
+            {"toArray", "toObject", "toRectF"},
+        )
+        self.assertEqual(
+            _python_language_member_equivalents(ast.parse(
+                'inspect = fluentqt.inspect_hit_regions\nrect = QRect(0, 0, 20, 20)\nsource = QRectF()\n'
             )),
             set(),
         )

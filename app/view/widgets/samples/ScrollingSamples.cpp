@@ -30,6 +30,7 @@
 #include "components/textfields/Label.h"
 #include "design/Typography.h"
 #include "ImageComparisonSample.h"
+#include "ImageReviewSample.h"
 #include "SampleBuilders.h"
 
 namespace fluent::gallery {
@@ -2081,6 +2082,24 @@ QVector<GallerySample> imageViewerSamples()
             comparison.sourceFiles = {{QStringLiteral("ImageComparisonSample.h"), QStringLiteral("cpp"),
                 comparison.codeSnippet, comparison.usageSnippet}};
             return comparison;
+        }(),
+        [] {
+            QFile reviewSource(QStringLiteral(":/app/samples/ImageReviewSample.h"));
+            reviewSource.open(QIODevice::ReadOnly);
+            auto review = makeSample(
+                QStringLiteral("image-viewer-review"), QStringLiteral("Review thermal alerts"),
+                QStringLiteral(
+                    "Select a marked sensor or a table row to zoom in. Mark it reviewed, then use Fit to "
+                    "see all alerts. The SpatialView sensor board shows the same readings."),
+                QString::fromUtf8(reviewSource.readAll()),
+                [](QWidget* parent) { return new ImageReviewSample(parent); }, true);
+            review.usageSnippet = QStringLiteral(
+                "#include \"ImageReviewSample.h\"\n\n"
+                "auto* review = new fluent::gallery::ImageReviewSample(this);\n"
+                "// Store alert regions in image coordinates. Use mapFromImage() to draw and mapToImage() to pick.");
+            review.sourceFiles = {{QStringLiteral("ImageReviewSample.h"), QStringLiteral("cpp"), review.codeSnippet,
+                review.usageSnippet}};
+            return review;
         }(),
     };
 }
