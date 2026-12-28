@@ -35,6 +35,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QScopeGuard>
 #include <QScopedValueRollback>
 #include <QSignalBlocker>
 #include <QWheelEvent>
@@ -1674,7 +1675,7 @@ int DataGrid::pasteFromClipboard()
 
 int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
 {
-    if (!model() || !isEnabled())
+    if (!model() || !isEnabled() || m_pasting)
         return 0;
     const QVector<QStringList> parsedRows = parseTabularClipboardText(text);
     if (parsedRows.isEmpty())
@@ -1683,29 +1684,52 @@ int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
     const auto belongsToView = [this](const QModelIndex& index) {
         return index.isValid() && index.model() == model() && index.parent() == rootIndex();
     };
-    const QModelIndex base = belongsToView(anchor) ? anchor : currentIndex();
+    const QPersistentModelIndex base = belongsToView(anchor) ? anchor : currentIndex();
     const bool hasAnchor = belongsToView(base);
+    int cellCount = 0;
+    for (const auto& row : parsedRows)
+        cellCount += static_cast<int>(row.size());
+    QPointer<DataGrid> selfGuard(this);
+    QPointer<QAbstractItemModel> modelGuard(model());
+    const QPersistentModelIndex parentIndex(rootIndex());
+    const bool hadRoot = parentIndex.isValid();
+    int appliedCells = 0;
+    int rejectedCells = 0;
+    bool reset = false;
+    m_pasting = true;
+    const auto resetConnection = connect(modelGuard.data(), &QAbstractItemModel::modelAboutToBeReset, this, [&reset] {
+        reset = true;
+    });
+    const auto finish = qScopeGuard([&] {
+        QObject::disconnect(resetConnection);
+        if (selfGuard) {
+            m_pasting = false;
+            emit pasteCompleted(appliedCells, cellCount - appliedCells - rejectedCells, rejectedCells);
+        }
+    });
+    const auto active = [&] {
+        return selfGuard && modelGuard && !reset && isEnabled() && model() == modelGuard.data()
+            && hadRoot == parentIndex.isValid() && rootIndex() == parentIndex;
+    };
+
+    // Synchronous observers may reorder or remove records. Resolve the visible range only after they return.
+    // zh_CN: 同步回调可能重排或删除记录，待回调返回后再按原锚点计算可见范围。
+    emit pasteStarted();
+    if (!active() || (hasAnchor && !belongsToView(base)))
+        return 0;
     const int startVisualCol = hasAnchor ? horizontalHeader()->visualIndex(base.column()) : 0;
     const int startVisualRow = hasAnchor ? verticalHeader()->visualIndex(base.row()) : 0;
     if (startVisualCol < 0 || startVisualRow < 0)
         return 0;
-    int cellCount = 0;
-    for (const auto& row : parsedRows)
-        cellCount += static_cast<int>(row.size());
     QVector<int> targetColumns;
     for (int v = startVisualCol; v < horizontalHeader()->count(); ++v) {
         const int logical = horizontalHeader()->logicalIndex(v);
         if (!isColumnHidden(logical))
             targetColumns.append(logical);
     }
-    if (targetColumns.isEmpty()) {
-        emit pasteCompleted(0, cellCount, 0);
+    if (targetColumns.isEmpty())
         return 0;
-    }
 
-    QPointer<DataGrid> selfGuard(this);
-    QPointer<QAbstractItemModel> modelGuard(model());
-    const QPersistentModelIndex parentIndex(rootIndex());
     struct Cell {
         QPersistentModelIndex index;
         QString text;
@@ -1729,19 +1753,17 @@ int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
         // Appended records may appear anywhere in a sorted proxy. Capture their identities at insertion.
         const auto inserted = connect(modelGuard.data(), &QAbstractItemModel::rowsInserted, this,
             [&](const QModelIndex& parent, int first, int last) {
-                if (parent == parentIndex) {
+                if (active() && parent == parentIndex) {
                     for (int row = first; row <= last && nextRow < parsedRows.size(); ++row)
                         captureRow(row);
                 }
             });
         emit pasteRowsAppendRequested(currentRows + (parsedRows.size() - nextRow), currentRows);
         disconnect(inserted);
-        if (!selfGuard || !modelGuard || model() != modelGuard.data())
+        if (!active())
             return 0;
     }
 
-    int appliedCells = 0;
-    int rejectedCells = 0;
     QVector<QPersistentModelIndex> appliedIndices;
     for (const Cell& target : targets) {
         const auto& index = target.index;
@@ -1756,7 +1778,7 @@ int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
         } else {
             ++rejectedCells;
         }
-        if (!selfGuard || !modelGuard || model() != modelGuard.data())
+        if (!active())
             return appliedCells;
     }
 
@@ -1774,8 +1796,6 @@ int DataGrid::pasteText(const QString& text, const QModelIndex& anchor)
         selectionModel()->select(selection, flags);
     }
 
-    if (selfGuard)
-        emit pasteCompleted(appliedCells, cellCount - appliedCells - rejectedCells, rejectedCells);
     return appliedCells;
 }
 

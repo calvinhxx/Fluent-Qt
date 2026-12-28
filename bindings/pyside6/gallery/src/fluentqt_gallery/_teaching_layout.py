@@ -50,10 +50,18 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             visible = QSortFilterProxyModel(panel)
             visible.setSourceModel(drafts)
             grid.setModel(visible)
-            # Validate pendingIndexes() on the unfiltered draft model.
-            drafts.pendingChangesChanged.connect(review)
-            discard.clicked.connect(drafts.discardChanges)
-            apply_button.clicked.connect(drafts.applyChanges)
+            grid.setClipboardPasteEnabled(True)
+            grid.pasteStarted.connect(paste_started)
+            grid.pasteCompleted.connect(paste_completed)
+            # Check all pendingIndexes(), including filtered rows.
+            def apply_orders():
+                for cell in drafts.pendingIndexes():
+                    stock = int(drafts.index(cell.row(), 2).data())
+                    if drafts.hasConflict(cell) or not valid_quantity(cell.data(), stock):
+                        return
+                if not drafts.applyChanges():
+                    review()
+            apply_button.clicked.connect(apply_orders)
             """
         )
     if key == ("field", "field-connection-form"):

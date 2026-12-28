@@ -192,6 +192,13 @@ remove the source cell's metadata. Stage an empty value with `setData()`
 when the source accepts empty values.
 Changing the current row does not apply drafts.
 
+To group a paste into one application undo step, start collecting edits at
+`pasteStarted()` and finish at `pasteCompleted(applied, skipped, rejected)`.
+Counts describe writes to the grid's model. A staged value may still fail
+business validation. The Gallery order example clears undo history on source
+refresh and requires an explicit choice between the latest and draft values
+when they conflict.
+
 Validate all drafts in the application, including hidden ones. Use
 `originalValue()` for the review and `hasConflict()` to detect source changes.
 `discardChanges()` drops drafts without writing. `applyChanges()` checks

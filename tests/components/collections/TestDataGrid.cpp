@@ -3296,6 +3296,112 @@ TEST_F(DataGridTest, Contract_RectangularClipboardPasteRespectsTypesReadOnlyAndA
     EXPECT_EQ(model.rowCount(), 3);
 }
 
+TEST_F(DataGridTest, Contract_PasteSignalsBracketOneEditEvenWhenObserversChangeTheGrid)
+{
+    QStandardItemModel source(2, 1);
+    QStandardItemModel replacement(2, 1);
+    DataGrid view;
+    view.setModel(&source);
+    QSignalSpy started(&view, &DataGrid::pasteStarted);
+    QSignalSpy completed(&view, &DataGrid::pasteCompleted);
+    view.setEnabled(false);
+    EXPECT_EQ(view.pasteText("disabled"), 0);
+    EXPECT_TRUE(started.isEmpty());
+    EXPECT_TRUE(completed.isEmpty());
+    view.setEnabled(true);
+    auto nested = QObject::connect(&view, &DataGrid::pasteStarted, &view, [&] {
+        EXPECT_FALSE(source.index(0, 0).data().isValid());
+        if (started.count() == 1)
+            EXPECT_EQ(view.pasteText("nested"), 0);
+    });
+    EXPECT_EQ(view.pasteText("first\nsecond"), 2);
+    QObject::disconnect(nested);
+    ASSERT_EQ(started.count(), 1);
+    ASSERT_EQ(completed.count(), 1);
+    EXPECT_EQ(completed.first(), (QVariantList{2, 0, 0}));
+    EXPECT_EQ(source.index(0, 0).data(), QStringLiteral("first"));
+    QObject::connect(&view, &DataGrid::pasteStarted, &view, [&] { view.setModel(&replacement); });
+    EXPECT_EQ(view.pasteText("other"), 0);
+    ASSERT_EQ(started.count(), 2);
+    ASSERT_EQ(completed.count(), 2);
+    EXPECT_EQ(completed.last(), (QVariantList{0, 1, 0}));
+    EXPECT_EQ(source.index(0, 0).data(), QStringLiteral("first"));
+    EXPECT_FALSE(replacement.index(0, 0).data().isValid());
+
+    QPointer<DataGrid> temporary = new DataGrid;
+    temporary->setModel(&source);
+    QObject::connect(temporary.data(), &DataGrid::pasteStarted, &source, [&] { delete temporary.data(); });
+    EXPECT_EQ(temporary->pasteText("cancelled"), 0);
+    EXPECT_TRUE(temporary.isNull());
+}
+
+TEST_F(DataGridTest, Contract_PasteAbortsBeforeAppendingAfterResetDisableOrRootChange)
+{
+    QStandardItemModel model(1, 1);
+    DataGrid view;
+    view.setModel(&model);
+    QSignalSpy started(&view, &DataGrid::pasteStarted);
+    QSignalSpy append(&view, &DataGrid::pasteRowsAppendRequested);
+    QSignalSpy completed(&view, &DataGrid::pasteCompleted);
+    QObject::connect(&view, &DataGrid::pasteRowsAppendRequested, &model, [&](int required, int current) {
+        model.insertRows(current, required - current);
+    });
+    const auto onReset = QObject::connect(&view, &DataGrid::pasteStarted, &view, [&] {
+        model.clear();
+        model.setColumnCount(1);
+    });
+    EXPECT_EQ(view.pasteText("A\nB"), 0);
+    QObject::disconnect(onReset);
+    EXPECT_EQ(model.rowCount(), 0);
+    EXPECT_TRUE(append.isEmpty());
+    ASSERT_EQ(completed.count(), 1);
+    EXPECT_EQ(completed.last(), (QVariantList{0, 2, 0}));
+
+    model.appendRow(new QStandardItem("original"));
+    const auto onDisable = QObject::connect(&view, &DataGrid::pasteStarted, &view, [&] { view.setEnabled(false); });
+    EXPECT_EQ(view.pasteText("X"), 0);
+    QObject::disconnect(onDisable);
+    EXPECT_EQ(model.index(0, 0).data().toString(), "original");
+    ASSERT_EQ(completed.count(), 2);
+    EXPECT_EQ(completed.last(), (QVariantList{0, 1, 0}));
+    view.setEnabled(true);
+
+    model.item(0, 0)->appendRow(new QStandardItem("child"));
+    const auto changeRoot = QObject::connect(&view, &DataGrid::pasteStarted, &view, [&] {
+        view.setRootIndex(model.index(0, 0));
+    });
+    EXPECT_EQ(view.pasteText("Y\nZ"), 0);
+    QObject::disconnect(changeRoot);
+    EXPECT_EQ(model.index(0, 0).data().toString(), "original");
+    EXPECT_EQ(model.index(0, 0, view.rootIndex()).data().toString(), "child");
+    EXPECT_TRUE(append.isEmpty());
+    ASSERT_EQ(completed.count(), 3);
+    EXPECT_EQ(completed.last(), (QVariantList{0, 2, 0}));
+    EXPECT_EQ(view.pasteText("next"), 1);
+    EXPECT_EQ(model.index(0, 0, view.rootIndex()).data().toString(), "next");
+    EXPECT_EQ(started.count(), 4);
+    ASSERT_EQ(completed.count(), 4);
+    EXPECT_EQ(completed.last(), (QVariantList{1, 0, 0}));
+}
+
+TEST_F(DataGridTest, Contract_PasteResolvesPersistentAnchorAndVisibleColumnsAfterStart)
+{
+    QStandardItemModel model(1, 2);
+    DataGrid view;
+    view.setModel(&model);
+    QSignalSpy completed(&view, &DataGrid::pasteCompleted);
+    QObject::connect(&view, &DataGrid::pasteStarted, &view, [&] {
+        model.insertRow(0);
+        view.setColumnVisible(0, false);
+    });
+    EXPECT_EQ(view.pasteText("A\tB", model.index(0, 0)), 1);
+    EXPECT_FALSE(model.index(0, 1).data().isValid());
+    EXPECT_FALSE(model.index(1, 0).data().isValid());
+    EXPECT_EQ(model.index(1, 1).data().toString(), "A");
+    ASSERT_EQ(completed.count(), 1);
+    EXPECT_EQ(completed.last(), (QVariantList{1, 1, 0}));
+}
+
 TEST_F(DataGridTest, Contract_PasteIntoEmptyModelRequestsRowsAndReportsClippedCells)
 {
     QStandardItemModel model(0, 3);
@@ -3304,10 +3410,12 @@ TEST_F(DataGridTest, Contract_PasteIntoEmptyModelRequestsRowsAndReportsClippedCe
     view.horizontalHeader()->moveSection(2, 0);
     view.setColumnVisible(1, false);
     const QString cells = QStringLiteral("A\tB\tclipped\nC\tD");
+    QSignalSpy started(&view, &DataGrid::pasteStarted);
     QSignalSpy append(&view, &DataGrid::pasteRowsAppendRequested);
     QSignalSpy completed(&view, &DataGrid::pasteCompleted);
 
     EXPECT_EQ(view.pasteText(cells), 0);
+    EXPECT_EQ(started.count(), 1);
     ASSERT_EQ(append.count(), 1);
     EXPECT_EQ(append.at(0), (QVariantList{2, 0}));
     ASSERT_EQ(completed.count(), 1);
@@ -3315,6 +3423,8 @@ TEST_F(DataGridTest, Contract_PasteIntoEmptyModelRequestsRowsAndReportsClippedCe
     EXPECT_EQ(model.rowCount(), 0);
 
     QObject::connect(&view, &DataGrid::pasteRowsAppendRequested, &model, [&](int required, int current) {
+        EXPECT_EQ(started.count(), 2);
+        EXPECT_EQ(completed.count(), 1);
         model.insertRows(current, required - current);
     });
     EXPECT_EQ(view.pasteText(cells), 4);

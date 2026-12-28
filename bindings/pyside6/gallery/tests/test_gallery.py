@@ -345,7 +345,20 @@ def _python_language_member_equivalents(module: ast.AST) -> set[str]:
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
         for target in node.targets
     }
+    lists = {
+        ast.unparse(target)
+        for node in ast.walk(module)
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.List)
+        for target in node.targets
+    }
     for node in ast.walk(module):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "pop" and not node.keywords):
+            if not node.args and ast.unparse(node.func.value) not in dictionaries:
+                equivalents.add("takeLast")
+            elif (len(node.args) == 1 and isinstance(node.args[0], ast.Constant)
+                    and node.args[0].value == 0 and ast.unparse(node.func.value) in lists):
+                equivalents.add("removeFirst")
         if (isinstance(node, ast.Compare) and len(node.ops) == 1 and isinstance(node.ops[0], ast.Eq)
                 and all(isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
                         and value.func.attr == "casefold" and not value.args and not value.keywords
@@ -1157,6 +1170,120 @@ class PythonGalleryTest(unittest.TestCase):
         apply.click()
         self.assertEqual(source.index(1, 3).data(), "11")
         self.assertEqual(drafts.pendingCount(), 0)
+
+    def test_order_drafts_group_real_pastes_and_resolve_external_updates(self):
+        panel = build_sample("data-grid", "data-grid-batch-edit").widget
+        self.addCleanup(delete_qobject, panel)
+        grid = panel.findChild(fluentqt.DataGrid, "batchGrid")
+        drafts = panel.findChild(fluentqt.DataGridEditModel)
+        orders = drafts.sourceModel()
+        summary = panel.findChild(fluentqt.Label, "batchReview")
+
+        def button(name):
+            return panel.findChild(fluentqt.Button, "batch" + name)
+
+        keyboard = drafts.index(0, 3)
+        self.assertTrue(drafts.setData(keyboard, "10"))
+        self.assertEqual(grid.pasteText("14\n11\n21\n7\n5", grid.model().index(0, 3)), 4)
+        self.assertIn("4 accepted, 1 skipped, 0 rejected", summary.text())
+        button("Undo").click()
+        self.assertEqual(drafts.pendingCount(), 1)
+        self.assertEqual(keyboard.data(), "10")
+        button("Redo").click()
+        self.assertEqual(drafts.pendingCount(), 4)
+        self.assertTrue(button("Apply").isEnabled())
+        button("Stock").click()
+        self.assertFalse(button("Apply").isEnabled())
+        self.assertFalse(button("Undo").isEnabled())
+        self.assertIn("enter 1–9", summary.text())
+        button("Apply").click()
+        self.assertEqual(orders.index(0, 3).data(), "8")
+        button("Stock").click()
+        button("Remote").click()
+        self.assertFalse(button("Apply").isEnabled())
+        self.assertTrue(drafts.hasConflict(keyboard))
+        self.assertIn("latest 9", summary.text())
+        self.assertTrue(grid.model().index(0, 3).data(Qt.ItemDataRole.FontRole).underline())
+        button("Latest").click()
+        self.assertEqual(drafts.pendingCount(), 3)
+        self.assertEqual(keyboard.data(), "9")
+        self.assertTrue(drafts.setData(keyboard, "14"))
+        button("Remote").click()
+        button("Keep").click()
+        self.assertFalse(drafts.hasConflict(keyboard))
+        self.assertEqual(drafts.originalValue(keyboard), "8")
+        self.assertEqual(keyboard.data(), "14")
+        self.assertTrue(button("Apply").isEnabled())
+        button("Apply").click()
+        self.assertEqual(orders.index(0, 3).data(), "14")
+        self.assertFalse(button("Undo").isEnabled())
+        self.assertFalse(button("Redo").isEnabled())
+
+    def test_order_drafts_never_rebase_old_values_through_undo(self):
+        panel = build_sample("data-grid", "data-grid-batch-edit").widget
+        self.addCleanup(delete_qobject, panel)
+        drafts = panel.findChild(fluentqt.DataGridEditModel)
+        undo = panel.findChild(fluentqt.Button, "batchUndo")
+        keyboard = drafts.index(0, 3)
+        dock = drafts.index(1, 3)
+        self.assertTrue(drafts.setData(keyboard, "42"))
+        self.assertTrue(drafts.setData(dock, "11"))
+        self.assertTrue(drafts.sourceModel().setData(drafts.mapToSource(dock), "9"))
+        self.assertTrue(drafts.hasConflict(dock))
+        self.assertFalse(panel.findChild(fluentqt.Button, "batchKeep").isHidden())
+        self.assertTrue(drafts.setData(keyboard, "13"))
+        self.assertTrue(drafts.setData(dock, "9"))
+        self.assertFalse(undo.isEnabled())
+        undo.click()
+        self.assertEqual(drafts.pendingCount(), 1)
+        self.assertEqual(keyboard.data(), "13")
+        self.assertEqual(dock.data(), "9")
+
+    def test_order_drafts_stop_undo_if_source_refreshes_during_restore(self):
+        for restored in (0, 1):
+            with self.subTest(restored=restored):
+                panel = build_sample("data-grid", "data-grid-batch-edit").widget
+                self.addCleanup(delete_qobject, panel)
+                drafts = panel.findChild(fluentqt.DataGridEditModel)
+                self.assertTrue(drafts.setData(drafts.index(0, 3), "14"))
+                self.assertTrue(drafts.setData(drafts.index(1, 3), "11"))
+                self.assertTrue(drafts.setData(drafts.index(0, 3), "16"))
+
+                def refresh(model=drafts, row=restored):
+                    if model.pendingCount() == row:
+                        orders = model.sourceModel()
+                        orders.setData(orders.index(row, 3), "9")
+
+                drafts.pendingChangesChanged.connect(refresh)
+                undo = panel.findChild(fluentqt.Button, "batchUndo")
+                undo.click()
+                self.assertEqual(drafts.pendingCount(), restored)
+                self.assertEqual(drafts.index(restored, 3).data(), "9")
+                self.assertFalse(undo.isEnabled())
+                self.assertFalse(panel.findChild(fluentqt.Button, "batchRedo").isEnabled())
+                self.assertEqual(panel.findChild(fluentqt.Button, "batchApply").isEnabled(), bool(restored))
+                self.assertIn("Undo/redo stopped", panel.findChild(fluentqt.Label, "batchReview").text())
+
+    def test_order_drafts_keep_pending_values_if_stock_changes_during_apply(self):
+        panel = build_sample("data-grid", "data-grid-batch-edit").widget
+        self.addCleanup(delete_qobject, panel)
+        grid = panel.findChild(fluentqt.DataGrid, "batchGrid")
+        drafts = panel.findChild(fluentqt.DataGridEditModel)
+        orders = drafts.sourceModel()
+        self.assertEqual(grid.pasteText("14\n11", grid.model().index(0, 3)), 2)
+
+        def refresh(cell, *_):
+            if cell.row() == 0 and cell.column() == 3:
+                orders.setData(orders.index(1, 2), "10")
+
+        orders.dataChanged.connect(refresh)
+        apply = panel.findChild(fluentqt.Button, "batchApply")
+        apply.click()
+        self.assertEqual(orders.index(0, 3).data(), "14")
+        self.assertEqual(orders.index(1, 3).data(), "10")
+        self.assertEqual(drafts.pendingCount(), 1)
+        self.assertIn("1 written, 1 pending", panel.findChild(fluentqt.Label, "batchReview").text())
+        self.assertFalse(apply.isEnabled())
 
     def test_order_drafts_close_without_applying_or_refreshing_the_panel(self):
         panel = build_sample("data-grid", "data-grid-batch-edit").widget
@@ -6544,6 +6671,19 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                     result.widget.deleteLater()
 
     def test_value_member_parity_requires_python_operations(self):
+        self.assertEqual(
+            _python_language_member_equivalents(ast.parse(
+                "stack = []\nstack.pop(0)\nvalue = stack.pop()"
+            )),
+            {"removeFirst", "takeLast"},
+        )
+        self.assertEqual(
+            _python_language_member_equivalents(ast.parse(
+                'cache = {}\ncache.pop(0)\nstack = []\nstack.pop(1)\n'
+                'operation = stack.pop\nnote = "stack.pop() stack.pop(0)"'
+            )),
+            set(),
+        )
         self.assertEqual(
             _python_language_member_equivalents(ast.parse("match = token.casefold() == email.casefold()")),
             {"compare"},

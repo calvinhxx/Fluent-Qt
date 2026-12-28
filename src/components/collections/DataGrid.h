@@ -284,6 +284,13 @@ signals:
      */
     void pasteCompleted(int appliedCells, int skippedCells, int rejectedCells);
     void modelChanged(QAbstractItemModel* model);
+    /**
+     * @brief Starts a nonempty paste before rows are requested or cells are written.
+     * Use pasteCompleted() to finish a single undo step. Nested pastes are ignored while writing.
+     * zh_CN: 非空粘贴开始时，在请求追加行及写入单元格前发出。可配合 pasteCompleted() 合并为一步撤销。
+     * 写入期间忽略嵌套粘贴。
+     */
+    void pasteStarted();
 
 protected:
     bool event(QEvent* event) override;
@@ -338,6 +345,7 @@ private:
     qreal m_previousHoverOpacity = 1.0;
     bool m_animationEnabled = true;
     bool m_keyboardFocusVisible = false;
+    bool m_pasting = false;
     QVariantAnimation* m_hoverAnimation = nullptr;
     QVariantAnimation* m_selectionAnimation = nullptr;
     qreal m_selectionProgress = 1.0;

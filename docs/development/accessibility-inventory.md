@@ -294,10 +294,15 @@ NumberBox's inherited `frameVisible`
 switch controls its whole surface. Numeric text and editors leave clearance for
 the shared overlay scrollbar. The validation example starts with valid data and
 uses a single error underline after a rejected edit.
-The batch editing example lists the original and draft quantities in text.
-Invalid values include the allowed range. Apply stays disabled while any
-draft is invalid, even when a filter hides its row. Find error clears the
-filter, selects the cell and returns keyboard focus to the grid.
+The batch editing example reports accepted, skipped and rejected paste counts
+in text. Undo and Redo treat each paste as one step. A source refresh clears
+the history. Conflicting cells use bold, underlined text and the summary lists
+the original, draft and latest quantities. Use latest and Keep mine resolve
+one conflict at a time. Invalid values include the allowed range. Apply stays
+disabled while any draft is invalid or in conflict, even on a filtered row.
+Find error reveals the first conflict or invalid value and returns keyboard
+focus to the cell. The Gallery tests cover filtered drafts, conflict resolution,
+and stock changes during Apply.
 
 In the Gallery's **Hierarchical project rows** example, DataGrid keeps its
 table semantics. The application's proxy model exposes the row level and

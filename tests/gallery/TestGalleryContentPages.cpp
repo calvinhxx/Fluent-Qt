@@ -4450,6 +4450,145 @@ TEST_F(GalleryContentPagesTest, BatchEditValidatesHiddenOrdersBeforeApply)
     EXPECT_FALSE(discard->isEnabled());
 }
 
+TEST_F(GalleryContentPagesTest, BatchEditTracksRealPasteAndRechecksRefreshedValues)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid", "data-grid-batch-edit", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* grid = panel->findChild<fluent::collections::DataGrid*>("batchGrid");
+    auto* drafts = panel->findChild<fluent::collections::DataGridEditModel*>();
+    auto* review = panel->findChild<fluent::textfields::Label*>("batchReview");
+    const auto button = [&](const QString& id) { return panel->findChild<Button*>(id); };
+    auto* apply = button("batchApply");
+    auto* undo = button("batchUndo");
+    auto* redo = button("batchRedo");
+    auto* stock = button("batchStock");
+    auto* remote = button("batchRemote");
+    auto* latest = button("batchLatest");
+    auto* keep = button("batchKeep");
+    ASSERT_TRUE(grid && drafts && review && apply && undo && redo && stock && remote && latest && keep);
+    auto* source = drafts->sourceModel();
+    const auto keyboard = drafts->index(0, 3);
+    const auto original = source->index(0, 3);
+    ASSERT_TRUE(drafts->setData(keyboard, "10"));
+    ASSERT_EQ(grid->pasteText("14\n11\n21\n7\n5", grid->model()->index(0, 3)), 4);
+    EXPECT_TRUE(review->text().contains("4 accepted, 1 skipped, 0 rejected"));
+    undo->click();
+    EXPECT_EQ(drafts->pendingCount(), 1);
+    EXPECT_EQ(keyboard.data().toString(), "10");
+    redo->click();
+    EXPECT_EQ(drafts->pendingCount(), 4);
+    EXPECT_EQ(original.data().toString(), "8");
+    ASSERT_TRUE(apply->isEnabled());
+    stock->click();
+    EXPECT_FALSE(apply->isEnabled());
+    EXPECT_FALSE(undo->isEnabled());
+    EXPECT_TRUE(review->text().contains("enter 1–9"));
+    apply->click();
+    EXPECT_EQ(original.data().toString(), "8");
+    stock->click();
+    remote->click();
+    EXPECT_FALSE(apply->isEnabled());
+    EXPECT_TRUE(drafts->hasConflict(keyboard));
+    EXPECT_TRUE(review->text().contains("latest 9"));
+    EXPECT_FALSE(keep->isHidden());
+    EXPECT_TRUE(grid->model()->index(0, 3).data(Qt::FontRole).value<QFont>().underline());
+    latest->click();
+    EXPECT_EQ(drafts->pendingCount(), 3);
+    EXPECT_EQ(keyboard.data().toString(), "9");
+    ASSERT_TRUE(drafts->setData(keyboard, "14"));
+    remote->click();
+    keep->click();
+    EXPECT_FALSE(drafts->hasConflict(keyboard));
+    EXPECT_EQ(drafts->originalValue(keyboard).toString(), "8");
+    EXPECT_EQ(keyboard.data().toString(), "14");
+    EXPECT_TRUE(apply->isEnabled());
+    apply->click();
+    EXPECT_EQ(original.data().toString(), "14");
+    EXPECT_FALSE(undo->isEnabled());
+    EXPECT_FALSE(redo->isEnabled());
+}
+
+TEST_F(GalleryContentPagesTest, BatchEditDoesNotRebaseOldDraftsThroughUndo)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid", "data-grid-batch-edit", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* drafts = panel->findChild<fluent::collections::DataGridEditModel*>();
+    auto* undo = panel->findChild<Button*>("batchUndo");
+    auto* keep = panel->findChild<Button*>("batchKeep");
+    ASSERT_TRUE(drafts && undo && keep);
+    const auto keyboard = drafts->index(0, 3);
+    const auto dock = drafts->index(1, 3);
+    ASSERT_TRUE(drafts->setData(keyboard, "42"));
+    ASSERT_TRUE(drafts->setData(dock, "11"));
+    ASSERT_TRUE(drafts->sourceModel()->setData(drafts->mapToSource(dock), "9"));
+    EXPECT_TRUE(drafts->hasConflict(dock));
+    EXPECT_FALSE(keep->isHidden());
+    ASSERT_TRUE(drafts->setData(keyboard, "13"));
+    ASSERT_TRUE(drafts->setData(dock, "9"));
+    EXPECT_FALSE(undo->isEnabled());
+    undo->click();
+    EXPECT_EQ(drafts->pendingCount(), 1);
+    EXPECT_EQ(keyboard.data().toString(), "13");
+    EXPECT_EQ(dock.data().toString(), "9");
+}
+
+TEST_F(GalleryContentPagesTest, BatchEditAbortsUndoIfSourceChangesDuringRestore)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid", "data-grid-batch-edit", &sample));
+    for (int restored : {0, 1}) {
+        SCOPED_TRACE(restored);
+        std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+        auto* drafts = panel->findChild<fluent::collections::DataGridEditModel*>();
+        auto* undo = panel->findChild<Button*>("batchUndo");
+        auto* redo = panel->findChild<Button*>("batchRedo");
+        auto* apply = panel->findChild<Button*>("batchApply");
+        auto* review = panel->findChild<fluent::textfields::Label*>("batchReview");
+        ASSERT_TRUE(drafts && undo && redo && apply && review);
+        ASSERT_TRUE(drafts->setData(drafts->index(0, 3), "14"));
+        ASSERT_TRUE(drafts->setData(drafts->index(1, 3), "11"));
+        ASSERT_TRUE(drafts->setData(drafts->index(0, 3), "16"));
+        QObject::connect(drafts, &fluent::collections::DataGridEditModel::pendingChangesChanged, panel.get(),
+            [drafts, restored] {
+                if (drafts->pendingCount() == restored)
+                    drafts->sourceModel()->setData(drafts->sourceModel()->index(restored, 3), "9");
+            });
+        undo->click();
+        EXPECT_EQ(drafts->pendingCount(), restored);
+        EXPECT_EQ(drafts->index(restored, 3).data().toString(), "9");
+        EXPECT_FALSE(undo->isEnabled());
+        EXPECT_FALSE(redo->isEnabled());
+        EXPECT_EQ(apply->isEnabled(), restored != 0);
+        EXPECT_TRUE(review->text().contains("Undo/redo stopped"));
+    }
+}
+
+TEST_F(GalleryContentPagesTest, BatchEditRetainsUnwrittenDraftsOnMidCommitRefresh)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("data-grid", "data-grid-batch-edit", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* grid = panel->findChild<fluent::collections::DataGrid*>("batchGrid");
+    auto* drafts = panel->findChild<fluent::collections::DataGridEditModel*>();
+    auto* review = panel->findChild<fluent::textfields::Label*>("batchReview");
+    auto* apply = panel->findChild<Button*>("batchApply");
+    ASSERT_TRUE(grid && drafts && review && apply);
+    auto* source = drafts->sourceModel();
+    ASSERT_EQ(grid->pasteText("14\n11", grid->model()->index(0, 3)), 2);
+    QObject::connect(source, &QAbstractItemModel::dataChanged, panel.get(), [source](const QModelIndex& first) {
+        if (first.row() == 0 && first.column() == 3)
+            source->setData(source->index(1, 2), "10");
+    });
+    apply->click();
+    EXPECT_EQ(source->index(0, 3).data().toString(), "14");
+    EXPECT_EQ(source->index(1, 3).data().toString(), "10");
+    EXPECT_EQ(drafts->pendingCount(), 1);
+    EXPECT_TRUE(review->text().contains("1 written, 1 pending"));
+    EXPECT_FALSE(apply->isEnabled());
+}
+
 TEST_F(GalleryContentPagesTest, BatchEditClosingWithPendingChangesReleasesModelsQuietly)
 {
     fluent::gallery::GallerySample sample;

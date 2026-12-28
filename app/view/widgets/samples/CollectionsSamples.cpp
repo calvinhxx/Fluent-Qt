@@ -1646,8 +1646,8 @@ QVector<GallerySample> dataGridSamples()
     auto batch = makeSample(
         QStringLiteral("data-grid-batch-edit"), QStringLiteral("Review changes before applying"),
         QStringLiteral(
-            "Paste three quantities. One exceeds stock. Filter to My orders, then use Find error "
-            "to reveal the hidden order. Correct its quantity or discard all changes."),
+            "Paste three quantities and undo or redo the batch. Find error reveals even a filtered order. "
+            "Refresh Keyboard stock or quantity to try validation and conflict resolution before Apply."),
         QString::fromUtf8(batchSource.readAll()), [](QWidget* parent) { return new DataGridBatchSample(parent); },
         true);
     batch.usageSnippet = QStringLiteral(
@@ -1656,9 +1656,16 @@ QVector<GallerySample> dataGridSamples()
         "auto* filter = new QSortFilterProxyModel(this);\n"
         "filter->setSourceModel(drafts);\n"
         "grid->setModel(filter);\n"
-        "// Validate pendingIndexes() on the unfiltered draft model.\n"
-        "connect(discard, &QAbstractButton::clicked, drafts, &fluent::collections::DataGridEditModel::discardChanges);\n"
-        "connect(apply, &QAbstractButton::clicked, drafts, &fluent::collections::DataGridEditModel::applyChanges);");
+        "grid->setClipboardPasteEnabled(true);\n"
+        "// Group draft changes between pasteStarted() and pasteCompleted().\n"
+        "// Check all pendingIndexes(), including filtered rows, before applying.\n"
+        "for (const auto& cell : drafts->pendingIndexes()) {\n"
+        "    if (drafts->hasConflict(cell) || !validQuantity(cell.data().toString(),\n"
+        "            drafts->index(cell.row(), 2).data().toInt()))\n"
+        "        return;\n"
+        "}\n"
+        "if (!drafts->applyChanges())\n"
+        "    review();");
     batch.sourceFiles = {
         {QStringLiteral("DataGridBatchSample.h"), QStringLiteral("cpp"), batch.codeSnippet, batch.usageSnippet}};
     samples.append(batch);
