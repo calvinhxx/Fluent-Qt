@@ -1442,14 +1442,18 @@ class PythonGalleryTest(unittest.TestCase):
         preview = panel.findChild(fluentqt.Button, "previewPreset")
         playground = panel.findChild(fluentqt.HyperlinkButton, "previewPlaygroundLink")
         studio = panel.findChild(fluentqt.HyperlinkButton, "previewStudioLink")
+        audit = panel.findChild(fluentqt.HyperlinkButton, "previewAuditLink")
         original = playground.url()
         activated = QSignalSpy(playground.clicked)
+        audit_activated = QSignalSpy(audit.clicked)
         for review in (True, False):
             url = playground.url().toString()
             prefix, token = url.split("#preview=v1.")
             self.assertEqual(prefix, "https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1")
             self.assertEqual(studio.url().toString(),
                              "https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0")
+            self.assertEqual(audit.url().toString(),
+                             "https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0&audit=1")
             self.assertRegex(token, r"^[A-Za-z0-9_-]+$")
             state = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
             self.assertEqual(state, {
@@ -1463,6 +1467,7 @@ class PythonGalleryTest(unittest.TestCase):
             preview.click()
         self.assertEqual(original, playground.url())
         self.assertEqual(activated.count(), 0)
+        self.assertEqual(audit_activated.count(), 0)
 
     def test_file_queue_partially_accepts_batches_and_retries_waiting_rows(self):
         from PySide6.QtCore import QMimeData

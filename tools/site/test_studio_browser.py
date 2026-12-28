@@ -1021,6 +1021,51 @@ def overlapping_buttons_url(base_url, wasm, lang="en"):
     return base_url + "studio/?lang=" + lang + renderer + "#state=v1." + token
 
 
+def verify_layout_audit(page, base_url, output_dir, wasm):
+    renderer = "" if wasm else "&renderer=schematic"
+    page.goto(base_url + "studio/?template=device-monitor&intro=0&audit=1&lang=en" + renderer)
+    expect(page.locator("#audit-results section")).to_have_count(3, timeout=45000)
+    expect(page.locator("#audit-results [data-target]")).to_have_count(0)
+    expect(page.locator("#audit-status")).to_contain_text("Measured in Qt" if wasm else "Schematic estimate")
+    page.keyboard.press("Escape")
+    page.goto("about:blank")
+    url = overlapping_buttons_url(base_url, wasm).replace("?lang=en", "?lang=en&intro=0&audit=1")
+    page.goto(url, wait_until="domcontentloaded")
+    dialog = page.locator("#layout-audit")
+    expect(dialog).to_be_visible(timeout=45000)
+    findings = dialog.locator('[data-target="front"]')
+    expect(findings).to_have_count(3, timeout=12000)
+    expect(dialog.locator("#audit-status")).to_contain_text("Measured in Qt" if wasm else "Schematic estimate")
+    assert findings.evaluate_all("rows => rows.map(row => row.dataset.auditWidth)") == ["400", "620", "860"]
+    expect(findings.first).to_contain_text("front / back")
+    stage = page.locator("#wasm-stage" if wasm else "#schematic-stage")
+    assert stage.evaluate("el => el.style.width") == ""
+    expect(page.locator("#btn-undo")).to_be_disabled()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    dialog.screenshot(path=str(output_dir / ("layout-qt.png" if wasm else "layout-estimate.png")))
+    findings.first.click()
+    expect(dialog).not_to_be_visible()
+    expect(page.locator("#selected-id-pill")).to_have_text("#front")
+    expect(page.locator('.viewport-group [data-width="400"]')).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#btn-undo")).to_be_disabled()
+    page.locator("#btn-audit").click()
+    page.keyboard.press("Escape")
+    expect(dialog).not_to_be_visible()
+    expect(page.locator("#btn-audit")).to_be_enabled()
+    assert stage.evaluate("el => el.style.width") == ""
+    expect(page.locator("#selected-id-pill")).to_have_text("#front")
+    page.locator("#btn-share-preview").click()
+    shared = page.locator(".preview-share input[readonly]").input_value()
+    assert "&view=" in shared
+    page.goto("about:blank")
+    page.goto(shared)
+    if wasm:
+        wait_wasm_settled(page)
+    expect(page.locator("#selected-id-pill")).to_have_text("#front")
+    expect(page.locator('#stage-frame.audit-width')).to_be_visible()
+    assert stage.evaluate("el => el.clientWidth") == 400
+
+
 def verify_narrow_layer_actions(page, base_url, wasm):
     initial_size = page.viewport_size
     try:
@@ -2212,6 +2257,7 @@ def main() -> int:
         verify_ai_controls(page, url, args.output, args.wasm)
         verify_brand_token_download(page, url, args.output, args.wasm)
         verify_layer_isolation(page, url, args.wasm)
+        verify_layout_audit(page, url, args.output, args.wasm)
         verify_overlap_picking(page, url, args.output, args.wasm)
         verify_narrow_layer_actions(page, url, args.wasm)
         verify_heat_map_editor(page, url, args.output, args.wasm)

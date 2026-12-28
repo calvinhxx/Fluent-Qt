@@ -1051,6 +1051,10 @@ register_source_samples(
                 row.addWidget(preview)
                 row.addWidget(playground)
                 row.addWidget(studio)
+                audit = fluentqt.HyperlinkButton("Check three widths", panel)
+                audit.setObjectName("previewAuditLink")
+                audit.setUrl(QUrl("https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0&audit=1"))
+                row.addWidget(audit)
 
                 def set_preset(review):
                     text = "Review" if review else "Continue"

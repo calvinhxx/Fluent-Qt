@@ -124,6 +124,7 @@
                   <button id="artboard-theme-dark" type="button" class="artboard-seg-btn" data-artboard-theme="dark" aria-pressed="false" data-i18n="artboard.dark">暗色</button>
                 </div>
               </div>
+              <button id="btn-audit" type="button" class="artboard-seg-btn" aria-haspopup="dialog" disabled data-i18n="audit.run">检查布局</button>
               <div class="artboard-swatches" role="group" aria-label="Artboard accent color">
                 <button type="button" class="artboard-swatch" data-artboard-accent="#0067C0" title="Fluent Blue (#0067C0)" aria-label="Accent #0067C0" style="--swatch-color: #0067C0;"></button>
                 <button type="button" class="artboard-swatch" data-artboard-accent="#00B7C3" title="Cyber Cyan (#00B7C3)" aria-label="Accent #00B7C3" style="--swatch-color: #00B7C3;"></button>
@@ -255,6 +256,14 @@
       </aside>
     </main>
 
+    <dialog id="layout-audit" aria-labelledby="audit-title" aria-describedby="audit-status">
+      <header>
+        <h2 id="audit-title" data-i18n="audit.run">检查布局</h2>
+        <form method="dialog"><button type="submit" class="artboard-seg-btn" data-i18n="audit.close" autofocus>关闭</button></form>
+      </header>
+      <p id="audit-status" role="status"></p>
+      <div id="audit-results"></div>
+    </dialog>
     <dialog id="layer-picker" aria-labelledby="layer-picker-title">
       <div id="layer-picker-title" data-i18n="pick.title">选择图层</div>
       <div id="layer-picker-items"></div>

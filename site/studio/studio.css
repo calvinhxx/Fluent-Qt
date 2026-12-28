@@ -904,6 +904,31 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   align-items: center;
   gap: 8px;
 }
+#btn-audit { color: var(--accent-text); background: var(--active); }
+#btn-audit:disabled { opacity: .55; }
+#layout-audit {
+  margin: auto;
+  padding: 20px;
+  width: min(500px, 94vw);
+  max-height: 80vh;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-elevated);
+  box-shadow: var(--card-shadow);
+}
+#layout-audit::backdrop { background: rgb(12 22 36 / 38%); }
+#layout-audit header, #audit-results h3 { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+#audit-title { font-size: 18px; margin: 0; }
+#audit-status { color: var(--muted); font-size: 13px; margin: 8px 0 14px; }
+#audit-results section { border-top: 1px solid var(--line); padding: 8px 0; }
+#audit-results h3 { margin: 0; font-size: 14px; }
+#audit-results span { color: var(--success); font-size: 12px; font-weight: 500; }
+#audit-results button { color: var(--accent-text); white-space: normal; height: auto; overflow-wrap: anywhere; }
+#audit-results section > button { display: block; text-align: start; width: 100%; padding: 8px; }
+.canvas-shell.is-measuring #wasm-stage { opacity: 0; transition: none; }
+#stage-scroll:has(.audit-width) { justify-content: safe center; }
+#stage-frame.audit-width { flex: none; width: calc(var(--stage-width) + 2px); }
 .artboard-title {
   font-size: 11.5px;
   font-weight: 600;

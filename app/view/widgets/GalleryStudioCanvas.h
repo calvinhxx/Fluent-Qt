@@ -61,6 +61,7 @@ public:
     bool patchNodeProperties(const QString& nodeId, const QJsonObject& patch, bool emitInspection = true);
 
     QJsonObject layoutSnapshot(bool forLayerImage = false) const;
+    QJsonObject layoutAuditSnapshot() const;
 
     /**
      * @brief Recomputes responsive container geometry for the current viewport width.
@@ -97,6 +98,7 @@ protected:
     void resizeEvent(QResizeEvent* event) override;
 
 private:
+    QJsonObject makeLayoutSnapshot(bool forLayerImage, bool checkText) const;
     struct NodeEntry {
         QString id;
         QString type;

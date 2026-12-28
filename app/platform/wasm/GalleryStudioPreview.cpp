@@ -153,6 +153,16 @@ extern "C" EMSCRIPTEN_KEEPALIVE void fluentQtGalleryStudioRefresh()
     studioCanvas->refreshResponsiveLayout();
 }
 
+extern "C" EMSCRIPTEN_KEEPALIVE void fluentQtGalleryStudioAudit(int requestId)
+{
+    if (!studioCanvas)
+        return;
+    fluentQtGalleryStudioRefresh();
+    QJsonObject result = studioCanvas->layoutAuditSnapshot();
+    result.insert(QStringLiteral("requestId"), requestId);
+    emitJsonCallback("fluentQtStudioAudited", result);
+}
+
 extern "C" EMSCRIPTEN_KEEPALIVE int fluentQtGalleryStudioSnapshot()
 {
     if (!studioCanvas || studioCanvas->width() <= 0 || studioCanvas->height() <= 0)
