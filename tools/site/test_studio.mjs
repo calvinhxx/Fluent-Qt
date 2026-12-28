@@ -7,6 +7,7 @@ import { parseHeatMapRows } from '../../site/studio/studio-heatmap.mjs';
 
 import {
   ANCHOR_CHILD_SCHEMA,
+  auditStudioLayout,
   ANCHOR_PROP_KEYS,
   MAX_DEPTH,
   MAX_NODES,
@@ -1863,4 +1864,26 @@ test('playground sharing only accepts current public properties and excludes pas
   assert.deepEqual(playgroundValues(schema, values, true), {...safe, text: '用户', rows: [[2]]});
   assert.deepEqual(playgroundValues(schema, {width: 999, style: 'Unknown', rows: [[{}]]}, true), {});
   assert.deepEqual(playgroundValues(schema, {password: 'abc', text: 'a'.repeat(11), rows: [[1],[2],[3]]}, true), {});
+});
+
+test('Width checks flag actual clipping, overflow and sibling collisions without changing the document', () => {
+  const root = {id: 'root', type: 'VBox', children: [
+    {id: 'left'}, {id: 'right'}, {id: 'collapsed'}, {id: 'hidden'}, {id: 'unmounted'},
+  ]};
+  const box = {visible: true, x: 0, y: 580, w: 400, h: 40};
+  const nodes = {root: box, left: {...box, w: 200, textClipped: true},
+    right: {...box, x: 190, w: 220}, collapsed: {...box, h: 0}, hidden: {...box, visible: false}};
+  const before = JSON.stringify([root, nodes]);
+  assert.deepEqual(auditStudioLayout(root, nodes, 400), [
+    {kind: 'clip', id: 'left'}, {kind: 'overflow', id: 'right'}, {kind: 'overlap', id: 'right', other: 'left'},
+  ]);
+  assert.equal(JSON.stringify([root, nodes]), before);
+  for (const type of ['SpatialView', 'StackView', 'ScrollView', 'FlipView'])
+    assert.deepEqual(auditStudioLayout({...root, type}, nodes, 400), []);
+  nodes.left.textClipped = false;
+  nodes.right = {...box, x: 199, w: 202};
+  assert.deepEqual(auditStudioLayout(root, nodes, 400), []);
+  nodes.root = {...box, w: 460};
+  nodes.right = {...box, x: 200, w: 260};
+  assert.deepEqual(auditStudioLayout(root, nodes, 400), [{kind: 'overflow', id: 'right'}]);
 });

@@ -7,6 +7,39 @@ export const STUDIO_SCHEMA_VERSION = 1;
 export const MAX_NODES = 160;
 export const MAX_DEPTH = 12;
 
+// Inspect visible siblings in canvas coordinates. The viewport scrolls vertically by design.
+export function auditStudioLayout(root, nodes, width) {
+  const issues = [];
+  const epsilon = 1; // Allow integer rounding at fractional display scales.
+  const outside = rect => rect.x < -epsilon || rect.x + rect.w > width + epsilon;
+  const visit = (node, parent) => {
+    const rect = nodes[node.id];
+    if (!rect?.visible || rect.w <= 0 || rect.h <= 0) return null;
+    const escapes = parent && (rect.x < parent.x - epsilon || rect.x + rect.w > parent.x + parent.w + epsilon
+      || rect.y < parent.y - epsilon || rect.y + rect.h > parent.y + parent.h + epsilon);
+    if (rect.textClipped) issues.push({kind: 'clip', id: node.id});
+    // These surfaces deliberately transform, crop or stack their content.
+    const opaque = ['SpatialView', 'ScrollView', 'FlipView', 'StackView'].includes(node.type);
+    const previous = [];
+    for (const child of opaque ? [] : node.children || []) {
+      const r = visit(child, rect);
+      if (!r) continue;
+      // Only report the first collision per child, even for a stack of coincident nodes.
+      const other = previous.find(({box}) =>
+        Math.min(r.x + r.w, box.x + box.w) - Math.max(r.x, box.x) > epsilon
+        && Math.min(r.y + r.h, box.y + box.h) - Math.max(r.y, box.y) > epsilon);
+      if (other) issues.push({kind: 'overlap', id: child.id, other: other.id});
+      previous.push({id: child.id, box: r});
+    }
+    // A child can force the whole Qt layout wider. Point at the clipped control first.
+    if (escapes || (outside(rect) && !previous.some(({box}) => outside(box))))
+      issues.push({kind: 'overflow', id: node.id});
+    return rect;
+  };
+  visit(root, null);
+  return issues;
+}
+
 export const STUDIO_CATEGORIES = [
   { id: 'layout', label: { zh: '布局与容器', en: 'Layout' } },
   { id: 'basic-input', label: { zh: '基础输入', en: 'Basic input' } },
@@ -906,7 +939,7 @@ export const STUDIO_TEMPLATES = {
             type: 'HBox',
             props: { spacing: 12, padding: 0, align: 'Center' },
             children: [
-              { id: 'dm_title', type: 'Label', props: { text: 'Industrial Device Telemetry', typography: 'Title', colorRole: 'Default', wordWrap: true } },
+              { id: 'dm_title', type: 'Label', props: { text: 'Device telemetry', typography: 'Title', colorRole: 'Default', wordWrap: true } },
               { id: 'dm_badge', type: 'InfoBadge', props: { value: 8, status: 'Success', displayMode: 'Value' } },
               { id: 'dm_rack', type: 'ComboBox', props: { items: ['All Nodes', 'Rack A · Edge', 'Rack B · PLC'], currentIndex: 0, enabled: true } },
               { id: 'dm_capture', type: 'Button', props: { text: 'Start Capture', fluentStyle: 'Accent', fluentSize: 'StandardSize', enabled: true } },
@@ -5178,6 +5211,7 @@ export function studioView(raw, doc) {
     selection: ids.filter(id => typeof id === 'string' && findNode(doc.root, id)),
     theme: ['dark', 'light', 'high-contrast'].includes(raw?.theme) ? raw.theme : null,
   };
+  if (raw?.exactWidth === true) view.exactWidth = true;
   if (raw?.camera && typeof raw.camera === 'object') {
     const {rotateX, rotateY, zoom, depth, spread, focusChain} = raw.camera;
     view.camera = {

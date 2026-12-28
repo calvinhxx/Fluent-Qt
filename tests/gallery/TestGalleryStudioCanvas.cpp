@@ -77,6 +77,31 @@ protected:
     void SetUp() override { FluentElement::setTheme(FluentElement::Light); }
 };
 
+TEST_F(GalleryStudioCanvasTest, AuditFlagsClippedTextWithoutChangingLayoutOrPublishingText)
+{
+    GalleryStudioCanvas canvas;
+    canvas.resize(400, 540);
+    canvas.show();
+    const QString text(160, QLatin1Char('W'));
+    const QJsonObject doc{{"schemaVersion", 1},
+        {"root",
+            node("container", "VBox", {},
+                {node("caption", "Label", {{"wordWrap", false}, {"text", text}}),
+                    node("body", "Label", {{"wordWrap", true}, {"text", text}})})}};
+    ASSERT_TRUE(canvas.applyDocument(doc));
+    canvas.widgetForNode("caption")->setFixedWidth(80);
+    QApplication::processEvents();
+    const auto before = canvas.layoutSnapshot();
+    const auto report = canvas.layoutAuditSnapshot();
+    EXPECT_EQ(report.value("canvasWidth").toInt(), canvas.width());
+    const auto nodes = report.value("nodes").toObject();
+    EXPECT_TRUE(nodes.value("caption").toObject().value("textClipped").toBool());
+    EXPECT_FALSE(nodes.value("body").toObject().contains("textClipped"));
+    EXPECT_FALSE(QJsonDocument(report).toJson().contains(text.toUtf8()));
+    EXPECT_FALSE(QJsonDocument(before).toJson().contains("textClipped"));
+    EXPECT_EQ(canvas.layoutSnapshot(), before);
+}
+
 TEST_F(GalleryStudioCanvasTest, BuildsAllSupportedTypesAndReportsLayoutBounds)
 {
     GalleryStudioCanvas canvas;

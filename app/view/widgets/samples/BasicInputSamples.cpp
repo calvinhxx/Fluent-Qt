@@ -1022,7 +1022,7 @@ QVector<GallerySample> hyperlinkButtonSamples()
                 QStringLiteral("Open a configured preview"),
                 QStringLiteral(
                     "Press the sample button to switch presets. Only the links open the website. "
-                    "Both presets are built locally without uploading your data."),
+                    "Check three widths in Page Studio with the built-in device monitor."),
                 QString::fromUtf8(source.readAll()), createPreviewLinks, true);
             sample.usageSnippet = QStringLiteral(
                 "#include \"PreviewLinksSample.h\"\n\nauto* panel = fluent::gallery::createPreviewLinks(this);");

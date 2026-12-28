@@ -533,6 +533,16 @@ This serves the generated website from `site/` and `/gallery/` from `build/wasm/
 copying compiled binaries into tracked assets. Build the `wasm` Gallery first;
 a site-only `http.server --directory site` does not contain the runtime.
 
+In Page Studio choose **Check layout** to inspect 400, 620 and 860 px.
+The check reuses the current Qt canvas and restores its width when finished
+or cancelled. A fallback report explicitly labels schematic estimates. Select
+a finding to inspect the node at that width, then choose **Share**. Redacted
+text can change line widths. Only include content that is safe to share.
+The Gallery preview links example opens the device monitor with
+`?template=device-monitor&intro=0&audit=1`. Review clipped captions, sibling
+overlap and bounds manually. Scrolling, stacked and transformed content is
+excluded from child checks because its clipping can be intentional.
+
 To check overlapping controls in Page Studio, center two buttons in the same
 AnchorBox. In Edit mode, Alt-click to cycle between them or right-click and
 use the arrow keys to preview a layer. **Lock picking** lets clicks pass through

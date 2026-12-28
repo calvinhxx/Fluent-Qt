@@ -5,6 +5,7 @@ import { normalizeStudioLang } from './studio-locale.mjs';
 import { isSafeStudioSvg, isStudioPhotoUrl } from './studio-media.mjs';
 import {
   ANCHOR_CHILD_SCHEMA,
+  auditStudioLayout,
   accordionSectionTitle,
   ANCHOR_PROP_KEYS,
   MAX_NODES,
@@ -141,6 +142,15 @@ const UI_STRINGS = {
     'ai.styleEditorial': '珊瑚画廊',
     'ai.styleCreative': '暗紫创意',
     'ai.styleEmerald': '翡翠商务',
+    'audit.run': '检查布局',
+    'audit.close': '关闭',
+    'audit.qt': 'Qt 实测。选择问题可定位控件，再用分享按钮生成复现链接。',
+    'audit.estimate': '示意图估算。请用 Qt 预览复核。',
+    'audit.failed': '未能完成测量，请检查页面数据或等待预览加载后重试。',
+    'audit.clear': '未发现问题',
+    'audit.overflow': '超出边界',
+    'audit.clip': '文字可能被截断',
+    'audit.overlap': '控件可能重叠',
     'artboard.light': '浅色',
     'artboard.dark': '暗色',
     'artboard.reset': '还原',
@@ -347,6 +357,15 @@ const UI_STRINGS = {
     'ai.styleEditorial': 'Coral Light',
     'ai.styleCreative': 'Violet Dark',
     'ai.styleEmerald': 'Emerald Light',
+    'audit.run': 'Check layout',
+    'audit.close': 'Close',
+    'audit.qt': 'Measured in Qt. Select a finding, then use Share to reproduce it.',
+    'audit.estimate': 'Schematic estimate. Verify in the Qt preview.',
+    'audit.failed': 'Could not measure. Check the data or wait for the preview and retry.',
+    'audit.clear': 'No issues found',
+    'audit.overflow': 'Out of bounds',
+    'audit.clip': 'Text may be clipped',
+    'audit.overlap': 'Possible overlap',
     'artboard.light': 'Light',
     'artboard.dark': 'Dark',
     'artboard.reset': 'Reset',
@@ -3699,6 +3718,10 @@ function renderSchematicNode(node, { interactive = true } = {}) {
     }
     case 'Label': {
       const lbl = document.createElement('div');
+      if (p.wordWrap === false) {
+        lbl.style.whiteSpace = 'nowrap';
+        lbl.style.overflow = 'hidden';
+      }
       const typo = p.typography || 'Body';
       const sizeMap = {
         Caption: '12px',
@@ -4819,18 +4842,24 @@ function nodeContainsHeavyControl(node) {
   return (node.children || []).some(nodeContainsHeavyControl);
 }
 
-function measureSchematicRects() {
+function measureSchematicRects(forAudit = false) {
   const map = {};
-  const shellRect = els.canvasShell.getBoundingClientRect();
+  const shellRect = (forAudit ? els.schematicStage : els.canvasShell).getBoundingClientRect();
   els.schematicStage.querySelectorAll('[data-sch-id]').forEach((el) => {
     const r = el.getBoundingClientRect();
-    map[el.dataset.schId] = {
+    const rect = {
       x: Math.round(r.left - shellRect.left),
       y: Math.round(r.top - shellRect.top),
       w: Math.round(r.width),
       h: Math.round(r.height),
       visible: r.width > 0 && r.height > 0,
     };
+    if (forAudit) {
+      const caption = el.firstElementChild;
+      if (caption && (caption.style.whiteSpace === 'nowrap' || caption.classList.contains('sch-btn'))
+          && caption.scrollWidth > caption.clientWidth + 1) rect.textClipped = true;
+    }
+    map[el.dataset.schId] = rect;
   });
   return map;
 }
@@ -5678,6 +5707,7 @@ function revealWasmStage() {
   els.canvasShell.classList.add('is-wasm-ready');
   updateRuntimeBadge();
   requestAnimationFrame(syncOverlay);
+  enableLayoutAudit();
   maybeShowFirstVisitIntro();
   if (isLayer3dEditing() && !state.layer3d.snapshot) {
     requestWasmSnapshot();
@@ -5698,6 +5728,7 @@ function activateFallback(showRetry = true) {
   els.canvasShell.classList.add('is-static-only');
   updateRuntimeBadge();
   requestAnimationFrame(syncOverlay);
+  enableLayoutAudit();
   maybeShowFirstVisitIntro();
   if (state.layer3d.active) renderLayer3d();
 }
@@ -5711,6 +5742,7 @@ async function probeWasm() {
 }
 
 async function initWasmStage(probe) {
+  auditButton.disabled = true;
   clearTimeout(state.wasmTimeoutId);
   clearTimeout(state.wasmRevealTimerId);
   state.wasmRevealTimerId = null;
@@ -5782,10 +5814,14 @@ window.addEventListener('message', (event) => {
     return;
   }
 
+  if (data.state === 'studio-audited') {
+    if (pendingAudit && data.detail?.requestId === pendingAudit.id) pendingAudit.finish(data.detail);
+    return;
+  }
   if (data.state === 'studio-layout' && data.detail) {
+    if (measuringLayout) return;
     state.wasmLayout = data.detail;
-    const pad = currentDoc().root?.type === 'AnchorBox' ? 0 : 20;
-    const targetH = Math.max(540, Math.min(2400, Math.ceil((data.detail.contentHeight || 540) + pad)));
+    const targetH = studioCanvasHeight(data.detail);
     if (Math.abs((parseInt(els.canvasShell.style.height || '540', 10)) - targetH) > 6) {
       els.canvasShell.style.height = `${targetH}px`;
       els.wasmStage.style.height = `${targetH}px`;
@@ -5802,6 +5838,10 @@ window.addEventListener('message', (event) => {
       return;
     }
     syncOverlay();
+    if (pendingAuditReveal && state.viewportWidth === els.wasmStage.clientWidth) {
+      pendingAuditReveal();
+      pendingAuditReveal = null;
+    }
     if (isLayer3dEditing()) {
       renderLayer3d();
       scheduleLayer3dSnapshot(90);
@@ -5955,7 +5995,151 @@ window.addEventListener('pageshow', inheritTheme);
 systemThemeQuery.addEventListener('change', inheritTheme);
 forcedColorsQuery.addEventListener('change', inheritTheme);
 
-function setViewportWidth(width) {
+const auditButton = qs('#btn-audit');
+const auditDialog = qs('#layout-audit');
+let autoAudit = params.get('audit') === '1';
+let measuringLayout = false;
+let auditSequence = 0;
+let pendingAudit = null;
+const nextAuditFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+function enableLayoutAudit() {
+  auditButton.disabled = false;
+  if (autoAudit) {
+    autoAudit = false;
+    requestAnimationFrame(runLayoutAudit);
+  }
+}
+
+// Reuse the live Qt canvas. Correlate responses independently of render and snapshot IDs.
+function requestLayoutAudit() {
+  return new Promise(resolve => {
+    const id = ++auditSequence;
+    const finish = report => {
+      clearTimeout(timer);
+      pendingAudit = null;
+      resolve(report);
+    };
+    const timer = setTimeout(() => finish(null), 2400);
+    pendingAudit = {id, finish};
+    postToWasm({type: 'studio-audit', session: state.wasmSession, requestId: id});
+  });
+}
+
+function studioCanvasHeight(layout) {
+  const pad = currentDoc().root?.type === 'AnchorBox' ? 0 : 20;
+  return Math.max(540, Math.min(2400, Math.ceil((layout.contentHeight || 540) + pad)));
+}
+
+async function measureAuditWidth(width, native) {
+  if (!native) {
+    els.schematicStage.style.width = width + 'px';
+    syncViewportTier(width);
+    return {nodes: measureSchematicRects(true), viewportWidth: width};
+  }
+  els.wasmStage.style.width = width + 'px';
+  // The browser and Qt deliver resize events on separate ticks.
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await nextAuditFrame();
+    await nextAuditFrame();
+    if (!auditDialog.open) break;
+    const report = await requestLayoutAudit();
+    if (!report) break;
+    if (report.canvasWidth !== width) continue;
+    const targetH = studioCanvasHeight(report);
+    if (Math.abs(els.wasmStage.clientHeight - targetH) > 6 && attempt < 3) {
+      els.wasmStage.style.height = targetH + 'px';
+      continue;
+    }
+    return report;
+  }
+  return null;
+}
+
+function auditSection(width, findings) {
+  const section = document.createElement('section');
+  const heading = document.createElement('h3');
+  const openAt = (id, caption) => {
+    const button = textElement('button', caption);
+    button.type = 'button';
+    button.className = 'artboard-seg-btn';
+    button.dataset.auditWidth = String(width);
+    if (id) button.dataset.target = id;
+    button.addEventListener('click', () => {
+      auditDialog.close();
+      if (state.mode !== 'edit') setMode('edit');
+      if (state.layer3d.active) toggleLayer3d(false);
+      setViewportWidth(width, true);
+      if (id) selectNode(id);
+      const reveal = () => {
+        const cell = id && els.editOverlay.querySelector('[data-canvas-node="' + CSS.escape(id) + '"]');
+        cell?.scrollIntoView({block: 'center', inline: 'nearest'});
+      };
+      if (id && state.wasmReady) pendingAuditReveal = reveal;
+      else if (id) requestAnimationFrame(reveal);
+    });
+    return button;
+  };
+  heading.append(openAt(null, width + ' px'));
+  if (!findings.length) heading.append(textElement('span', t('audit.clear')));
+  section.append(heading);
+  for (const issue of findings) {
+    const ids = issue.other ? issue.id + ' / ' + issue.other : issue.id;
+    section.append(openAt(issue.id, t('audit.' + issue.kind) + ' · ' + ids));
+  }
+  return section;
+}
+
+let pendingAuditReveal = null;
+async function runLayoutAudit() {
+  if (measuringLayout || auditDialog.open || auditButton.disabled) return;
+  flushLiveDraft();
+  const results = qs('#audit-results');
+  const status = qs('#audit-status');
+  results.replaceChildren();
+  auditDialog.showModal();
+  if (matrixIssueFor(currentDoc())) {
+    status.textContent = t('audit.failed');
+    return;
+  }
+  const native = state.wasmReady && state.wasmPainted && matrixRestoreRequest === null;
+  const stage = native ? els.wasmStage : els.schematicStage;
+  const previousWidth = stage.style.width;
+  const previousHeight = stage.style.height;
+  const previousTier = els.canvasShell.dataset.viewportTier;
+  const sections = [];
+  measuringLayout = true;
+  auditButton.disabled = true;
+  els.canvasShell.classList.add('is-measuring');
+  try {
+    for (const width of [400, 620, 860]) {
+      status.textContent = t('audit.run') + ' · ' + width + ' px…';
+      const report = await measureAuditWidth(width, native);
+      if (!auditDialog.open) return;
+      if (!report?.nodes?.[currentDoc().root.id]?.visible) {
+        status.textContent = t('audit.failed');
+        return;
+      }
+      sections.push(auditSection(width, auditStudioLayout(currentDoc().root, report.nodes, report.viewportWidth)));
+    }
+    status.textContent = t(native ? 'audit.qt' : 'audit.estimate');
+    results.replaceChildren(...sections);
+  } finally {
+    stage.style.width = previousWidth;
+    stage.style.height = previousHeight;
+    els.canvasShell.dataset.viewportTier = previousTier;
+    els.canvasShell.classList.remove('is-measuring');
+    measuringLayout = false;
+    auditButton.disabled = false;
+    if (native) postToWasm({type: 'studio-refresh', session: state.wasmSession});
+  }
+}
+auditDialog.addEventListener('close', () => pendingAudit?.finish(null));
+auditButton.addEventListener('click', runLayoutAudit);
+
+function setViewportWidth(width, exact = false) {
+  pendingAuditReveal = null;
+  els.stageFrame.classList.toggle('audit-width', exact);
   state.viewportWidth = width;
   els.widthButtons.forEach((b) => {
     const active = Number(b.dataset.width) === width;
@@ -6082,7 +6266,7 @@ els.drawerTabs.forEach((tab) => {
 
 function applySharedView(view) {
   state.previewTheme = view.theme;
-  setViewportWidth(view.width);
+  setViewportWidth(view.width, view.exactWidth);
   setSelection(view.selection);
   applyDocumentDesign(currentDoc());
   toggleLayer3d(Boolean(view.camera));
@@ -6102,6 +6286,7 @@ const sharing = usePreviewShare(qs('#btn-share-preview'), {
     const doc = studioShareDocument(currentDoc(), includeContent);
     const view = studioView({
       width: state.viewportWidth, theme: state.canvasTheme, selection: state.selectedIds,
+      exactWidth: els.stageFrame.classList.contains('audit-width'),
       camera: state.layer3d.active ? {...state.layer3d, depth: els.layer3dDepth.valueAsNumber} : null,
     }, doc);
     return {doc, view};
@@ -7609,7 +7794,7 @@ window.addEventListener('resize', () => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (sharing.dialog.open) return;
+  if (sharing.dialog.open || auditDialog.open) return;
   if (e.key === 'Escape' && compactPaletteOpen()) {
     setCompactPalette(false);
     paletteToggle.focus();

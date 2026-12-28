@@ -18,6 +18,7 @@
 #endif
 
 #include <QAbstractButton>
+#include <QTextDocument>
 #include <QAbstractItemModel>
 #include <QAction>
 #include <QBitmap>
@@ -2498,6 +2499,19 @@ bool canCropWidgetFromCanvas(const QWidget* widget, const QWidget* canvas)
 
 QJsonObject GalleryStudioCanvas::layoutSnapshot(bool forLayerImage) const
 {
+    return makeLayoutSnapshot(forLayerImage, false);
+}
+
+QJsonObject GalleryStudioCanvas::layoutAuditSnapshot() const
+{
+    auto snapshot = makeLayoutSnapshot(false, true);
+    // The scroll bar can make the inner viewport narrower than the requested artboard.
+    snapshot.insert(QStringLiteral("canvasWidth"), width());
+    return snapshot;
+}
+
+QJsonObject GalleryStudioCanvas::makeLayoutSnapshot(bool forLayerImage, bool checkText) const
+{
     QJsonObject nodes;
     for (const NodeEntry& entry : m_nodes) {
         QWidget* widget = entry.widget.data();
@@ -2520,6 +2534,19 @@ QJsonObject GalleryStudioCanvas::layoutSnapshot(bool forLayerImage) const
             {QStringLiteral("h"), bounds.height()},
             {QStringLiteral("visible"), visible},
         };
+        // Check only single-line captions with known metrics. Never send text back to the host.
+        if (checkText && visible && !entry.resolveBounds) {
+            if (const auto* label = qobject_cast<const fluent::textfields::Label*>(widget)) {
+                const auto text = label->text();
+                if (!label->wordWrap() && !text.contains(QLatin1Char('\n')) && !Qt::mightBeRichText(text)
+                    && label->fontMetrics().horizontalAdvance(text)
+                        > label->contentsRect().width() - 2 * label->margin())
+                    node.insert(QStringLiteral("textClipped"), true);
+            } else if (const auto* button = qobject_cast<const QAbstractButton*>(widget)) {
+                if (!button->text().isEmpty() && button->sizeHint().width() > bounds.width() + 1)
+                    node.insert(QStringLiteral("textClipped"), true);
+            }
+        }
         if (forLayerImage)
             node.insert(QStringLiteral("canCrop"),
                 visible && !entry.resolveBounds && canCropWidgetFromCanvas(widget, this));

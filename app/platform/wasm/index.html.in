@@ -340,6 +340,9 @@
         if (event.data.type === 'studio-refresh') {
           wasmInstance?._fluentQtGalleryStudioRefresh?.();
         }
+        if (event.data.type === 'studio-audit' && Number.isSafeInteger(event.data.requestId)) {
+          wasmInstance?._fluentQtGalleryStudioAudit?.(event.data.requestId);
+        }
         if (event.data.type === 'studio-snapshot') {
           window.fluentQtStudioBinarySnapshot = event.data.format === 'png-bytes';
           window.fluentQtStudioSnapshotRequestId =
@@ -407,6 +410,9 @@
     };
     window.fluentQtStudioInspected = json => {
       if (studioPreview) notifyHost('studio-inspected', JSON.parse(json));
+    };
+    window.fluentQtStudioAudited = json => {
+      if (studioPreview) notifyHost('studio-audited', JSON.parse(json));
     };
     window.fluentQtStudioSnapshot = (json, png) => {
       if (!studioPreview) return;

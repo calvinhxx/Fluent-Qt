@@ -4832,8 +4832,10 @@ TEST_F(GalleryContentPagesTest, PreviewLinksEncodeOnlyTheSelectedPresetWithoutOp
     auto* preview = panel->findChild<Button*>("previewPreset");
     auto* playground = panel->findChild<HyperlinkButton*>("previewPlaygroundLink");
     auto* studio = panel->findChild<HyperlinkButton*>("previewStudioLink");
-    ASSERT_TRUE(preview && playground && studio);
+    auto* audit = panel->findChild<HyperlinkButton*>("previewAuditLink");
+    ASSERT_TRUE(preview && playground && studio && audit);
     QSignalSpy activated(playground, &QAbstractButton::clicked);
+    QSignalSpy auditActivated(audit, &QAbstractButton::clicked);
     const auto original = playground->url();
     for (bool review : {true, false}) {
         const auto url = playground->url();
@@ -4841,6 +4843,8 @@ TEST_F(GalleryContentPagesTest, PreviewLinksEncodeOnlyTheSelectedPresetWithoutOp
             "https://calvinhxx.github.io/Fluent-Qt/api/button/?playground=1");
         EXPECT_EQ(studio->url().toString(),
             "https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0");
+        EXPECT_EQ(audit->url().toString(),
+            "https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0&audit=1");
         const QString prefix = QStringLiteral("preview=v1.");
         ASSERT_TRUE(url.fragment().startsWith(prefix));
         const auto token = url.fragment().mid(prefix.size()).toLatin1();
@@ -4858,6 +4862,7 @@ TEST_F(GalleryContentPagesTest, PreviewLinksEncodeOnlyTheSelectedPresetWithoutOp
     }
     EXPECT_EQ(playground->url(), original);
     EXPECT_EQ(activated.count(), 0);
+    EXPECT_EQ(auditActivated.count(), 0);
 }
 
 TEST_F(GalleryContentPagesTest, FileSamplesKeepEntryAndModelIndependent)

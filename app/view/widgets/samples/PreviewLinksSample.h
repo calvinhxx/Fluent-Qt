@@ -32,6 +32,10 @@ inline QWidget* createPreviewLinks(QWidget* parent)
     row->addWidget(preview);
     row->addWidget(playground);
     row->addWidget(studio);
+    auto* audit = new HyperlinkButton("Check three widths", panel);
+    audit->setObjectName("previewAuditLink");
+    audit->setUrl(QUrl("https://calvinhxx.github.io/Fluent-Qt/studio/?template=device-monitor&intro=0&audit=1"));
+    row->addWidget(audit);
 
     // Only these two built-in presets are encoded. No editor or project data is read.
     // zh_CN: 只编码两组内置预设，不读取输入框或项目数据。
