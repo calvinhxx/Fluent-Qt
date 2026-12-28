@@ -24,21 +24,23 @@ using fluent::diagnostics::inspectFindings;
 
 bool containsCode(const QVector<InspectorFinding>& findings, const QString& code)
 {
-    return std::any_of(findings.cbegin(), findings.cend(),
-                       [&](const InspectorFinding& item) { return item.code == code; });
+    return std::any_of(findings.cbegin(), findings.cend(), [&](const InspectorFinding& item) {
+        return item.code == code;
+    });
 }
 
 int countCode(const QVector<InspectorFinding>& findings, const QString& code)
 {
-    return static_cast<int>(
-        std::count_if(findings.cbegin(), findings.cend(),
-                      [&](const InspectorFinding& item) { return item.code == code; }));
+    return static_cast<int>(std::count_if(findings.cbegin(), findings.cend(), [&](const InspectorFinding& item) {
+        return item.code == code;
+    }));
 }
 
 const InspectorFinding* firstFinding(const QVector<InspectorFinding>& findings, const QString& code)
 {
-    const auto it = std::find_if(findings.cbegin(), findings.cend(),
-                                 [&](const InspectorFinding& item) { return item.code == code; });
+    const auto it = std::find_if(findings.cbegin(), findings.cend(), [&](const InspectorFinding& item) {
+        return item.code == code;
+    });
     return it == findings.cend() ? nullptr : &*it;
 }
 
@@ -59,14 +61,9 @@ TEST(InspectorTest, Contract_NullRootProducesVersionedEmptyReport)
     const QJsonObject report = Inspector::report(nullptr);
 
     EXPECT_EQ(report.value(QStringLiteral("schema_version")).toInt(), 1);
-    EXPECT_EQ(report.value(QStringLiteral("tool")).toString(),
-              QStringLiteral("FluentQt Inspector"));
+    EXPECT_EQ(report.value(QStringLiteral("tool")).toString(), QStringLiteral("FluentQt Inspector"));
     EXPECT_EQ(report.value(QStringLiteral("findings")).toArray().size(), 0);
-    EXPECT_EQ(report.value(QStringLiteral("summary"))
-                  .toObject()
-                  .value(QStringLiteral("findings"))
-                  .toInt(),
-              0);
+    EXPECT_EQ(report.value(QStringLiteral("summary")).toObject().value(QStringLiteral("findings")).toInt(), 0);
 }
 
 TEST(InspectorTest, Contract_InteractiveWidgetReportsMissingNameAndSmallHitArea)
@@ -83,8 +80,7 @@ TEST(InspectorTest, Contract_InteractiveWidgetReportsMissingNameAndSmallHitArea)
 
     EXPECT_TRUE(containsCode(findings, QStringLiteral("accessibility.missing-name")));
     EXPECT_TRUE(containsCode(findings, QStringLiteral("input.small-hit-area")));
-    const InspectorFinding* hitArea =
-        firstFinding(findings, QStringLiteral("input.small-hit-area"));
+    const InspectorFinding* hitArea = firstFinding(findings, QStringLiteral("input.small-hit-area"));
     ASSERT_NE(hitArea, nullptr);
     EXPECT_EQ(hitArea->path, QStringLiteral("root/iconOnly"));
     EXPECT_EQ(hitArea->rect, QRect(12, 12, 18, 18));
@@ -188,12 +184,10 @@ TEST(InspectorTest, Contract_DuplicateSemanticActionProducesOneStableFinding)
     InspectorOptions options = focusedOptions();
     options.checkDuplicateActions = true;
     const QVector<InspectorFinding> findings = inspectFindings(&root, options);
-    const InspectorFinding* duplicate =
-        firstFinding(findings, QStringLiteral("action.duplicate-entry"));
+    const InspectorFinding* duplicate = firstFinding(findings, QStringLiteral("action.duplicate-entry"));
 
     ASSERT_NE(duplicate, nullptr);
-    EXPECT_EQ(duplicate->details.value(QStringLiteral("action")).toString(),
-              QStringLiteral("document.save"));
+    EXPECT_EQ(duplicate->details.value(QStringLiteral("action")).toString(), QStringLiteral("document.save"));
     EXPECT_EQ(duplicate->details.value(QStringLiteral("entry_count")).toInt(), 2);
     EXPECT_EQ(duplicate->details.value(QStringLiteral("entries")).toArray().size(), 2);
 }
@@ -265,13 +259,11 @@ TEST(InspectorTest, Contract_NestedScrollableAxisProducesBoundaryFinding)
     InspectorOptions options = focusedOptions();
     options.checkNestedScrolling = true;
     const QVector<InspectorFinding> findings = inspectFindings(&root, options);
-    const InspectorFinding* nested =
-        firstFinding(findings, QStringLiteral("scroll.nested-boundary"));
+    const InspectorFinding* nested = firstFinding(findings, QStringLiteral("scroll.nested-boundary"));
 
     ASSERT_NE(nested, nullptr);
     EXPECT_EQ(nested->path, QStringLiteral("root/outer/QWidget[0]/inner"));
-    EXPECT_EQ(nested->details.value(QStringLiteral("ancestor")).toString(),
-              QStringLiteral("root/outer"));
+    EXPECT_EQ(nested->details.value(QStringLiteral("ancestor")).toString(), QStringLiteral("root/outer"));
 }
 
 TEST(InspectorTest, Contract_ExplicitScrollChainingSuppressesBoundaryPrompt)
@@ -296,8 +288,7 @@ TEST(InspectorTest, Contract_ExplicitScrollChainingSuppressesBoundaryPrompt)
     InspectorOptions options = focusedOptions();
     options.checkNestedScrolling = true;
 
-    EXPECT_FALSE(
-        containsCode(inspectFindings(&root, options), QStringLiteral("scroll.nested-boundary")));
+    EXPECT_FALSE(containsCode(inspectFindings(&root, options), QStringLiteral("scroll.nested-boundary")));
 }
 
 TEST(InspectorTest, Contract_LayoutGridCheckIsExplicitlyOptIn)
@@ -310,12 +301,10 @@ TEST(InspectorTest, Contract_LayoutGridCheckIsExplicitlyOptIn)
     root.show();
 
     InspectorOptions options = focusedOptions();
-    EXPECT_FALSE(
-        containsCode(inspectFindings(&root, options), QStringLiteral("layout.off-grid")));
+    EXPECT_FALSE(containsCode(inspectFindings(&root, options), QStringLiteral("layout.off-grid")));
 
     options.checkLayoutGrid = true;
-    EXPECT_TRUE(
-        containsCode(inspectFindings(&root, options), QStringLiteral("layout.off-grid")));
+    EXPECT_TRUE(containsCode(inspectFindings(&root, options), QStringLiteral("layout.off-grid")));
 }
 
 } // namespace
