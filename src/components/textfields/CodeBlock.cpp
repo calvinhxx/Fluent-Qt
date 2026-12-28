@@ -220,35 +220,46 @@ private:
 
     void selectAllSource()
     {
+        refreshDocument();
+        setSelection(0, m_document->characterCount() - 1);
+    }
+
+    QString selectedSource()
+    {
+        int first = selectionStart();
+        if (first < 0)
+            return {};
+        int end = first + static_cast<int>(selectedText().size());
+        if (first == 0) {
+            refreshDocument();
+            if (end == m_document->characterCount() - 1)
+                return m_block->code();
+        }
+
+        // Only partial selections need a map. Skip synthetic wrap points at either boundary.
+        // zh_CN: 仅局部选区需要源码映射，跳过首尾用于折行的虚拟字符。
         ensureSourceMap();
-        setSelection(0, static_cast<int>(m_sourceMap.size()));
+        end = qMin(end, static_cast<int>(m_sourceMap.size()));
+        const auto synthetic = [this](int i) { return m_sourceMap.at(i).start == m_sourceMap.at(i).end; };
+        while (first < end && synthetic(first))
+            ++first;
+        while (end > first && synthetic(end - 1))
+            --end;
+        if (first >= end)
+            return {};
+        const int start = m_sourceMap.at(first).start;
+        return m_source.mid(start, m_sourceMap.at(end - 1).end - start);
     }
 
     void copySourceSelection()
     {
         if (!hasSelectedText() || !m_block)
             return;
-        ensureSourceMap();
-        const int start = selectionStart();
-        const int end = qMin(start + static_cast<int>(selectedText().size()), static_cast<int>(m_sourceMap.size()));
-        if (start < 0 || start >= end)
-            return;
-        int sourceStart = -1;
-        int sourceEnd = -1;
-        for (int i = start; i < end; ++i) {
-            const auto& span = m_sourceMap.at(i);
-            if (span.start == span.end)
-                continue;
-            if (sourceStart < 0)
-                sourceStart = span.start;
-            sourceEnd = span.end;
-        }
         const QPointer<CodeBlock> block = m_block;
-        ::compatibility::detail::copyText(this,
-            sourceStart < 0 ? QString() : m_source.mid(sourceStart, sourceEnd - sourceStart), [block](bool success) {
-                if (block)
-                    emit block->copyFinished(success);
-            });
+        ::compatibility::detail::copyText(this, selectedSource(), [block](bool success) {
+            if (block)
+                emit block->copyFinished(success);
+        });
     }
 
     QPointer<CodeBlock> m_block;

@@ -10,7 +10,11 @@ namespace {
 using code_tokens::paletteFor;
 using code_tokens::Palette;
 
+// Keep Unicode spaces as separate selectable characters, even across syntax spans.
+// zh_CN: 保留每个 Unicode 空白字符，避免富文本折叠空白后选区与源码错位。
+const QString kCodeBody = QStringLiteral("<body style=\"color:%1; white-space:pre-wrap;\">");
 const QString kParagraph = QStringLiteral("<p style=\"margin:0;\">");
+const QString kEmptyParagraph = QStringLiteral("<p style=\"margin:0; -qt-paragraph-type:empty;\"></p>");
 const QString kLineBreak = QStringLiteral("</p>") + kParagraph;
 
 QString codeDocument(const QString& html, const QString& color)
@@ -18,9 +22,8 @@ QString codeDocument(const QString& html, const QString& color)
     // Separate source lines let Qt skip offscreen blocks instead of shaping a
     // whole file for each clipped paint. Zero margins retain snippet spacing.
     // zh_CN: 按源码行分段，让 Qt 跳过屏外文本块；零段距保持代码行间距。
-    QString document = QStringLiteral("<body style=\"color:%1;\">%2%3</p></body>").arg(color, kParagraph, html);
-    document.replace(kParagraph + QStringLiteral("</p>"),
-        QStringLiteral("<p style=\"margin:0; -qt-paragraph-type:empty;\"></p>"));
+    QString document = QStringLiteral("%1%2%3</p></body>").arg(kCodeBody.arg(color), kParagraph, html);
+    document.replace(kParagraph + QStringLiteral("</p>"), kEmptyParagraph);
     return document;
 }
 
