@@ -1414,6 +1414,10 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertEqual(checkbox.checkState(), Qt.Checked)
         QTest.keyClick(checkbox, Qt.Key_Space)
         self.assertEqual(checkbox.checkState(), Qt.Unchecked)
+        checkbox.resize(checkbox.sizeHint())
+        tail = QPoint(checkbox.width() - checkbox.boxMargin() - 3, checkbox.height() // 2)
+        QTest.mouseClick(checkbox, Qt.LeftButton, Qt.NoModifier, tail)
+        self.assertEqual(checkbox.checkState(), Qt.PartiallyChecked)
 
     def test_radio_button_inset_preserves_mouse_and_keyboard_grouping(self):
         host = QWidget()
@@ -1434,11 +1438,21 @@ class FluentQtBindingTest(unittest.TestCase):
             QTest.mouseClick(second, Qt.LeftButton, Qt.NoModifier, QPoint(14, second.height() // 2))
             self.assertTrue(second.isChecked())
             self.assertFalse(first.isChecked())
+            # A pointer click can select a radio button without moving keyboard focus.
+            second.setFocus(Qt.TabFocusReason)
+            self.assertTrue(second.hasFocus())
             QTest.keyClick(second, Qt.Key_Up)
             self.assertTrue(first.isChecked())
             self.assertFalse(second.isChecked())
             QTest.keyClick(first, Qt.Key_Space)
             self.assertTrue(first.isChecked())
+            # A compact row leaves no outer inset between the last glyph and the edge.
+            second.setTextGap(16)
+            width = second.circleSize() + second.textGap() + second.fontMetrics().horizontalAdvance(second.text())
+            second.setFixedWidth(width)
+            QTest.mouseClick(second, Qt.LeftButton, Qt.NoModifier, QPoint(width - 3, second.height() // 2))
+            self.assertTrue(second.isChecked())
+            self.assertFalse(first.isChecked())
         finally:
             host.close()
             host.deleteLater()
