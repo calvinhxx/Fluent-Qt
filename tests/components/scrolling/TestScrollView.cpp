@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <functional>
 #include <QApplication>
+#include <QBrush>
 #include <QElapsedTimer>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -11,12 +12,14 @@
 #include <QPointer>
 #include <QSignalSpy>
 #include <QTest>
+#include <QVariant>
 #include <QVBoxLayout>
 #include <QWheelEvent>
 
 #include "compatibility/QtCompat.h"
 #include "components/foundation/FluentElement.h"
 #include "components/foundation/MotionPolicy.h"
+#include "components/foundation/ThemeRegistry.h"
 #include "components/basicinput/Button.h"
 #include "components/scrolling/ScrollBar.h"
 #include "components/scrolling/ScrollView.h"
@@ -775,4 +778,51 @@ TEST_F(ScrollViewTest, VisualCheck)
 
     window->show();
     qApp->exec();
+}
+
+TEST_F(ScrollViewTest, Contract_PreserveParentSurfaceSurvivesThemeUpdates)
+{
+    for (bool onViewport : {false, true}) {
+        SCOPED_TRACE(onViewport ? "viewport" : "scrollview");
+        ScrollView view;
+        view.resize(240, 180);
+        showAndProcess(view);
+
+        QWidget* viewport = view.viewport();
+        auto expectTransparent = [viewport] {
+            EXPECT_FALSE(viewport->autoFillBackground());
+            EXPECT_EQ(viewport->palette().brush(QPalette::Window).style(), Qt::NoBrush);
+            EXPECT_EQ(viewport->palette().brush(QPalette::Base).style(), Qt::NoBrush);
+        };
+        auto expectCanvas = [viewport] {
+            EXPECT_TRUE(viewport->autoFillBackground());
+            const auto canvas =
+                fluent::ThemeRegistry::instance().colors(fluent::FluentElement::currentTheme()).bgCanvas;
+            EXPECT_EQ(viewport->palette().brush(QPalette::Window), QBrush(canvas));
+            EXPECT_EQ(viewport->palette().brush(QPalette::Base), QBrush(canvas));
+        };
+
+        expectCanvas();
+        QWidget* target = onViewport ? viewport : static_cast<QWidget*>(&view);
+        QWidget* other = onViewport ? static_cast<QWidget*>(&view) : viewport;
+        target->setProperty("fluentPreserveParentSurface", true);
+        expectTransparent();
+
+        for (auto theme :
+            {fluent::FluentElement::Dark, fluent::FluentElement::Light, fluent::FluentElement::HighContrast}) {
+            fluent::FluentElement::setTheme(theme);
+            QApplication::processEvents();
+            expectTransparent();
+        }
+
+        target->setProperty("fluentPreserveParentSurface", false);
+        expectCanvas();
+
+        target->setProperty("fluentPreserveParentSurface", true);
+        other->setProperty("fluentPreserveParentSurface", true);
+        target->setProperty("fluentPreserveParentSurface", QVariant());
+        expectTransparent();
+        other->setProperty("fluentPreserveParentSurface", QVariant());
+        expectCanvas();
+    }
 }

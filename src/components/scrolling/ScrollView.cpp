@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <QBrush>
 #include <QCoreApplication>
+#include <QDynamicPropertyChangeEvent>
 #include <QEvent>
 #include <QGestureEvent>
 #include <QPalette>
@@ -24,6 +26,7 @@ namespace fluent::scrolling {
 namespace {
 
 constexpr qint64 NativeZoomPinchSuppressionMs = 350;
+constexpr char PreserveParentSurface[] = "fluentPreserveParentSurface";
 
 bool shouldSyncFloatingScrollBarAfter(QEvent::Type type)
 {
@@ -448,6 +451,10 @@ bool ScrollView::event(QEvent* event)
 bool ScrollView::eventFilter(QObject* watched, QEvent* event)
 {
     synchronizeContentWidget();
+    if (event->type() == QEvent::DynamicPropertyChange && (watched == this || watched == viewport())
+        && static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName() == PreserveParentSurface) {
+        updateViewportPalette();
+    }
     const bool syncAfter =
         (watched == viewport() || (m_observedContentWidget && watched == m_observedContentWidget.data()))
         && shouldSyncFloatingScrollBarAfter(event->type());
@@ -679,12 +686,13 @@ void ScrollView::updateViewportPalette()
     if (!area)
         return;
 
-    const auto& colors = themeColorsRef();
+    const bool preserve = property(PreserveParentSurface).toBool() || area->property(PreserveParentSurface).toBool();
+    const QBrush background = preserve ? QBrush(Qt::NoBrush) : QBrush(themeColorsRef().bgCanvas);
     QPalette pal = area->palette();
-    pal.setColor(QPalette::Window, colors.bgCanvas);
-    pal.setColor(QPalette::Base, colors.bgCanvas);
+    pal.setBrush(QPalette::Window, background);
+    pal.setBrush(QPalette::Base, background);
     area->setPalette(pal);
-    area->setAutoFillBackground(true);
+    area->setAutoFillBackground(!preserve);
 }
 
 void ScrollView::updateCornerWidget()

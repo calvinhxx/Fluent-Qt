@@ -272,23 +272,11 @@ public:
         setScrollChainingEnabled(true);
         setVerticalScrollBarVisibility(ScrollBarVisibility::Visible);
         viewport()->setObjectName(QStringLiteral("fluentCodeViewport"));
-        onThemeUpdated();
+        setProperty("fluentPreserveParentSurface", true);
         setContentWidget(text, WidgetOwnership::Owned);
         text->setMinimumSize(0, 0);
         text->setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX);
         text->setAutoFillBackground(false);
-    }
-    void onThemeUpdated() override
-    {
-        ScrollView::onThemeUpdated();
-        // This is an internal viewport on the CodeBlock surface, not a separate
-        // canvas. Restore transparency after every ScrollView theme update.
-        // zh_CN: 内部视口沿用代码块底色，每次主题更新后恢复透明，避免叠加矩形背景。
-        QPalette transparent = viewport()->palette();
-        transparent.setBrush(QPalette::Window, Qt::NoBrush);
-        transparent.setBrush(QPalette::Base, Qt::NoBrush);
-        viewport()->setPalette(transparent);
-        viewport()->setAutoFillBackground(false);
     }
     bool hasHeightForWidth() const override { return true; }
     int heightForWidth(int width) const override

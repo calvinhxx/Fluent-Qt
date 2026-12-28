@@ -5,6 +5,7 @@
 #include <QClipboard>
 #include <QImage>
 #include <QKeyEvent>
+#include <QPalette>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
@@ -191,10 +192,14 @@ TEST(DiffViewTest, Contract_ThemeSwitchAndRendersAcrossModes)
 
     auto* viewport = view.findChild<QWidget*>(QStringLiteral("fluentDiffViewViewport"));
     ASSERT_NE(viewport, nullptr);
+    auto* scroll = view.findChild<fluent::scrolling::ScrollView*>(QStringLiteral("fluentDiffViewScrollView"));
+    ASSERT_NE(scroll, nullptr);
     for (auto theme :
         {fluent::FluentElement::Light, fluent::FluentElement::Dark, fluent::FluentElement::HighContrast}) {
         fluent::FluentElement::setTheme(theme);
         QApplication::processEvents();
+        EXPECT_FALSE(scroll->viewport()->autoFillBackground());
+        EXPECT_EQ(scroll->viewport()->palette().brush(QPalette::Base).style(), Qt::NoBrush);
         view.setViewMode(DiffView::ViewMode::SideBySide);
         const QImage sideShot = viewport->grab().toImage();
         EXPECT_FALSE(sideShot.isNull());

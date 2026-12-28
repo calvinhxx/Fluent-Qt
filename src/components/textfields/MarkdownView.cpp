@@ -19,7 +19,6 @@
 #include <QMetaObject>
 #include <QPainter>
 #include <QPainterPath>
-#include <QPalette>
 #include <QPointer>
 #include <QScrollBar>
 #include <QRegularExpression>
@@ -708,7 +707,7 @@ public:
         setVerticalScrollMode(ScrollMode::Auto);
         if (viewport())
             viewport()->setObjectName(QStringLiteral("fluentMarkdownViewport"));
-        restoreTransparentViewport();
+        setProperty("fluentPreserveParentSurface", true);
     }
 
     bool hasHeightForWidth() const override { return m_owner && !m_owner->isScrollable(); }
@@ -756,11 +755,7 @@ public:
         }
     }
 
-    void onThemeUpdated() override
-    {
-        ScrollView::onThemeUpdated();
-        restoreTransparentViewport();
-    }
+    using ScrollView::onThemeUpdated;
 
 protected:
     void resizeEvent(QResizeEvent* event) override
@@ -770,17 +765,6 @@ protected:
     }
 
 private:
-    void restoreTransparentViewport()
-    {
-        if (QWidget* vp = viewport()) {
-            QPalette transparent = vp->palette();
-            transparent.setBrush(QPalette::Window, Qt::NoBrush);
-            transparent.setBrush(QPalette::Base, Qt::NoBrush);
-            vp->setPalette(transparent);
-            vp->setAutoFillBackground(false);
-        }
-    }
-
     MarkdownView* m_owner = nullptr;
 };
 
