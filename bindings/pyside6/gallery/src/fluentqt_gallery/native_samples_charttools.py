@@ -15,6 +15,10 @@ def links_source_files(result):
     return complete_sample_source_files(result, "chart_links.py")
 
 
+def bookmarks_source_files(result):
+    return complete_sample_source_files(result, "chart_bookmarks.py")
+
+
 def oven_source_files(result):
     return complete_sample_source_files(result, "chart_oven.py")
 
@@ -52,6 +56,17 @@ _USAGE = {
             tools.enableBrush(traffic)
             tools.enableBrush(latency)
         # Use tools.unlinkSelection(grid) to disconnect just the table.
+    """,
+    "chart-tools-bookmarks": """
+        from fluentqt.charttools import ChartToolsSession
+
+        tools = ChartToolsSession(panel)
+        if tools.activate():
+            chart.setSeriesId(0, "sensor")
+            chart.setCurrentPointById("sensor", "T7")
+            tools.saveBookmark(chart, "Peak", "Check cooling at minute 7")
+            # After refreshing the data, restore only if the IDs are still present.
+            tools.restoreBookmark(chart, "Peak")
     """,
     "chart-tools-oven": """
         from PySide6.QtCore import QPointF
@@ -477,6 +492,113 @@ _DATASET = _panel("""
 """)
 
 
+_BOOKMARKS = _panel("""
+    from fluentqt.charttools import ChartToolsSession
+
+    bar.setColumnGap(8)
+
+    def action(text, name):
+        button = fluentqt.Button(text, panel)
+        button.setObjectName(name)
+        bar.addWidget(button)
+        return button
+
+    full = action("Overview", "bookmarkOverview")
+    peak = action("Peak", "bookmarkPeak")
+    refresh = action("Refresh data", "bookmarkRefresh")
+    save = action("Save my view", "bookmarkSave")
+    mine = action("My view", "bookmarkMine")
+    mine.setEnabled(False)
+    chart = fluentqt.LineChart(panel)
+    chart.setObjectName("bookmarkChart")
+    chart.setTitle("Chamber temperature (°C)")
+    chart.setYRange(20, 100)
+    chart.setFixedHeight(242)
+    body.addWidget(chart)
+    note = fluentqt.LineEdit(panel)
+    note.setObjectName("bookmarkNote")
+    note.setAccessibleName("Bookmark note")
+    note.setPlaceholderText("Add a note before saving")
+    body.addWidget(note)
+    status = fluentqt.Label(panel)
+    status.setObjectName("bookmarkStatus")
+    status.setWordWrap(True)
+    body.addWidget(status)
+
+    sensor = fluentqt.ChartModel(chart)
+    reference = fluentqt.ChartModel(chart)
+    sensor.setName("Sensor")
+    reference.setName("Reference")
+    order = fluentqt.ChartData.Order.SortedX
+    reference.setSamples([QPointF(0, 42), QPointF(4, 52), QPointF(7, 56), QPointF(10, 48)],
+                         order, ["R0", "R4", "R7", "R10"])
+
+    def publish(extra):
+        values = [42, 47, 43, 56, 49, 59, 66, 86, 69, 54, 48]
+        points, ids = [], []
+        for i in range(-1 if extra else 0, len(values)):
+            points.append(QPointF(i, 38 if i < 0 else values[i]))
+            ids.append(f"T{i}")
+        sensor.setSamples(points, order, ids)
+
+    publish(False)
+    chart.setModel(sensor)
+    chart.setSeriesId(0, "sensor")
+
+    def show_reference(show):
+        if show and chart.seriesIndex("reference") < 0:
+            chart.addSeries(reference)
+            chart.setSeriesId(1, "reference")
+        elif not show:
+            chart.removeSeries(reference)
+
+    tools = ChartToolsSession(panel)
+    if not tools.activate():
+        panel.setEnabled(False)
+    tools.enableBrush(chart)
+    show_reference(True)
+    tools.saveBookmark(chart, "Overview", "Compare both series")
+    show_reference(False)
+    chart.setXRange(5, 9)
+    chart.setCurrentPointById("sensor", "T7")
+    tools.addThreshold(chart, 75, "Limit 75")
+    tools.addAnnotation(chart, QPointF(7, 86), "Peak 86")
+    tools.saveBookmark(chart, "Peak", "Check cooling at minute 7")
+
+    def describe():
+        status.setText("No point selected" if chart.currentRow() < 0
+                       else f"{chart.currentDataId()} · row {chart.currentRow() + 1}")
+
+    def restore(name):
+        show_reference("reference" in tools.bookmarkSeriesIds(chart, name))
+        if not tools.restoreBookmark(chart, name):
+            status.setText("This reading is no longer available.")
+            return
+        note.setText(tools.bookmarkNote(chart, name))
+        describe()
+
+    def save_view():
+        ok = tools.saveBookmark(chart, "My view", note.text())
+        mine.setEnabled(mine.isEnabled() or ok)
+        fluentqt.Toast.showOrUpdateToast(panel, "gallery.action-feedback",
+            "View saved" if ok else "Select a sensor point with an ID",
+            fluentqt.Toast.Success if ok else fluentqt.Toast.Warning,
+            2200 if ok else 4500, fluentqt.Toast.Top, QMargins(16, 50, 16, 16))
+
+    def refresh_data():
+        publish(sensor.rowCount() == 11)
+        describe()
+
+    chart.currentPointChanged.connect(describe)
+    full.clicked.connect(lambda: restore("Overview"))
+    peak.clicked.connect(lambda: restore("Peak"))
+    mine.clicked.connect(lambda: restore("My view"))
+    refresh.clicked.connect(refresh_data)
+    save.clicked.connect(save_view)
+    restore("Peak")
+""", spacing=10)
+
+
 register_source_samples(
     "chart-tools-session",
     ("ChartToolsSession", "ScatterChart", "LineChart", "AreaChart", "ChartModel",
@@ -485,6 +607,7 @@ register_source_samples(
         "chart-tools-marks": ("panel", _MARKS),
         "chart-tools-links": ("panel", _LINKS),
         "chart-tools-oven": ("panel", _OVEN),
+        "chart-tools-bookmarks": ("panel", _BOOKMARKS),
     },
 )
 register_source_samples(

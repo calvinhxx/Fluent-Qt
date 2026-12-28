@@ -2033,6 +2033,21 @@ class PythonGalleryTest(unittest.TestCase):
         self.assertEqual(model.pointAt(6).y(), 5)
 
     @unittest.skipUnless(CHART_TOOLS_AVAILABLE, "optional ChartTools binding")
+    def test_chart_tools_bookmarks_track_points_and_visible_series(self):
+        panel = build_sample("chart-tools-session", "chart-tools-bookmarks").widget
+        self.addCleanup(panel.deleteLater)
+        chart = panel.findChild(fluentqt.LineChart, "bookmarkChart")
+        self.assertEqual((chart.currentDataId(), chart.currentRow()), ("T7", 7))
+        panel.findChild(fluentqt.Button, "bookmarkOverview").click()
+        self.assertTrue(chart.isAutoRange())
+        self.assertEqual(chart.seriesCount(), 2)
+        panel.findChild(fluentqt.Button, "bookmarkRefresh").click()
+        panel.findChild(fluentqt.Button, "bookmarkPeak").click()
+        self.assertEqual(chart.seriesCount(), 1)
+        self.assertEqual(chart.minimumX(), 5)
+        self.assertEqual((chart.currentDataId(), chart.currentRow()), ("T7", 8))
+
+    @unittest.skipUnless(CHART_TOOLS_AVAILABLE, "optional ChartTools binding")
     def test_chart_tools_brush_sync_and_reset(self):
         panel = build_sample("chart-tools-session", "chart-tools-oven").widget
         self.addCleanup(panel.deleteLater)

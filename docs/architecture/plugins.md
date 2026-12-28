@@ -127,7 +127,8 @@ plugin in its own manager. The session owns its links and native chart
 extensions. Each chart borrows one extension. The application owns the views
 and models and may destroy them first. Value transforms can run
 without activation. Under **Plugins → ChartTools**, use **ChartToolsSession**
-to toggle marks and interaction links independently, or **ChartDataset** to
+to toggle marks and interaction links independently or restore named views
+after a data refresh. Bookmarks expire with the view or session. Use **ChartDataset** to
 compare raw and transformed data. See [ChartTools](charts.md#optional-charttools) for
 mapping, zoom, selection and cleanup.
 

@@ -40,6 +40,7 @@
         <file alias="samples/NestedNavigationSample.h">view/widgets/samples/NestedNavigationSample.h</file>
         <file alias="samples/ChartDatasetSample.h">view/widgets/samples/ChartDatasetSample.h</file>
         <file alias="samples/ChartOvenSample.h">view/widgets/samples/ChartOvenSample.h</file>
+        <file alias="samples/ChartBookmarksSample.h">view/widgets/samples/ChartBookmarksSample.h</file>
         <file alias="samples/ChartIdentitySample.h">view/widgets/samples/ChartIdentitySample.h</file>
         <file alias="samples/FlexLayoutSample.h">view/widgets/samples/FlexLayoutSample.h</file>
         <file alias="samples/LinkedAnalyticsWorkbenchSample.h">view/widgets/samples/LinkedAnalyticsWorkbenchSample.h</file>

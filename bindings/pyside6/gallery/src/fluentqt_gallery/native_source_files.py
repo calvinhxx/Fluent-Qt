@@ -31,6 +31,7 @@ _FACTORIES = {
     "list-detail-file-browser": ("layout", "file_browser_source_files"),
     "chart-tools-marks": ("charttools", "marks_source_files"),
     "chart-tools-links": ("charttools", "links_source_files"),
+    "chart-tools-bookmarks": ("charttools", "bookmarks_source_files"),
     "chart-tools-oven": ("charttools", "oven_source_files"),
     "chart-dataset-transforms": ("charttools", "dataset_source_files"),
     "heat-map-chart-interactive": ("charts", "heat_map_workbench_source_files"),

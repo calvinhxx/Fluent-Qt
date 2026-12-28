@@ -4424,7 +4424,7 @@
           "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/charttools/TestChartTools.cpp"
         }
       ],
-      "sample_count": 3,
+      "sample_count": 4,
       "documentation": {
         "name": {
           "en": "ChartToolsSession",

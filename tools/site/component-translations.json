@@ -464,8 +464,8 @@
     "description": "在已有图表上切换颜色映射、阈值线和标注，同步游标、选中记录和缩放范围。",
     "capture_size": "880x760",
     "example": "切换标记并复制图表",
-    "usage": "调用 activate() 后，用 setVisualMap() 给散点着色，用 linkXAxis() 同步范围和游标。更新默认色阶（-1）会保留单序列设置。当前区间没有数据点时，阈值、标注和框选仍可见。deactivate() 解除联动并移除标记，保留选中记录和当前范围。",
-    "usage_en": "After activate(), use setVisualMap() to color points or linkXAxis() to share ranges and cursors. The default map (-1) preserves per-series overrides. Thresholds, annotations and brushing work across gaps. deactivate() removes links and marks while preserving selections and ranges."
+    "usage": "调用 activate() 后，用 setVisualMap() 给散点着色，用 linkXAxis() 同步范围和游标。更新默认色阶（-1）会保留单序列设置。当前区间没有数据点时，阈值、标注和框选仍可见。用 saveBookmark() 保存范围、标记和备注，刷新后用 restoreBookmark() 按稳定 ID 找回选中点。deactivate() 清除书签、联动和标记，保留选中记录和当前范围。",
+    "usage_en": "After activate(), use setVisualMap() to color points or linkXAxis() to share ranges and cursors. The default map (-1) preserves per-series overrides. Thresholds, annotations and brushing work across gaps. Save the range, marks and note with saveBookmark(). After a refresh, restoreBookmark() finds the selection by stable ID. deactivate() clears bookmarks, links and marks while preserving selections and ranges."
   },
   "chart-dataset": {
     "name": "图表数据集",

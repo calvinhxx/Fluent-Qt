@@ -1,4 +1,10 @@
 {
+"71819f48":"Enregistre ou remplace en mémoire un signet pour cette vue pendant la période d’activation en cours. Attribuez un identifiant à chaque série et un identifiant de données au point sélectionné, le cas échéant.",
+"dcdf2bb6":"Restaure la plage de l’axe X, la sélection et les repères. Si un identifiant de série ou de point manque, la restauration échoue sans remplacer les données de l’application.",
+"25b31574":"Renvoie les noms des signets dans l’ordre lexicographique.",
+"86240d15":"Lit la note enregistrée par l’application.",
+"b604f7bf":"Renvoie les identifiants des séries enregistrées dans l’ordre d’affichage. L’application peut reconnecter les séries manquantes avant la restauration.",
+"1694be29":"Supprime un signet sans modifier la vue.",
 "6f837f39":"Émis au début d’un collage non vide, avant de demander des lignes ou d’écrire dans les cellules. Utilisez pasteCompleted() pour permettre l’annulation du collage en une seule étape. Les collages imbriqués sont ignorés pendant l’écriture.",
 "fc321a39":"Détermine les zones de détection du pointeur dans les coordonnées locales d’un widget sans envoyer d’événement d’entrée. Pour Fluent CheckBox et RadioButton, les zones du libellé et du contenu sont prises en compte. Pour les autres widgets, les limites servent d’estimation.",
 "32f84b1a":"Active le menu de copie intégré avec la stratégie de menu contextuel par défaut de Qt. Cette option est désactivée par défaut.",
