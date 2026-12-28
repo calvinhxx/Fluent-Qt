@@ -2058,8 +2058,34 @@ _DATA_GRID_BATCH_SOURCE = _script(
 
     # Keep the sample data alive until the draft proxy disconnects its observers.
     drafts = fluentqt.DataGridEditModel(panel)
-    orders = QStandardItemModel(drafts)
-    orders.setHorizontalHeaderLabels(["Item", "Owner", "Stock", "Quantity"])
+    def valid_quantity(value, stock):
+        text = str(value)
+        try:
+            quantity = int(text) if text.isascii() and "_" not in text else 0
+        except ValueError:
+            quantity = 0
+        return 1 <= quantity <= stock
+
+    class Orders(QStandardItemModel):
+        def setData(self, cell, value, role=Qt.ItemDataRole.EditRole):
+            if role == Qt.ItemDataRole.EditRole and cell.column() == 3:
+                stock = int(self.index(cell.row(), 2).data())
+                if not valid_quantity(value, stock):
+                    return False
+            return super().setData(cell, value, role)
+
+    class OrderFilter(QSortFilterProxyModel):
+        def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+            if index.column() == 3 and role == Qt.ItemDataRole.FontRole:
+                if drafts.hasConflict(self.mapToSource(index)):
+                    font = QFont()
+                    font.setBold(True)
+                    font.setUnderline(True)
+                    return font
+            return super().data(index, role)
+
+    orders = Orders(drafts)
+    orders.setHorizontalHeaderLabels(["Item", "Owner", "Stock", "Qty"])
     for name, owner, stock, quantity in [
         ("Keyboard", "Me", 32, 8), ("Dock", "Maya", 15, 10),
         ("Mouse", "Me", 50, 12), ("Stand", "Noah", 8, 6),
@@ -2071,7 +2097,7 @@ _DATA_GRID_BATCH_SOURCE = _script(
         orders.appendRow(row)
 
     drafts.setSourceModel(orders)
-    visible = QSortFilterProxyModel(panel)
+    visible = OrderFilter(panel)
     visible.setSourceModel(drafts)
     visible.setFilterKeyColumn(1)
     grid = fluentqt.DataGrid(panel)
@@ -2081,55 +2107,136 @@ _DATA_GRID_BATCH_SOURCE = _script(
     grid.setClipboardPasteEnabled(True)
     grid.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed)
     grid.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-    grid.setColumnWidth(1, 88)
-    grid.setColumnWidth(2, 80)
-    grid.setColumnWidth(3, 104)
+    grid.setColumnWidth(1, 68)
+    grid.setColumnWidth(2, 60)
+    grid.setColumnWidth(3, 56)
     grid.setFixedHeight(210)
     body.addWidget(grid)
+
+    def add_button(row, title, name):
+        button = fluentqt.Button(title, panel)
+        button.setFluentSize(fluentqt.Button.Small)
+        button.setObjectName(name)
+        row.addWidget(button)
+        return button
+
+    refresh = QHBoxLayout()
+    refresh.setSpacing(6)
+    refresh.addWidget(fluentqt.Label("Keyboard", panel))
+    refresh.addStretch()
+    stock_button = add_button(refresh, "Stock", "batchStock")
+    remote = add_button(refresh, "Quantity", "batchRemote")
+    body.addLayout(refresh)
     summary = fluentqt.Label(panel)
     summary.setObjectName("batchReview")
     summary.setWordWrap(True)
     summary.setTextFormat(Qt.TextFormat.PlainText)
     body.addWidget(summary)
+    issues = QHBoxLayout()
+    issues.setSpacing(6)
+    error = add_button(issues, "Find error", "batchFindError")
+    latest = add_button(issues, "Use latest", "batchLatest")
+    keep = add_button(issues, "Keep mine", "batchKeep")
+    issues.addStretch()
+    body.addLayout(issues)
     actions = QHBoxLayout()
-    error = fluentqt.Button("Find error", panel)
-    error.setObjectName("batchFindError")
-    discard = fluentqt.Button("Discard", panel)
-    discard.setObjectName("batchDiscard")
-    apply_button = fluentqt.Button("Apply", panel)
-    apply_button.setObjectName("batchApply")
-    apply_button.setFluentStyle(fluentqt.Button.Accent)
-    actions.addWidget(error)
+    actions.setSpacing(6)
+    undo = add_button(actions, "Undo", "batchUndo")
+    redo = add_button(actions, "Redo", "batchRedo")
     actions.addStretch()
-    actions.addWidget(discard)
-    actions.addWidget(apply_button)
+    discard = add_button(actions, "Discard", "batchDiscard")
+    apply_button = add_button(actions, "Apply", "batchApply")
+    apply_button.setFluentStyle(fluentqt.Button.Accent)
     body.addLayout(actions)
 
-    def review():
-        changes = []
+    panel.batch = False
+    panel.previous = {}
+    undo_steps = []
+    redo_steps = []
+
+    def review(notice=""):
+        changes = [notice] if notice else []
         panel.first_error = QModelIndex()
+        has_conflict = False
         for cell in drafts.pendingIndexes():
             item = drafts.index(cell.row(), 0).data()
             stock = int(drafts.index(cell.row(), 2).data())
             draft = str(cell.data())
             note = f"{item}: {drafts.originalValue(cell)} → {draft}"
-            try:
-                quantity = int(draft) if draft.isascii() and "_" not in draft else 0
-            except ValueError:
-                quantity = 0
-            if not 1 <= quantity <= stock:
+            conflict = drafts.hasConflict(cell)
+            invalid = not valid_quantity(draft, stock)
+            if conflict:
+                note += f" (latest {drafts.mapToSource(cell).data()})"
+            if invalid:
                 note += f" (enter 1–{stock})"
-                if not panel.first_error.isValid():
-                    panel.first_error = cell
+            if (conflict and not has_conflict) or (invalid and not panel.first_error.isValid()):
+                panel.first_error = cell
+            has_conflict |= conflict
             changes.append(note)
         summary.setText("   ·   ".join(changes) or "Double-click a quantity or paste the sample.")
         invalid = panel.first_error.isValid()
+        panel.history_valid = not has_conflict
+        dirty = drafts.pendingCount() > 0
         role = fluentqt.Label.TextColorRole
         summary.setTextColorRole(role.Critical if invalid else role.Secondary)
         error.setEnabled(invalid)
-        apply_button.setEnabled(bool(changes) and not invalid)
-        discard.setEnabled(bool(changes))
-        paste.setEnabled(not changes)
+        latest.setVisible(has_conflict)
+        keep.setVisible(has_conflict)
+        apply_button.setEnabled(dirty and not invalid)
+        discard.setEnabled(dirty)
+        paste.setEnabled(not dirty)
+        undo.setEnabled(bool(undo_steps) and panel.history_valid)
+        redo.setEnabled(bool(redo_steps) and panel.history_valid)
+        stock_button.setText("Stock → 32" if orders.index(0, 2).data() == "9" else "Stock → 9")
+        remote.setText("Quantity → 8" if orders.index(0, 3).data() == "9" else "Quantity → 9")
+
+    def snapshot():
+        return {cell.row(): cell.data() for cell in drafts.pendingIndexes()}
+
+    def reset_history(notice=""):
+        undo_steps.clear()
+        redo_steps.clear()
+        panel.previous = snapshot()
+        review(notice)
+
+    def record_step(notice=""):
+        if panel.batch:
+            return
+        if not panel.history_valid:
+            reset_history(notice)
+            return
+        current = snapshot()
+        if current != panel.previous:
+            if len(undo_steps) == 20:
+                undo_steps.pop(0)
+            undo_steps.append(panel.previous)
+            redo_steps.clear()
+            panel.previous = current
+        review(notice)
+
+    def restore(before, after):
+        if not before or panel.batch or not panel.history_valid:
+            return
+        after.append(panel.previous)
+        panel.previous = before.pop()
+        panel.batch = True
+        drafts.discardChanges()
+        for row, value in panel.previous.items():
+            if not panel.history_valid or not drafts.setData(drafts.index(row, 3), value):
+                panel.history_valid = False
+                break
+        panel.batch = False
+        if not panel.history_valid:
+            reset_history("Undo/redo stopped. Review the current quantities.")
+            return
+        review()
+
+    def paste_started():
+        panel.batch = True
+
+    def paste_completed(applied, skipped, rejected):
+        panel.batch = False
+        record_step(f"Paste: {applied} accepted, {skipped} skipped, {rejected} rejected.")
 
     def paste_sample():
         scope.setCurrentIndex(0)
@@ -2142,21 +2249,68 @@ _DATA_GRID_BATCH_SOURCE = _script(
         grid.scrollTo(cell)
         grid.setFocus()
 
+    def resolve(keep_mine):
+        cell = panel.first_error
+        if not drafts.hasConflict(cell):
+            return
+        value = cell.data()
+        panel.batch = True
+        drafts.setData(cell, drafts.mapToSource(cell).data())
+        if keep_mine:
+            drafts.setData(cell, value)
+        panel.batch = False
+        reset_history()
+
+    def discard_orders():
+        panel.batch = True
+        drafts.discardChanges()
+        panel.batch = False
+        reset_history()
+
     def apply_orders():
-        if drafts.applyChanges():
+        review()
+        if not apply_button.isEnabled():
+            return
+        count = drafts.pendingCount()
+        panel.batch = True
+        success = drafts.applyChanges()
+        panel.batch = False
+        left = drafts.pendingCount()
+        reset_history("" if success else f"Apply stopped: {count - left} written, {left} pending.")
+        if success:
             fluentqt.Toast.showOrUpdateToast(panel, "gallery.action-feedback", "Order quantities updated",
                 fluentqt.Toast.Success, 2200, fluentqt.Toast.Top, QMargins(16, 50, 16, 16))
 
+    def refreshed(*args):
+        panel.history_valid = False
+        if not panel.batch:
+            reset_history()
+
+    def refresh_value(column, alternate):
+        cell = orders.index(0, column)
+        orders.setData(cell, alternate if cell.data() == "9" else "9")
+
     scope.currentIndexChanged.connect(lambda i: visible.setFilterFixedString("Me" if i == 1 else ""))
-    drafts.pendingChangesChanged.connect(review)
+    drafts.pendingChangesChanged.connect(record_step)
+    grid.pasteStarted.connect(paste_started)
+    grid.pasteCompleted.connect(paste_completed)
+    for change in (orders.dataChanged, orders.modelReset, orders.layoutChanged,
+                   orders.rowsRemoved, orders.rowsInserted, orders.rowsMoved):
+        change.connect(refreshed)
+    stock_button.clicked.connect(lambda: refresh_value(2, "32"))
+    remote.clicked.connect(lambda: refresh_value(3, "8"))
+    undo.clicked.connect(lambda: restore(undo_steps, redo_steps))
+    redo.clicked.connect(lambda: restore(redo_steps, undo_steps))
+    latest.clicked.connect(lambda: resolve(False))
+    keep.clicked.connect(lambda: resolve(True))
     paste.clicked.connect(paste_sample)
     error.clicked.connect(find_error)
-    discard.clicked.connect(drafts.discardChanges)
+    discard.clicked.connect(discard_orders)
     apply_button.clicked.connect(apply_orders)
     review()
     """,
     "from PySide6.QtCore import QMargins, QModelIndex, QSortFilterProxyModel, Qt\n"
-    "from PySide6.QtGui import QStandardItem, QStandardItemModel\n"
+    "from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel\n"
     "from PySide6.QtWidgets import QAbstractItemView, QHBoxLayout, QHeaderView, QVBoxLayout, QWidget",
 )
 

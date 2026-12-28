@@ -1,4 +1,5 @@
 {
+"6f837f39":"Émis au début d’un collage non vide, avant de demander des lignes ou d’écrire dans les cellules. Utilisez pasteCompleted() pour permettre l’annulation du collage en une seule étape. Les collages imbriqués sont ignorés pendant l’écriture.",
 "32f84b1a":"Active le menu de copie intégré avec la stratégie de menu contextuel par défaut de Qt. Cette option est désactivée par défaut.",
 "4cd08979":"Copie le texte affiché dans une cellule visible sans modifier la sélection.",
 "a11a0824":"Copie les colonnes visibles d’une ligne dans l’ordre d’affichage. La première ligne peut contenir les noms des colonnes.",
