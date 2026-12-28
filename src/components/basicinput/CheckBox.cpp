@@ -203,8 +203,7 @@ void CheckBox::paintEvent(QPaintEvent*)
         painter.setFont(font());
         painter.setPen(enabled ? colors.textPrimary : colors.textDisabled);
 
-        const QRect logicalTextRect = rect().adjusted(m_boxMargin + m_boxSize + m_textGap, 0, -m_boxMargin, 0);
-        const QRect textRect = QStyle::visualRect(layoutDirection(), rect(), logicalTextRect);
+        const QRect textRect = detail::selectionTextRect(*this, m_boxMargin, m_boxSize, m_textGap);
         painter.drawText(textRect, QStyle::visualAlignment(layoutDirection(), Qt::AlignVCenter | Qt::AlignLeft),
             text());
     }

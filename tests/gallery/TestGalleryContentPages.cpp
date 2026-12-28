@@ -141,6 +141,7 @@
 #include "model/GalleryContentCatalog.h"
 #include "model/GalleryPythonSnippetCatalog.h"
 #include "platform/GalleryPlatform.h"
+#include "utils/Inspector.h"
 #include "view/pages/GalleryCategoryPage.h"
 #include "view/widgets/GalleryCodeBlock.h"
 #include "view/pages/GalleryComponentPage.h"
@@ -4768,6 +4769,58 @@ TEST_F(GalleryContentPagesTest, SaveViewFeedbackPreservesTheSelectionSummary)
     EXPECT_EQ(toast->message(), QStringLiteral("View restored"));
     EXPECT_TRUE(summary->text().contains("projects"));
     EXPECT_EQ(preview->findChildren<Toast*>().size(), 1);
+}
+
+TEST_F(GalleryContentPagesTest, Contract_PointerRegionOverlayRestoresLabelHitTargets)
+{
+    using fluent::basicinput::CheckBox;
+    using fluent::diagnostics::Inspector;
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById("checkbox", "checkbox-hit-regions", &sample));
+    std::unique_ptr<QWidget> panel(sample.createPreview(nullptr));
+    auto* check = panel->findChild<CheckBox*>("regionTarget");
+    auto* radio = panel->findChild<fluent::basicinput::RadioButton*>();
+    auto* toggle = panel->findChild<CheckBox*>("regionToggle");
+    auto* cover = panel->findChild<CheckBox*>("regionCover");
+    ASSERT_TRUE(check && radio && toggle && cover);
+    panel->resize(460, panel->sizeHint().height());
+    panel->show();
+    QApplication::processEvents();
+    ASSERT_TRUE(toggle->isChecked());
+    const QList<QAbstractButton*> targets{check, radio};
+    for (auto* button : targets) {
+        const auto regions = Inspector::hitRegions(button);
+        EXPECT_FALSE(regions.value("inactive").toArray().isEmpty());
+        EXPECT_TRUE(regions.value("unreachable_label").toArray().isEmpty());
+    }
+    cover->click();
+    for (const auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        panel->setLayoutDirection(direction);
+        QApplication::processEvents();
+        for (auto* button : targets) {
+            auto* blocker = button->findChild<QWidget*>("regionObstruction");
+            ASSERT_TRUE(blocker && blocker->isVisible());
+            const auto regions = Inspector::hitRegions(button);
+            const auto labels = regions.value("label").toArray();
+            ASSERT_FALSE(labels.isEmpty());
+            const auto label = labels.first().toObject();
+            const int last = label["x"].toInt() + (direction == Qt::RightToLeft ? 0 : label["width"].toInt() - 1);
+            EXPECT_EQ(button->childAt(last, button->height() / 2), blocker);
+            EXPECT_FALSE(regions.value("unreachable_label").toArray().isEmpty());
+        }
+    }
+    QTest::keyClick(toggle, Qt::Key_Space);
+    EXPECT_FALSE(cover->isEnabled());
+    EXPECT_FALSE(cover->isChecked());
+    for (auto* button : targets) {
+        auto* blocker = button->findChild<QWidget*>("regionObstruction");
+        ASSERT_TRUE(blocker && blocker->isHidden());
+        EXPECT_TRUE(Inspector::hitRegions(button).value("unreachable_label").toArray().isEmpty());
+        const QPoint end = blocker->geometry().center();
+        EXPECT_EQ(panel->childAt(button->mapTo(panel.get(), end)), button);
+        QTest::mouseClick(button, Qt::LeftButton, Qt::NoModifier, end);
+        EXPECT_TRUE(button->isChecked());
+    }
 }
 
 TEST_F(GalleryContentPagesTest, PreviewLinksEncodeOnlyTheSelectedPresetWithoutOpeningTheBrowser)

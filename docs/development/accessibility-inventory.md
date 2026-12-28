@@ -684,6 +684,14 @@ full label and padding in either layout direction. Extra space after a stretched
 control's content is inactive. The `MultiSelectComboBox` select-all checkbox
 uses the same target and acts on selectable rows in the current filter.
 
+In the Gallery's **Inspect pointer regions** example (`checkbox-hit-regions`),
+the overlay ignores pointer input. Dashes outline label text, dots mark unused
+space and stripes show the covered area. **Cover the last letters** blocks
+only the end of each label in either layout direction. Turning off **Show pointer
+regions** removes the obstruction and disables the cover option. Both controls
+support Space. The diagram describes pointer reachability inside the widget
+hierarchy and does not change keyboard focus or accessible names.
+
 `RadioButton` reserves space around its indicator so the keyboard cue does not
 overpaint the selected circle and fractional scaling does not clip its edge.
 At an explicitly fixed legacy size, optional horizontal padding yields to the

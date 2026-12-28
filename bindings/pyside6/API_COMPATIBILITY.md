@@ -408,6 +408,12 @@ arbitrary Unicode values.
 
 ## Application-owned diagnostics
 
+`fluentqt.inspect_hit_regions(widget)` returns a dictionary of pointer and
+label regions in widget coordinates. Query it after layout on the GUI thread.
+Check the `basis` field before interpreting the results. The existing
+`inspect_widget` report stays at schema v1.
+See [Inspector pointer regions](../../docs/architecture/inspector-report.md#inspect-one-pointer-target).
+
 `fluentqt.DiagnosticSession` exposes the shared C++ bounded collector. The root
 widget remains borrowed; keep an unparented session wrapper alive while in use.
 No Qt message handler is installed by the library. Forward messages through

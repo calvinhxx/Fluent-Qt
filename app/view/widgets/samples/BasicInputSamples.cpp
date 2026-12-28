@@ -2,6 +2,7 @@
 #include "BasicInputSamples.h"
 #include "InputSampleColumns.h"
 #include "PreviewLinksSample.h"
+#include "HitRegionsSample.h"
 #include "TeamSelectionSample.h"
 #include <QFile>
 #include <cmath>
@@ -544,7 +545,26 @@ QVector<GallerySample> checkBoxSamples()
                 group->layout()->addWidget(compact);
                 group->layout()->addWidget(hoverRow);
                 return group;
-            })};
+            }),
+        [] {
+            QFile source(QStringLiteral(":/app/samples/HitRegionsSample.h"));
+            source.open(QIODevice::ReadOnly);
+            auto sample = makeSample(QStringLiteral("checkbox-hit-regions"), QStringLiteral("Inspect pointer regions"),
+                QStringLiteral(
+                    "Tint shows the pointer target. Dashes trace the label, dots mark unused space, "
+                    "and stripes show an obstruction. Try clicking the last letters."),
+                QString::fromUtf8(source.readAll()), createHitRegionsSample, true);
+            sample.usageSnippet = QStringLiteral(
+                "#include <FluentQt/Diagnostics.h>\n#include <QJsonArray>\n\n"
+                "auto* check = new fluent::basicinput::CheckBox(\"Enable selected items\", this);\n"
+                "// After showing the window and settling the layout:\n"
+                "const auto regions = fluent::diagnostics::Inspector::hitRegions(check);\n"
+                "const auto hit = regions.value(\"hit\").toArray();\n"
+                "const auto missed = regions.value(\"unreachable_label\").toArray();");
+            sample.sourceFiles = {
+                {QStringLiteral("HitRegionsSample.h"), QStringLiteral("cpp"), sample.codeSnippet, sample.usageSnippet}};
+            return sample;
+        }()};
 }
 
 QVector<GallerySample> colorPickerSamples()

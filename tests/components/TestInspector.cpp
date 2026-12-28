@@ -13,7 +13,11 @@
 
 #include <algorithm>
 
+#include "components/basicinput/CheckBox.h"
+#include "components/basicinput/RadioButton.h"
 #include "utils/private/Inspector_p.h"
+#include <QRegion>
+#include <QTest>
 
 namespace {
 
@@ -54,6 +58,81 @@ InspectorOptions focusedOptions()
     options.checkDuplicateActions = false;
     options.checkNestedScrolling = false;
     return options;
+}
+
+QRegion reportedRegion(const QJsonObject& report, const QString& key)
+{
+    QRegion result;
+    for (const auto& part : report.value(key).toArray()) {
+        const auto r = part.toObject();
+        result += QRect(r["x"].toInt(), r["y"].toInt(), r["width"].toInt(), r["height"].toInt());
+    }
+    return result;
+}
+
+TEST(InspectorTest, Contract_SelectionRegionMatchesClicksAndIgnoresDecorations)
+{
+    EXPECT_TRUE(Inspector::hitRegions(nullptr).isEmpty());
+    for (auto direction : {Qt::LeftToRight, Qt::RightToLeft}) {
+        QWidget root;
+        root.resize(470, 160);
+        fluent::basicinput::CheckBox check(QStringLiteral("Enable selected items"), &root);
+        fluent::basicinput::RadioButton radio(QStringLiteral("Only active"), &root);
+        radio.setTextGap(19);
+        root.setLayoutDirection(direction);
+        radio.move(0, 80);
+        root.show();
+        for (auto* button : {static_cast<QAbstractButton*>(&check), static_cast<QAbstractButton*>(&radio)}) {
+            button->resize(button->sizeHint() + QSize(78, 0));
+            QWidget decoration(button);
+            decoration.setGeometry(button->rect());
+            decoration.setAttribute(Qt::WA_TransparentForMouseEvents);
+            decoration.show();
+            const auto regions = Inspector::hitRegions(button);
+            const auto hit = reportedRegion(regions, "hit");
+            const auto label = reportedRegion(regions, "label").boundingRect();
+            EXPECT_FALSE(label.isEmpty());
+            EXPECT_TRUE(reportedRegion(regions, "unreachable_label").isEmpty());
+            EXPECT_EQ(hit.boundingRect().width(), button->sizeHint().width());
+            EXPECT_EQ(reportedRegion(regions, "inactive").boundingRect().width(), 78);
+            EXPECT_FALSE(button->isChecked());
+            QTest::mouseClick(button, Qt::LeftButton, Qt::NoModifier,
+                reportedRegion(regions, "inactive").boundingRect().center());
+            EXPECT_FALSE(button->isChecked());
+            const QPoint tail(direction == Qt::RightToLeft ? label.left() + 1 : label.right() - 1, label.center().y());
+            ASSERT_TRUE(hit.contains(tail));
+            QTest::mouseClick(button, Qt::LeftButton, Qt::NoModifier, tail);
+            EXPECT_TRUE(button->isChecked());
+        }
+    }
+}
+
+TEST(InspectorTest, Contract_LocalHitRegionAccountsForClippingMasksStackingAndVisibility)
+{
+    QWidget root;
+    root.resize(440, 150);
+    QWidget parent(&root);
+    parent.setGeometry(30, 15, 140, 80);
+    fluent::basicinput::CheckBox check(QStringLiteral("This label extends beyond its parent"), &parent);
+    check.resize(check.sizeHint());
+    check.move(10, 5);
+    QWidget above(&root);
+    above.setGeometry(90, 20, 30, 30);
+    root.show();
+    const auto covered = Inspector::hitRegions(&check);
+    EXPECT_TRUE(reportedRegion(covered, "unreachable_label").contains(QPoint(55, 12)));
+    EXPECT_FALSE(reportedRegion(covered, "hit").contains(QPoint(55, 12)));
+    EXPECT_TRUE(reportedRegion(covered, "blocked").contains(QPoint(131, 12)));
+    above.setMask(QRegion(0, 0, 3, 30));
+    EXPECT_TRUE(reportedRegion(Inspector::hitRegions(&check), "hit").contains(QPoint(55, 12)));
+    above.lower();
+    EXPECT_TRUE(reportedRegion(Inspector::hitRegions(&check), "hit").contains(QPoint(51, 12)));
+    check.setEnabled(false);
+    EXPECT_TRUE(reportedRegion(Inspector::hitRegions(&check), "hit").isEmpty());
+    check.setEnabled(true);
+    parent.hide();
+    EXPECT_TRUE(reportedRegion(Inspector::hitRegions(&check), "hit").isEmpty());
+    EXPECT_EQ(Inspector::hitRegions(&root)["basis"].toString(), QStringLiteral("bounds"));
 }
 
 TEST(InspectorTest, Contract_NullRootProducesVersionedEmptyReport)

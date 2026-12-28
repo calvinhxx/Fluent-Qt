@@ -183,6 +183,7 @@
     "font_for_role",
     "font_scale",
     "initialize_resources",
+    "inspect_hit_regions",
     "inspect_widget",
     "motion_policy",
     "oklch_contrast_ratio",

@@ -301,6 +301,7 @@ void setFontScale(qreal scale);
 qreal fontScale();
 QVariantMap themeTokensForWidgetForBinding(const QWidget* widget);
 void refreshWidgetThemeForBinding(QWidget* widget);
+QVariantMap inspectHitRegionsForBinding(QWidget* widget);
 QVariantMap inspectWidgetForBinding(QWidget* widget,
     int minimumHitWidth,
     int minimumHitHeight,

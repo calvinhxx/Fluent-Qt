@@ -140,7 +140,7 @@ void RadioButton::paintEvent(QPaintEvent*)
     // Collapse outer margin when caller enforces a tight fixed size so ring and text keep room.
     const int desiredInset = themeSpacing().gap.tight;
     const QSize contentSize = sizeHint() - QSize(desiredInset * 2, desiredInset * 2);
-    const int inset = qBound(0, (width() - contentSize.width()) / 2, desiredInset);
+    const int inset = detail::radioInset(width(), contentSize.width(), desiredInset);
     const bool compactFocus = inset < desiredInset || height() < contentSize.height() + desiredInset * 2;
     const bool keyboardFocused = enabled && hasFocus() && m_keyboardFocusVisible;
     const QRect logicalCircleRect(inset, (height() - m_circleSize) / 2, m_circleSize, m_circleSize);
@@ -192,8 +192,7 @@ void RadioButton::paintEvent(QPaintEvent*)
     if (!text().isEmpty()) {
         painter.setFont(m_textFont);
         painter.setPen(enabled ? colors.textPrimary : colors.textDisabled);
-        const QRect logicalTextRect = rect().adjusted(inset + m_circleSize + m_textGap, 0, -inset, 0);
-        const QRect textRect = QStyle::visualRect(layoutDirection(), rect(), logicalTextRect);
+        const QRect textRect = detail::selectionTextRect(*this, inset, m_circleSize, m_textGap);
         painter.drawText(textRect, QStyle::visualAlignment(layoutDirection(), Qt::AlignVCenter | Qt::AlignLeft),
             text());
     }

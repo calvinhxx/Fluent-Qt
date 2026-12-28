@@ -40,6 +40,13 @@ public:
      * zh_CN: 检查 @p root 并返回检查结果列表与统计计数。
      */
     static QJsonObject report(QWidget* root, const InspectorOptions& options = InspectorOptions{});
+
+    /**
+     * @brief Maps local pointer regions for one widget without sending input. Includes label and
+     * content hit geometry for Fluent CheckBox and RadioButton, bounds estimates for other widgets.
+     * zh_CN: 只读检查单个控件的局部点击区域。复选框和单选按钮提供文字及命中范围，其他控件按外框估算。
+     */
+    static QJsonObject hitRegions(QWidget* widget);
 };
 
 } // namespace fluent::diagnostics

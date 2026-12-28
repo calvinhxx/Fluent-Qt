@@ -371,6 +371,11 @@ def _python_language_member_equivalents(module: ast.AST) -> set[str]:
                 and node.value.value == ""):
             equivalents.add("clear")
         if isinstance(node, ast.Subscript):
+            # The inspector returns a dict of plain lists of rectangle dicts.
+            if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)
+                    and node.value.func.attr == "inspect_hit_regions" and node.value.args
+                    and isinstance(node.slice, ast.Constant)):
+                equivalents.add("toArray")
             if (isinstance(node.slice, ast.Slice) and node.slice.lower is None
                     and node.slice.upper is not None and node.slice.step is None):
                 # A QStringList prefix uses mid(0, count), a QString prefix uses left(count).
@@ -391,6 +396,11 @@ def _python_language_member_equivalents(module: ast.AST) -> set[str]:
             if (isinstance(node.slice, ast.UnaryOp) and isinstance(node.slice.op, ast.USub)
                     and isinstance(node.slice.operand, ast.Constant) and node.slice.operand.value == 1):
                 equivalents.add("last")
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "QRect" and len(node.args) == 4
+                and all(isinstance(arg, ast.Subscript) and isinstance(arg.slice, ast.Constant)
+                        and arg.slice.value == key for arg, key in zip(node.args, ("x", "y", "width", "height")))):
+            equivalents.add("toObject")
         if (
             isinstance(node, ast.Call)
             and isinstance(node.func, ast.Attribute)
@@ -1384,6 +1394,45 @@ class PythonGalleryTest(unittest.TestCase):
         bar.setSearchText("")
         self.assertFalse(selection.hasSelection())
         self.assertFalse(clear.isEnabled())
+
+    def test_pointer_region_overlay_restores_label_hit_targets(self):
+        panel = build_sample("checkbox", "checkbox-hit-regions").widget
+        self.addCleanup(delete_qobject, panel)
+        check = panel.findChild(fluentqt.CheckBox, "regionTarget")
+        radio = panel.findChild(fluentqt.RadioButton)
+        toggle = panel.findChild(fluentqt.CheckBox, "regionToggle")
+        cover = panel.findChild(fluentqt.CheckBox, "regionCover")
+        panel.resize(460, panel.sizeHint().height())
+        panel.show()
+        QApplication.processEvents()
+        self.assertTrue(toggle.isChecked())
+        for button in (check, radio):
+            regions = fluentqt.inspect_hit_regions(button)
+            self.assertTrue(regions["inactive"])
+            self.assertFalse(regions["unreachable_label"])
+        cover.click()
+        for direction in (Qt.LayoutDirection.LeftToRight, Qt.LayoutDirection.RightToLeft):
+            panel.setLayoutDirection(direction)
+            QApplication.processEvents()
+            for button in (check, radio):
+                blocker = button.findChild(QWidget, "regionObstruction")
+                self.assertTrue(blocker.isVisible())
+                regions = fluentqt.inspect_hit_regions(button)
+                label = regions["label"][0]
+                last = label["x"] if button.isRightToLeft() else label["x"] + label["width"] - 1
+                self.assertEqual(button.childAt(last, button.height() // 2), blocker)
+                self.assertTrue(regions["unreachable_label"])
+        QTest.keyClick(toggle, Qt.Key.Key_Space)
+        self.assertFalse(cover.isEnabled())
+        self.assertFalse(cover.isChecked())
+        for button in (check, radio):
+            blocker = button.findChild(QWidget, "regionObstruction")
+            self.assertTrue(blocker.isHidden())
+            self.assertFalse(fluentqt.inspect_hit_regions(button)["unreachable_label"])
+            end = blocker.geometry().center()
+            self.assertEqual(panel.childAt(button.mapTo(panel, end)), button)
+            QTest.mouseClick(button, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
+            self.assertTrue(button.isChecked())
 
     def test_preview_links_encode_only_the_selected_preset(self):
         import base64

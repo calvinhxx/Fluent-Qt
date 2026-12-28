@@ -44,6 +44,7 @@ PUBLIC_DUNDER_METHODS = {
 MODULE_FUNCTION_SIGNATURES = {
     ("fluentqt", "binding_build_info"): "() -> dict[str, object]",
     ("fluentqt", "initialize_resources"): "() -> bool",
+    ("fluentqt", "inspect_hit_regions"): "(widget: PySide6.QtWidgets.QWidget) -> dict[str, object]",
     ("fluentqt", "inspect_widget"):
         "(widget: PySide6.QtWidgets.QWidget, *, "
         "minimum_hit_area: PySide6.QtCore.QSize | tuple[int, int] = ..., "
