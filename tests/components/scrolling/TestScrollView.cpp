@@ -64,8 +64,7 @@ public:
 
 class DemoCanvas : public QWidget, public fluent::FluentElement, public ScrollViewZoomAware {
 public:
-    explicit DemoCanvas(const QSize& canvasSize, QWidget* parent = nullptr)
-        : QWidget(parent), m_logicalSize(canvasSize)
+    explicit DemoCanvas(const QSize& canvasSize, QWidget* parent = nullptr) : QWidget(parent), m_logicalSize(canvasSize)
     {
         setFixedSize(canvasSize);
     }
@@ -100,8 +99,8 @@ protected:
         for (int y = 0; y < m_logicalSize.height(); y += 48)
             painter.drawLine(0, y, m_logicalSize.width(), y);
 
-        const QList<QColor> swatches = {colors.accentDefault, colors.systemSuccess,
-                                        colors.systemCaution, colors.systemInfo};
+        const QList<QColor> swatches = {colors.accentDefault, colors.systemSuccess, colors.systemCaution,
+            colors.systemInfo};
         for (int index = 0; index < 18; ++index) {
             const int col = index % 6;
             const int row = index / 6;
@@ -444,9 +443,8 @@ TEST_F(ScrollViewTest, PixelWheelInterruptsDiscreteAnimationAndRemainsNative)
     sendWheel(view.viewport(), -120);
     EXPECT_EQ(view.verticalOffset(), 0);
 
-    FLUENT_MAKE_WHEEL_EVENT_WITH_PHASE(pixelWheel, QPoint(64, 48), QPoint(64, 48), QPoint(0, -30),
-                                       QPoint(0, -120), Qt::NoButton, Qt::NoModifier,
-                                       Qt::NoScrollPhase, false);
+    FLUENT_MAKE_WHEEL_EVENT_WITH_PHASE(pixelWheel, QPoint(64, 48), QPoint(64, 48), QPoint(0, -30), QPoint(0, -120),
+        Qt::NoButton, Qt::NoModifier, Qt::NoScrollPhase, false);
     QApplication::sendEvent(view.viewport(), &pixelWheel);
 
     const int immediateOffset = view.verticalOffset();
@@ -496,8 +494,7 @@ TEST_F(ScrollViewTest, FloatingVisibleVerticalBarTracksViewportRightEdgeAfterRes
     view.setWidget(createContent(QSize(420, 360)));
     showAndProcess(view);
 
-    auto* floatingBar = view.viewport()->findChild<ScrollBar*>(
-        QStringLiteral("fluentScrollViewFloatingVerticalBar"));
+    auto* floatingBar = view.viewport()->findChild<ScrollBar*>(QStringLiteral("fluentScrollViewFloatingVerticalBar"));
     ASSERT_NE(floatingBar, nullptr);
     ASSERT_TRUE(floatingBar->isVisible());
     EXPECT_EQ(floatingBar->geometry().right(), view.viewport()->rect().right());
@@ -506,8 +503,7 @@ TEST_F(ScrollViewTest, FloatingVisibleVerticalBarTracksViewportRightEdgeAfterRes
     QApplication::processEvents();
 
     EXPECT_EQ(floatingBar->geometry().right(), view.viewport()->rect().right());
-    EXPECT_EQ(floatingBar->geometry().left(),
-              qMax(0, view.viewport()->width() - floatingBar->thickness()));
+    EXPECT_EQ(floatingBar->geometry().left(), qMax(0, view.viewport()->width() - floatingBar->thickness()));
 }
 
 TEST_F(ScrollViewTest, ScrollChainingModeControlsBoundaryWheel)
@@ -728,8 +724,7 @@ TEST_F(ScrollViewTest, VisualCheck)
     auto* row = new QHBoxLayout();
     row->setSpacing(16);
 
-    auto addExample = [&](const QString& label, const QSize& viewportSize,
-                          const QSize& contentSize) {
+    auto addExample = [&](const QString& label, const QSize& viewportSize, const QSize& contentSize) {
         auto* column = new QVBoxLayout();
         column->setSpacing(8);
         auto* text = new Label(label, window);
@@ -749,10 +744,9 @@ TEST_F(ScrollViewTest, VisualCheck)
         auto* jumpButton = new Button(QStringLiteral("Scroll"), window);
         jumpButton->setFixedSize(96, 32);
         QObject::connect(jumpButton, &Button::clicked, scrollView, [scrollView]() {
-            const bool atStart =
-                scrollView->horizontalOffset() == 0 && scrollView->verticalOffset() == 0;
+            const bool atStart = scrollView->horizontalOffset() == 0 && scrollView->verticalOffset() == 0;
             scrollView->scrollTo(atStart ? scrollView->scrollableWidth() : 0,
-                                 atStart ? scrollView->scrollableHeight() : 0, true);
+                atStart ? scrollView->scrollableHeight() : 0, true);
         });
         controls->addWidget(jumpButton);
 
@@ -774,10 +768,9 @@ TEST_F(ScrollViewTest, VisualCheck)
     root->addStretch();
 
     QObject::connect(themeButton, &Button::clicked, []() {
-        fluent::FluentElement::setTheme(fluent::FluentElement::currentTheme() ==
-                                                fluent::FluentElement::Light
-                                            ? fluent::FluentElement::Dark
-                                            : fluent::FluentElement::Light);
+        fluent::FluentElement::setTheme(fluent::FluentElement::currentTheme() == fluent::FluentElement::Light
+                ? fluent::FluentElement::Dark
+                : fluent::FluentElement::Light);
     });
 
     window->show();

@@ -15,34 +15,32 @@
 #include <QThread>
 #include <QtGlobal>
 
-static_assert(static_cast<int>(fluent::binding::Theme::Light) ==
-              static_cast<int>(fluent::FluentElement::Light));
-static_assert(static_cast<int>(fluent::binding::Theme::Dark) ==
-              static_cast<int>(fluent::FluentElement::Dark));
-static_assert(static_cast<int>(fluent::binding::Theme::HighContrast) ==
-              static_cast<int>(fluent::FluentElement::HighContrast));
-static_assert(static_cast<int>(fluent::binding::MotionMode::Full) ==
-              static_cast<int>(fluent::MotionPolicy::Mode::Full));
-static_assert(static_cast<int>(fluent::binding::MotionMode::Reduced) ==
-              static_cast<int>(fluent::MotionPolicy::Mode::Reduced));
-static_assert(static_cast<int>(fluent::binding::MotionMode::Disabled) ==
-              static_cast<int>(fluent::MotionPolicy::Mode::Disabled));
-static_assert(static_cast<int>(fluent::binding::MotionKind::Transition) ==
-              static_cast<int>(fluent::MotionPolicy::Kind::Transition));
-static_assert(static_cast<int>(fluent::binding::MotionKind::Continuous) ==
-              static_cast<int>(fluent::MotionPolicy::Kind::Continuous));
-static_assert(static_cast<int>(fluent::binding::SelectionMode::None) ==
-              static_cast<int>(fluent::collections::SelectionMode::None));
-static_assert(static_cast<int>(fluent::binding::SelectionMode::Single) ==
-              static_cast<int>(fluent::collections::SelectionMode::Single));
-static_assert(static_cast<int>(fluent::binding::SelectionMode::Multiple) ==
-              static_cast<int>(fluent::collections::SelectionMode::Multiple));
-static_assert(static_cast<int>(fluent::binding::SelectionMode::Extended) ==
-              static_cast<int>(fluent::collections::SelectionMode::Extended));
-static_assert(static_cast<int>(fluent::binding::BindingMode::OneWay) ==
-              static_cast<int>(fluent::PropertyBinder::OneWay));
-static_assert(static_cast<int>(fluent::binding::BindingMode::TwoWay) ==
-              static_cast<int>(fluent::PropertyBinder::TwoWay));
+static_assert(static_cast<int>(fluent::binding::Theme::Light) == static_cast<int>(fluent::FluentElement::Light));
+static_assert(static_cast<int>(fluent::binding::Theme::Dark) == static_cast<int>(fluent::FluentElement::Dark));
+static_assert(
+    static_cast<int>(fluent::binding::Theme::HighContrast) == static_cast<int>(fluent::FluentElement::HighContrast));
+static_assert(
+    static_cast<int>(fluent::binding::MotionMode::Full) == static_cast<int>(fluent::MotionPolicy::Mode::Full));
+static_assert(
+    static_cast<int>(fluent::binding::MotionMode::Reduced) == static_cast<int>(fluent::MotionPolicy::Mode::Reduced));
+static_assert(
+    static_cast<int>(fluent::binding::MotionMode::Disabled) == static_cast<int>(fluent::MotionPolicy::Mode::Disabled));
+static_assert(static_cast<int>(fluent::binding::MotionKind::Transition)
+    == static_cast<int>(fluent::MotionPolicy::Kind::Transition));
+static_assert(static_cast<int>(fluent::binding::MotionKind::Continuous)
+    == static_cast<int>(fluent::MotionPolicy::Kind::Continuous));
+static_assert(static_cast<int>(fluent::binding::SelectionMode::None)
+    == static_cast<int>(fluent::collections::SelectionMode::None));
+static_assert(static_cast<int>(fluent::binding::SelectionMode::Single)
+    == static_cast<int>(fluent::collections::SelectionMode::Single));
+static_assert(static_cast<int>(fluent::binding::SelectionMode::Multiple)
+    == static_cast<int>(fluent::collections::SelectionMode::Multiple));
+static_assert(static_cast<int>(fluent::binding::SelectionMode::Extended)
+    == static_cast<int>(fluent::collections::SelectionMode::Extended));
+static_assert(
+    static_cast<int>(fluent::binding::BindingMode::OneWay) == static_cast<int>(fluent::PropertyBinder::OneWay));
+static_assert(
+    static_cast<int>(fluent::binding::BindingMode::TwoWay) == static_cast<int>(fluent::PropertyBinder::TwoWay));
 
 namespace {
 
@@ -251,12 +249,9 @@ QVariantMap themeTokens(const fluent::FluentElement& element)
     elevationValues.insert(QStringLiteral("veryHigh"), shadowValues(Elevation::VeryHigh));
 
     QVariantMap breakpointValues;
-    breakpointValues.insert(QStringLiteral("small"),
-                            element.themeBreakpoint(Breakpoints::Breakpoint::Small));
-    breakpointValues.insert(QStringLiteral("medium"),
-                            element.themeBreakpoint(Breakpoints::Breakpoint::Medium));
-    breakpointValues.insert(QStringLiteral("large"),
-                            element.themeBreakpoint(Breakpoints::Breakpoint::Large));
+    breakpointValues.insert(QStringLiteral("small"), element.themeBreakpoint(Breakpoints::Breakpoint::Small));
+    breakpointValues.insert(QStringLiteral("medium"), element.themeBreakpoint(Breakpoints::Breakpoint::Medium));
+    breakpointValues.insert(QStringLiteral("large"), element.themeBreakpoint(Breakpoints::Breakpoint::Large));
 
     QVariantMap backdropValues;
     backdropValues.insert(QStringLiteral("active"), element.themeBackdrop(true));
@@ -300,9 +295,7 @@ public:
 
 fluent::binding::AnchorSpec::AnchorSpec() : d_ptr(new AnchorSpecPrivate) {}
 
-fluent::binding::AnchorSpec::AnchorSpec(const AnchorSpec& other)
-    : d_ptr(new AnchorSpecPrivate(*other.d_ptr))
-{}
+fluent::binding::AnchorSpec::AnchorSpec(const AnchorSpec& other) : d_ptr(new AnchorSpecPrivate(*other.d_ptr)) {}
 
 fluent::binding::AnchorSpec& fluent::binding::AnchorSpec::operator=(const AnchorSpec& other)
 {
@@ -316,8 +309,7 @@ fluent::binding::AnchorSpec::~AnchorSpec()
     delete d_ptr;
 }
 
-void fluent::binding::AnchorSpec::setAnchor(AnchorEdge sourceEdge, QWidget* target,
-                                            AnchorEdge targetEdge, int offset)
+void fluent::binding::AnchorSpec::setAnchor(AnchorEdge sourceEdge, QWidget* target, AnchorEdge targetEdge, int offset)
 {
     const fluent::AnchorLayout::Anchor anchor(target, toAnchorEdge(targetEdge), offset);
     switch (sourceEdge) {
@@ -366,11 +358,12 @@ void fluent::binding::AnchorLayout::addWidget(QWidget* widget, const AnchorSpec&
 }
 
 namespace {
-bool observedSources(QObject* owner, const QList<QObject*>& sources, const QStringList& properties,
-                     QVector<fluent::BindingDependency>& result)
+bool observedSources(QObject* owner,
+    const QList<QObject*>& sources,
+    const QStringList& properties,
+    QVector<fluent::BindingDependency>& result)
 {
-    if (!owner || owner->thread() != QThread::currentThread() ||
-        sources.size() != properties.size())
+    if (!owner || owner->thread() != QThread::currentThread() || sources.size() != properties.size())
         return false;
     for (int i = 0; i < sources.size(); ++i) {
         auto* source = sources.at(i);
@@ -394,17 +387,17 @@ public:
     QMap<QString, fluent::QMLState> states;
 };
 
-fluent::binding::StateGroup::StateGroup(QObject* parent)
-    : QObject(parent), d_ptr(new StateGroupPrivate)
-{}
+fluent::binding::StateGroup::StateGroup(QObject* parent) : QObject(parent), d_ptr(new StateGroupPrivate) {}
 
 fluent::binding::StateGroup::~StateGroup()
 {
     delete d_ptr;
 }
 
-bool fluent::binding::StateGroup::addStateChange(const QString& name, QObject* target,
-                                                 const QString& propertyName, const QVariant& value)
+bool fluent::binding::StateGroup::addStateChange(const QString& name,
+    QObject* target,
+    const QString& propertyName,
+    const QVariant& value)
 {
     if (name.isEmpty() || !target || propertyName.isEmpty())
         return false;
@@ -441,9 +434,11 @@ void fluent::binding::StateGroup::clearStateDefinition(const QString& name)
     fluent::QMLPlus::addState(state);
 }
 
-bool fluent::binding::StateGroup::configureState(const QString& name, const QString& base,
-                                                 QObject* condition, const QList<QObject*>& sources,
-                                                 const QStringList& properties)
+bool fluent::binding::StateGroup::configureState(const QString& name,
+    const QString& base,
+    QObject* condition,
+    const QList<QObject*>& sources,
+    const QStringList& properties)
 {
     if (!d_ptr->states.contains(name) || (!base.isEmpty() && !d_ptr->states.contains(base)))
         return false;
@@ -466,18 +461,18 @@ bool fluent::binding::StateGroup::configureState(const QString& name, const QStr
     state.extend = base;
     state.dependencies = dependencies;
     const QPointer<QObject> guardedCondition(condition);
-    state.when = condition ? std::function<bool()>([guardedCondition] {
-        return guardedCondition && guardedCondition->property("value").toBool();
-    })
-                           : std::function<bool()>();
+    state.when = condition
+        ? std::function<bool()>([guardedCondition] {
+              return guardedCondition && guardedCondition->property("value").toBool();
+          })
+        : std::function<bool()>();
     d_ptr->states[name] = state;
     const QPointer<StateGroup> guard(this);
     fluent::QMLPlus::addState(state);
     return !guard.isNull();
 }
 
-bool fluent::binding::StateGroup::addStateAnchorChange(const QString& name, QWidget* target,
-                                                       const AnchorSpec& anchors)
+bool fluent::binding::StateGroup::addStateAnchorChange(const QString& name, QWidget* target, const AnchorSpec& anchors)
 {
     if (name.isEmpty() || !target || target->thread() != thread())
         return false;
@@ -488,8 +483,10 @@ bool fluent::binding::StateGroup::addStateAnchorChange(const QString& name, QWid
     return true;
 }
 
-void fluent::binding::StateGroup::addStateTransition(const QString& from, const QString& to,
-                                                     const QStringList& properties, int duration)
+void fluent::binding::StateGroup::addStateTransition(const QString& from,
+    const QString& to,
+    const QStringList& properties,
+    int duration)
 {
     fluent::StateTransition transition;
     transition.from = from;
@@ -549,9 +546,7 @@ void fluent::binding::FluentWidget::onThemeUpdated()
     update();
 }
 
-fluent::binding::ScrollViewZoomAwareWidget::ScrollViewZoomAwareWidget(QWidget* parent)
-    : QWidget(parent)
-{}
+fluent::binding::ScrollViewZoomAwareWidget::ScrollViewZoomAwareWidget(QWidget* parent) : QWidget(parent) {}
 
 fluent::binding::ScrollViewZoomAwareWidget::~ScrollViewZoomAwareWidget() = default;
 
@@ -586,14 +581,12 @@ QFont fontForRole(Typography::FontRole role)
 
 void setTheme(fluent::binding::Theme theme)
 {
-    fluent::FluentElement::setTheme(
-        static_cast<fluent::FluentElement::Theme>(static_cast<int>(theme)));
+    fluent::FluentElement::setTheme(static_cast<fluent::FluentElement::Theme>(static_cast<int>(theme)));
 }
 
 fluent::binding::Theme currentTheme()
 {
-    return static_cast<fluent::binding::Theme>(
-        static_cast<int>(fluent::FluentElement::currentTheme()));
+    return static_cast<fluent::binding::Theme>(static_cast<int>(fluent::FluentElement::currentTheme()));
 }
 
 bool themeUsesDarkAppearance(fluent::binding::Theme theme)
@@ -604,20 +597,18 @@ bool themeUsesDarkAppearance(fluent::binding::Theme theme)
 
 void setMotionMode(fluent::binding::MotionMode mode)
 {
-    fluent::MotionPolicy::instance().setMode(
-        static_cast<fluent::MotionPolicy::Mode>(static_cast<int>(mode)));
+    fluent::MotionPolicy::instance().setMode(static_cast<fluent::MotionPolicy::Mode>(static_cast<int>(mode)));
 }
 
 fluent::binding::MotionMode currentMotionMode()
 {
-    return static_cast<fluent::binding::MotionMode>(
-        static_cast<int>(fluent::MotionPolicy::instance().mode()));
+    return static_cast<fluent::binding::MotionMode>(static_cast<int>(fluent::MotionPolicy::instance().mode()));
 }
 
 bool shouldAnimateMotion(bool localAnimationEnabled, fluent::binding::MotionKind kind)
 {
-    return fluent::MotionPolicy::instance().shouldAnimate(
-        localAnimationEnabled, static_cast<fluent::MotionPolicy::Kind>(static_cast<int>(kind)));
+    return fluent::MotionPolicy::instance().shouldAnimate(localAnimationEnabled,
+        static_cast<fluent::MotionPolicy::Kind>(static_cast<int>(kind)));
 }
 
 int resolvedMotionDuration(int fullDurationMs, bool localAnimationEnabled)
@@ -654,9 +645,7 @@ void setAccentColor(const QColor& color)
 
 QColor accentColor()
 {
-    return fluent::ThemeRegistry::instance()
-        .colors(fluent::FluentElement::currentTheme())
-        .accentDefault;
+    return fluent::ThemeRegistry::instance().colors(fluent::FluentElement::currentTheme()).accentDefault;
 }
 
 void resetThemeTokens()
@@ -684,11 +673,17 @@ QVariantMap themeTokensForWidgetForBinding(const QWidget* widget)
     return themeTokens(probe);
 }
 
-QVariantMap inspectWidgetForBinding(QWidget* widget, int minimumHitWidth, int minimumHitHeight,
-                                    int spacingGrid, bool checkClippedText,
-                                    bool checkAccessibilityNames, bool checkHitAreas,
-                                    bool checkFocusOrder, bool checkDuplicateActions,
-                                    bool checkNestedScrolling, bool checkLayoutGrid)
+QVariantMap inspectWidgetForBinding(QWidget* widget,
+    int minimumHitWidth,
+    int minimumHitHeight,
+    int spacingGrid,
+    bool checkClippedText,
+    bool checkAccessibilityNames,
+    bool checkHitAreas,
+    bool checkFocusOrder,
+    bool checkDuplicateActions,
+    bool checkNestedScrolling,
+    bool checkLayoutGrid)
 {
     fluent::diagnostics::InspectorOptions options;
     options.minimumHitArea = QSize(qMax(1, minimumHitWidth), qMax(1, minimumHitHeight));
@@ -708,8 +703,11 @@ void refreshWidgetThemeForBinding(QWidget* widget)
     refreshFluentSubtree(widget);
 }
 
-bool bindProperties(QObject* source, const QString& sourceProperty, QObject* target,
-                    const QString& targetProperty, fluent::binding::BindingMode mode)
+bool bindProperties(QObject* source,
+    const QString& sourceProperty,
+    QObject* target,
+    const QString& targetProperty,
+    fluent::binding::BindingMode mode)
 {
     if (!source || !target || sourceProperty.isEmpty() || targetProperty.isEmpty()) {
         return false;
@@ -725,14 +723,12 @@ bool bindProperties(QObject* source, const QString& sourceProperty, QObject* tar
     const QMetaProperty targetMeta = target->metaObject()->property(targetIndex);
     if (!sourceMeta.hasNotifySignal() || !targetMeta.isWritable())
         return false;
-    if (mode == fluent::binding::BindingMode::TwoWay &&
-        (!targetMeta.hasNotifySignal() || !sourceMeta.isWritable())) {
+    if (mode == fluent::binding::BindingMode::TwoWay && (!targetMeta.hasNotifySignal() || !sourceMeta.isWritable())) {
         return false;
     }
 
-    return fluent::PropertyBinder::bindManaged(
-               source, sourceName.constData(), target, targetName.constData(),
-               static_cast<fluent::PropertyBinder::Direction>(static_cast<int>(mode)))
+    return fluent::PropertyBinder::bindManaged(source, sourceName.constData(), target, targetName.constData(),
+        static_cast<fluent::PropertyBinder::Direction>(static_cast<int>(mode)))
         .isValid();
 }
 
@@ -741,24 +737,30 @@ bool objectHasCurrentThreadAffinityForBinding(const QObject* object)
     return object && object->thread() == QThread::currentThread();
 }
 
-fluent::BindingHandle bindManagedProperties(QObject* source, const QString& sourceProperty,
-                                            QObject* target, const QString& targetProperty,
-                                            fluent::binding::BindingMode mode, bool deferred)
+fluent::BindingHandle bindManagedProperties(QObject* source,
+    const QString& sourceProperty,
+    QObject* target,
+    const QString& targetProperty,
+    fluent::binding::BindingMode mode,
+    bool deferred)
 {
     fluent::BindingOptions options;
     options.deferred = deferred;
-    return fluent::PropertyBinder::bindManaged(
-        source, sourceProperty.toUtf8().constData(), target, targetProperty.toUtf8().constData(),
-        static_cast<fluent::PropertyBinder::Direction>(static_cast<int>(mode)), options);
+    return fluent::PropertyBinder::bindManaged(source, sourceProperty.toUtf8().constData(), target,
+        targetProperty.toUtf8().constData(), static_cast<fluent::PropertyBinder::Direction>(static_cast<int>(mode)),
+        options);
 }
 
-fluent::BindingHandle bindComputedProperties(QObject* target, const QString& targetProperty,
-                                             QObject* expression, const QList<QObject*>& sources,
-                                             const QStringList& properties, bool deferred)
+fluent::BindingHandle bindComputedProperties(QObject* target,
+    const QString& targetProperty,
+    QObject* expression,
+    const QList<QObject*>& sources,
+    const QStringList& properties,
+    bool deferred)
 {
     QVector<fluent::BindingDependency> dependencies;
-    if (!observedSources(target, sources, properties, dependencies) ||
-        !observedSources(target, {expression}, {QStringLiteral("value")}, dependencies))
+    if (!observedSources(target, sources, properties, dependencies)
+        || !observedSources(target, {expression}, {QStringLiteral("value")}, dependencies))
         return {};
     const QPointer<QObject> guard(expression);
     fluent::BindingOptions options;
@@ -771,8 +773,7 @@ fluent::BindingHandle bindComputedProperties(QObject* target, const QString& tar
 bool setPropertyBehavior(QObject* target, const QString& property, int duration)
 {
     auto* mixin = dynamic_cast<fluent::QMLPlus*>(target);
-    if (!mixin || !target || target->thread() != QThread::currentThread() || property.isEmpty() ||
-        duration < 0)
+    if (!mixin || !target || target->thread() != QThread::currentThread() || property.isEmpty() || duration < 0)
         return false;
     const auto name = property.toUtf8();
     const int index = target->metaObject()->indexOfProperty(name);
@@ -789,14 +790,12 @@ fluent::binding::SelectionMode flowViewSelectionMode(const fluent::collections::
     return static_cast<fluent::binding::SelectionMode>(static_cast<int>(view->selectionMode()));
 }
 
-void setFlowViewSelectionMode(fluent::collections::FlowView* view,
-                              fluent::binding::SelectionMode mode)
+void setFlowViewSelectionMode(fluent::collections::FlowView* view, fluent::binding::SelectionMode mode)
 {
     view->setSelectionMode(static_cast<fluent::collections::SelectionMode>(static_cast<int>(mode)));
 }
 
-fluent::scrolling::ScrollBar*
-flowViewVerticalFluentScrollBar(const fluent::collections::FlowView* view)
+fluent::scrolling::ScrollBar* flowViewVerticalFluentScrollBar(const fluent::collections::FlowView* view)
 {
     return view->verticalFluentScrollBar();
 }
@@ -806,20 +805,17 @@ fluent::binding::SelectionMode dataGridSelectionMode(const fluent::collections::
     return static_cast<fluent::binding::SelectionMode>(static_cast<int>(view->selectionMode()));
 }
 
-void setDataGridSelectionMode(fluent::collections::DataGrid* view,
-                              fluent::binding::SelectionMode mode)
+void setDataGridSelectionMode(fluent::collections::DataGrid* view, fluent::binding::SelectionMode mode)
 {
     view->setSelectionMode(static_cast<fluent::collections::SelectionMode>(static_cast<int>(mode)));
 }
 
-fluent::scrolling::ScrollBar*
-dataGridVerticalFluentScrollBar(const fluent::collections::DataGrid* view)
+fluent::scrolling::ScrollBar* dataGridVerticalFluentScrollBar(const fluent::collections::DataGrid* view)
 {
     return view->verticalFluentScrollBar();
 }
 
-fluent::scrolling::ScrollBar*
-dataGridHorizontalFluentScrollBar(const fluent::collections::DataGrid* view)
+fluent::scrolling::ScrollBar* dataGridHorizontalFluentScrollBar(const fluent::collections::DataGrid* view)
 {
     return view->horizontalFluentScrollBar();
 }
@@ -829,14 +825,12 @@ fluent::binding::SelectionMode gridViewSelectionMode(const fluent::collections::
     return static_cast<fluent::binding::SelectionMode>(static_cast<int>(view->selectionMode()));
 }
 
-void setGridViewSelectionMode(fluent::collections::GridView* view,
-                              fluent::binding::SelectionMode mode)
+void setGridViewSelectionMode(fluent::collections::GridView* view, fluent::binding::SelectionMode mode)
 {
     view->setSelectionMode(static_cast<fluent::collections::SelectionMode>(static_cast<int>(mode)));
 }
 
-fluent::scrolling::ScrollBar*
-gridViewVerticalFluentScrollBar(const fluent::collections::GridView* view)
+fluent::scrolling::ScrollBar* gridViewVerticalFluentScrollBar(const fluent::collections::GridView* view)
 {
     return view->verticalFluentScrollBar();
 }
@@ -846,20 +840,17 @@ fluent::binding::SelectionMode listViewSelectionMode(const fluent::collections::
     return static_cast<fluent::binding::SelectionMode>(static_cast<int>(view->selectionMode()));
 }
 
-void setListViewSelectionMode(fluent::collections::ListView* view,
-                              fluent::binding::SelectionMode mode)
+void setListViewSelectionMode(fluent::collections::ListView* view, fluent::binding::SelectionMode mode)
 {
     view->setSelectionMode(static_cast<fluent::collections::SelectionMode>(static_cast<int>(mode)));
 }
 
-fluent::scrolling::ScrollBar*
-listViewVerticalFluentScrollBar(const fluent::collections::ListView* view)
+fluent::scrolling::ScrollBar* listViewVerticalFluentScrollBar(const fluent::collections::ListView* view)
 {
     return view->verticalFluentScrollBar();
 }
 
-fluent::scrolling::ScrollBar*
-listViewHorizontalFluentScrollBar(const fluent::collections::ListView* view)
+fluent::scrolling::ScrollBar* listViewHorizontalFluentScrollBar(const fluent::collections::ListView* view)
 {
     return view->horizontalFluentScrollBar();
 }
@@ -879,8 +870,7 @@ void setListViewSectionKeys(fluent::collections::ListView* view, const QStringLi
 {
     if (!view)
         return;
-    view->setSectionKeyFunction(
-        [keys](int row) { return row >= 0 && row < keys.size() ? keys.at(row) : QString(); });
+    view->setSectionKeyFunction([keys](int row) { return row >= 0 && row < keys.size() ? keys.at(row) : QString(); });
 }
 
 void clearListViewSectionKeyFunction(fluent::collections::ListView* view)
@@ -894,20 +884,17 @@ fluent::binding::SelectionMode treeViewSelectionMode(const fluent::collections::
     return static_cast<fluent::binding::SelectionMode>(static_cast<int>(view->selectionMode()));
 }
 
-void setTreeViewSelectionMode(fluent::collections::TreeView* view,
-                              fluent::binding::SelectionMode mode)
+void setTreeViewSelectionMode(fluent::collections::TreeView* view, fluent::binding::SelectionMode mode)
 {
     view->setSelectionMode(static_cast<fluent::collections::SelectionMode>(static_cast<int>(mode)));
 }
 
-fluent::scrolling::ScrollBar*
-treeViewVerticalFluentScrollBar(const fluent::collections::TreeView* view)
+fluent::scrolling::ScrollBar* treeViewVerticalFluentScrollBar(const fluent::collections::TreeView* view)
 {
     return view->verticalFluentScrollBar();
 }
 
-fluent::scrolling::ScrollBar*
-treeViewHorizontalFluentScrollBar(const fluent::collections::TreeView* view)
+fluent::scrolling::ScrollBar* treeViewHorizontalFluentScrollBar(const fluent::collections::TreeView* view)
 {
     return view->horizontalFluentScrollBar();
 }
@@ -919,14 +906,15 @@ void setBreadcrumbTextItems(fluent::navigation::Breadcrumb* breadcrumb, const QS
 }
 
 void setBreadcrumbMetadataItems(fluent::navigation::Breadcrumb* breadcrumb,
-                                const QVector<fluent::navigation::BreadcrumbItem>& items)
+    const QVector<fluent::navigation::BreadcrumbItem>& items)
 {
     if (breadcrumb)
         breadcrumb->setItems(items);
 }
 
 void setAnnotatedScrollBarDetailLabelText(fluent::scrolling::AnnotatedScrollBar* scrollBar,
-                                          int offset, const QString& text)
+    int offset,
+    const QString& text)
 {
     if (!scrollBar)
         return;
@@ -941,8 +929,7 @@ void clearAnnotatedScrollBarDetailLabelProvider(fluent::scrolling::AnnotatedScro
         scrollBar->clearDetailLabelProvider();
 }
 
-bool annotatedScrollBarHasDetailLabelProvider(
-    const fluent::scrolling::AnnotatedScrollBar* scrollBar)
+bool annotatedScrollBarHasDetailLabelProvider(const fluent::scrolling::AnnotatedScrollBar* scrollBar)
 {
     return scrollBar && scrollBar->hasDetailLabelProvider();
 }
@@ -964,8 +951,7 @@ QVariantList shimmerElementsForBinding(const fluent::status_info::Shimmer* shimm
     return values;
 }
 
-bool setShimmerElementsJsonForBinding(fluent::status_info::Shimmer* shimmer,
-                                      const QString& elementsJson)
+bool setShimmerElementsJsonForBinding(fluent::status_info::Shimmer* shimmer, const QString& elementsJson)
 {
     if (!shimmer)
         return false;
@@ -981,12 +967,9 @@ bool setShimmerElementsJsonForBinding(fluent::status_info::Shimmer* shimmer,
             return false;
         const QJsonObject fields = value.toObject();
         const int shapeValue = fields.value(QStringLiteral("shape")).toInt(1);
-        const auto shape =
-            static_cast<fluent::status_info::ShimmerPainter::Shape>(qBound(0, shapeValue, 3));
-        const QRectF rect(fields.value(QStringLiteral("x")).toDouble(),
-                          fields.value(QStringLiteral("y")).toDouble(),
-                          fields.value(QStringLiteral("width")).toDouble(),
-                          fields.value(QStringLiteral("height")).toDouble());
+        const auto shape = static_cast<fluent::status_info::ShimmerPainter::Shape>(qBound(0, shapeValue, 3));
+        const QRectF rect(fields.value(QStringLiteral("x")).toDouble(), fields.value(QStringLiteral("y")).toDouble(),
+            fields.value(QStringLiteral("width")).toDouble(), fields.value(QStringLiteral("height")).toDouble());
         const qreal radius = fields.value(QStringLiteral("radius")).toDouble(-1.0);
         elements.append({shape, rect, radius});
     }
@@ -1000,27 +983,32 @@ void clearShimmerElementsForBinding(fluent::status_info::Shimmer* shimmer)
         shimmer->clearElements();
 }
 
-fluent::status_info::Toast*
-showToastForBinding(QWidget* host, QWidget* anchor, const QString& message,
-                    fluent::status_info::Toast::Severity severity, int durationMs,
-                    fluent::status_info::Toast::Placement placement, const QMargins& margins)
+fluent::status_info::Toast* showToastForBinding(QWidget* host,
+    QWidget* anchor,
+    const QString& message,
+    fluent::status_info::Toast::Severity severity,
+    int durationMs,
+    fluent::status_info::Toast::Placement placement,
+    const QMargins& margins)
 {
     if (!host || !anchor || anchor->window() != host)
         return nullptr;
-    return fluent::status_info::Toast::showToast(anchor, message, severity, durationMs, placement,
-                                                 margins);
+    return fluent::status_info::Toast::showToast(anchor, message, severity, durationMs, placement, margins);
 }
 
-fluent::status_info::Toast*
-showOrUpdateToastForBinding(QWidget* host, QWidget* anchor, const QString& updateKey,
-                            const QString& message, fluent::status_info::Toast::Severity severity,
-                            int durationMs, fluent::status_info::Toast::Placement placement,
-                            const QMargins& margins)
+fluent::status_info::Toast* showOrUpdateToastForBinding(QWidget* host,
+    QWidget* anchor,
+    const QString& updateKey,
+    const QString& message,
+    fluent::status_info::Toast::Severity severity,
+    int durationMs,
+    fluent::status_info::Toast::Placement placement,
+    const QMargins& margins)
 {
     if (!host || !anchor || anchor->window() != host)
         return nullptr;
-    return fluent::status_info::Toast::showOrUpdateToast(anchor, updateKey, message, severity,
-                                                         durationMs, placement, margins);
+    return fluent::status_info::Toast::showOrUpdateToast(anchor, updateKey, message, severity, durationMs, placement,
+        margins);
 }
 
 int themeRevision()
@@ -1031,12 +1019,10 @@ int themeRevision()
 QVariantMap bindingBuildInfo()
 {
     QVariantMap info;
-    info.insert(QStringLiteral("fluentqt_version"),
-                QStringLiteral(FLUENT_QT_PYSIDE6_PROJECT_VERSION));
+    info.insert(QStringLiteral("fluentqt_version"), QStringLiteral(FLUENT_QT_PYSIDE6_PROJECT_VERSION));
     info.insert(QStringLiteral("pyside6_version"), QStringLiteral(FLUENT_QT_PYSIDE6_VERSION));
     info.insert(QStringLiteral("shiboken6_version"), QStringLiteral(FLUENT_QT_SHIBOKEN6_VERSION));
-    info.insert(QStringLiteral("shiboken6_generator_version"),
-                QStringLiteral(FLUENT_QT_SHIBOKEN6_GENERATOR_VERSION));
+    info.insert(QStringLiteral("shiboken6_generator_version"), QStringLiteral(FLUENT_QT_SHIBOKEN6_GENERATOR_VERSION));
     info.insert(QStringLiteral("qt_compile_version"), QStringLiteral(QT_VERSION_STR));
     info.insert(QStringLiteral("qt_runtime_version"), QString::fromLatin1(qVersion()));
     info.insert(QStringLiteral("architecture"), QSysInfo::currentCpuArchitecture());
