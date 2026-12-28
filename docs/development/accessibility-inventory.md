@@ -400,7 +400,11 @@ through highlighted source still requires platform review.
 `DiffView` exposes named previous/next hunk, view-mode toggle, and copy-patch
 buttons alongside `F7` / `Shift+F7` / `Alt+Up` / `Alt+Down` keyboard hunk navigation,
 and updates `accessibleDescription` (notified via `fluentNotifyAccessibleDescriptionChanged`)
-with added, removed, and hunk counts. When a large region uses approximate matching, the visible summary and accessible description identify it. `TestDiffView.cpp` covers computation, folding,
+with added, removed, and hunk counts. Line annotations identify the side and
+line number in the accessible description. The current decision appears in
+the header as text. The review sample exposes named buttons and a labeled
+note field. When a large region uses approximate matching, the visible summary
+and accessible description identify it. `TestDiffView.cpp` covers computation, folding,
 navigation, patch copy, and Light/Dark/HighContrast themes. The header reflows
 on content and font changes, keeping the navigation and copy actions available
 at narrow widths without requiring a window resize.

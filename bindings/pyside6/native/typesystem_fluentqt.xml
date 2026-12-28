@@ -1888,6 +1888,7 @@ Shiboken::Object::keepReference(
             <object-type name="DiffView">
                 <enum-type name="ViewMode"/>
                 <enum-type name="LineKind"/>
+                <enum-type name="ReviewState"/>
                 <modify-function signature="onThemeUpdated()" remove="all"/>
             </object-type>
             <object-type name="MarkdownView">

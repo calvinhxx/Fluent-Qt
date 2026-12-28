@@ -43,6 +43,16 @@ hunk, deleting the SQL comment `-- old` produces a red `--- old` line. The
 language property and MarkdownView's `codeCopied` signal retain the chosen
 identifier. To compare two source files, use `DiffView`.
 
+In **Gallery → Text fields → DiffView → Review individual changes**, press
+F7 to move to the next change. `hunkPatch(index)` returns a patch for that
+zero-based hunk against the original text. `copyHunk(index)` requests a
+clipboard copy. `requestHunkDecision(index, accept)` emits
+`hunkDecisionRequested`. The application decides whether to confirm with
+`setHunkReviewState()`. The view never writes a file or changes either text.
+Use `setLineAnnotation(line, text)` for a one-based modified line or pass
+`true` as the third argument for an original line. An empty note clears it.
+Reviews and notes survive layout changes and reset when either text changes.
+
 Other identifiers display plain text. High contrast uses the theme's primary
 text color and keeps all patch prefixes visible without colored backgrounds.
 

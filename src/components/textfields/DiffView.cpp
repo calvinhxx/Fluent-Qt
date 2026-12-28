@@ -20,6 +20,7 @@
 #include <QPaintEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
 #include <QResizeEvent>
 #include <QScrollBar>
 #include <QTextBlock>
@@ -53,6 +54,7 @@ struct DisplayCell {
     QString text;
     DiffView::LineKind kind = DiffView::LineKind::Empty;
     QVector<WordSpan> wordSpans;
+    int originalContextLine = -1;
 };
 
 struct DisplayRow {
@@ -68,6 +70,7 @@ struct RawHunk {
     int rawEnd = 0; // exclusive
     int sideRowIndex = 0;
     int unifiedRowIndex = 0;
+    DiffView::ReviewState review = DiffView::ReviewState::Unreviewed;
 };
 
 QString normalizeDiffLanguage(const QString& language)
@@ -435,10 +438,32 @@ public:
     bool coarse = false;
     bool hasBareCR = false;
     int maxLineNumber = 1;
+    int sourceTextWidth = 0;
     int maxTextWidth = 0;
     bool unified = false;
     bool showLineNumbers = true;
     int currentHunk = -1;
+    quint64 hunkRevision = 0;
+    int originalLines = 0;
+    int modifiedLines = 0;
+    bool pendingDiff = false;
+    QHash<int, QString> originalNotes;
+    QHash<int, QString> modifiedNotes;
+
+    QString annotation(const DisplayCell& cell, bool original) const
+    {
+        if (originalNotes.isEmpty() && modifiedNotes.isEmpty())
+            return {};
+        if (original)
+            return originalNotes.value(cell.lineNumber);
+        const auto note = modifiedNotes.value(cell.lineNumber);
+        if (cell.originalContextLine <= 0)
+            return note;
+        const auto old = originalNotes.value(cell.originalContextLine);
+        if (old.isEmpty() || old == note)
+            return note;
+        return note.isEmpty() ? old : old + QStringLiteral(" · ") + note;
+    }
 
     const QVector<DisplayRow>& activeRows() const { return unified ? unifiedRows : sideRows; }
 
@@ -461,10 +486,28 @@ public:
     {
         // Both presentations contain the same unfolded text, paired or stacked.
         const QFontMetrics fm(monospaceFont());
-        maxTextWidth = 0;
+        sourceTextWidth = 0;
         for (const auto& row : unifiedRows) {
             if (!row.isFoldMarker)
-                maxTextWidth = std::max(maxTextWidth, fm.horizontalAdvance(row.left.text));
+                sourceTextWidth = std::max(sourceTextWidth, fm.horizontalAdvance(row.left.text));
+        }
+        measureAnnotations();
+    }
+
+    void measureAnnotations()
+    {
+        // Keep typing a comment independent of font shaping for unannotated source lines.
+        maxTextWidth = sourceTextWidth;
+        if (originalNotes.isEmpty() && modifiedNotes.isEmpty())
+            return;
+        const QFontMetrics fm(monospaceFont());
+        for (const auto& row : unifiedRows) {
+            if (row.isFoldMarker)
+                continue;
+            const auto note = annotation(row.left, row.left.kind == LineKind::Removed);
+            if (!note.isEmpty())
+                maxTextWidth = std::max(maxTextWidth,
+                    fm.horizontalAdvance(row.left.text) + fm.horizontalAdvance(note) + 24);
         }
     }
 
@@ -476,11 +519,20 @@ public:
             ? std::max(minViewportWidth, gw + 18 + maxTextWidth + 24)
             : std::max(minViewportWidth, 2 * std::max(minPaneWidth, gw + 18 + maxTextWidth + 20) + 1);
         const int totalHeight = std::max(1, static_cast<int>(activeRows().size()) * rowHeight() + 8);
-        setFixedSize(neededWidth, totalHeight);
+        if (size() != QSize(neededWidth, totalHeight))
+            setFixedSize(neededWidth, totalHeight);
         update();
     }
 
 protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        // The scroll viewport gets its first usable width after the outer widget resizes.
+        if (event->type() == QEvent::Resize)
+            updateCanvasSize(static_cast<QResizeEvent*>(event)->size().width());
+        return QWidget::eventFilter(watched, event);
+    }
+
     void paintEvent(QPaintEvent* event) override
     {
         if (!m_owner)
@@ -521,70 +573,77 @@ protected:
             return QColor();
         };
 
-        const auto drawCell =
-            [&](const QRect& cellRect, const DisplayCell& cell, bool isOriginal, bool isActiveHunkRow) {
-                QColor bg = cellFill(cell.kind);
-                if (cell.kind == DiffView::LineKind::Modified)
-                    bg = isOriginal ? removedBg : addedBg;
-                if (bg.isValid() && bg.alpha() > 0)
-                    painter.fillRect(cellRect, bg);
+        const auto drawCell = [&](const QRect& cellRect, const DisplayCell& cell, bool isOriginal,
+                                  bool isActiveHunkRow) {
+            QColor bg = cellFill(cell.kind);
+            if (cell.kind == DiffView::LineKind::Modified)
+                bg = isOriginal ? removedBg : addedBg;
+            if (bg.isValid() && bg.alpha() > 0)
+                painter.fillRect(cellRect, bg);
 
-                if (isActiveHunkRow && cell.kind != DiffView::LineKind::Context
-                    && cell.kind != DiffView::LineKind::Empty) {
-                    painter.fillRect(QRect(cellRect.left(), cellRect.top(), 3, cellRect.height()),
-                        colors.accentDefault);
-                }
+            if (isActiveHunkRow && cell.kind != DiffView::LineKind::Context && cell.kind != DiffView::LineKind::Empty) {
+                painter.fillRect(QRect(cellRect.left(), cellRect.top(), 3, cellRect.height()), colors.accentDefault);
+            }
 
-                if (cell.kind == DiffView::LineKind::Empty)
-                    return;
+            if (cell.kind == DiffView::LineKind::Empty)
+                return;
 
-                // Gutter: line number + +/- marker
-                painter.setFont(mono);
-                painter.setPen(lineNoColor);
-                if (showLineNumbers && cell.lineNumber > 0) {
-                    const QRect numRect(cellRect.left() + 6, cellRect.top(), gw - 24, cellRect.height());
-                    painter.drawText(numRect, Qt::AlignRight | Qt::AlignVCenter, QString::number(cell.lineNumber));
-                }
-                const bool isRemove = cell.kind == DiffView::LineKind::Removed
-                    || (cell.kind == DiffView::LineKind::Modified && isOriginal);
-                const bool isAdd = cell.kind == DiffView::LineKind::Added
-                    || (cell.kind == DiffView::LineKind::Modified && !isOriginal);
-                if (isRemove || isAdd) {
-                    painter.setPen(isRemove ? markerDelColor : markerAddColor);
-                    const QRect markRect(cellRect.left() + gw - 16, cellRect.top(), 14, cellRect.height());
-                    painter.drawText(markRect, Qt::AlignCenter, isRemove ? QStringLiteral("-") : QStringLiteral("+"));
-                }
+            // Gutter: line number + +/- marker
+            painter.setFont(mono);
+            painter.setPen(lineNoColor);
+            if (showLineNumbers && cell.lineNumber > 0) {
+                const QRect numRect(cellRect.left() + 6, cellRect.top(), gw - 24, cellRect.height());
+                painter.drawText(numRect, Qt::AlignRight | Qt::AlignVCenter, QString::number(cell.lineNumber));
+            }
+            const bool isRemove = cell.kind == DiffView::LineKind::Removed
+                || (cell.kind == DiffView::LineKind::Modified && isOriginal);
+            const bool isAdd = cell.kind == DiffView::LineKind::Added
+                || (cell.kind == DiffView::LineKind::Modified && !isOriginal);
+            if (isRemove || isAdd) {
+                painter.setPen(isRemove ? markerDelColor : markerAddColor);
+                const QRect markRect(cellRect.left() + gw - 16, cellRect.top(), 14, cellRect.height());
+                painter.drawText(markRect, Qt::AlignCenter, isRemove ? QStringLiteral("-") : QStringLiteral("+"));
+            }
 
-                // Text content + syntax highlighting + inline word-diff highlight
-                const int textX = cellRect.left() + gw + 8;
-                if (cell.text.isEmpty())
-                    return;
-                QTextLayout textLayout(cell.text, mono);
-                QVector<QTextLayout::FormatRange> formats;
-                const QColor wordBg = (isRemove ? removedWordBg : addedWordBg);
-                for (const WordSpan& span : cell.wordSpans) {
-                    QTextLayout::FormatRange wr;
-                    wr.start = span.start;
-                    wr.length = span.length;
-                    wr.format.setBackground(wordBg);
-                    formats.append(wr);
-                }
-                const auto& syntax = isOriginal ? origFormats : modFormats;
-                if (cell.lineNumber > 0 && cell.lineNumber <= syntax.size())
-                    formats += syntax.at(cell.lineNumber - 1);
-                textLayout.setFormats(formats);
-                textLayout.beginLayout();
-                QTextLine line = textLayout.createLine();
-                if (line.isValid()) {
-                    line.setLineWidth(std::max(100, cellRect.width() - gw - 16));
-                    painter.save();
-                    painter.setClipRect(cellRect.adjusted(0, 0, -4, 0), Qt::IntersectClip);
-                    painter.setPen(colors.textPrimary);
-                    line.draw(&painter, QPointF(textX, cellRect.top() + (cellRect.height() - fm.height()) / 2.0));
-                    painter.restore();
-                }
-                textLayout.endLayout();
-            };
+            // Text content + syntax highlighting + inline word-diff highlight
+            const int textX = cellRect.left() + gw + 8;
+            const auto note = annotation(cell, isOriginal);
+            if (!note.isEmpty()) {
+                const int x = textX + fm.horizontalAdvance(cell.text) + 12;
+                painter.setPen(colors.accentDefault);
+                painter.drawLine(x, cellRect.top() + 4, x, cellRect.bottom() - 4);
+                painter.setPen(colors.textPrimary);
+                painter.drawText(QRect(x + 8, cellRect.top(), qMax(0, cellRect.right() - x - 12), cellRect.height()),
+                    Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, note);
+            }
+            if (cell.text.isEmpty())
+                return;
+            QTextLayout textLayout(cell.text, mono);
+            QVector<QTextLayout::FormatRange> formats;
+            const QColor wordBg = (isRemove ? removedWordBg : addedWordBg);
+            for (const WordSpan& span : cell.wordSpans) {
+                QTextLayout::FormatRange wr;
+                wr.start = span.start;
+                wr.length = span.length;
+                wr.format.setBackground(wordBg);
+                formats.append(wr);
+            }
+            const auto& syntax = isOriginal ? origFormats : modFormats;
+            if (cell.lineNumber > 0 && cell.lineNumber <= syntax.size())
+                formats += syntax.at(cell.lineNumber - 1);
+            textLayout.setFormats(formats);
+            textLayout.beginLayout();
+            QTextLine line = textLayout.createLine();
+            if (line.isValid()) {
+                line.setLineWidth(std::max(100, cellRect.width() - gw - 16));
+                painter.save();
+                painter.setClipRect(cellRect.adjusted(0, 0, -4, 0), Qt::IntersectClip);
+                painter.setPen(colors.textPrimary);
+                line.draw(&painter, QPointF(textX, cellRect.top() + (cellRect.height() - fm.height()) / 2.0));
+                painter.restore();
+            }
+            textLayout.endLayout();
+        };
 
         const QVector<DisplayRow>& rows = activeRows();
         const int firstRow = std::max(0, (dirty.top() - 4) / rh);
@@ -697,6 +756,7 @@ DiffView::DiffView(QWidget* parent) : QWidget(parent)
     m_viewport = new ViewportWidget(this);
     m_viewport->setObjectName(QStringLiteral("fluentDiffViewViewport"));
     m_scrollView->setContentWidget(m_viewport, WidgetOwnership::Owned);
+    m_scrollView->viewport()->installEventFilter(m_viewport);
     root->addWidget(m_scrollView, 1);
 
     connect(m_prevHunkButton, &basicinput::Button::clicked, this, &DiffView::jumpToPreviousHunk);
@@ -717,8 +777,11 @@ void DiffView::setOriginalText(const QString& text)
     if (m_originalText == text)
         return;
     m_originalText = text;
+    m_viewport->pendingDiff = true;
+    QPointer<DiffView> guard(this);
     emit originalTextChanged(m_originalText);
-    rebuildDiff();
+    if (guard && m_viewport->pendingDiff)
+        rebuildDiff();
 }
 
 void DiffView::setModifiedText(const QString& text)
@@ -726,8 +789,11 @@ void DiffView::setModifiedText(const QString& text)
     if (m_modifiedText == text)
         return;
     m_modifiedText = text;
+    m_viewport->pendingDiff = true;
+    QPointer<DiffView> guard(this);
     emit modifiedTextChanged(m_modifiedText);
-    rebuildDiff();
+    if (guard && m_viewport->pendingDiff)
+        rebuildDiff();
 }
 
 void DiffView::setOriginalTitle(const QString& title)
@@ -820,7 +886,7 @@ bool DiffView::jumpToPreviousHunk()
 
 bool DiffView::jumpToHunk(int index)
 {
-    if (m_hunkCount <= 0 || !m_viewport || index < 0 || index >= m_viewport->hunks.size())
+    if (m_hunkCount <= 0 || !m_viewport || m_viewport->pendingDiff || index < 0 || index >= m_viewport->hunks.size())
         return false;
     const int targetRow = m_viewMode == ViewMode::Unified
         ? m_viewport->hunks.at(index).unifiedRowIndex
@@ -828,7 +894,13 @@ bool DiffView::jumpToHunk(int index)
     const bool changed = m_currentHunkIndex != index;
     m_currentHunkIndex = index;
     m_viewport->currentHunk = index;
+    if (changed)
+        ++m_viewport->hunkRevision;
+    const auto revision = m_viewport->hunkRevision;
+    QPointer<DiffView> guard(this);
     scrollToDisplayRow(targetRow);
+    if (!guard || m_viewport->hunkRevision != revision)
+        return false;
     m_viewport->update();
     updateHeaderPresentation();
     if (changed)
@@ -839,22 +911,18 @@ bool DiffView::jumpToHunk(int index)
 void DiffView::copyUnifiedPatch()
 {
     const QString patch = unifiedPatch();
+    if (patch.isEmpty())
+        return;
     ::compatibility::detail::copyText(this, patch, [this](bool ok) { emit copyFinished(ok); });
 }
 
-QString DiffView::unifiedPatch() const
+namespace {
+QString
+formatPatch(const DiffView& view, const QStringList& before, const QStringList& after, const QVector<RawDiffLine>& raw)
 {
-    if (!m_viewport)
-        return {};
-    const QString leftName = m_originalTitle.isEmpty() ? QStringLiteral("a/original") : m_originalTitle;
-    const QString rightName = m_modifiedTitle.isEmpty() ? QStringLiteral("b/modified") : m_modifiedTitle;
-    const int ctx = m_contextLines >= 0 ? m_contextLines : 3;
-    const QStringList before = fileRecords(m_originalText, false);
-    const QStringList after = fileRecords(m_modifiedText, false);
-    // The UI also recognizes legacy CR separators. A patch always counts LF-delimited records.
-    bool coarse = false;
-    const auto physical = m_viewport->hasBareCR ? computeRawLineDiff(before, after, coarse) : QVector<RawDiffLine>{};
-    const auto& raw = m_viewport->hasBareCR ? physical : m_viewport->rawLines;
+    const QString leftName = view.originalTitle().isEmpty() ? QStringLiteral("a/original") : view.originalTitle();
+    const QString rightName = view.modifiedTitle().isEmpty() ? QStringLiteral("b/modified") : view.modifiedTitle();
+    const int ctx = view.contextLines() >= 0 ? view.contextLines() : 3;
     QString patch = QStringLiteral("--- %1\n+++ %2\n").arg(leftName, rightName);
     const int count = raw.size();
     int cursor = 0;
@@ -912,6 +980,114 @@ QString DiffView::unifiedPatch() const
         cursor = end;
     }
     return patch;
+}
+
+} // namespace
+
+QString DiffView::unifiedPatch() const
+{
+    if (!m_viewport || m_viewport->pendingDiff)
+        return {};
+    const auto before = fileRecords(m_originalText, false);
+    const auto after = fileRecords(m_modifiedText, false);
+    // The UI also recognizes legacy CR separators. A patch always counts LF-delimited records.
+    bool coarse = false;
+    if (m_viewport->hasBareCR)
+        return formatPatch(*this, before, after, computeRawLineDiff(before, after, coarse));
+    return formatPatch(*this, before, after, m_viewport->rawLines);
+}
+
+QString DiffView::hunkPatch(int index) const
+{
+    if (!m_viewport || m_viewport->pendingDiff || index < 0 || index >= m_viewport->hunks.size())
+        return {};
+    // Replay just the selected edits against the baseline, including original line endings.
+    // zh_CN: 只把所选块的修改应用于原文副本，同时保留原始行结束符。
+    const auto before = fileRecords(m_originalText, true);
+    const auto modified = fileRecords(m_modifiedText, true);
+    QStringList after;
+    QVector<RawDiffLine> isolated;
+    for (const auto& line : std::as_const(m_viewport->rawLines)) {
+        if (line.hunkIndex == index) {
+            if (line.op == RawOp::Add)
+                after.append(modified.at(line.modLine - 1));
+            isolated.append(line);
+        } else if (line.op != RawOp::Add) {
+            after.append(before.at(line.origLine - 1));
+            isolated.append(RawDiffLine{});
+        }
+    }
+    if (!m_viewport->hasBareCR)
+        return formatPatch(*this, before, after, isolated);
+    const auto oldRecords = fileRecords(m_originalText, false);
+    const auto newRecords = fileRecords(after.join(QString()), false);
+    bool coarse = false;
+    return formatPatch(*this, oldRecords, newRecords, computeRawLineDiff(oldRecords, newRecords, coarse));
+}
+
+bool DiffView::copyHunk(int index)
+{
+    const auto patch = hunkPatch(index);
+    if (patch.isEmpty())
+        return false;
+    ::compatibility::detail::copyText(this, patch, [this](bool ok) { emit copyFinished(ok); });
+    return true;
+}
+
+bool DiffView::requestHunkDecision(int index, bool accept)
+{
+    if (m_viewport->pendingDiff || index < 0 || index >= m_hunkCount)
+        return false;
+    emit hunkDecisionRequested(index, accept);
+    return true;
+}
+
+DiffView::ReviewState DiffView::hunkReviewState(int index) const
+{
+    if (m_viewport->pendingDiff || index < 0 || index >= m_hunkCount)
+        return ReviewState::Unreviewed;
+    return m_viewport->hunks.at(index).review;
+}
+
+bool DiffView::setHunkReviewState(int index, ReviewState state)
+{
+    if (m_viewport->pendingDiff || index < 0 || index >= m_hunkCount || state < ReviewState::Unreviewed
+        || state > ReviewState::Rejected)
+        return false;
+    if (hunkReviewState(index) == state)
+        return true;
+    m_viewport->hunks[index].review = state;
+    if (index == m_currentHunkIndex)
+        updateHeaderPresentation();
+    emit hunkReviewStateChanged(index, state);
+    return true;
+}
+
+QString DiffView::lineAnnotation(int line, bool original) const
+{
+    if (m_viewport->pendingDiff)
+        return {};
+    return (original ? m_viewport->originalNotes : m_viewport->modifiedNotes).value(line);
+}
+
+bool DiffView::setLineAnnotation(int line, const QString& text, bool original)
+{
+    if (m_viewport->pendingDiff || line < 1
+        || line > (original ? m_viewport->originalLines : m_viewport->modifiedLines))
+        return false;
+    auto& notes = original ? m_viewport->originalNotes : m_viewport->modifiedNotes;
+    const auto note = text.simplified();
+    if (notes.value(line) == note)
+        return true;
+    if (note.isEmpty())
+        notes.remove(line);
+    else
+        notes.insert(line, note);
+    m_viewport->measureAnnotations();
+    m_viewport->updateCanvasSize(m_scrollView->viewport()->width());
+    updateAccessibleSummary();
+    emit lineAnnotationChanged(line, original);
+    return true;
 }
 
 int DiffView::visibleRowCount() const
@@ -1024,6 +1200,10 @@ void DiffView::rebuildDiff()
     m_viewport->coarse = false;
     m_viewport->rawLines = computeRawLineDiff(origLines, modLines, m_viewport->coarse);
     m_viewport->maxLineNumber = std::max(origLines.size(), modLines.size());
+    m_viewport->originalLines = origLines.size();
+    m_viewport->modifiedLines = modLines.size();
+    m_viewport->originalNotes.clear();
+    m_viewport->modifiedNotes.clear();
     m_viewport->hasBareCR = false;
     for (auto& line : m_viewport->rawLines) {
         if (line.text.endsWith(QLatin1Char('\n'))) {
@@ -1066,12 +1246,16 @@ void DiffView::rebuildDiff()
     m_hunkCount = m_viewport->hunks.size();
     m_currentHunkIndex = m_hunkCount > 0 ? 0 : -1;
     m_viewport->currentHunk = m_currentHunkIndex;
+    m_viewport->pendingDiff = false;
+    const auto revision = ++m_viewport->hunkRevision;
+    QPointer<DiffView> guard(this);
 
     rebuildVisibleRows();
     updateAccessibleSummary();
 
     emit diffComputed(m_addedCount, m_removedCount, m_hunkCount);
-    if (previousHunk != m_currentHunkIndex)
+    // A direct slot can replace the diff, navigate (already notified), or destroy the view.
+    if (guard && m_viewport->hunkRevision == revision && previousHunk != m_currentHunkIndex)
         emit currentHunkChanged(m_currentHunkIndex);
 }
 
@@ -1121,7 +1305,7 @@ void DiffView::rebuildVisibleRows()
             m_viewport->sideRows.append(sRow);
 
             DisplayRow uRow;
-            uRow.left = {raw[i].modLine, raw[i].text, LineKind::Context, {}};
+            uRow.left = {raw[i].modLine, raw[i].text, LineKind::Context, {}, raw[i].origLine};
             m_viewport->unifiedRows.append(uRow);
             ++i;
             continue;
@@ -1209,7 +1393,20 @@ void DiffView::updateHeaderPresentation()
         const QString hunkPart = m_hunkCount > 0 && m_currentHunkIndex >= 0
             ? QStringLiteral(" · %1/%2").arg(m_currentHunkIndex + 1).arg(m_hunkCount)
             : QString();
-        const QString counts = QStringLiteral("+%1 -%2%3").arg(m_addedCount).arg(m_removedCount).arg(hunkPart);
+        QString counts = QStringLiteral("+%1 -%2%3").arg(m_addedCount).arg(m_removedCount).arg(hunkPart);
+        switch (hunkReviewState(m_currentHunkIndex)) {
+        case ReviewState::Accepted:
+            counts += tr(" · Accepted");
+            break;
+        case ReviewState::Rejected:
+            counts += tr(" · Rejected");
+            break;
+        case ReviewState::Reviewed:
+            counts += tr(" · Reviewed");
+            break;
+        case ReviewState::Unreviewed:
+            break;
+        }
         m_statsLabel->setText(m_viewport && m_viewport->coarse ? tr("Approximate · %1").arg(counts) : counts);
     }
     if (m_prevHunkButton)
@@ -1225,11 +1422,21 @@ void DiffView::updateHeaderPresentation()
 
 void DiffView::updateAccessibleSummary()
 {
-    const QString summary =
+    QString summary =
         QStringLiteral("%1 added, %2 removed lines across %3 change hunks")
             .arg(m_addedCount)
             .arg(m_removedCount)
             .arg(m_hunkCount);
+    const auto appendNotes = [&](const QHash<int, QString>& notes, const QString& side) {
+        auto lines = notes.keys();
+        std::sort(lines.begin(), lines.end());
+        for (const auto line : lines)
+            summary += tr(". %1 line %2: %3").arg(side).arg(line).arg(notes.value(line));
+    };
+    if (m_viewport) {
+        appendNotes(m_viewport->originalNotes, tr("Original"));
+        appendNotes(m_viewport->modifiedNotes, tr("Modified"));
+    }
     setAccessibleDescription(
         m_viewport && m_viewport->coarse ? tr("Approximate comparison. %1").arg(summary) : summary);
     fluentNotifyAccessibleDescriptionChanged(this);

@@ -17,6 +17,21 @@ def display_source(route_id: str, sample_id: str) -> str | None:
             missed = regions["unreachable_label"]
             """
         )
+    if key == ("diff-view", "diff-view-review"):
+        return focused(
+            """
+            # Use the DiffView containing the two versions.
+            diff.setLineAnnotation(4, "TLS required")
+            state = fluentqt.DiffView.ReviewState
+
+            def confirm(index, accepted):
+                diff.setHunkReviewState(index, state.Accepted if accepted else state.Rejected)
+
+            diff.hunkDecisionRequested.connect(confirm)
+            diff.requestHunkDecision(diff.currentHunkIndex(), True)
+            diff.copyHunk(diff.currentHunkIndex())
+            """
+        )
     if key == ("hyperlink-button", "hyperlink-button-preview-links"):
         return focused(
             """

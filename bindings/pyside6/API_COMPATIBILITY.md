@@ -272,6 +272,15 @@ rest of the manifest, while build-tree and clean-wheel tests require runtime,
 native, metadata, and typing versions to agree.
 
 
+## DiffView review
+
+`DiffView.ReviewState` exposes `Unreviewed`, `Reviewed`, `Accepted` and
+`Rejected`. Connect `hunkDecisionRequested` to your confirmation handler and
+call `setHunkReviewState(index, state)` after the application decides.
+`copyHunk(index)` uses the same `copyFinished` signal as full patch copies.
+`setLineAnnotation(line, text, original=False)` adds a note to a one-based
+line. Hunk indexes are zero-based. Replacing either text clears review state.
+
 ## Optional chart tools
 
 Build with `FLUENT_QT_BUILD_CHART_TOOLS=ON` to import `ChartEncode`,

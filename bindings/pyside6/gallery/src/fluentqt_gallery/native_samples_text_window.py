@@ -8,6 +8,11 @@ from .native_samples import register_source_samples
 from .native_sample_layouts import input_columns_script
 
 
+def diff_review_source_files(result):
+    from .native_source_files import complete_sample_source_files
+    return complete_sample_source_files(result, "diff_review.py")
+
+
 def caret_completion_source_files(result):
     from .native_source_files import complete_sample_source_files
     return complete_sample_source_files(result, "caret_completion.py", root_name="root")
@@ -1638,6 +1643,84 @@ register_source_samples(
                     "void startServer() { listen(8443); }"
                 )
                 '''
+            ),
+        ),
+        "diff-view-review": (
+            "panel",
+            _script(
+                """
+                panel = QWidget()
+                body = QVBoxLayout(panel)
+                body.setContentsMargins(0, 0, 0, 0)
+                body.setSpacing(10)
+                diff = fluentqt.DiffView(panel)
+                diff.setObjectName("reviewDiff")
+                diff.setOriginalTitle("Current")
+                diff.setModifiedTitle("Proposed")
+                diff.setOriginalText("timeout = 30\\nretry = 3\\ncache = true\\nport = 80\\n")
+                diff.setModifiedText("timeout = 60\\nretry = 3\\ncache = true\\nport = 443\\n")
+                diff.setViewMode(fluentqt.DiffView.ViewMode.Unified)
+                diff.setLineAnnotation(1, "Check latency")
+                diff.setLineAnnotation(4, "TLS required")
+                diff.setFixedHeight(240)
+                body.addWidget(diff)
+                bar = fluentqt.FlexLayout()
+                bar.setWrap(fluentqt.FlexLayout.Wrap.Wrap)
+                bar.setColumnGap(8)
+                bar.setRowGap(8)
+                body.addLayout(bar)
+
+                def action(text, name):
+                    button = fluentqt.Button(text, panel)
+                    button.setObjectName(name)
+                    bar.addWidget(button)
+                    return button
+
+                accept = action("Accept", "reviewAccept")
+                reject = action("Reject", "reviewReject")
+                mark = action("Mark reviewed", "reviewMark")
+                copy = action("Copy change", "reviewCopy")
+                comment = fluentqt.LineEdit(panel)
+                comment.setAccessibleName("Modified line note")
+                comment.setObjectName("reviewNote")
+                comment.setPlaceholderText("Comment on this change")
+                body.addWidget(comment)
+                state = fluentqt.DiffView.ReviewState
+
+                def confirm(index, accepted):
+                    diff.setHunkReviewState(index, state.Accepted if accepted else state.Rejected)
+
+                def toggle_review():
+                    index = diff.currentHunkIndex()
+                    pending = diff.hunkReviewState(index) == state.Unreviewed
+                    diff.setHunkReviewState(index, state.Reviewed if pending else state.Unreviewed)
+
+                def copied(ok):
+                    fluentqt.Toast.showOrUpdateToast(panel, "gallery.action-feedback",
+                        "Patch copied" if ok else "Copy failed",
+                        fluentqt.Toast.Success if ok else fluentqt.Toast.Warning,
+                        2200 if ok else 4500, fluentqt.Toast.Top, QMargins(16, 50, 16, 16))
+
+                def line():
+                    return 1 if diff.currentHunkIndex() == 0 else 4
+
+                def sync():
+                    pending = diff.hunkReviewState(diff.currentHunkIndex()) == state.Unreviewed
+                    mark.setText("Mark reviewed" if pending else "Mark unreviewed")
+                    comment.setText(diff.lineAnnotation(line()))
+
+                diff.hunkDecisionRequested.connect(confirm)
+                accept.clicked.connect(lambda: diff.requestHunkDecision(diff.currentHunkIndex(), True))
+                reject.clicked.connect(lambda: diff.requestHunkDecision(diff.currentHunkIndex(), False))
+                mark.clicked.connect(toggle_review)
+                copy.clicked.connect(lambda: diff.copyHunk(diff.currentHunkIndex()))
+                diff.copyFinished.connect(copied)
+                diff.currentHunkChanged.connect(sync)
+                diff.hunkReviewStateChanged.connect(sync)
+                comment.textEdited.connect(lambda text: diff.setLineAnnotation(line(), text))
+                sync()
+                """,
+                _WIDGETS + "\nfrom PySide6.QtCore import QMargins",
             ),
         ),
     },

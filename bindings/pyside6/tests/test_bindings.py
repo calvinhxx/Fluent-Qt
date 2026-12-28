@@ -12527,6 +12527,29 @@ class FluentQtBindingTest(unittest.TestCase):
         delete_qobject(diff)
         delete_qobject(host)
 
+    def test_diff_view_review_is_scoped_to_each_change(self):
+        diff = fluentqt.DiffView()
+        state = fluentqt.DiffView.ReviewState
+        diff.setOriginalText("old\nkeep\nend\n")
+        diff.setModifiedText("new\nkeep\nfinish\n")
+        decisions = []
+        diff.hunkDecisionRequested.connect(lambda i, ok: decisions.append((i, ok)))
+        self.assertTrue(diff.requestHunkDecision(1, False))
+        self.assertEqual(decisions, [(1, False)])
+        self.assertEqual(diff.hunkReviewState(1), state.Unreviewed)
+        self.assertTrue(diff.setHunkReviewState(1, state.Rejected))
+        self.assertTrue(diff.setLineAnnotation(3, "Check this"))
+        self.assertEqual(diff.lineAnnotation(3), "Check this")
+        self.assertIn("+finish", diff.hunkPatch(1))
+        self.assertNotIn("+new", diff.hunkPatch(1))
+        self.assertNotIn("Check this", diff.unifiedPatch())
+        self.assertEqual(diff.hunkReviewState(0), state.Unreviewed)
+        self.assertEqual(diff.hunkReviewState(1), state.Rejected)
+        diff.setOriginalText("")
+        self.assertEqual(diff.lineAnnotation(3), "")
+        self.assertEqual(diff.hunkReviewState(0), state.Unreviewed)
+        delete_qobject(diff)
+
     def test_diff_view_patch_applies_to_original_bytes(self):
         import subprocess
         import tempfile
