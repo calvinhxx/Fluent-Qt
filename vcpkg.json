@@ -17,6 +17,12 @@
         "gtest",
         "spdlog"
       ]
+    },
+    "web-bridge": {
+      "description": "Private webview headers for the optional desktop WebBridge plugin",
+      "dependencies": [
+        "fluentqt-webview"
+      ]
     }
   }
 }

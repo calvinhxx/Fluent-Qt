@@ -1,0 +1,9 @@
+{
+  "name": "fluentqt-webview",
+  "version": "0.12.0",
+  "port-version": 1,
+  "description": "Private webview headers patched for FluentQt WebBridge",
+  "homepage": "https://github.com/webview/webview",
+  "license": "MIT",
+  "supports": "(windows & !uwp) | osx | linux"
+}

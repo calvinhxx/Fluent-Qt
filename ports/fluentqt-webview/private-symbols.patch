@@ -1,0 +1,166 @@
+--- a/core/include/webview/webview.h
++++ b/core/include/webview/webview.h
+@@ -28,4 +28,23 @@
+ #ifndef WEBVIEW_H
+ #define WEBVIEW_H
++
++// Private WebBridge entry points must never satisfy an application webview link.
++#define webview_bind fluentqt_webview_bind
++#define webview_create fluentqt_webview_create
++#define webview_destroy fluentqt_webview_destroy
++#define webview_dispatch fluentqt_webview_dispatch
++#define webview_eval fluentqt_webview_eval
++#define webview_get_native_handle fluentqt_webview_get_native_handle
++#define webview_get_window fluentqt_webview_get_window
++#define webview_init fluentqt_webview_init
++#define webview_navigate fluentqt_webview_navigate
++#define webview_return fluentqt_webview_return
++#define webview_run fluentqt_webview_run
++#define webview_set_html fluentqt_webview_set_html
++#define webview_set_size fluentqt_webview_set_size
++#define webview_set_title fluentqt_webview_set_title
++#define webview_terminate fluentqt_webview_terminate
++#define webview_unbind fluentqt_webview_unbind
++#define webview_version fluentqt_webview_version
+
+ /**
+@@ -477,5 +496,5 @@
+ #endif
+
+-namespace webview {
++namespace fluentqt_webview {
+ namespace detail {
+
+@@ -1538,5 +1557,5 @@
+ }
+
+-} // namespace webview
++} // namespace fluentqt_webview
+
+ #if defined(WEBVIEW_GTK)
+@@ -1580,5 +1599,5 @@
+ #include <sys/stat.h>
+
+-namespace webview {
++namespace fluentqt_webview {
+ namespace detail {
+
+@@ -2075,5 +2094,5 @@
+ using browser_engine = detail::gtk_webkit_engine;
+
+-} // namespace webview
++} // namespace fluentqt_webview
+
+ #elif defined(WEBVIEW_COCOA)
+@@ -2093,5 +2112,5 @@
+ #include <objc/objc-runtime.h>
+
+-namespace webview {
++namespace fluentqt_webview {
+ namespace detail {
+ namespace objc {
+@@ -2427,5 +2446,5 @@
+   id create_app_delegate() {
+     objc::autoreleasepool arp;
+-    constexpr auto class_name = "WebviewAppDelegate";
++    constexpr auto class_name = "FluentQtWebviewAppDelegate";
+     // Avoid crash due to registering same class twice
+     auto cls = objc_lookUpClass(class_name);
+@@ -2453,5 +2472,5 @@
+   id create_script_message_handler() {
+     objc::autoreleasepool arp;
+-    constexpr auto class_name = "WebviewWKScriptMessageHandler";
++    constexpr auto class_name = "FluentQtWebviewWKScriptMessageHandler";
+     // Avoid crash due to registering same class twice
+     auto cls = objc_lookUpClass(class_name);
+@@ -2483,5 +2502,5 @@
+   static id create_webkit_ui_delegate() {
+     objc::autoreleasepool arp;
+-    constexpr auto class_name = "WebviewWKUIDelegate";
++    constexpr auto class_name = "FluentQtWebviewWKUIDelegate";
+     // Avoid crash due to registering same class twice
+     auto cls = objc_lookUpClass(class_name);
+@@ -2533,5 +2552,5 @@
+   static id create_window_delegate() {
+     objc::autoreleasepool arp;
+-    constexpr auto class_name = "WebviewNSWindowDelegate";
++    constexpr auto class_name = "FluentQtWebviewNSWindowDelegate";
+     // Avoid crash due to registering same class twice
+     auto cls = objc_lookUpClass(class_name);
+@@ -2750,5 +2769,5 @@
+ using browser_engine = detail::cocoa_wkwebview_engine;
+
+-} // namespace webview
++} // namespace fluentqt_webview
+
+ #elif defined(WEBVIEW_EDGE)
+@@ -2780,5 +2799,5 @@
+ #endif
+
+-namespace webview {
++namespace fluentqt_webview {
+ namespace detail {
+
+@@ -3806,5 +3825,5 @@
+       wc.cbSize = sizeof(WNDCLASSEX);
+       wc.hInstance = hInstance;
+-      wc.lpszClassName = L"webview";
++      wc.lpszClassName = L"fluentqt_webview";
+       wc.hIcon = icon;
+       wc.lpfnWndProc = (WNDPROC)(+[](HWND hwnd, UINT msg, WPARAM wp,
+@@ -3883,5 +3902,5 @@
+       RegisterClassExW(&wc);
+
+-      CreateWindowW(L"webview", L"", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
++      CreateWindowW(L"fluentqt_webview", L"", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
+                     CW_USEDEFAULT, 0, 0, nullptr, nullptr, hInstance, this);
+       if (!m_window) {
+@@ -3905,5 +3924,5 @@
+     widget_wc.cbSize = sizeof(WNDCLASSEX);
+     widget_wc.hInstance = hInstance;
+-    widget_wc.lpszClassName = L"webview_widget";
++    widget_wc.lpszClassName = L"fluentqt_webview_widget";
+     widget_wc.lpfnWndProc = (WNDPROC)(+[](HWND hwnd, UINT msg, WPARAM wp,
+                                           LPARAM lp) -> LRESULT {
+@@ -3938,5 +3957,5 @@
+     });
+     RegisterClassExW(&widget_wc);
+-    CreateWindowExW(WS_EX_CONTROLPARENT, L"webview_widget", nullptr, WS_CHILD,
++    CreateWindowExW(WS_EX_CONTROLPARENT, L"fluentqt_webview_widget", nullptr, WS_CHILD,
+                     0, 0, 0, 0, m_window, nullptr, hInstance, this);
+     if (!m_widget) {
+@@ -3948,5 +3967,5 @@
+     message_wc.cbSize = sizeof(WNDCLASSEX);
+     message_wc.hInstance = hInstance;
+-    message_wc.lpszClassName = L"webview_message";
++    message_wc.lpszClassName = L"fluentqt_webview_message";
+     message_wc.lpfnWndProc = (WNDPROC)(+[](HWND hwnd, UINT msg, WPARAM wp,
+                                            LPARAM lp) -> LRESULT {
+@@ -3984,5 +4003,5 @@
+     });
+     RegisterClassExW(&message_wc);
+-    CreateWindowExW(0, L"webview_message", nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE,
++    CreateWindowExW(0, L"fluentqt_webview_message", nullptr, 0, 0, 0, 0, 0, HWND_MESSAGE,
+                     nullptr, hInstance, this);
+     if (!m_message_window) {
+@@ -4414,9 +4433,9 @@
+ using browser_engine = detail::win32_edge_engine;
+
+-} // namespace webview
++} // namespace fluentqt_webview
+
+ #endif /* WEBVIEW_GTK, WEBVIEW_COCOA, WEBVIEW_EDGE */
+
+-namespace webview {
++namespace fluentqt_webview {
+ using webview = browser_engine;
+
+@@ -4432,5 +4451,7 @@
+
+ } // namespace detail
+-} // namespace webview
++} // namespace fluentqt_webview
++
++namespace webview = fluentqt_webview;
+
+ WEBVIEW_API webview_t webview_create(int debug, void *wnd) {
