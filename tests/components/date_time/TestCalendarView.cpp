@@ -584,13 +584,16 @@ TEST_F(CalendarViewTest, MonthNavigationDoesNotDefaultFocusFirstDay)
 {
     auto* calendarView = new CalendarView(window);
     calendarView->setGeometry(32, 32, calendarView->sizeHint().width(), calendarView->sizeHint().height());
-    calendarView->setVisibleMonth(QDate(2027, 1, 1));
+    // Keep today outside both grids, including the days shown from adjacent months.
+    const QDate january(QDate::currentDate().year() + 2, 1, 1);
+    calendarView->setVisibleMonth(january);
     showWindow(window);
+    ASSERT_FALSE(calendarView->property("focusedDate").toDate().isValid());
 
     QTest::mouseClick(calendarView, Qt::LeftButton, Qt::NoModifier, calendarView->nextButtonRect().center());
     processEvents();
 
-    EXPECT_EQ(calendarView->visibleMonth(), QDate(2027, 2, 1));
+    EXPECT_EQ(calendarView->visibleMonth(), january.addMonths(1));
     EXPECT_FALSE(calendarView->property("focusedDate").toDate().isValid());
     EXPECT_FALSE(calendarView->selectedDate().isValid());
 }
