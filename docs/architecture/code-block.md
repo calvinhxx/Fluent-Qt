@@ -33,9 +33,13 @@ The four code-specific properties are `code`, `language`, `wordWrap` and
 disabled, long lines scroll horizontally. The inherited Expander API controls
 folding; CodeBlock starts expanded.
 
-C++, Python and QML receive syntax colors. The identifiers `c++` and `cxx`
-become `cpp`, `py` becomes `python`, and an empty identifier, `text` or
-`plaintext` becomes `plain`.
+CodeBlock, MarkdownView code fences and DiffView share syntax colors for C++,
+Python, QML, HTML (`html` or `htm`), CSS (`css`) and JavaScript (`javascript`
+or `js`). HTML highlighting covers tags, attributes and embedded `<style>`
+and `<script>` blocks. CodeBlock displays the source as text and never executes it.
+
+CodeBlock normalizes `c++` and `cxx` to `cpp`, `py` to `python`, and an empty
+identifier, `text` or `plaintext` to `plain`.
 
 Use `diff` or `patch` to display an existing unified diff. Both show a **Diff**
 heading and highlight file headers, hunk headers and changed lines. Inside a

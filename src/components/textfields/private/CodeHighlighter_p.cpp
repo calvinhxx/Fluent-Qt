@@ -218,16 +218,112 @@ bool isIdentPart(QChar c)
     return c.isLetterOrNumber() || c == QLatin1Char('_');
 }
 
-} // namespace
+enum class Syntax { Cpp, Qml, JavaScript, Css, Html };
 
-static QString
-highlightCLike(const QString& code, bool darkTheme, CodeSourceMap* sourceMap, const QSet<QString>& keywords)
+const QSet<QString>& keywordsFor(Syntax syntax)
 {
-    const Palette& pal = paletteFor(darkTheme);
+    if (syntax == Syntax::Qml) {
+        static const QSet<QString> keywords{QStringLiteral("import"), QStringLiteral("property"),
+            QStringLiteral("readonly"), QStringLiteral("required"), QStringLiteral("signal"),
+            QStringLiteral("function"), QStringLiteral("var"), QStringLiteral("let"), QStringLiteral("const"),
+            QStringLiteral("if"), QStringLiteral("else"), QStringLiteral("return"), QStringLiteral("true"),
+            QStringLiteral("false"), QStringLiteral("null"), QStringLiteral("int"), QStringLiteral("real"),
+            QStringLiteral("bool"), QStringLiteral("string"), QStringLiteral("color"), QStringLiteral("id")};
+        return keywords;
+    }
+    if (syntax == Syntax::JavaScript) {
+        static const QSet<QString> words{QStringLiteral("as"), QStringLiteral("async"), QStringLiteral("await"),
+            QStringLiteral("break"), QStringLiteral("case"), QStringLiteral("catch"), QStringLiteral("class"),
+            QStringLiteral("const"), QStringLiteral("continue"), QStringLiteral("debugger"), QStringLiteral("default"),
+            QStringLiteral("delete"), QStringLiteral("do"), QStringLiteral("else"), QStringLiteral("export"),
+            QStringLiteral("extends"), QStringLiteral("false"), QStringLiteral("finally"), QStringLiteral("for"),
+            QStringLiteral("from"), QStringLiteral("function"), QStringLiteral("get"), QStringLiteral("if"),
+            QStringLiteral("import"), QStringLiteral("in"), QStringLiteral("instanceof"), QStringLiteral("let"),
+            QStringLiteral("new"), QStringLiteral("null"), QStringLiteral("of"), QStringLiteral("return"),
+            QStringLiteral("set"), QStringLiteral("static"), QStringLiteral("super"), QStringLiteral("switch"),
+            QStringLiteral("this"), QStringLiteral("throw"), QStringLiteral("true"), QStringLiteral("try"),
+            QStringLiteral("typeof"), QStringLiteral("undefined"), QStringLiteral("var"), QStringLiteral("void"),
+            QStringLiteral("while"), QStringLiteral("with"), QStringLiteral("yield")};
+        return words;
+    }
+    return cppKeywords();
+}
 
-    QString html;
-    html.reserve(code.size() * 2);
-    CodeEscaper escaper(sourceMap);
+// A group rule can contain selectors, and a style rule can contain nested rules.
+// Look ahead only for a candidate property at the start of each statement.
+bool isCssDeclaration(const QString& code, int colon)
+{
+    const int n = code.size();
+    if (colon == n || code.at(colon) != QLatin1Char(':'))
+        return false;
+    for (int i = colon + 1; i < n; ++i) {
+        const QChar c = code.at(i);
+        if (c == QLatin1Char('{'))
+            return false;
+        if (c == QLatin1Char(';') || c == QLatin1Char('}'))
+            break;
+        if (c == QLatin1Char('"') || c == QLatin1Char('\'')) {
+            while (++i < n && code.at(i) != c)
+                if (code.at(i) == QLatin1Char('\\'))
+                    ++i;
+        } else if (c == QLatin1Char('/') && i + 1 < n && code.at(i + 1) == QLatin1Char('*')) {
+            const int end = code.indexOf(QStringLiteral("*/"), i + 2);
+            if (end < 0)
+                break;
+            i = end + 1;
+        }
+    }
+    return true;
+}
+
+bool startsCssNumber(const QString& code, int i)
+{
+    if (code.at(i) == QLatin1Char('-') || code.at(i) == QLatin1Char('+'))
+        ++i;
+    if (i < code.size() && code.at(i) == QLatin1Char('.'))
+        ++i;
+    return i < code.size() && code.at(i).isDigit();
+}
+
+// A slash can start a literal only where an operand is expected. Keep character
+// classes and escapes inside it so quotes and comment markers cannot leak out.
+int scriptRegexEnd(const QString& code, int start)
+{
+    bool inClass = false;
+    int i = start + 1;
+    for (; i < code.size(); ++i) {
+        const QChar c = code.at(i);
+        if (c == QLatin1Char('\r') || c == QLatin1Char('\n'))
+            break;
+        if (c == QLatin1Char('\\')) {
+            if (i + 1 >= code.size() || code.at(i + 1) == QLatin1Char('\n') || code.at(i + 1) == QLatin1Char('\r'))
+                return i + 1;
+            ++i;
+        } else if (c == QLatin1Char('[')) {
+            inClass = true;
+        } else if (c == QLatin1Char(']')) {
+            inClass = false;
+        } else if (c == QLatin1Char('/') && !inClass) {
+            ++i;
+            while (i < code.size() && code.at(i).isLetter())
+                ++i;
+            return i;
+        }
+    }
+    // Bound incomplete literals to one line, just like unfinished quoted strings.
+    return i;
+}
+
+// Share the escaper across nested languages so selections still refer to one source document.
+void appendCLike(const QString& code, Syntax syntax, const Palette& pal, CodeEscaper& escaper, QString& html)
+{
+    const bool script = syntax == Syntax::JavaScript;
+    const bool css = syntax == Syntax::Css;
+    const auto* keywords = css ? nullptr : &keywordsFor(syntax);
+    int cssDepth = 0;
+    bool cssStatementStart = false;
+    bool cssValue = false;
+    bool expectOperand = true;
     int qualifiedDepth = 0;
 
     const int n = code.size();
@@ -236,7 +332,7 @@ highlightCLike(const QString& code, bool darkTheme, CodeSourceMap* sourceMap, co
         const QChar c = code.at(i);
 
         // Line comment.
-        if (c == QLatin1Char('/') && i + 1 < n && code.at(i + 1) == QLatin1Char('/')) {
+        if (!css && c == QLatin1Char('/') && i + 1 < n && code.at(i + 1) == QLatin1Char('/')) {
             int j = i;
             while (j < n && code.at(j) != QLatin1Char('\n'))
                 ++j;
@@ -254,8 +350,34 @@ highlightCLike(const QString& code, bool darkTheme, CodeSourceMap* sourceMap, co
             i = j;
             continue;
         }
+        if (script && expectOperand && c == QLatin1Char('/')) {
+            const int end = scriptRegexEnd(code, i);
+            html += escaper.span(pal.string, code.mid(i, end - i));
+            expectOperand = false;
+            i = end;
+            continue;
+        }
+        const bool cssPropertyCandidate = cssStatementStart;
+        if (css && !c.isSpace()) {
+            if (c == QLatin1Char('{'))
+                ++cssDepth;
+            else if (c == QLatin1Char('}'))
+                cssDepth = qMax(0, cssDepth - 1);
+            const bool boundary = c == QLatin1Char(';') || c == QLatin1Char('{') || c == QLatin1Char('}');
+            cssStatementStart = boundary && cssDepth > 0;
+            if (boundary)
+                cssValue = false;
+        }
+        if (script && !c.isSpace()) {
+            if ((c == QLatin1Char('+') || c == QLatin1Char('-')) && i + 1 < n && code.at(i + 1) == c) {
+                html += escaper.escape(QStringView(code).mid(i, 2));
+                i += 2;
+                continue;
+            }
+            expectOperand = QStringLiteral("([{=,:;!~?&|+-*/%^<>").contains(c);
+        }
         // Preprocessor directive (to end of line).
-        if (c == QLatin1Char('#')) {
+        if (!css && !script && c == QLatin1Char('#')) {
             int j = i;
             while (j < n && code.at(j) != QLatin1Char('\n'))
                 ++j;
@@ -264,7 +386,7 @@ highlightCLike(const QString& code, bool darkTheme, CodeSourceMap* sourceMap, co
             continue;
         }
         // String / char literal (with escape handling).
-        if (c == QLatin1Char('"') || c == QLatin1Char('\'')) {
+        if (c == QLatin1Char('"') || c == QLatin1Char('\'') || (script && c == QLatin1Char('`'))) {
             const QChar quote = c;
             int j = i + 1;
             while (j < n) {
@@ -276,7 +398,7 @@ highlightCLike(const QString& code, bool darkTheme, CodeSourceMap* sourceMap, co
                     ++j;
                     break;
                 }
-                if (code.at(j) == QLatin1Char('\n'))
+                if (code.at(j) == QLatin1Char('\n') && quote != QLatin1Char('`'))
                     break;
                 ++j;
             }
@@ -285,29 +407,46 @@ highlightCLike(const QString& code, bool darkTheme, CodeSourceMap* sourceMap, co
             continue;
         }
         // Number.
-        if (c.isDigit()) {
-            int j = i;
+        if (c.isDigit() || (css && (startsCssNumber(code, i) || (cssValue && c == QLatin1Char('#'))))) {
+            int j = i + 1;
             while (j < n && (isIdentPart(code.at(j)) || code.at(j) == QLatin1Char('.')))
+                ++j;
+            if (css && j < n && code.at(j) == QLatin1Char('%'))
                 ++j;
             html += escaper.span(pal.number, code.mid(i, j - i));
             i = j;
             continue;
         }
         // Identifier / keyword / type / function.
-        if (isIdentStart(c)) {
-            int j = i;
-            while (j < n && isIdentPart(code.at(j)))
+        if (isIdentStart(c) || (script && c == QLatin1Char('$'))
+            || (css && (c == QLatin1Char('-') || c == QLatin1Char('@') || c == QLatin1Char('#')))) {
+            int j = i + 1;
+            while (j < n
+                && (isIdentPart(code.at(j)) || (css && code.at(j) == QLatin1Char('-'))
+                    || (script && code.at(j) == QLatin1Char('$'))))
                 ++j;
             const QString word = code.mid(i, j - i);
             int k = j;
             while (k < n && code.at(k).isSpace())
                 ++k;
             const bool isCall = k < n && code.at(k) == QLatin1Char('(');
-            if (keywords.contains(word))
+            if (script) {
+                static const QSet<QString> beforeOperand{QStringLiteral("return"), QStringLiteral("throw"),
+                    QStringLiteral("case"), QStringLiteral("typeof"), QStringLiteral("void"), QStringLiteral("delete"),
+                    QStringLiteral("yield"), QStringLiteral("await"), QStringLiteral("in"), QStringLiteral("of"),
+                    QStringLiteral("instanceof")};
+                expectOperand = beforeOperand.contains(word);
+            }
+            if (css && c == QLatin1Char('@'))
+                html += escaper.span(pal.preprocessor, word);
+            else if (cssPropertyCandidate && (isIdentStart(c) || c == QLatin1Char('-')) && isCssDeclaration(code, k)) {
+                cssValue = true;
+                html += escaper.span(pal.keyword, word);
+            } else if (keywords && keywords->contains(word))
                 html += escaper.span(pal.keyword, word);
             else if (isCall)
                 html += escaper.span(pal.function, word);
-            else if (word.at(0).isUpper())
+            else if (css ? !cssValue || word.startsWith(QStringLiteral("--")) : word.at(0).isUpper())
                 html += escaper.span(pal.type, word);
             else
                 html += escaper.escape(word); // plain identifier uses the base text color
@@ -315,30 +454,115 @@ highlightCLike(const QString& code, bool darkTheme, CodeSourceMap* sourceMap, co
             continue;
         }
         // Whitespace and operators/punctuation: base text color.
-        i = appendSeparator(code, i, true, escaper, html, qualifiedDepth);
+        if ((css || script) && !c.isSpace())
+            html += escaper.escape(QStringView(code).mid(i++, 1));
+        else
+            i = appendSeparator(code, i, true, escaper, html, qualifiedDepth);
     }
+}
 
-    // Wrap in the default color so unspanned text (plain identifiers, operators) is themed too,
-    // independent of the hosting label's own color.
-    // zh_CN: 用默认色整体包一层，让未上 span 的文本（普通标识符、运算符）也随主题着色，
-    // 与宿主 label 自身的颜色无关。
+void appendHtml(const QString& code, const Palette& pal, CodeEscaper& escaper, QString& html)
+{
+    const int n = code.size();
+    int pos = 0;
+    // Only generated spans reach QTextDocument. Even malformed tags are escaped as source text.
+    const auto take = [&](int end, const QString& color = {}) {
+        if (end > pos) {
+            const auto part = QStringView(code).mid(pos, end - pos);
+            html += color.isEmpty() ? escaper.escape(part) : escaper.span(color, part.toString());
+            pos = end;
+        }
+    };
+    while (pos < n) {
+        const int start = code.indexOf(QLatin1Char('<'), pos);
+        if (start < 0) {
+            take(n);
+            break;
+        }
+        take(start);
+        if (QStringView(code).mid(pos, 4) == QStringLiteral("<!--")) {
+            const int end = code.indexOf(QStringLiteral("-->"), pos + 4);
+            take(end < 0 ? n : end + 3, pal.comment);
+            continue;
+        }
+
+        const bool closing = pos + 1 < n && code.at(pos + 1) == QLatin1Char('/');
+        take(pos + (closing ? 2 : 1));
+        if (pos == n || (!code.at(pos).isLetter() && code.at(pos) != QLatin1Char('!')))
+            continue;
+        const bool declaration = code.at(pos) == QLatin1Char('!');
+        int end = pos + 1;
+        while (end < n && !code.at(end).isSpace() && code.at(end) != QLatin1Char('>')
+            && code.at(end) != QLatin1Char('/') && code.at(end) != QLatin1Char('<'))
+            ++end;
+        const QString tag = code.mid(pos, end - pos).toLower();
+        take(end, declaration ? pal.preprocessor : pal.keyword);
+
+        bool value = false;
+        while (pos < n && code.at(pos) != QLatin1Char('>') && code.at(pos) != QLatin1Char('<')) {
+            const QChar c = code.at(pos);
+            end = pos + 1;
+            if (c.isSpace()) {
+                while (end < n && code.at(end).isSpace())
+                    ++end;
+                take(end);
+            } else if (c == QLatin1Char('=') || (c == QLatin1Char('/') && !value)) {
+                value = c == QLatin1Char('=');
+                take(end);
+            } else if (c == QLatin1Char('"') || c == QLatin1Char('\'')) {
+                end = code.indexOf(c, end);
+                take(end < 0 ? n : end + 1, pal.string);
+                value = false;
+            } else {
+                while (end < n && !code.at(end).isSpace() && code.at(end) != QLatin1Char('>')
+                    && code.at(end) != QLatin1Char('<') && (value || code.at(end) != QLatin1Char('=')))
+                    ++end;
+                take(end, value ? pal.string : pal.type);
+                value = false;
+            }
+        }
+        if (pos == n || code.at(pos) != QLatin1Char('>'))
+            continue;
+        take(pos + 1);
+        // HTML script/style elements require an end tag even with a trailing slash.
+        if (closing || (tag != QStringLiteral("style") && tag != QStringLiteral("script")))
+            continue;
+
+        // Raw text in these elements can contain operators such as < and >.
+        static const QRegularExpression styleEnd(QStringLiteral(R"(</style\s*>)"),
+            QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression scriptEnd(QStringLiteral(R"(</script\s*>)"),
+            QRegularExpression::CaseInsensitiveOption);
+        const bool css = tag == QStringLiteral("style");
+        const auto match = (css ? styleEnd : scriptEnd).match(code, pos);
+        const int limit = match.hasMatch() ? match.capturedStart() : n;
+        appendCLike(code.mid(pos, limit - pos), css ? Syntax::Css : Syntax::JavaScript, pal, escaper, html);
+        pos = limit;
+    }
+}
+
+QString highlightSyntax(const QString& code, bool dark, CodeSourceMap* sourceMap, Syntax syntax)
+{
+    const auto& pal = paletteFor(dark);
+    QString html;
+    html.reserve(code.size() * 2);
+    CodeEscaper escaper(sourceMap);
+    if (syntax == Syntax::Html)
+        appendHtml(code, pal, escaper, html);
+    else
+        appendCLike(code, syntax, pal, escaper, html);
     return codeDocument(html, pal.text);
 }
+} // namespace
 
 QString highlightCppToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap)
 {
-    return highlightCLike(code, darkTheme, sourceMap, cppKeywords());
+    return highlightSyntax(code, darkTheme, sourceMap, Syntax::Cpp);
 }
 
 QString highlightQmlToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap)
 {
-    static const QSet<QString> keywords{QStringLiteral("import"), QStringLiteral("property"),
-        QStringLiteral("readonly"), QStringLiteral("required"), QStringLiteral("signal"), QStringLiteral("function"),
-        QStringLiteral("var"), QStringLiteral("let"), QStringLiteral("const"), QStringLiteral("if"),
-        QStringLiteral("else"), QStringLiteral("return"), QStringLiteral("true"), QStringLiteral("false"),
-        QStringLiteral("null"), QStringLiteral("int"), QStringLiteral("real"), QStringLiteral("bool"),
-        QStringLiteral("string"), QStringLiteral("color"), QStringLiteral("id")};
-    return highlightCLike(code, darkTheme, sourceMap, keywords);
+    return highlightSyntax(code, darkTheme, sourceMap, Syntax::Qml);
 }
 
 QString highlightPythonToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap)
@@ -567,6 +791,12 @@ QString highlightSourceToHtml(const QString& code, const QString& language, bool
         return highlightPythonToHtml(code, dark, sourceMap);
     if (language == QStringLiteral("qml"))
         return highlightQmlToHtml(code, dark, sourceMap);
+    if (isHtmlLanguage(language))
+        return highlightSyntax(code, dark, sourceMap, Syntax::Html);
+    if (language == QStringLiteral("css"))
+        return highlightSyntax(code, dark, sourceMap, Syntax::Css);
+    if (isJavaScriptLanguage(language))
+        return highlightSyntax(code, dark, sourceMap, Syntax::JavaScript);
     return highlightPlainToHtml(code, paletteFor(dark).text, sourceMap);
 }
 

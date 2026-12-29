@@ -4247,6 +4247,9 @@
           "cpp",
           "python",
           "qml",
+          "html",
+          "css",
+          "javascript",
           "diff",
           "plain"
         ],
@@ -4263,6 +4266,18 @@
             "en": "QML (syntax highlighted)",
             "zh": "QML（支持语法高亮）"
           },
+          "html": {
+            "en": "HTML (syntax highlighted)",
+            "zh": "HTML（支持语法高亮）"
+          },
+          "css": {
+            "en": "CSS (syntax highlighted)",
+            "zh": "CSS（支持语法高亮）"
+          },
+          "javascript": {
+            "en": "JavaScript (syntax highlighted)",
+            "zh": "JavaScript（支持语法高亮）"
+          },
           "diff": {
             "en": "Diff (unified patch)",
             "zh": "Diff（统一格式补丁）"
@@ -4274,8 +4289,8 @@
         },
         "effect": "context",
         "effectHint": {
-          "en": "Try C++, Python, QML or Diff. For Diff, paste a patch with + and - lines. The patch identifier also works in setLanguage().",
-          "zh": "支持 C++、Python、QML 和 Diff。选择 Diff 后，粘贴含 + 和 - 行的补丁即可查看增删高亮。setLanguage() 也接受 patch。"
+          "en": "Try HTML with embedded CSS and JavaScript. For Diff, paste a patch with + and - lines. The patch identifier also works in setLanguage().",
+          "zh": "试试包含 CSS 和 JavaScript 的 HTML。选择 Diff 后，粘贴含 + 和 - 行的补丁即可查看增删高亮。setLanguage() 也接受 patch。"
         },
         "maximumLength": 24
       },
@@ -4371,12 +4386,15 @@
           "cpp",
           "python",
           "qml",
+          "html",
+          "css",
+          "javascript",
           "plain"
         ],
         "effect": "context",
         "effectHint": {
-          "en": "Built-in syntax highlighting supports C++, Python, and QML; other identifiers render as plain text.",
-          "zh": "内置支持 C++、Python 与 QML 语法高亮；其余标识符按纯文本显示。"
+          "en": "Both panes support syntax highlighting for C++, Python, QML, HTML, CSS and JavaScript. Other languages use plain text.",
+          "zh": "两侧均支持 C++、Python、QML、HTML、CSS 和 JavaScript 语法高亮，其他语言以纯文本显示。"
         },
         "maximumLength": 24
       },

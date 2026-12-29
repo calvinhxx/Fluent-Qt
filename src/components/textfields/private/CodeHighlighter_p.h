@@ -39,6 +39,16 @@ QString highlightQmlToHtml(const QString& code, bool darkTheme, CodeSourceMap* s
 FLUENT_QT_TEST_EXPORT QString
 highlightPythonToHtml(const QString& code, bool darkTheme, CodeSourceMap* sourceMap = nullptr);
 
+inline bool isHtmlLanguage(const QString& language)
+{
+    return language == QStringLiteral("html") || language == QStringLiteral("htm");
+}
+
+inline bool isJavaScriptLanguage(const QString& language)
+{
+    return language == QStringLiteral("javascript") || language == QStringLiteral("js");
+}
+
 inline bool isDiffLanguage(const QString& language)
 {
     return language == QStringLiteral("diff") || language == QStringLiteral("patch");

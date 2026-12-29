@@ -94,8 +94,8 @@ TEST_F(CodeBlockTest, CopyAndSelectionPreserveSourceInHighlightedPlainAndHighCon
     auto* label = block.findChild<Label*>(QStringLiteral("fluentCodeBlockText"));
     ASSERT_NE(label, nullptr);
     QSignalSpy copied(&block, &CodeBlock::copyFinished);
-    for (const QString& language :
-        {QStringLiteral("cpp"), QStringLiteral("python"), QStringLiteral("qml"), QStringLiteral("unknown")}) {
+    for (const QString& language : {QStringLiteral("cpp"), QStringLiteral("python"), QStringLiteral("qml"),
+             QStringLiteral("html"), QStringLiteral("css"), QStringLiteral("js"), QStringLiteral("unknown")}) {
         SCOPED_TRACE(language.toStdString());
         block.setLanguage(language);
         for (auto theme : {fluent::FluentElement::Light, fluent::FluentElement::HighContrast}) {
@@ -131,8 +131,9 @@ TEST_F(CodeBlockTest, Contract_UnicodeWhitespacePreservesSelectionOffsetsAndKeyb
     block.show();
     auto* label = block.findChild<Label*>(QStringLiteral("fluentCodeBlockText"));
     ASSERT_NE(label, nullptr);
-    for (const QString& language : {QStringLiteral("plain"), QStringLiteral("cpp"), QStringLiteral("python"),
-             QStringLiteral("qml"), QStringLiteral("diff")}) {
+    for (const QString& language :
+        {QStringLiteral("plain"), QStringLiteral("cpp"), QStringLiteral("python"), QStringLiteral("qml"),
+            QStringLiteral("diff"), QStringLiteral("html"), QStringLiteral("css"), QStringLiteral("javascript")}) {
         SCOPED_TRACE(language.toStdString());
         block.setLanguage(language);
         QApplication::processEvents();
@@ -541,6 +542,133 @@ TEST_F(CodeBlockTest, Contract_SourceLinesUseIndependentBlocksWithoutLosingBlank
         };
         EXPECT_EQ(colorAt(QStringLiteral("first")), colorAt(QStringLiteral("second")));
         EXPECT_EQ(colorAt(QStringLiteral("first")), colorAt(QStringLiteral("last")));
+    }
+}
+
+TEST_F(CodeBlockTest, Contract_WebLanguagesKeepTheirNamesAndFallBackToPlainForUnknownInput)
+{
+    struct Example {
+        QString language;
+        QString title;
+        QString source;
+    };
+    const Example examples[] = {{"HTML", "HTML", "<p>hello</p>"}, {" hTm ", "HTML", "<b>hello</b>"},
+        {"CSS", "CSS", "p { width: 2em; }"}, {"JavaScript", "JavaScript", "const x = 1;"},
+        {" JS ", "JavaScript", "let a = true;"}};
+    CodeBlock block;
+    auto* label = block.findChild<Label*>(QStringLiteral("fluentCodeBlockText"));
+    ASSERT_NE(label, nullptr);
+    for (const auto& example : examples) {
+        SCOPED_TRACE(example.language.toStdString());
+        block.setCode(example.source);
+        block.setLanguage(QStringLiteral("plain"));
+        const auto plain = label->text();
+        block.setLanguage(QStringLiteral("unknown"));
+        EXPECT_EQ(label->text(), plain);
+        block.setLanguage(example.language);
+        EXPECT_EQ(block.language(), example.language.trimmed().toLower());
+        EXPECT_EQ(block.headerText(), example.title);
+        EXPECT_NE(label->text(), plain);
+        QTextDocument document;
+        document.setHtml(label->text());
+        EXPECT_EQ(document.toPlainText(), example.source);
+    }
+}
+
+TEST_F(CodeBlockTest, Contract_HtmlColorsEmbeddedStylesAndScriptsWithoutInterpretingMarkup)
+{
+    const QString source = QStringLiteral(
+        "<!-- intro -->\r\n<STYLE>@media screen { #hero { --ink: #526365; padding: 12px; /* layout */ } }</style>\r\n"
+        "\t<script type='module'>const count = 1 < 2; // script note\r\n</SCRIPT>\r\n"
+        "<article title=\"a > b\" class=\"card\">Hello &amp; 世界</article>");
+    QString expected = source;
+    expected.replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char('\t'), QStringLiteral("    "));
+    for (bool dark : {false, true}) {
+        SCOPED_TRACE(dark);
+        fluent::textfields::detail::CodeSourceMap map;
+        QTextDocument document;
+        document.setHtml(fluent::textfields::detail::highlightCodeToHtml(source, QStringLiteral("html"), dark, &map));
+        const auto rendered = document.toPlainText();
+        ASSERT_EQ(rendered, expected);
+        ASSERT_EQ(map.size(), rendered.size());
+        const auto colorAt = [&](const QString& token) {
+            const int position = rendered.indexOf(token);
+            if (position < 0) {
+                ADD_FAILURE() << token.toStdString();
+                return QColor();
+            }
+            EXPECT_EQ(map.at(position).start, source.indexOf(token)) << token.toStdString();
+            return document.find(token).charFormat().foreground().color();
+        };
+        const auto text = colorAt("Hello");
+        EXPECT_NE(colorAt("article"), text);
+        EXPECT_NE(colorAt("article"), colorAt("class"));
+        EXPECT_NE(colorAt("class"), colorAt("card"));
+        EXPECT_NE(colorAt("class"), text);
+        EXPECT_NE(colorAt("card"), text);
+        EXPECT_NE(colorAt("@media"), text);
+        EXPECT_NE(colorAt("--ink"), colorAt("#526365"));
+        EXPECT_NE(colorAt("padding"), text);
+        EXPECT_NE(colorAt("12"), colorAt("padding"));
+        EXPECT_NE(colorAt("const"), colorAt("count"));
+        EXPECT_NE(colorAt("intro"), text);
+        EXPECT_EQ(colorAt("intro"), colorAt("layout"));
+        EXPECT_EQ(colorAt("intro"), colorAt("script note"));
+        EXPECT_EQ(map.last().end, source.size());
+    }
+}
+
+TEST_F(CodeBlockTest, Contract_WebTokensKeepSelectorsSignedValuesAndScriptLiteralsIntact)
+{
+    const QString source = QStringLiteral(
+        "<style/>@media screen { a:hover, strong::before, p:not(#abc) {"
+        " color: #def; margin: -1px; letter-spacing: -.035em; width: 25%;"
+        " b:focus { content: '{'; } } }</style>\n"
+        "<script src=https://example.invalid/>const pattern = /['/*]/gi; let ratio = total / 2 / n;\n"
+        "function test() { return /\\/'/.test('ok'); } const after = 42;</script>");
+    for (bool dark : {false, true}) {
+        SCOPED_TRACE(dark);
+        fluent::textfields::detail::CodeSourceMap map;
+        QTextDocument document;
+        document.setHtml(fluent::textfields::detail::highlightCodeToHtml(source, QStringLiteral("html"), dark, &map));
+        ASSERT_EQ(document.toPlainText(), source);
+        ASSERT_EQ(map.size(), source.size());
+        const auto colorAt = [&](int offset) {
+            QTextCursor cursor(&document);
+            cursor.setPosition(offset);
+            cursor.movePosition(QTextCursor::NextCharacter, QTextCursor::KeepAnchor);
+            return cursor.charFormat().foreground().color();
+        };
+        const auto expectSpan = [&](const QString& token, QColor color) {
+            SCOPED_TRACE(token.toStdString());
+            const int start = source.indexOf(token);
+            ASSERT_GE(start, 0);
+            for (int i = start; i < start + token.size(); ++i) {
+                EXPECT_EQ(colorAt(i), color);
+                EXPECT_EQ(map.at(i).start, i);
+            }
+        };
+        const auto selector = colorAt(source.indexOf(QStringLiteral("a:hover")));
+        const auto number = colorAt(source.indexOf(QStringLiteral("42")));
+        const auto string = colorAt(source.indexOf(QStringLiteral("'ok'")));
+        const auto plain = colorAt(source.indexOf(QStringLiteral("ratio")));
+        const auto keyword = colorAt(source.indexOf(QStringLiteral("color")));
+        EXPECT_NE(selector, keyword);
+        EXPECT_NE(selector, plain);
+        EXPECT_NE(number, plain);
+        EXPECT_NE(string, plain);
+        for (const auto* token : {"hover", "strong", "before", "#abc", "focus"})
+            expectSpan(token, selector);
+        for (const auto* token : {"#def", "-1px", "-.035em", "25%"})
+            expectSpan(token, number);
+        expectSpan("https://example.invalid/", string);
+        expectSpan("/['/*]/gi", string);
+        expectSpan("/\\/'/", string);
+        expectSpan("const", keyword);
+        expectSpan("let", keyword);
+        expectSpan("after", plain);
+        expectSpan("total / ", plain);
+        expectSpan(" / n", plain);
     }
 }
 
