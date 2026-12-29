@@ -340,6 +340,8 @@ def python_api_pairs(catalog: dict) -> dict[str, str]:
 
     pairs = {}
     for component in catalog["components"]:
+        if component["python"] is None:
+            continue
         record = resolve_type(component["cpp"]["qualified_type"])
         for member in python_only_members(record, component["python"]):
             description = member["description"]

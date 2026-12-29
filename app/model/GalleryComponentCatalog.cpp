@@ -122,6 +122,11 @@ const QVector<GalleryComponentCategory>& galleryComponentCatalog()
                     Typography::Icons::glyph(QStringLiteral("ic_fluent_data_funnel_20_regular"))}},
             true},
 #endif
+        {QStringLiteral("web-bridge"), QStringLiteral("WebBridge"), QStringLiteral("webbridge"),
+            Typography::Icons::glyph(QStringLiteral("ic_fluent_globe_20_regular")),
+            {{QStringLiteral("web-view"), QStringLiteral("WebView"),
+                Typography::Icons::glyph(QStringLiteral("ic_fluent_globe_desktop_20_regular"))}},
+            true},
         {QStringLiteral("menus-toolbars"), QStringLiteral("Menus & toolbars"), QStringLiteral("menus_toolbars"),
             Typography::Icons::Save,
             {{QStringLiteral("menu"), QStringLiteral("Menu"), Typography::Icons::List, QStringLiteral("FluentMenu")},
@@ -187,6 +192,11 @@ const QVector<GalleryComponentCategory>& galleryComponentCatalog()
 
 GalleryComponentReference galleryComponentReference(const QString& routeId)
 {
+    // Qt Widgets used for runnable samples where the desktop type has no Python binding.
+    // The Python Gallery contract reads the same route-to-widget mapping.
+    static const QHash<QString, QString> portableWidgets{
+        {QStringLiteral("web-view"), QStringLiteral("QTextBrowser")},
+    };
     static const QHash<QString, QString> categoryHeaders = {
         {QStringLiteral("basicinput"), QStringLiteral("<FluentQt/BasicInput.h>")},
         {QStringLiteral("charttools"), QStringLiteral("<FluentQt/ChartTools.h>")},
@@ -204,6 +214,7 @@ GalleryComponentReference galleryComponentReference(const QString& routeId)
         {QStringLiteral("spatial"), QStringLiteral("<FluentQt/Spatial.h>")},
         {QStringLiteral("status_info"), QStringLiteral("<FluentQt/StatusInfo.h>")},
         {QStringLiteral("textfields"), QStringLiteral("<FluentQt/TextFields.h>")},
+        {QStringLiteral("webbridge"), QStringLiteral("<FluentQt/WebBridge.h>")},
         {QStringLiteral("windowing"), QStringLiteral("<FluentQt/Windowing.h>")},
     };
 
@@ -216,33 +227,28 @@ GalleryComponentReference galleryComponentReference(const QString& routeId)
             const QString apiNamespace = component.apiNamespace.isEmpty()
                 ? QStringLiteral("fluent::%1").arg(category.sourceDirectory)
                 : component.apiNamespace;
-            if (category.id == QStringLiteral("chart-tools")) {
-                return {categoryHeaders.value(category.sourceDirectory),
-                    QStringLiteral("%1::%2").arg(apiNamespace, typeName), QStringLiteral("FluentQt::ChartTools"),
-                    QStringLiteral("Source build: FLUENT_QT_BUILD_CHART_TOOLS=ON"),
-                    QStringLiteral("from fluentqt.charttools import %1").arg(typeName), typeName};
+            const auto header = categoryHeaders.value(category.sourceDirectory,
+                QStringLiteral("<FluentQt/FluentQt.h>"));
+            const auto qualifiedType = QStringLiteral("%1::%2").arg(apiNamespace, typeName);
+            const auto target = category.plugin
+                ? QStringLiteral("FluentQt::%1").arg(category.title)
+                : QStringLiteral("FluentQt::FluentQt");
+            const QString widget = portableWidgets.value(routeId);
+            if (!widget.isEmpty()) {
+                return {header, qualifiedType, target, QStringLiteral("python -m pip install FluentQt-Gallery"),
+                    QStringLiteral("from PySide6.QtWidgets import %1").arg(widget),
+                    QStringLiteral("%1 (Gallery example only)").arg(widget)};
             }
-            if (category.id == QStringLiteral("particles")) {
-                return {categoryHeaders.value(category.sourceDirectory),
-                    QStringLiteral("%1::%2").arg(apiNamespace, typeName), QStringLiteral("FluentQt::Particles"),
-                    QStringLiteral("Source build: FLUENT_QT_BUILD_PARTICLES=ON"),
-                    QStringLiteral("from fluentqt.particles import %1").arg(typeName), typeName};
+            const auto install = QStringLiteral("python -m pip install FluentQt");
+            if (category.plugin) {
+                const auto setup = category.id == QStringLiteral("qml-bridge")
+                    ? install
+                    : QStringLiteral("Source build: FLUENT_QT_BUILD_%1=ON")
+                          .arg(category.id.toUpper().replace('-', '_'));
+                return {header, qualifiedType, target, setup,
+                    QStringLiteral("from fluentqt.%1 import %2").arg(category.sourceDirectory, typeName), typeName};
             }
-            if (category.id == QStringLiteral("spatial")) {
-                return {categoryHeaders.value(category.sourceDirectory),
-                    QStringLiteral("%1::%2").arg(apiNamespace, typeName), QStringLiteral("FluentQt::Spatial"),
-                    QStringLiteral("Source build: FLUENT_QT_BUILD_SPATIAL=ON"),
-                    QStringLiteral("from fluentqt.spatial import %1").arg(typeName), typeName};
-            }
-            if (category.id == QStringLiteral("qml-bridge")) {
-                return {categoryHeaders.value(category.sourceDirectory),
-                    QStringLiteral("%1::%2").arg(apiNamespace, typeName), QStringLiteral("FluentQt::QmlBridge"),
-                    QStringLiteral("python -m pip install FluentQt"),
-                    QStringLiteral("from fluentqt.qmlbridge import %1").arg(typeName), typeName};
-            }
-            return {categoryHeaders.value(category.sourceDirectory, QStringLiteral("<FluentQt/FluentQt.h>")),
-                QStringLiteral("%1::%2").arg(apiNamespace, typeName), QStringLiteral("FluentQt::FluentQt"),
-                QStringLiteral("python -m pip install FluentQt"), QStringLiteral("import fluentqt"),
+            return {header, qualifiedType, target, install, QStringLiteral("import fluentqt"),
                 QStringLiteral("fluentqt.%1").arg(typeName)};
         }
     }

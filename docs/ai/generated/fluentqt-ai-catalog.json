@@ -1113,6 +1113,17 @@
 ]
 },
 {
+"id": "web-content",
+"question": "How can a desktop Qt Widgets application display local HTML?",
+"candidates": [
+{
+"component_id": "web-view",
+"choose_when": "Enable WebBridge in a desktop C++ build to preview basic markup with setPreviewHtml() or exchange JSON messages with trusted HTML authored by the application using setHtml().",
+"avoid_when": "Use another host for remote navigation or untrusted scripts. The Python and browser Galleries teach the interactions with Qt controls. They do not provide native WebBridge bindings."
+}
+]
+},
+{
 "id": "spatial-composition",
 "question": "How can existing widgets gain perspective and depth?",
 "candidates": [
@@ -1288,6 +1299,16 @@
 ],
 "cpp_header": "<FluentQt/ChartTools.h>",
 "python_module": "fluentqt.charttools"
+},
+{
+"id": "web-bridge",
+"title": "WebBridge",
+"plugin": true,
+"components": [
+"web-view"
+],
+"cpp_header": "<FluentQt/WebBridge.h>",
+"python_module": null
 },
 {
 "id": "menus-toolbars",
@@ -8193,7 +8214,8 @@
 "public_header": "<FluentQt/Particles.h>",
 "declaration": "src/components/particles/ParticleBackdrop.h",
 "qualified_type": "fluent::particles::ParticleBackdrop",
-"cmake_target": "FluentQt::Particles"
+"cmake_target": "FluentQt::Particles",
+"build_option": "FLUENT_QT_BUILD_PARTICLES=ON"
 },
 "python": {
 "package": "FluentQt",
@@ -8415,7 +8437,8 @@
 "public_header": "<FluentQt/Spatial.h>",
 "declaration": "src/components/spatial/SpatialView.h",
 "qualified_type": "fluent::spatial::SpatialView",
-"cmake_target": "FluentQt::Spatial"
+"cmake_target": "FluentQt::Spatial",
+"build_option": "FLUENT_QT_BUILD_SPATIAL=ON"
 },
 "python": {
 "package": "FluentQt",
@@ -8593,7 +8616,8 @@
 "public_header": "<FluentQt/Spatial.h>",
 "declaration": "src/components/spatial/SpatialItem.h",
 "qualified_type": "fluent::spatial::SpatialItem",
-"cmake_target": "FluentQt::Spatial"
+"cmake_target": "FluentQt::Spatial",
+"build_option": "FLUENT_QT_BUILD_SPATIAL=ON"
 },
 "python": {
 "package": "FluentQt",
@@ -8705,7 +8729,8 @@
 "public_header": "<FluentQt/QmlBridge.h>",
 "declaration": "src/components/qmlbridge/QmlView.h",
 "qualified_type": "fluent::qmlbridge::QmlView",
-"cmake_target": "FluentQt::QmlBridge"
+"cmake_target": "FluentQt::QmlBridge",
+"build_option": "FLUENT_QT_BUILD_QML_BRIDGE=ON"
 },
 "python": {
 "package": "FluentQt",
@@ -9032,7 +9057,8 @@
 "public_header": "<FluentQt/ChartTools.h>",
 "declaration": "src/components/charttools/ChartToolsSession.h",
 "qualified_type": "fluent::charttools::ChartToolsSession",
-"cmake_target": "FluentQt::ChartTools"
+"cmake_target": "FluentQt::ChartTools",
+"build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON"
 },
 "python": {
 "package": "FluentQt",
@@ -9140,7 +9166,8 @@
 "public_header": "<FluentQt/ChartTools.h>",
 "declaration": "src/components/charttools/ChartDataset.h",
 "qualified_type": "fluent::charttools::ChartDataset",
-"cmake_target": "FluentQt::ChartTools"
+"cmake_target": "FluentQt::ChartTools",
+"build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON"
 },
 "python": {
 "package": "FluentQt",
@@ -9168,6 +9195,126 @@
 "description": "Compare arrival order with time order, filtering, five-minute summaries and downsampling. A gap marks a missed reading. The original table stays unchanged.",
 "cpp_snippet": "#pragma once\n\n#include <FluentQt/FluentQt.h>\n#include <FluentQt/ChartTools.h>\n#include <QDateTime>\n#include <QStandardItemModel>\n#include <QVBoxLayout>\n#include <cmath>\n#include <limits>\n\nnamespace fluent::gallery {\n\nclass ChartDatasetSample final : public QWidget {\npublic:\n    explicit ChartDatasetSample(QWidget* parent = nullptr) : QWidget(parent)\n    {\n        using charttools::ChartDataset;\n        auto* body = new QVBoxLayout(this);\n        body->setContentsMargins(0, 0, 0, 0);\n        body->setSpacing(12);\n        auto* bar = new layout::FlexLayout;\n        bar->setWrap(layout::FlexLayout::Wrap::Wrap);\n        bar->setAlignItems(layout::FlexLayout::AlignItems::Center);\n        bar->setColumnGap(16);\n        bar->setRowGap(8);\n        body->addLayout(bar);\n        auto* transform = new basicinput::ToggleSwitch(this);\n        transform->setObjectName(\"toolsTransform\");\n        transform->setAccessibleName(\"Process incoming readings\");\n        transform->setOnContent(\"Processed\");\n        transform->setOffContent(\"Raw data\");\n        auto* operation = new basicinput::ComboBox(this);\n        operation->setObjectName(\"toolsOperation\");\n        operation->setAccessibleName(\"Data transformation\");\n        operation->addItems({\"Downsample to 16\", \"Sort by time\", \"Filter 40–60\", \"Mean per 5 min\", \"Sum per 5 min\",\n            \"Min per 5 min\", \"Max per 5 min\", \"Count per 5 min\"});\n        operation->setCurrentIndex(0);\n        bar->addWidget(transform);\n        bar->addWidget(operation);\n\n        QStandardItemModel table(60, 3);\n        for (int row = 0; row < 60; ++row) {\n            const int minute = row + (row % 6 == 2 ? 1 : row % 6 == 3 ? -1 : 0);\n            double value = 48 + 14 * std::sin(minute * .33) + 4 * std::cos(minute * 1.4);\n            if (minute == 26)\n                value = std::numeric_limits<double>::quiet_NaN();\n            if (minute == 42)\n                value = 92;\n            table.setData(table.index(row, 0), QDateTime::fromMSecsSinceEpoch(1704067200000LL + minute * 60000));\n            table.setData(table.index(row, 1), value);\n            table.setData(table.index(row, 2), QString::number(minute));\n        }\n        charttools::ChartEncode fields;\n        fields.idColumn = 2;\n        const auto input = ChartDataset::fromModel(&table, fields);\n        const auto sorted = input.sortByX();\n        auto* model = new charts::ChartModel(this);\n        auto* chart = new charts::LineChart(this);\n        chart->setObjectName(\"toolsSeries\");\n        chart->setModel(model);\n        chart->setFixedHeight(292);\n        auto options = chart->option();\n        options.xAxisFormat = charts::ChartView::UtcMilliseconds;\n        options.title = \"Sensor readings (UTC)\";\n        options.legendVisible = false;\n        chart->setOption(options);\n        body->addWidget(chart);\n        auto* summary = new textfields::Label(this);\n        summary->setWordWrap(true);\n        summary->setObjectName(\"toolsSummary\");\n        body->addWidget(summary);\n        const auto updateSeries = [=] {\n            const auto revision = model->revision();\n            const bool active = transform->isOn();\n            operation->setEnabled(active);\n            auto output = active ? sorted : input;\n            const int choice = operation->currentIndex();\n            if (active && choice == 0)\n                output = sorted.downsample(16);\n            else if (active && choice == 2)\n                output = sorted.filterY(40, 60);\n            else if (active && choice >= 3) {\n                const QVector<ChartDataset::Reduction> reductions{ChartDataset::Mean, ChartDataset::Sum,\n                    ChartDataset::Minimum, ChartDataset::Maximum, ChartDataset::Count};\n                output = sorted.aggregateX(300000, reductions.at(choice - 3));\n            }\n            const auto snapshot = output.toChartData(\n                active ? charts::ChartData::SortedX : charts::ChartData::InputOrder);\n            const auto result = model->replaceIfCurrent(snapshot, revision);\n            const auto status = result.success\n                ? QString(\"%1 input rows · %2 plotted rows · %3\")\n                      .arg(input.size())\n                      .arg(output.size())\n                      .arg(active ? operation->currentText() : QStringLiteral(\"Arrival order\"))\n                : result.message;\n            summary->setText(status);\n            chart->setAccessibleDescription(status);\n        };\n        connect(operation, qOverload<int>(&basicinput::ComboBox::currentIndexChanged), this, updateSeries);\n        connect(transform, &basicinput::ToggleSwitch::toggled, this, updateSeries);\n        transform->setIsOn(true);\n    }\n};\n\n} // namespace fluent::gallery\n",
 "fill_available_width": true
+}
+]
+},
+{
+"id": "web-view",
+"title": "WebView",
+"name_zh": "网页视图",
+"category_id": "web-bridge",
+"description": "Read a travel journal, preview a table or share a counter with a page. The desktop C++ plugin uses a native web view. Other builds use Qt rich text without scripts.",
+"description_zh": "在桌面 C++ 应用中用系统网页引擎预览本地 HTML，或与应用自带的可信网页交换消息。",
+"capabilities": [
+"web-content"
+],
+"search_terms": [
+"add",
+"another",
+"both",
+"builds",
+"c++",
+"change",
+"chapter",
+"complete",
+"contains",
+"counter",
+"counters",
+"desktop",
+"either",
+"explore",
+"fieldnotes",
+"following",
+"html",
+"in.",
+"independently.",
+"journal",
+"jump",
+"level.",
+"links.",
+"native",
+"notes",
+"offline",
+"one",
+"open",
+"other",
+"page",
+"page.",
+"plugin",
+"preview",
+"read",
+"release",
+"rich",
+"running",
+"scripts",
+"scripts.",
+"select",
+"share",
+"side.",
+"switch",
+"tab",
+"table",
+"text",
+"theme",
+"themes",
+"together.",
+"travel",
+"trusted",
+"try",
+"update",
+"use",
+"uses",
+"view.",
+"web",
+"web-content",
+"web-view",
+"web-view-controls",
+"web-view-page",
+"web-view-preview",
+"webbridge",
+"webview",
+"without",
+"zoom"
+],
+"cpp": {
+"public_header": "<FluentQt/WebBridge.h>",
+"declaration": "src/components/webbridge/WebView.h",
+"qualified_type": "fluent::webbridge::WebView",
+"cmake_target": "FluentQt::WebBridge",
+"build_option": "FLUENT_QT_BUILD_WEB_BRIDGE=ON"
+},
+"python": null,
+"tests": [
+{
+"target": "test_web_bridge_native",
+"source": "tests/components/webbridge/TestWebBridgeNative.cpp",
+"ctest_label": "test_web_bridge_native"
+}
+],
+"gallery": {
+"route_id": "web-view",
+"sample_source": "app/view/widgets/samples/WebBridgeSamples.cpp",
+"control_image": "tools/gallery/artwork/web-bridge/WebView.svg"
+},
+"samples": [
+{
+"id": "web-view-page",
+"title": "Explore a travel journal",
+"description": "Open Fieldnotes, jump to a chapter and try another theme or zoom level. The HTML tab contains the complete offline page.",
+"cpp_snippet": "#include <FluentQt/WebBridge.h>\n#include <QFile>\n#include <QVBoxLayout>\n\n// Bundle the trusted HTML tab as :/index.html. WebView supplies the document shell.\nvoid showJournal(QWidget* panel, QVBoxLayout* layout)\n{\n    QFile file(\":/index.html\");\n    if (!file.open(QIODevice::ReadOnly))\n        return;\n    const auto page = QString::fromUtf8(file.readAll());\n    const QString marker = \"<!-- fluent:begin -->\";\n    const auto begin = page.indexOf(marker);\n    const auto start = begin + marker.size();\n    const auto end = page.indexOf(\"<!-- fluent:end -->\", start);\n    if (begin < 0 || end <= start)\n        return;\n    auto* session = new fluent::webbridge::WebSession(panel, panel);\n    if (auto* view = session->activate() ? session->createView(panel) : nullptr) {\n        layout->addWidget(view);\n        view->setHtml(page.mid(start, end - start).trimmed());\n    }\n}",
+"fill_available_width": true
+},
+{
+"id": "web-view-preview",
+"title": "Preview a table in release notes",
+"description": "Read a table without running scripts or following links. Switch themes or zoom in.",
+"cpp_snippet": "#include <FluentQt/WebBridge.h>\n#include <QVBoxLayout>\n\n// Pass the HTML tab as markup. Preview mode drops scripts and links.\nvoid previewNotes(QWidget* panel, QVBoxLayout* layout, const QString& markup)\n{\n    auto* session = new fluent::webbridge::WebSession(panel, panel);\n    if (auto* view = session->activate() ? session->createView(panel) : nullptr) {\n        layout->addWidget(view);\n        view->setPreviewHtml(markup);\n    }\n}"
+},
+{
+"id": "web-view-controls",
+"title": "Share a counter with a trusted page",
+"description": "Select Add one on either side. Both counters update together. Change the theme or zoom the page independently.",
+"cpp_snippet": "#include <FluentQt/BasicInput.h>\n#include <FluentQt/TextFields.h>\n#include <FluentQt/WebBridge.h>\n#include <QPointer>\n\n// Use an active session's view and the trusted counter fragment from the HTML tab.\nvoid linkCounter(fluent::webbridge::WebView* view, fluent::basicinput::Button* add,\n                 fluent::textfields::Label* count, const QString& trustedBody)\n{\n    using WebView = fluent::webbridge::WebView;\n    add->setEnabled(false);\n    QObject::connect(view, &WebView::statusChanged, add, [add](WebView::Status state) {\n        add->setEnabled(state == WebView::Status::Ready);\n    });\n    QPointer<fluent::textfields::Label> label(count);\n    QObject::connect(add, &fluent::basicinput::Button::clicked, view, [view, label, value = 0]() mutable {\n        if (view->postMessage({{\"count\", value + 1}}) && label)\n            label->setText(QString(\"Qt · Checks %1\").arg(++value));\n    });\n    QObject::connect(view, &WebView::messageReceived, add, [add](const QJsonObject& message) {\n        if (message.value(\"action\").toString() == \"increment\")\n            add->click();\n    });\n    view->setHtml(trustedBody);\n}"
 }
 ]
 },
@@ -13876,6 +14023,24 @@
 "description": "Map table columns to chart data, then filter, sort, aggregate or downsample the readings. These transforms work without an active chart session."
 },
 {
+"id": "web-bridge",
+"title": "WebBridge",
+"kind": "category",
+"parent_id": "plugins",
+"group": "Plugins",
+"depth": 1,
+"description": "Preview local HTML and share updates with a page."
+},
+{
+"id": "web-view",
+"title": "WebView",
+"kind": "component",
+"parent_id": "web-bridge",
+"group": "WebBridge",
+"depth": 2,
+"description": "Read a travel journal, preview a table or share a counter with a page. The desktop C++ plugin uses a native web view. Other builds use Qt rich text without scripts."
+},
+{
 "id": "all-controls",
 "title": "All",
 "kind": "all-controls",
@@ -14962,12 +15127,12 @@
 "Typography"
 ],
 "summary": {
-"route_count": 136,
-"component_count": 109,
-"sample_count": 342,
+"route_count": 138,
+"component_count": 110,
+"sample_count": 345,
 "integration_pattern_count": 6,
 "application_pattern_count": 17,
-"selection_guide_count": 15,
-"guided_component_count": 109
+"selection_guide_count": 16,
+"guided_component_count": 110
 }
 }

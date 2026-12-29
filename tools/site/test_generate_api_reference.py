@@ -172,6 +172,35 @@ class VisualDocumentationTest(unittest.TestCase):
         self.assertEqual(published['components'], self.catalog['components'])
         self.assertEqual(published['public_headers'], self.catalog['public_headers'])
 
+    def test_web_view_has_portable_gallery_examples_but_no_python_binding(self):
+        doc = next(d for d in self.documents if d['id'] == 'web-view')
+        component = doc['component']
+        self.assertEqual(component['cpp']['target'], 'FluentQt::WebBridge')
+        self.assertEqual(component['cpp']['build_option'], 'FLUENT_QT_BUILD_WEB_BRIDGE=ON')
+        self.assertIsNone(component['python'])
+        self.assertEqual(component['sample_count'], 3)
+        self.assertTrue(component['gallery']['url'].endswith('?route=web-view'))
+        self.assertNotIn('web-view', generate_playgrounds.descriptors())
+        example = doc['examples'][0]
+        self.assertEqual(example['sample'], 'web-view-page')
+        article = component_docs.ROOT / 'app/view/widgets/samples/webbridge/index.html'
+        self.assertEqual(example['html'].strip(), article.read_text(encoding='utf-8').strip())
+        self.assertLessEqual(len(example['cpp'].splitlines()), 30)
+        for marker in ('<!-- fluent:begin -->', '<!-- fluent:end -->'):
+            self.assertIn(marker, example['cpp'])
+            self.assertEqual(example['html'].count(marker), 1)
+        self.assertNotIn('WebViewSample', example['cpp'])
+        self.assertIn('QTextBrowser', example['python'])
+        for kind in ('cpp', 'python'):
+            self.assertEqual(component_docs.example_source(example, component, kind), example[kind].strip())
+        for language in LOCALE_KEYS:
+            page = self.outputs[component_docs.detail_path('web-view', language)]
+            self.assertNotIn('fluentqt.webbridge', page)
+            self.assertIn('setHtml', page)
+            self.assertIn('QTextBrowser', page)
+            self.assertIn('aria-controls="example-0-html"', page)
+            self.assertIn(f'<code>{html.escape(example["html"])}</code>', page)
+
     def test_committed_catalog_does_not_depend_on_captured_images(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(previews, 'MANIFEST', Path(directory) / 'missing.json'):
@@ -333,12 +362,15 @@ class VisualDocumentationTest(unittest.TestCase):
                 self.assertIn('role="tabpanel"', page)
                 self.assertNotIn('<iframe', page)
 
-    def test_playgrounds_cover_all_core_components(self):
+    def test_playgrounds_cover_every_component_with_cpp_and_python_apis(self):
         assets = component_docs.ROOT / "app/assets/playgrounds"
         specs = json.loads((assets / "components.json").read_text(encoding="utf-8"))
         routes = {spec['component'] for spec in specs} | {'button'}
-        expected = {doc['id'] for doc in self.catalog['components']}
-        self.assertEqual(routes, expected)
+        # Playground exports instantiate both SDK types. Portable Gallery demos
+        # are independent of the SDK and must never invent a Python class.
+        native_only = {c['id'] for c in self.catalog['components'] if c['python'] is None}
+        self.assertEqual(native_only, {'web-view'})
+        self.assertEqual(routes, {c['id'] for c in self.catalog['components']} - native_only)
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
             generate_playgrounds.write_resources(output)

@@ -286,7 +286,8 @@
             "public_header": { "$ref": "#/$defs/nonEmptyString" },
             "declaration": { "$ref": "#/$defs/nonEmptyString" },
             "qualified_type": { "$ref": "#/$defs/nonEmptyString" },
-            "cmake_target": { "$ref": "#/$defs/nonEmptyString" }
+            "cmake_target": { "$ref": "#/$defs/nonEmptyString" },
+            "build_option": { "$ref": "#/$defs/nonEmptyString" }
           }
         },
         "python": {

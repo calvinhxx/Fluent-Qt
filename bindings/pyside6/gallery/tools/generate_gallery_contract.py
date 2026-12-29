@@ -38,6 +38,7 @@ CATEGORY_SOURCES = (
     CategorySource("particles", "Particles", "ParticlesSamples.cpp"),
     CategorySource("spatial", "Spatial", "SpatialSamples.cpp"),
     CategorySource("qml-bridge", "QmlBridge", "QmlBridgeSamples.cpp"),
+    CategorySource("web-bridge", "WebBridge", "WebBridgeSamples.cpp"),
     CategorySource(
         "menus-toolbars", "Menus & toolbars", "MenusToolbarsSamples.cpp"
     ),
@@ -474,9 +475,27 @@ def _preview_layout(create_preview: str) -> dict[str, object] | None:
     }
 
 
+def _web_bridge_desktop_usage(body: str, after_sample: int) -> str:
+    """Extract the desktop branch of withExample's Key usage for the public catalog."""
+    opening = re.compile(r"\s*,\s*QStringLiteral\s*\(").match(body, after_sample)
+    if not opening:
+        raise ValueError("WebBridge requires a literal Key usage immediately after makeSample")
+    end = _matching_delimiter(body, opening.end() - 1, "(", ")")
+    usage = _cpp_string_expression(body[opening.end():end])
+    guard = "#ifdef FLUENT_QT_HAS_WEB_BRIDGE\n"
+    desktop, separator, portable = usage.partition("\n#else\n")
+    if not separator or not desktop.startswith(guard) or not portable.endswith("\n#endif"):
+        raise ValueError("WebBridge Key usage must identify the desktop and portable branches")
+    snippet = desktop[len(guard):].strip()
+    if not snippet or "WebViewSample" in snippet:
+        raise ValueError("WebBridge desktop Key usage must demonstrate the public API")
+    return snippet
+
+
 def _samples_in_body(
     body: str, *, source_expressions: dict[str, str] | None = None,
     source_files: dict[str, list[dict[str, str]]] | None = None,
+    web_bridge_usage: bool = False,
 ) -> list[dict[str, object]]:
     samples = []
     cursor = 0
@@ -489,7 +508,8 @@ def _samples_in_body(
         arguments = _split_arguments(body[opening + 1 : closing])
         if len(arguments) < 5:
             raise ValueError("makeSample requires at least five arguments")
-        snippet = (source_expressions or {}).get(arguments[3].strip())
+        snippet = (_web_bridge_desktop_usage(body, closing + 1) if web_bridge_usage
+                   else (source_expressions or {}).get(arguments[3].strip()))
         sample: dict[str, object] = {
             "id": _cpp_string_expression(arguments[0]),
             "title": _cpp_string_expression(arguments[1]),
@@ -572,15 +592,15 @@ def _category_metadata(component_catalog_source: str) -> dict[str, dict[str, obj
     return categories
 
 
-def _route_descriptions(content_catalog_source: str) -> dict[str, str]:
-    marker = "static const QHash<QString, QString> descriptions{"
-    marker_index = content_catalog_source.find(marker)
+def _catalog_strings(source: str, name: str) -> dict[str, str]:
+    marker = "static const QHash<QString, QString> " + name + "{"
+    marker_index = source.find(marker)
     if marker_index < 0:
-        raise ValueError("could not find native routeDescriptions initializer")
-    opening = content_catalog_source.find("{", marker_index + len(marker) - 1)
-    closing = _matching_delimiter(content_catalog_source, opening, "{", "}")
-    body = content_catalog_source[opening + 1 : closing]
-    descriptions = {}
+        raise ValueError("could not find native catalog mapping: " + name)
+    opening = source.find("{", marker_index + len(marker) - 1)
+    closing = _matching_delimiter(source, opening, "{", "}")
+    body = source[opening + 1 : closing]
+    values = {}
     cursor = 0
     while cursor < len(body):
         opening = body.find("{", cursor)
@@ -590,9 +610,11 @@ def _route_descriptions(content_catalog_source: str) -> dict[str, str]:
         arguments = _split_arguments(body[opening + 1 : closing])
         if len(arguments) == 2 and "QStringLiteral" in arguments[0]:
             route_id = _cpp_string_expression(arguments[0])
-            descriptions[route_id] = _cpp_string_expression(arguments[1])
+            if route_id in values:
+                raise ValueError(f"duplicate {name} entry for {route_id}")
+            values[route_id] = _cpp_string_expression(arguments[1])
         cursor = closing + 1
-    return descriptions
+    return values
 
 
 def _api_type(route_id: str, title: str) -> str:
@@ -614,7 +636,9 @@ def _component_route(component: dict[str, object], category: dict[str, object]) 
     }
 
 
-def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> dict[str, object]:
+def generate_contract(
+    project_root: Path, *, include_cpp_only: bool = True, prefer_key_usage: bool = False,
+) -> dict[str, object]:
     app_root = project_root / "app"
     samples_root = app_root / "view" / "widgets" / "samples"
     component_source = (app_root / "model" / "GalleryComponentCatalog.cpp").read_text(
@@ -628,7 +652,11 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
     category_sources = {category.id: category for category in CATEGORY_SOURCES}
     if set(category_metadata) != set(category_sources):
         raise ValueError("native Gallery categories differ from sample source mappings")
-    descriptions = _route_descriptions(content_source)
+    descriptions = _catalog_strings(content_source, "descriptions")
+    portable_widgets = _catalog_strings(component_source, "portableWidgets")
+    for route_id, widget in portable_widgets.items():
+        if route_id not in component_titles or not re.fullmatch(r"Q[A-Z][a-zA-Z0-9]*", widget):
+            raise ValueError(f"Invalid portable Gallery widget for {route_id}: {widget}")
 
     # Dispatch functions remain grouped by category, while large sample
     # implementations may be split into companion translation units. Resolve
@@ -692,8 +720,18 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
                 local_expressions[f"QString::fromUtf8({variable}.readAll())"] = (
                     samples_root / filename
                 ).read_text(encoding="utf-8")
+            # Multiple cards can share the same immutable example read once by the factory.
+            for alias, variable in re.findall(
+                r'\bconst\s+QString\s+(\w+)\s*=\s*QString::fromUtf8\((\w+)\.readAll\(\)\);',
+                bodies[function_name],
+            ):
+                expression = f"QString::fromUtf8({variable}.readAll())"
+                if expression not in local_expressions or alias in local_expressions:
+                    raise ValueError(f"Cannot resolve shared Gallery source {alias} in {function_name}")
+                local_expressions[alias] = local_expressions[expression]
             samples = _samples_in_body(
                 bodies[function_name], source_expressions=local_expressions, source_files=source_files,
+                web_bridge_usage=prefer_key_usage and category_id == "web-bridge",
             )
             if not samples:
                 raise ValueError("native Gallery route has no samples: {0}".format(route_id))
@@ -717,6 +755,8 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
                 "description": descriptions.get(route_id, ""),
                 "samples": samples,
             }
+            if route_id in portable_widgets:
+                component["portable_widget"] = portable_widgets[route_id]
             components.append(component)
             category_components.append(route_id)
             seen_routes.add(route_id)
@@ -809,11 +849,17 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
         )
     )
     manifest_classes = set(api_manifest["classes"])
-    routed_types = {component["api_type"] for component in components}
+    routed_types = {component["api_type"] for component in components
+                    if "portable_widget" not in component}
     optional_classes = {
         name for module in api_manifest.get("optional_modules", {}).values()
         for name in module["classes"]
     }
+    portable_types = {component["api_type"] for component in components
+                      if "portable_widget" in component}
+    shadowed = sorted(portable_types & (manifest_classes | optional_classes))
+    if shadowed:
+        raise ValueError("Portable Gallery widgets conceal native bindings: " + ", ".join(shadowed))
     missing_bindings = sorted(routed_types - manifest_classes - optional_classes)
     if missing_bindings:
         raise ValueError(
@@ -821,7 +867,7 @@ def generate_contract(project_root: Path, *, include_cpp_only: bool = True) -> d
             .format(", ".join(missing_bindings))
         )
     support_types = sorted(manifest_classes - routed_types)
-    expected_counts = (109, 342, 136) if include_cpp_only else (103, 312, 125)
+    expected_counts = (110, 345, 138) if include_cpp_only else (103, 312, 125)
     for name, actual, expected in zip(
         ("component", "sample", "route"),
         (component_count, sample_count, len(routes)),

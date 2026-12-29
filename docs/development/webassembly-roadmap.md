@@ -82,9 +82,9 @@ project. Those versions remain the desktop compatibility baseline.
   adapter owns widget geometry, manual move/resize, and maximize/restore without
   component-level WebAssembly conditionals.
 - The Web build embeds a GB2312-subset Simplified Chinese fallback derived from
-  Noto Sans SC and registers it through the optional resource contract. Native
-  packages do not carry the font, and components contain no WebAssembly font
-  branches.
+  Noto Sans SC and registers it through the optional resource contract.
+  Desktop Widgets use platform fallback. WebBridge embeds the subset
+  separately for its HTML content.
 - The supported artifact remains single-threaded. A future multithread
   experiment must first isolate measurable non-GUI work and ships as a separate
   artifact because QWidget layout/painting stays on the browser GUI thread and

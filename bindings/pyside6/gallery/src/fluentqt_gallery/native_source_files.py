@@ -4,6 +4,9 @@ from importlib import import_module
 
 
 _FACTORIES = {
+    "web-view-page": ("webbridge", "web_source_files"),
+    "web-view-preview": ("webbridge", "web_source_files"),
+    "web-view-controls": ("webbridge", "web_source_files"),
     "image-viewer-compare": ("scrolling", "comparison_source_files"),
     "image-viewer-review": ("scrolling", "review_source_files"),
     "text-edit-caret-completion": ("text_window", "caret_completion_source_files"),

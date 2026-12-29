@@ -138,7 +138,11 @@ def runtime_catalog_errors() -> list[str]:
     if QML_BRIDGE_AVAILABLE:
         from fluentqt import qmlbridge
         modules["qml-bridge"] = qmlbridge
-    covered_types = [(modules.get(entry.category_id, fluentqt), entry.name) for entry in ENTRIES]
+    from PySide6 import QtWidgets
+    covered_types = [
+        (QtWidgets if entry.portable_widget else modules.get(entry.category_id, fluentqt), entry.preview_type)
+        for entry in ENTRIES
+    ]
     covered_types.extend((fluentqt, name) for name in sorted(SUPPORT_TYPES))
     for module, name in covered_types:
         value = getattr(module, name, None)
@@ -157,7 +161,10 @@ def report_payload(
     from .catalog import CATEGORIES, ENTRIES, SUPPORT_TYPES
     from .native_samples import ported_sample_keys
 
-    native_sample_count = len(ported_sample_keys())
+    ported = ported_sample_keys()
+    portable_count = sum((entry.route_id, sample.id) in ported
+                         for entry in ENTRIES if entry.portable_widget
+                         for sample in entry.samples)
     sample_count = sum(len(entry.samples) for entry in ENTRIES)
     return {
         "api_version": fluentqt.__api_version__,
@@ -165,8 +172,9 @@ def report_payload(
         "category_count": len(CATEGORIES),
         "component_count": len(ENTRIES),
         "sample_count": sample_count,
-        "native_equivalent_sample_count": native_sample_count,
-        "fallback_sample_count": sample_count - native_sample_count,
+        "native_equivalent_sample_count": len(ported) - portable_count,
+        "portable_sample_count": portable_count,
+        "fallback_sample_count": sample_count - len(ported),
         "support_type_count": len(SUPPORT_TYPES),
         "current_route": window.current_route,
         "failures": failures,

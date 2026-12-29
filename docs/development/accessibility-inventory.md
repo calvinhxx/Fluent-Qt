@@ -13,6 +13,28 @@ This is the review view of the machine-checked
 keyed by the canonical Gallery component catalog, so every public visible
 component has one classification before release.
 
+## WebView in Gallery
+
+[WebView](../../src/components/webbridge/WebView.h) has a shared Gallery page.
+Python, WebAssembly and desktop builds without the native plugin use the
+accessible Qt rich text document and local links. In Gallery, verify keyboard
+activation of the travel journal's chapter links, focus return and theme/zoom
+updates across 100%–200% for all three examples. Use the keyboard to select
+**HTML** under **Source code** and check that copying returns the displayed
+markup. For native WebView pages with fixed controls, also check
+that a fixed toolbar stays in place during keyboard scrolling across the
+supported 50%, 100%, and 200% zoom range (covered in automated geometry checks
+by `TestWebBridgeNative.cpp`). With the native desktop
+plugin enabled, the platform browser supplies the accessibility tree. The host has
+a default accessible name and forwards focus to the web surface. The interactive
+sample labels the window, uses a native HTML button and announces changes with
+`aria-live`. For each platform, review keyboard navigation, text scaling and
+screen-reader output in all three sample windows. The [native tests](../../tests/components/webbridge/TestWebBridgeNative.cpp)
+check text bounds, contrast mode, reduced motion and runtime changes to
+layout direction and font size. Preview tables retain header and data cells.
+Screen-reader behavior
+requires separate manual review.
+
 ## Current baseline
 
 NavigationView mode transitions keep an inline pane inline until it actually

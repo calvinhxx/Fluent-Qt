@@ -218,6 +218,34 @@ def verify_qml_source_parser() -> None:
         rejects(source, samples_root)
 
 
+def verify_web_bridge_key_usage() -> None:
+    from generate_gallery_contract import _samples_in_body
+
+    # Only public catalog consumers opt into the desktop excerpt. Gallery
+    # packages still need the complete host, including the portable branch.
+    wrapper = (
+        'withExample(makeSample("web", "Web", "Show", host, [] {}), '
+        'QStringLiteral(R"cpp(#ifdef FLUENT_QT_HAS_WEB_BRIDGE\n'
+        'view->setHtml("text, )");\n#else\nportable();\n#endif)cpp"), "page.html", html)'
+    )
+    files = {"host": "full host"}
+    if _samples_in_body(wrapper, source_expressions=files)[0]["cpp_snippet"] != "full host":
+        raise AssertionError("The full Gallery example must remain intact")
+
+    def desktop(source: str) -> str:
+        return _samples_in_body(source, source_expressions=files, web_bridge_usage=True)[0]["cpp_snippet"]
+
+    if desktop(wrapper) != 'view->setHtml("text, )");':
+        raise AssertionError("Public usage must contain just the desktop WebBridge branch")
+    for invalid in (wrapper.replace("#else", "#elif OTHER"), wrapper.replace("view->", "WebViewSample::")):
+        try:
+            desktop(invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Ambiguous or private WebBridge usage must fail generation")
+
+
 def main() -> int:
     args = parse_args()
     project_root = args.project_root.resolve()
@@ -225,14 +253,29 @@ def main() -> int:
     sys.path.insert(0, str(tools_dir))
     from generate_gallery_contract import (
         QML_VIEW_SOURCES,
+        _catalog_strings,
         _category_metadata,
         _route_sample_functions,
         generate_contract,
     )
 
     verify_qml_source_parser()
+    verify_web_bridge_key_usage()
+    # The route determines the teaching type, including when only one of a
+    # plugin's components needs a portable example.
+    route = '{QStringLiteral("extension-view"), QStringLiteral("QLabel")}'
+    mapping = "static const QHash<QString, QString> portableWidgets{"
+    if _catalog_strings(mapping + route + "};", "portableWidgets") != {"extension-view": "QLabel"}:
+        raise AssertionError("portable widget mapping did not follow the native catalog")
+    try:
+        _catalog_strings(mapping + route + "," + route + "};", "portableWidgets")
+    except ValueError as exc:
+        if "duplicate portableWidgets" not in str(exc):
+            raise
+    else:
+        raise AssertionError("ambiguous portable widget metadata must fail generation")
     if args.self_test:
-        print("Verified focused QmlBridge C++/QML source parsing")
+        print("Verified QmlBridge source parsing and WebBridge desktop excerpts")
         return 0
 
     qualified_dispatch = _route_sample_functions(
@@ -271,6 +314,9 @@ def main() -> int:
         ("tree-view", "tree-view-copy", "TreeCopySample.h"),
         ("markdown-view", "markdown-view-citations", "MarkdownCitationSample.h"),
         ("heat-map-chart", "heat-map-chart-inspector", "HeatMapInspectorSample.h"),
+        ("web-view", "web-view-page", "WebViewSample.h"),
+        ("web-view", "web-view-preview", "WebViewSample.h"),
+        ("web-view", "web-view-controls", "WebViewSample.h"),
     ):
         component = next(c for c in generated["components"] if c["id"] == route_id)
         sample = next(s for s in component["samples"] if s["id"] == sample_id)
@@ -284,11 +330,12 @@ def main() -> int:
         )
     base_contract = generate_contract(project_root, include_cpp_only=False)
     cpp_only_ids = {"spatial-view", "spatial-item", "qml-view", "particle-backdrop",
-                    "chart-tools-session", "chart-dataset"}
+                    "chart-tools-session", "chart-dataset", "web-view"}
     if cpp_only_ids & {c["id"] for c in base_contract["components"]}:
         raise AssertionError("The base Python Gallery must not require optional renderer bindings")
     if any(route["id"] in ("plugins", "spatial", "spatial-view", "spatial-item", "qml-bridge", "qml-view",
-                            "particles", "particle-backdrop", "chart-tools", "chart-tools-session", "chart-dataset")
+                            "particles", "particle-backdrop", "chart-tools", "chart-tools-session", "chart-dataset",
+                            "web-bridge", "web-view")
            for route in base_contract["routes"]):
         raise AssertionError("The base Gallery must omit the empty Plugins subtree")
     cpp_spatial = [c for c in generated["components"] if c["category_id"] == "spatial"]
@@ -326,6 +373,7 @@ def main() -> int:
         ("chart-tools", "plugins", 1, "Plugins"),
         ("chart-tools-session", "chart-tools", 2, "ChartTools"),
         ("chart-dataset", "chart-tools", 2, "ChartTools"),
+        ("web-bridge", "plugins", 1, "Plugins"), ("web-view", "web-bridge", 2, "WebBridge"),
     ):
         route = routes[route_id]
         if (route["parent_id"], route["depth"], route["group"]) != (parent, depth, group):
@@ -335,6 +383,7 @@ def main() -> int:
     plugin_tree = [
         "plugins", "particles", "particle-backdrop", "spatial", "spatial-view", "spatial-item",
         "qml-bridge", "qml-view", "chart-tools", "chart-tools-session", "chart-dataset",
+        "web-bridge", "web-view",
     ]
     if route_ids[start:route_ids.index("all-controls")] != plugin_tree:
         raise AssertionError("Plugins must precede Controls and keep its subtree together")
@@ -344,8 +393,12 @@ def main() -> int:
     if [category["id"] for category in generated["categories"]] != list(native_categories):
         raise AssertionError("Gallery category order must come from native metadata")
     if [category["id"] for category in generated["categories"] if category["plugin"]] != [
-            "particles", "spatial", "qml-bridge", "chart-tools"]:
+            "particles", "spatial", "qml-bridge", "chart-tools", "web-bridge"]:
         raise AssertionError("Optional modules must appear under Plugins")
+    portable = {c["id"]: (c["portable_widget"], [s["id"] for s in c["samples"]])
+                for c in generated["components"] if "portable_widget" in c}
+    if portable != {"web-view": ("QTextBrowser", ["web-view-page", "web-view-preview", "web-view-controls"])}:
+        raise AssertionError("WebView must keep its three portable samples without claiming a Python binding")
     qml_view = next(c for c in generated["components"] if c["id"] == "qml-view")
     if [s["id"] for s in qml_view["samples"]] != [sample_id for sample_id, _, _ in QML_VIEW_SOURCES]:
         raise AssertionError("QmlBridge must expose the six focused examples in order")

@@ -1216,6 +1216,20 @@
       "gap": ""
     },
     {
+      "id": "web-view",
+      "classification": "native",
+      "risk": "high",
+      "status": "covered",
+      "evidence": [
+        "docs/architecture/plugins.md",
+        "src/components/webbridge/WebView.cpp",
+        "app/view/widgets/samples/webbridge/index.html",
+        "tests/components/webbridge/TestWebBridgeNative.cpp",
+        "tests/gallery/TestGalleryContentPages.cpp"
+      ],
+      "gap": ""
+    },
+    {
       "id": "window",
       "classification": "augmented",
       "risk": "medium",

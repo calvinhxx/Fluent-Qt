@@ -211,6 +211,12 @@ const QHash<QString, QString>& routeDescriptions()
         {QStringLiteral("qml-view"),
             QStringLiteral("A QML surface that shares application models and Fluent theme tokens "
                            "with the surrounding Widgets.")},
+        {QStringLiteral("web-bridge"), QStringLiteral("Preview local HTML and share updates with a page.")},
+        {QStringLiteral("web-view"),
+            QStringLiteral(
+                "Read a travel journal, preview a table or share a counter with a page. "
+                "The desktop C++ plugin uses a native web view. "
+                "Other builds use Qt rich text without scripts.")},
         // Layout
         {QStringLiteral("accordion"),
             QStringLiteral("Coordinates a vertical group of expandable sections "

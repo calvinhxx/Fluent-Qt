@@ -65,7 +65,8 @@ def palette(gallery):
     records = []
     for item in gallery["components"]:
         name, category = item["title"], item["category_id"]
-        if name in FORM_TEMPLATES or name in NON_WIDGETS:
+        # Both Designer plugins share this palette. A portable Gallery demo has no Python widget to register.
+        if name in FORM_TEMPLATES or name in NON_WIDGETS or item["python"] is None:
             continue
         cpp = item["cpp"]
         record = {

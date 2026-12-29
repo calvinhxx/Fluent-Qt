@@ -19,7 +19,26 @@ This directory owns the standalone Python Gallery application.
 
 The Gallery imports only public `fluentqt` APIs. The core `FluentQt` wheel stays independent of Gallery source code and assets, so apps do not install demo code.
 
-This Gallery stays in the main repository so its catalog, examples, and parity tests evolve together with the C++ Gallery.
+The C++, PySide6 and WebAssembly Galleries share one ordered catalog for
+controls and plugins. Match route IDs, sample order, interactions and source
+examples when adding a card. A portable example must identify its actual Qt
+type and runtime limits. The Gallery reports these examples separately from
+native bindings and rejects missing previews.
+
+Open **Plugins → WebBridge → WebView** in a build containing these examples.
+**Open journal** displays the illustrated Fieldnotes travel journal. Jump to
+the route or packing list, then use the link to return to the top.
+**Open preview** shows a fixed release-notes table. **Compare Qt and web**
+shares a counter between a Qt button and a local action link. Try switching
+the preview theme and changing the document zoom independently. Expand
+**Source code** and choose **HTML** to inspect or copy the document. Save it
+beside the Python **Full example** as `index.html`, `preview.html` or
+`counter.html`, respectively. Python and WebAssembly use `QTextBrowser`
+for all three examples, as does the C++ Gallery
+when the native plugin is disabled. These examples accept no external HTML,
+run no scripts and require no browser engine. The native
+[WebBridge API](../../../docs/architecture/plugins.md#webbridge) is available
+to desktop C++ applications only.
 
 With the optional `fluentqt.charttools` binding installed, **Plugins → ChartTools**
 contains **ChartToolsSession** for switching visual marks and linked interactions

@@ -17,6 +17,30 @@ component capability: the preview UI must demonstrate the same behavior that the
 snippet shows, and the snippet must contain the meaningful properties, signals,
 slots, and setup used by the preview.
 
+## Shared Gallery contract
+
+Core controls and optional plugin pages follow the same rule. The C++ catalog
+owns category order, routes, sample IDs and teaching intent. Keep the same
+entries in the Python contract and browser Gallery. Verify search, navigation,
+the visible interactions, example order and the source shown on each card.
+Desktop C++ shows C++ source, Python shows Python source, and WebAssembly offers
+both languages. Regenerate the shared snippets after changing a Python example.
+
+An unavailable native feature must be described accurately. For example,
+[WebBridge](../architecture/plugins.md#webbridge) uses the same three cards on all
+platforms. Each **HTML** tab must show the source used by its example.
+Keep the journal's `fluent`, `article` and `cover` comment pairs intact when
+editing `app/view/widgets/samples/webbridge/index.html`. They identify the
+trusted host fragment, portable article and inline SVG respectively. The
+cover dimensions come from its SVG view box.
+A host with **Key usage** and one standalone HTML, CSS or JavaScript file
+shows that file as a tab. Larger bundles retain the file selector.
+A portable Qt example can illustrate the interaction without
+claiming an unavailable Python binding, a browser engine or script execution.
+Keep the native integration tests separate from the portable preview tests.
+For new pages, run the [Python Gallery contract and snippet checks](../../bindings/pyside6/gallery/README.md)
+and the [full browser smoke](webassembly-workflow.md) alongside the C++ Gallery tests.
+
 ## Hard Rule: Snippet ↔ Preview Alignment
 
 Gallery sample cards must keep the **Source code** snippet semantically aligned
