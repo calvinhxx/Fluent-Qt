@@ -184,6 +184,7 @@ window.addEventListener("fluentmessage", e => {
   document.body.dispatchEvent(event);
   if (e.detail.invalid) window.webkit.messageHandlers.__webview__.postMessage({});
   if (e.detail.navigate) window.location.href = "about:blank";
+  if (e.detail.inlinePage) window.location.href = "data:text/html;charset=utf-8;base64,PGgxPk90aGVyPC9oMT4=";
   window.fluent.postMessage({menuBlocked:event.defaultPrevented});
 });
 </script>)HTML");
@@ -191,9 +192,12 @@ window.addEventListener("fluentmessage", e => {
     ASSERT_TRUE(ready(*view)) << view->lastError().toStdString();
     const bool cocoa = view->backendName() == QStringLiteral("WKWebView");
     EXPECT_TRUE(measure(*view, {{"invalid", cocoa}}).value("menuBlocked").toBool());
-    ASSERT_TRUE(view->postMessage({{"navigate", true}}));
-    QTest::qWait(200);
-    EXPECT_TRUE(measure(*view).value("menuBlocked").toBool());
+    for (const auto& type : {QStringLiteral("navigate"), QStringLiteral("inlinePage")}) {
+        SCOPED_TRACE(type.toStdString());
+        ASSERT_TRUE(view->postMessage({{type, true}}));
+        QTest::qWait(200);
+        EXPECT_TRUE(measure(*view).value("menuBlocked").toBool());
+    }
     ASSERT_TRUE(view->setHtml(fixture));
     ASSERT_TRUE(ready(*view)) << view->lastError().toStdString();
     EXPECT_TRUE(measure(*view, {{"click", true}}).value("clicked").toBool());
