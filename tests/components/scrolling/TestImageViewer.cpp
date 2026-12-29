@@ -384,6 +384,7 @@ TEST_F(ImageViewerContractTest, Contract_FitModesFollowResizeAndManualKeepsTheVi
     viewer.fitToView();
     viewer.resize(800, 300);
     QApplication::processEvents();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return viewer.size() == QSize(800, 300); }));
     EXPECT_NEAR(viewer.zoomFactor(), 0.3, kEpsilon);
     EXPECT_EQ(viewer.fitMode(), FitMode::Contain);
 
@@ -391,6 +392,7 @@ TEST_F(ImageViewerContractTest, Contract_FitModesFollowResizeAndManualKeepsTheVi
     viewer.setViewCenter(QPointF(700, 400));
     viewer.resize(600, 400);
     QApplication::processEvents();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return viewer.size() == QSize(600, 400); }));
     EXPECT_DOUBLE_EQ(viewer.zoomFactor(), 1.0);
     EXPECT_EQ(viewer.viewCenter(), QPointF(700, 400));
     EXPECT_EQ(viewer.fitMode(), FitMode::Manual);
@@ -641,6 +643,7 @@ TEST_F(ImageViewerContractTest, Contract_ControlsFollowVisibilityAndViewState)
     ASSERT_TRUE(QTest::qWaitForWindowExposed(&viewer));
     viewer.resize(200, 300);
     QApplication::processEvents();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return viewer.size() == QSize(200, 300); }));
     EXPECT_FALSE(fit->isVisibleTo(&viewer)) << "narrow viewers keep only the zoom group";
     EXPECT_TRUE(zoomIn->isVisibleTo(&viewer));
 
