@@ -2375,9 +2375,21 @@ TEST_F(GalleryContentPagesTest, Contract_WebBridgeSharesRoutesAndTeachingSources
             EXPECT_EQ(block->sourceLanguage(), "html");
             EXPECT_EQ(block->code(), block->sourceFileBundle().last().code);
             if (card->sampleId() == "web-view-page") {
+                SCOPED_TRACE(language == GalleryCodeLanguage::Python ? "Python" : "C++");
                 EXPECT_EQ(block->code(), html);
-                block->copyButton()->click();
-                EXPECT_EQ(QApplication::clipboard()->text(), html);
+                auto* copy = block->copyButton();
+                ASSERT_NE(copy, nullptr);
+                // Let the preceding copy feedback finish before testing the next language.
+                using fluent::textfields::CodeBlock;
+                ASSERT_TRUE(QTest::qWaitFor([&] { return copy->toolTip() == CodeBlock::tr("Copy code"); }, 3000));
+                QSignalSpy copied(block, &CodeBlock::copyFinished);
+                copy->click();
+                // Both tabs use the same HTML. A stale clipboard must not pass the second copy.
+                // zh_CN: 两个语言标签使用同一份 HTML，第二次复制也必须确实成功。
+                ASSERT_EQ(copied.count(), 1);
+                ASSERT_TRUE(copied.first().first().toBool());
+                EXPECT_EQ(copy->toolTip(), CodeBlock::tr("Copied"));
+                EXPECT_TRUE(QTest::qWaitFor([&] { return QApplication::clipboard()->text() == html; }, 2000));
             }
         }
         tabs->setSelectedIndex(1);
