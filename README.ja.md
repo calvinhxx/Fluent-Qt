@@ -51,7 +51,7 @@ Fluent-Qt（FluentQt）は、単一のネイティブ C++17 コードベース�
 - **C++ / Python / WASM で共通のネイティブ C++17 実装** — QSS のみのテーマではなく、編集可能な `DataGrid`、`DiffView`、`FlexLayout`、[チャート](docs/architecture/charts.md)、ナビゲーション、オーバーレイ、ダイアログ、ウィンドウなど Gallery 収録ウィジェットが `Qt 5.15+`/`6.2+`、`PySide6`、`WebAssembly` で同一の C++17 実装として動作します。
 - **Page Studio と Qt Designer のビジュアル設計** — ブラウザの **Page Studio** でページを作成できます。**Qt Creator** と `pyside6-designer` ではウィジェットパレットやフォームテンプレートを利用できます。
 - **アプリスターター CLI と AI GUI スキル** — `python3 tools/onboarding/fluentqt` でレイヤー設計済みの `monitor`・`workbench`・`existing-qt` プロジェクトを生成でき、[`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) スキルによる AI UI 構築にも対応しています。
-- **必要な拡張機能だけを有効化** — 通常の 2D アプリは `Qt Widgets` のみに依存し、グラフのデータ変換・連動・注釈（[ChartTools](docs/architecture/charts.md#optional-charttools)）、CPU パーティクル背景（[Particles](docs/architecture/particles.md)）、3D パース表示（[Spatial](docs/architecture/spatial-view.md)）、QML 埋め込み（[QmlBridge](docs/architecture/qml-bridge.md)）は必要なときだけリンクできます。
+- **必要な拡張機能だけを有効化** — 通常の 2D アプリは `Qt Widgets` のみに依存し、グラフのデータ変換・連動・注釈（[ChartTools](docs/architecture/charts.md#optional-charttools)）、CPU パーティクル背景（[Particles](docs/architecture/particles.md)）、3D パース表示（[Spatial](docs/architecture/spatial-view.md)）、QML 埋め込み（[QmlBridge](docs/architecture/qml-bridge.md)）は必要なときだけリンクできます。デスクトップ C++ アプリでは [WebBridge](docs/architecture/plugins.md#webbridge) でローカル HTML も埋め込めます。
 
 ## 🧩 ライブラリモジュール
 
@@ -63,8 +63,13 @@ Fluent-Qt（FluentQt）は、単一のネイティブ C++17 コードベース�
 | [Particles](docs/architecture/particles.md) | `FluentQt::Particles` | CPU 描画によるアニメーション付きパーティクル背景（`ParticleBackdrop`、OpenGL 不要）と `ParticlesSession` による一時停止・再開。 |
 | [Spatial](docs/architecture/spatial-view.md) | `FluentQt::Spatial` | 既存の `QWidget` レイアウトに遠近感を追加。セッション起動やビュー作成に失敗した場合はアプリ側が [2D レイアウト](examples/hello_world/README.md) を提供します。 |
 | [QmlBridge](docs/architecture/qml-bridge.md) | `FluentQt::QmlBridge` | アプリのモデルと Fluent テーマを共有しながら Widgets 内に QML ページを埋め込む `QmlView`。 |
+| [WebBridge](docs/architecture/plugins.md#webbridge) | `FluentQt::WebBridge` | `WebView` は Windows、macOS、Linux（X11）のシステム Web エンジンでローカル HTML を表示します。既定では無効です。 |
 
-C++ アプリはこれらのターゲットを直接リンクし、Python アプリは対応する PySide6 モジュールを使用します。WebAssembly は同じ C++ コードをブラウザ向けにコンパイルします。拡張サンプルは Gallery の **Plugins → ChartTools**、**Plugins → Particles**、**Plugins → Spatial**（**Settings → 3D Gallery** を有効化）、**Plugins → QmlBridge → QmlView** から試せるほか、[最小 QML サンプル](examples/qml_bridge/)も参照できます。
+C++ アプリはこれらのターゲットを直接リンクします。Core と最初の 5 つのオプションモジュールでは、Python アプリは対応する PySide6 モジュールを使用し、WebAssembly は同じ C++ コードをブラウザー向けにコンパイルします。
+
+WebBridge API はデスクトップ C++ 専用です。3 種類の Gallery で **Plugins → WebBridge → WebView** を開くと、旅行記、リリースノートの表、共有カウンターを試せます。**Source code** で **HTML** を選ぶとページのソースをコピーできます。WebBridge を有効にしたデスクトップ C++ 版はシステムの Web エンジンを使い、他の環境ではスクリプトを実行せずに Qt リッチテキストで表示します。
+
+拡張サンプルは Gallery の **Plugins → ChartTools**、**Plugins → Particles**、**Plugins → Spatial**（**Settings → 3D Gallery** を有効化）、**Plugins → QmlBridge → QmlView** から試せるほか、[最小 QML サンプル](examples/qml_bridge/)も参照できます。
 
 ## 🖼 Gallery とオンラインドキュメント
 
@@ -297,8 +302,9 @@ FluentQt の設定時に Plugins モジュールまたは特定の拡張機能�
 | Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles`（Plugins を自動包含） | [Particles 統合](docs/architecture/particles.md) |
 | Plugins → Spatial | `-DFLUENT_QT_BUILD_SPATIAL=ON` | `FluentQt::Spatial`（Plugins を自動包含） | [Spatial Hello World](examples/hello_world/README.md) |
 | Plugins → QmlBridge | `-DFLUENT_QT_BUILD_QML_BRIDGE=ON` | `FluentQt::QmlBridge`（Plugins を自動包含） | [QML ホスト例](examples/qml_bridge/) |
+| Plugins → WebBridge | `-DFLUENT_QT_BUILD_WEB_BRIDGE=ON` | `FluentQt::WebBridge`（Plugins を自動包含） | [WebBridge の組み込み](docs/architecture/plugins.md#webbridge) |
 
-ソースからビルドする場合は、`add_subdirectory()` または `FetchContent_MakeAvailable()` の前にこれらのオプションを設定してください。対応する Python ビルドでは `fluentqt.plugins`、`fluentqt.charttools`、`fluentqt.particles`、`fluentqt.spatial`、`fluentqt.qmlbridge` が公開され、WebAssembly では共有 C++ 実装がコンパイルされます。
+ソースからビルドする場合は、`add_subdirectory()` または `FetchContent_MakeAvailable()` の前にこれらのオプションを設定してください。対応する Python ビルドでは `fluentqt.plugins`、`fluentqt.charttools`、`fluentqt.particles`、`fluentqt.spatial`、`fluentqt.qmlbridge` が公開されます。WebAssembly もこの 5 つのモジュールの C++ 実装を使用します。
 
 ### Gallery をローカルでビルド
 

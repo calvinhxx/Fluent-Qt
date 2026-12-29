@@ -135,6 +135,107 @@ function setupPageOutline() {
 }
 setupPageOutline();
 
+// A colon starts a property only in a declaration, never in a selector that opens a rule.
+function highlightStyle(source, mark) {
+  const tokens = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[+-]?(?:\d*\.)?\d+[a-z%]*|#[\w-]+|[@.]?[a-z_-][\w-]*|\S/gi;
+  const statement = [];
+  let depth = 0;
+  function flush(boundary) {
+    const property = depth && boundary !== '{' && statement[1]?.[0] === ':' && /^[a-z_-]/i.test(statement[0][0]);
+    for (const part of statement) {
+      const word = part[0];
+      let kind;
+      if (/^["']/.test(word)) kind = 'str';
+      else if (/^[+-]?\.?\d/.test(word) || (property && word.startsWith('#'))) kind = 'num';
+      else if (word.startsWith('@') || (property && part === statement[0])) kind = 'kw';
+      else if (word.startsWith('--') || (!property && /^[.#\w-]/.test(word))
+          || source[part.index + word.length] === '(') kind = 'typ';
+      if (kind) mark(kind, part.index, word.length);
+    }
+    statement.length = 0;
+  }
+  for (const part of source.matchAll(tokens)) {
+    const word = part[0];
+    if (word.startsWith('/*')) mark('cmt', part.index, word.length);
+    else if (word === '{' || word === '}' || word === ';') {
+      flush(word);
+      if (word === '{') depth++;
+      if (word === '}') depth = Math.max(0, depth - 1);
+    } else statement.push(part);
+  }
+  flush('');
+}
+
+function highlightScript(source, mark) {
+  const tokens = /\/\/[^\r\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\+\+|--|[\w$]+|\S/g;
+  const keyword = /^(?:as|async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|false|finally|for|from|function|get|if|import|in|instanceof|let|new|null|of|return|set|static|super|switch|this|throw|true|try|typeof|undefined|var|void|while|with|yield)$/;
+  let expectOperand = true;
+  let part;
+  while ((part = tokens.exec(source))) {
+    const word = part[0];
+    if (word.startsWith('//') || word.startsWith('/*')) {
+      mark('cmt', part.index, word.length);
+      continue;
+    }
+    if (word === '++' || word === '--') continue;
+    if (word === '/' && expectOperand) {
+      // Consume regex escapes and character classes before looking for comments or strings.
+      let inClass = false;
+      let end = tokens.lastIndex;
+      while (end < source.length && !/[\r\n]/.test(source[end])) {
+        const c = source[end++];
+        if (c === '\\' && end < source.length && !/[\r\n]/.test(source[end])) end++;
+        else if (c === '[') inClass = true;
+        else if (c === ']') inClass = false;
+        else if (c === '/' && !inClass) {
+          while (end < source.length && /[a-z]/i.test(source[end])) end++;
+          break;
+        }
+      }
+      mark('str', part.index, end - part.index);
+      tokens.lastIndex = end;
+      expectOperand = false;
+      continue;
+    }
+    if (/^["'`]/.test(word)) mark('str', part.index, word.length);
+    else if (keyword.test(word)) mark('kw', part.index, word.length);
+    else if (/^\d/.test(word)) mark('num', part.index, word.length);
+    else if (/^[\w$]/.test(word) && source[tokens.lastIndex] === '(') mark('typ', part.index, word.length);
+    expectOperand = (word.length === 1 && '([{=,:;!~?&|+-*/%^<>'.includes(word))
+      || /^(?:return|throw|case|typeof|void|delete|yield|await|in|of|instanceof)$/.test(word);
+  }
+}
+
+// Keep the bundled page as a single text node, including its script and SVG.
+function highlightHtmlExample(text, mark) {
+  const tags = /<!--[\s\S]*?-->|<([!/]?)([a-z][\w:.-]*)(?:"[^"]*"|'[^']*'|[^"'<>])*>/gi;
+  let tag;
+  while ((tag = tags.exec(text))) {
+    const [source, prefix, name] = tag;
+    if (!name) {
+      mark('cmt', tag.index, source.length);
+      continue;
+    }
+    const start = 1 + prefix.length;
+    mark('kw', tag.index + start, name.length);
+    const attrs = /=\s*("[^"]*"|'[^']*'|[^\s>]+)|[\w:.-]+/g;
+    attrs.lastIndex = start + name.length;
+    for (const attr of source.matchAll(attrs)) {
+      const value = attr[1] || attr[0];
+      mark(attr[1] ? 'str' : 'typ', tag.index + attr.index + attr[0].length - value.length, value.length);
+    }
+    if (prefix || !/^(style|script)$/i.test(name)) continue;
+    const style = name.toLowerCase() === 'style';
+    const closing = style ? /<\/style\s*>/gi : /<\/script\s*>/gi;
+    const offset = tags.lastIndex;
+    closing.lastIndex = offset;
+    const end = closing.exec(text)?.index ?? text.length;
+    const scan = style ? highlightStyle : highlightScript;
+    scan(text.slice(offset, end), (kind, start, length) => mark(kind, start + offset, length));
+    tags.lastIndex = end;
+  }
+}
+
 function highlightCodeBlocks(scope = document, prefix = 'fluent') {
   if (!window.CSS?.highlights || !window.Highlight) return;
   const buckets = { kw: [], str: [], cmt: [], num: [], typ: [] };
@@ -142,16 +243,19 @@ function highlightCodeBlocks(scope = document, prefix = 'fluent') {
   scope.querySelectorAll('.code-example pre code, .api-member dt code, pre code').forEach(block => {
     const node = block.firstChild;
     if (!node || node.nodeType !== Node.TEXT_NODE) return;
-    const text = node.nodeValue;
-    for (const match of text.matchAll(pattern)) {
+    function mark(kind, start, length) {
       const range = new Range();
-      range.setStart(node, match.index);
-      range.setEnd(node, match.index + match[0].length);
-      if (match[1]) buckets.cmt.push(range);
-      else if (match[2]) buckets.str.push(range);
-      else if (match[3]) buckets.kw.push(range);
-      else if (match[4]) buckets.typ.push(range);
-      else if (match[5]) buckets.num.push(range);
+      range.setStart(node, start);
+      range.setEnd(node, start + length);
+      buckets[kind].push(range);
+    }
+    if (block.closest('.code-example [role="tabpanel"][id$="-html"]')) {
+      highlightHtmlExample(node.nodeValue, mark);
+      return;
+    }
+    for (const match of node.nodeValue.matchAll(pattern)) {
+      const kind = match[1] ? 'cmt' : match[2] ? 'str' : match[3] ? 'kw' : match[4] ? 'typ' : 'num';
+      mark(kind, match.index, match[0].length);
     }
   });
   Object.entries(buckets).forEach(([key, ranges]) => {
