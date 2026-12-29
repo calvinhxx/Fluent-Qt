@@ -182,6 +182,23 @@ WASM_ONLY_PREFIXES = (
     "tools/wasm/",
 )
 
+# These paths build only the opt-in desktop WebBridge plugin, whose native
+# tests live in .github/workflows/webbridge.yml rather than ci-cpp/python/wasm.
+WEBBRIDGE_ONLY_FILES = {
+    ".github/scripts/check-webbridge-symbols.py",
+    ".github/workflows/webbridge.yml",
+    "cmake/FluentQtWebBridge.cmake",
+    "include/FluentQt/WebBridge.h",
+}
+WEBBRIDGE_ONLY_PREFIXES = (
+    "plugin/WebBridge/",
+    "ports/fluentqt-webview/",
+    "src/compatibility/private/web/",
+    "src/components/webbridge/",
+    "tests/components/webbridge/",
+    "third_party/webview/",
+)
+
 GITHUB_PULL_FILES_LIMIT = 3000
 
 GIT_COMMIT_PATTERN = re.compile(r"[0-9a-f]{40}")
@@ -206,6 +223,9 @@ CPP_COMPONENT_TEST_GROUPS = frozenset(
         "windowing",
     }
 )
+# Component categories whose native tests run in an independent opt-in
+# workflow rather than ci-cpp.yml (where FLUENT_QT_BUILD_WEB_BRIDGE is OFF).
+INDEPENDENT_CPP_COMPONENT_GROUPS = frozenset({"webbridge"})
 CPP_TEST_GROUPS = CPP_COMPONENT_TEST_GROUPS | {"gallery"}
 
 CPP_COMPONENT_PATH_PREFIXES = (
@@ -294,9 +314,14 @@ def is_wasm_only_path(path: str) -> bool:
     return path in WASM_ONLY_FILES or path.startswith(WASM_ONLY_PREFIXES)
 
 
+def is_webbridge_only_path(path: str) -> bool:
+    """Return whether a path belongs exclusively to the opt-in desktop WebBridge plugin."""
+    return path in WEBBRIDGE_ONLY_FILES or path.startswith(WEBBRIDGE_ONLY_PREFIXES)
+
+
 def affects_pyside(path: str) -> bool:
     """Return whether a non-documentation path can affect PySide6 artifacts."""
-    if is_wasm_only_path(path):
+    if is_wasm_only_path(path) or is_webbridge_only_path(path):
         return False
     return (
         is_studio_path(path)
@@ -313,6 +338,8 @@ def affects_pyside(path: str) -> bool:
 
 def affects_wasm(path: str) -> bool:
     """Return whether a non-documentation path can affect browser artifacts."""
+    if is_webbridge_only_path(path):
+        return False
     return (
         is_studio_path(path)
         or is_wasm_only_path(path)
@@ -382,7 +409,7 @@ def select_cpp_tests(paths: list[str]) -> CppTestSelection:
     for path in normalized:
         if not isinstance(path, str) or _has_unsafe_path_syntax(path):
             return _all_cpp_tests()
-        if is_documentation_path(path) or is_wasm_only_path(path):
+        if is_documentation_path(path) or is_wasm_only_path(path) or is_webbridge_only_path(path):
             continue
         if path.startswith(("app/", "tests/gallery/")):
             groups.add("gallery")

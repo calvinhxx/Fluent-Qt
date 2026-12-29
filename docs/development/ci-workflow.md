@@ -69,12 +69,38 @@ generation tests run in the source-contract job in both cases.
 non-manual host set; a full CI run is not an exhaustive local or native visual
 review. Real desktop tests and host-bound pixel baselines remain separate.
 
+[WebBridge native tests](../../.github/workflows/webbridge.yml) runs on
+manual dispatch and on pull requests or pushes to `main` that change the
+web host, its native adapters, shared plugin lifecycle, `FluentElement`,
+WebBridge samples, tests, workflow, root CMake configuration, vcpkg manifest
+or WebBridge overlay. The workflow's `webbridge_paths` list
+defines the filter for both automatic triggers. For changes to shared build
+files outside that list, start the workflow manually. Keep it independent of
+`CI Gate` and the release matrix because unrelated changes skip the workflow.
+
+| Runner | SDK | Native checks |
+|---|---|---|
+| Linux x64 | Static | WebKitGTK under Xvfb and the installed package's GTK link dependencies |
+| macOS arm64 | Static | WKWebView, framework linkage and the WebBridge Gallery examples |
+| Windows x64 | Shared | WebView2 and DLL exports used by an external application |
+
+Each runner checks that `fluentqt-webview` resolves from the active vcpkg
+triplet. Linux and macOS check the static archive for all 17 private
+entry points and reject unprefixed upstream symbols. macOS also checks
+the runtime class names. Each job builds the SDK once, installs the `Development` component and
+runs two external consumers. The first requests only Widgets and checks that
+WebBridge stays unloaded. The second requests `COMPONENTS WebBridge` and
+exercises the session lifecycle. Each job saves GoogleTest XML with viewport,
+text bounds and control geometry for 100%, 125%, 150% and 200% content zoom at
+normal and fractional application scale.
+
 ## Keep workflow ownership explicit
 
 | Owner | Responsibility | Matrix source |
 |---|---|---|
 | [ci.yml](../../.github/workflows/ci.yml) | Classify paths, choose modules, expose `CI Gate` and `Release ready` | Module outputs |
 | [ci-cpp.yml](../../.github/workflows/ci-cpp.yml) | Native Qt builds, CTest, CMake consumers, desktop packages | [C++ matrix](../../.github/ci-cpp-matrix.json) |
+| [webbridge.yml](../../.github/workflows/webbridge.yml) | Opt-in desktop WebBridge native builds, symbol isolation, installed consumer checks, and zoom geometry metrics (independent of `CI Gate` and release) | Linux x64, macOS arm64, and Windows x64 |
 | [vcpkg-port.yml](../../.github/workflows/vcpkg-port.yml) | Install the checked-in overlay on port changes or the published overlay ZIP during a stable release, then run the external consumer in Debug and Release | Windows x64 and Linux x64 |
 | [vcpkg-registry.yml](../../.github/workflows/vcpkg-registry.yml) | Verify the public overlay digest, run both port consumers, then submit the tested port to the upstream registry | Published stable tag |
 | [conan-package.yml](../../.github/workflows/conan-package.yml) | Create the latest version in the Conan recipe with the Qt 6.9.3 SDK and run the external CMake consumer in Release | Windows x64 and Linux x64 |

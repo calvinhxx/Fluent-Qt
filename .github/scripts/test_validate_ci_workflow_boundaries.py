@@ -5,12 +5,14 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 import textwrap
 import unittest
+from fnmatch import fnmatchcase
 from unittest import mock
 
 
@@ -2069,6 +2071,114 @@ esac
                         1,
                     )
                 )
+
+
+class WebBridgeWorkflowTest(unittest.TestCase):
+    def test_native_runs_are_scoped_to_webbridge(self):
+        workflow = MODULE.read_workflow("webbridge.yml")
+        triggers = workflow.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(
+            set(re.findall(r"^  (\w+):", triggers, re.M)),
+            {"workflow_dispatch", "pull_request", "push"},
+        )
+        self.assertIn("  pull_request:\n    paths: &webbridge_paths", triggers)
+        self.assertIn("  push:\n    branches: [main]\n    paths: *webbridge_paths", triggers)
+        patterns = re.findall(r"^      - '([^']+)'$", triggers, re.M)
+        for path, expected in (
+            ("src/components/webbridge/WebView.cpp", True),
+            ("src/compatibility/private/web/WebHost_mac.mm", True),
+            ("third_party/webview/LICENSE", True),
+            ("CMakeLists.txt", True),
+            ("CMakePresets.json", True),
+            ("vcpkg.json", True),
+            ("vcpkg-configuration.json", True),
+            ("ports/fluentqt-webview/vcpkg.json", True),
+            ("ports/fluentqt-webview/portfile.cmake", True),
+            ("ports/fluentqt-webview/linux.patch", True),
+            ("ports/fluentqt-webview/windows.patch", True),
+            ("ports/fluentqt-webview/macos.patch", True),
+            ("ports/fluentqt-webview/private-symbols.patch", True),
+            (".github/scripts/check-webbridge-symbols.py", True),
+            ("ports/fluentqt-webview/fluentqt-webview-config.cmake", True),
+            ("ports/fluent-qt/portfile.cmake", False),
+            ("src/components/foundation/plugins/PluginManager.cpp", True),
+            ("src/components/foundation/FluentElement.cpp", True),
+            ("tests/components/webbridge/TestWebBridgeNative.cpp", True),
+            ("app/view/widgets/samples/WebViewSample.h", True),
+            ("app/view/widgets/samples/webbridge/index.html", True),
+            ("app/gallery_resources.qrc", True),
+            ("src/components/basicinput/Button.cpp", False),
+            ("src/components/foundation/ThemeRegistry.cpp", False),
+            ("app/view/widgets/samples/ChartsSamples.cpp", False),
+            (".github/workflows/release.yml", False),
+            ("README.md", False),
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(any(fnmatchcase(path, pattern) for pattern in patterns), expected)
+
+    def test_webbridge_archive_rejects_public_definitions_and_references(self):
+        script = "check-webbridge-symbols.py"
+        job = MODULE.job_section(MODULE.read_workflow("webbridge.yml"), "native")
+        step = MODULE.named_step_section(job, "Verify installed Widgets and WebBridge consumers")
+        self.assertIn(f'.github/scripts/{script} "$sdk/lib/libFluentQtWebBridge.a"', step)
+        check = runpy.run_path(str(SCRIPT.with_name(script)))["check_symbols"]
+        for prefix in ("", "_"):
+            valid = "".join(f"0000 T {prefix}fluentqt_webview_fn{i}\n" for i in range(17))
+            check(valid + "0000 T fluentqt_webview::detail::api()\n")
+            for leak in ("T webview::detail::api()", f"U {prefix}webview_init", f"T {prefix}webview_create"):
+                with self.assertRaisesRegex(ValueError, "Unisolated"):
+                    check(valid + f"0000 {leak}\n")
+            with self.assertRaisesRegex(ValueError, "17 distinct"):
+                check("")
+
+    def test_private_webview_port_is_only_requested_by_the_opt_in_feature(self):
+        manifest = json.loads((MODULE.ROOT / "vcpkg.json").read_text(encoding="utf-8"))
+        self.assertNotIn("web-bridge", manifest.get("default-features", []))
+        self.assertNotIn("fluentqt-webview", json.dumps(manifest["dependencies"]))
+        features = manifest["features"]
+        uses_port = {name for name, feature in features.items()
+                     if "fluentqt-webview" in json.dumps(feature["dependencies"])}
+        self.assertEqual(uses_port, {"web-bridge"})
+        config = json.loads((MODULE.ROOT / "vcpkg-configuration.json").read_text(encoding="utf-8"))
+        self.assertIn("./ports/fluentqt-webview", config["overlay-ports"])
+
+    def test_native_configuration_rejects_missing_or_overridden_overlay(self):
+        job = MODULE.job_section(MODULE.read_workflow("webbridge.yml"), "native")
+        step = MODULE.named_step_section(job, "Verify the WebBridge overlay resolved from vcpkg")
+        self.assertIn("working-directory: build/${{ matrix.preset }}", step)
+        self.assertNotIn("continue-on-error", step)
+        self.assertNotIn("if:", step.split("run: |")[0])
+        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            root = build / "vcpkg_installed" / "x64-linux"
+            package = root / "share/fluentqt-webview"
+
+            def check(config=package, override=""):
+                (build / "CMakeCache.txt").write_text(
+                    f"VCPKG_INSTALLED_DIR:PATH={root.parent}\n"
+                    f"VCPKG_TARGET_TRIPLET:STRING={root.name}\n"
+                    f"fluentqt-webview_DIR:PATH={config}\n"
+                    f"FLUENT_QT_WEBVIEW_INCLUDE_DIR:PATH={override}\n", encoding="utf-8")
+                return subprocess.run([sys.executable, "-c", script], cwd=build, capture_output=True, text=True)
+
+            self.assertNotEqual(check().returncode, 0)
+            header = root / "include/fluentqt-webview/webview/webview.h"
+            header.parent.mkdir(parents=True)
+            header.touch()
+            accepted = check()
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            self.assertNotEqual(check(build / "system").returncode, 0)
+            self.assertNotEqual(check(override="system").returncode, 0)
+
+    def test_native_runs_are_independent_of_default_gates(self):
+        for name in ("ci.yml", "ci-cpp.yml", "release-candidate.yml", "release.yml"):
+            with self.subTest(workflow=name):
+                body = MODULE.read_workflow(name)
+                self.assertNotIn("uses: ./.github/workflows/webbridge.yml", body)
+                self.assertNotIn("FLUENT_QT_BUILD_WEB_BRIDGE=ON", body)
+        catalog = (MODULE.ROOT / ".github/ci-cpp-matrix.json").read_text(encoding="utf-8")
+        self.assertNotIn("FLUENT_QT_BUILD_WEB_BRIDGE=ON", catalog)
 
 
 class CiSourceContractsTest(unittest.TestCase):
