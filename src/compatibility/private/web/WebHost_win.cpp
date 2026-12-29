@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QStandardPaths>
 #include <QWidget>
+#include <QWindow>
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -163,10 +164,23 @@ public:
 
     void sync() override
     {
-        RECT bounds{};
+        if (!m_surface)
+            return;
         const HWND widget = widgetHandle();
+        // Qt 5 can leave a native child on the old top-level window when an
+        // intermediate, non-native QWidget moves. Preserve the WebView2 controller.
+        // zh_CN: Qt 5 移动非原生祖先时可能保留原来的窗口父级，仅调整原生子窗口，保留网页状态。
+        auto* window = m_surface->windowHandle();
+        auto* ancestor = m_surface->nativeParentWidget();
+        auto* owner = ancestor ? ancestor->windowHandle() : nullptr;
+        if (window && owner && !owner->isAncestorOf(window))
+            window->setParent(owner);
+
+        RECT bounds{};
+        if (!IsWindow(widget))
+            return;
         const auto parent = m_surface ? reinterpret_cast<HWND>(m_surface->internalWinId()) : nullptr;
-        if (!IsWindow(parent) || !IsWindow(widget) || !GetClientRect(parent, &bounds))
+        if (!IsWindow(parent) || !GetClientRect(parent, &bounds))
             return;
         if (GetParent(widget) != parent && !SetParent(widget, parent))
             return;
