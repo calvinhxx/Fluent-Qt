@@ -6094,6 +6094,54 @@ TEST_F(GalleryContentPagesTest, CodeExcerptSwitchesAndCopiesTheDisplayedSource)
     EXPECT_GE(label->height(), label->heightForWidth(label->width()));
 }
 
+TEST_F(GalleryContentPagesTest, Contract_CodeBlockCompanionTabsFollowTheDisplayedFile)
+{
+    using fluent::gallery::GallerySourceFile;
+    const auto catalog = GalleryPythonSnippetCatalog::fromJson(R"json({
+        "schema_version": 1, "summary": {"component_count": 1, "sample_count": 1},
+        "samples": [{"route_id": "demo", "sample_id": "app", "source": "show()",
+            "source_files": [
+                {"name": "app.py", "language": "python", "code": "app.show()", "usage_snippet": "show()"},
+                {"name": "page.js", "language": "javascript", "code": "const count = 2;"}
+            ]}]
+    })json");
+    const GallerySourceFile host{"host.cpp", "cpp", "view.show();", "show();"};
+    const GallerySourceFile style{"page.css", "css", ".title { color: red; }", {}};
+    GalleryCodeBlock block(host.code, catalog.snippet("demo", "app"));
+    block.setSourceFiles({host, style}, catalog.sourceFiles("demo", "app"));
+    auto* tabs = block.findChild<fluent::navigation::SelectorBar*>("galleryCodeBlockSourceSelector");
+    ASSERT_NE(tabs, nullptr);
+    ASSERT_EQ(tabs->itemCount(), 3);
+    EXPECT_EQ(tabs->itemAt(2).text, "CSS");
+    tabs->setSelectedIndex(2);
+    EXPECT_EQ(block.code(), style.code);
+    EXPECT_EQ(block.language(), "css");
+    block.setCodeLanguage(GalleryCodeLanguage::Python);
+    EXPECT_EQ(tabs->selectedItem().text, "JavaScript");
+    EXPECT_EQ(block.language(), "javascript");
+    block.copy();
+    EXPECT_EQ(QApplication::clipboard()->text(), "const count = 2;");
+
+    block.setCodeLanguage(GalleryCodeLanguage::Cpp);
+    const GallerySourceFile qml{"Page.qml", "qml", "Item {}", {}};
+    block.setSourceFiles({host, qml});
+    EXPECT_EQ(tabs->itemCount(), 2);
+    EXPECT_EQ(block.code(), host.usageSnippet);
+    auto* files = block.findChild<ComboBox*>("galleryCodeBlockFileSelector");
+    ASSERT_NE(files, nullptr);
+    files->setCurrentIndex(1);
+    EXPECT_EQ(block.code(), qml.code);
+    EXPECT_EQ(block.language(), "qml");
+    block.setSourceFiles({host, style});
+    EXPECT_TRUE(files->parentWidget()->isHidden());
+    EXPECT_EQ(block.code(), host.usageSnippet);
+    tabs->setSelectedIndex(2);
+    EXPECT_EQ(block.code(), style.code);
+    block.setSourceFiles({host});
+    EXPECT_EQ(tabs->itemCount(), 2);
+    EXPECT_EQ(block.code(), host.usageSnippet);
+}
+
 TEST_F(GalleryContentPagesTest, CodeBlockUsesBodySizedNativeMonospaceFont)
 {
     GalleryCodeBlock block(QStringLiteral("auto value = compute();"));

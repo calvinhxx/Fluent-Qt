@@ -6235,6 +6235,35 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             block.deleteLater()
             QApplication.processEvents()
 
+    def test_code_block_companion_tabs_preserve_host_and_copy_selected_file(self):
+        host = {"name": "app.py", "language": "python", "code": "app.show()", "usage_snippet": "show()"}
+        style = {"name": "page.css", "language": "css", "code": ".title { color: red; }"}
+        script = {"name": "page.js", "language": "js", "code": "const count = 2;"}
+        for companion, title in ((style, "CSS"), (script, "JavaScript")):
+            with self.subTest(language=title):
+                block = GalleryCodeBlock(host["usage_snippet"], source_files=[host, companion])
+                self.addCleanup(block.deleteLater)
+                self.assertIsNone(block._file_selector)
+                tabs = block._source_selector
+                self.assertEqual(tabs.itemCount(), 3)
+                self.assertEqual(tabs.itemAt(2).text, title)
+                tabs.setSelectedIndex(2)
+                self.assertEqual(block._language.text(), "Python")
+                self.assertEqual(block.language(), companion["language"])
+                block.copy()
+                self.assertEqual(QApplication.clipboard().text(), companion["code"])
+                tabs.setSelectedIndex(1)
+                self.assertEqual(block.code(), host["code"])
+                self.assertEqual(block.language(), "python")
+        for files in ([host, style, script], [host, dict(style, usage_snippet=".title")]):
+            block = GalleryCodeBlock(host["usage_snippet"], source_files=files)
+            self.addCleanup(block.deleteLater)
+            self.assertEqual(block._source_selector.itemCount(), 2)
+            self.assertEqual(block._file_selector.count(), len(files))
+            block._file_selector.setCurrentIndex(1)
+            self.assertEqual(block._language.text(), "CSS")
+            self.assertEqual(block.code(), files[1].get("usage_snippet", style["code"]))
+
     def test_code_block_reuses_native_renderer_and_preserves_terminal_newline(self):
         source = 'button = fluentqt.Button("Continue")\r\n'
         block = GalleryCodeBlock(source)

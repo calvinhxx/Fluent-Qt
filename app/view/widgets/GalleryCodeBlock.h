@@ -60,7 +60,7 @@ private:
     const QVector<GallerySourceFile>& sourceFiles() const;
     const GallerySourceFile* currentFile() const;
     void ensureFileSelector();
-    void rebuildFileSelector(const QString& preferredName = {});
+    void rebuildFileSelector();
     void updateSourceControls();
 
     QString m_cppCode;
@@ -72,10 +72,10 @@ private:
     QWidget* m_contentInner = nullptr;
     GalleryLanguageSelector* m_languageSelector = nullptr;
     fluent::navigation::SelectorBar* m_sourceSelector = nullptr;
+    int m_companionTab = -1;
     fluent::basicinput::ComboBox* m_fileSelector = nullptr;
     QWidget* m_fileRow = nullptr;
     fluent::textfields::Label* m_fileLanguage = nullptr;
-    fluent::textfields::Label* m_langLabel = nullptr;
     fluent::basicinput::Button* m_copyButton = nullptr;
 };
 
