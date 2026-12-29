@@ -4125,7 +4125,10 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
         position = image.mapFromImage(QPointF(360, 80)).toPoint()
         drag = position + QPoint(QApplication.startDragDistance() + 8, 0)
         QTest.mousePress(image, Qt.LeftButton, Qt.NoModifier, position)
-        QTest.mouseMove(image, drag)
+        # Deliver the held button and both positions, as in the C++ drag test.
+        move = QMouseEvent(QEvent.Type.MouseMove, drag, image.mapToGlobal(drag),
+                           Qt.NoButton, Qt.LeftButton, Qt.NoModifier)
+        QApplication.sendEvent(image, move)
         QTest.mouseRelease(image, Qt.LeftButton, Qt.NoModifier, drag)
         self.assertEqual(grid.currentIndex().row(), 1)
         moved = image.mapFromImage(QPointF(360, 80)).toPoint()
