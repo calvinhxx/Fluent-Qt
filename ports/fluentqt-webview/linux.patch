@@ -1,0 +1,51 @@
+--- a/core/include/webview/webview.h
++++ b/core/include/webview/webview.h
+@@ -1597,11 +1597,6 @@
+   return {};
+ }
+
+-// Set environment variable. Not thread-safe.
+-static inline void set_env(const std::string &name, const std::string &value) {
+-  ::setenv(name.c_str(), value.c_str(), 1);
+-}
+-
+ // Checks whether the NVIDIA GPU driver is used based on whether the kernel
+ // module is loaded.
+ static inline bool is_using_nvidia_driver() {
+@@ -1668,14 +1663,6 @@
+   return true;
+ }
+
+-// Applies workaround for WebKit DMA-BUF bug if needed.
+-// See WebKit bug: https://bugs.webkit.org/show_bug.cgi?id=261874
+-static inline void apply_webkit_dmabuf_workaround() {
+-  if (!is_webkit_dmabuf_bugged()) {
+-    return;
+-  }
+-  set_env("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+-}
+ } // namespace webkit_dmabuf
+
+ class user_script::impl {
+@@ -1865,7 +1852,6 @@
+       g_signal_connect(G_OBJECT(m_window), "destroy",
+                        G_CALLBACK(on_window_destroy), this);
+     }
+-    webkit_dmabuf::apply_webkit_dmabuf_workaround();
+     // Initialize webview widget
+     m_webview = webkit_web_view_new();
+     g_object_ref_sink(m_webview);
+@@ -1887,7 +1873,12 @@
+
+     WebKitSettings *settings =
+         webkit_web_view_get_settings(WEBKIT_WEB_VIEW(m_webview));
+-    webkit_settings_set_javascript_can_access_clipboard(settings, true);
++    // FluentQt: keep the NVIDIA fallback local to this view. Never change
++    // the host process environment after the application has started.
++    if (webkit_dmabuf::is_webkit_dmabuf_bugged()) {
++      webkit_settings_set_hardware_acceleration_policy(
++          settings, WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
++    }
+     if (debug) {
+       webkit_settings_set_enable_write_console_messages_to_stdout(settings,
+                                                                   true);

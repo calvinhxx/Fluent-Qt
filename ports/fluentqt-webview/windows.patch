@@ -1,0 +1,365 @@
+--- a/core/include/webview/webview.h
++++ b/core/include/webview/webview.h
+@@ -3604,37 +3604,45 @@
+     return E_NOINTERFACE;
+   }
+   HRESULT STDMETHODCALLTYPE Invoke(HRESULT res, ICoreWebView2Environment *env) {
+-    if (SUCCEEDED(res)) {
++    if (!m_cb) {
++      return S_OK;
++    }
++    if (SUCCEEDED(res) && env) {
+       res = env->CreateCoreWebView2Controller(m_window, this);
+       if (SUCCEEDED(res)) {
+         return S_OK;
+       }
+     }
+-    try_create_environment();
++    try_create_environment(res);
+     return S_OK;
+   }
+   HRESULT STDMETHODCALLTYPE Invoke(HRESULT res,
+                                    ICoreWebView2Controller *controller) {
+-    if (FAILED(res)) {
+-      // See try_create_environment() regarding
+-      // HRESULT_FROM_WIN32(ERROR_INVALID_STATE).
+-      // The result is E_ABORT if the parent window has been destroyed already.
+-      switch (res) {
+-      case HRESULT_FROM_WIN32(ERROR_INVALID_STATE):
+-      case E_ABORT:
+-        return S_OK;
++    if (!m_cb) {
++      // A delayed success after cancellation must not leave a live controller.
++      if (controller) {
++        controller->Close();
+       }
+-      try_create_environment();
+       return S_OK;
+     }
+-
+-    ICoreWebView2 *webview;
+-    ::EventRegistrationToken token;
+-    controller->get_CoreWebView2(&webview);
+-    webview->add_WebMessageReceived(this, &token);
+-    webview->add_PermissionRequested(this, &token);
+-
+-    m_cb(controller, webview);
++    if (FAILED(res) || !controller) {
++      try_create_environment(res);
++      return S_OK;
++    }
++
++    ICoreWebView2 *webview{};
++    ::EventRegistrationToken token{};
++    if (SUCCEEDED(controller->get_CoreWebView2(&webview)) && webview &&
++        SUCCEEDED(webview->add_WebMessageReceived(this, &token)) &&
++        SUCCEEDED(webview->add_PermissionRequested(this, &token))) {
++      m_cb(controller, webview);
++    } else {
++      controller->Close();
++      m_cb(nullptr, nullptr);
++    }
++    if (webview) {
++      webview->Release();
++    }
+     return S_OK;
+   }
+   HRESULT STDMETHODCALLTYPE
+@@ -3642,7 +3650,7 @@
+          ICoreWebView2WebMessageReceivedEventArgs *args) {
+     LPWSTR message{};
+     auto res = args->TryGetWebMessageAsString(&message);
+-    if (SUCCEEDED(res)) {
++    if (SUCCEEDED(res) && message && m_msgCb) {
+       m_msgCb(narrow_string(message));
+     }
+
+@@ -3652,12 +3660,18 @@
+   HRESULT STDMETHODCALLTYPE
+   Invoke(ICoreWebView2 * /*sender*/,
+          ICoreWebView2PermissionRequestedEventArgs *args) {
+-    COREWEBVIEW2_PERMISSION_KIND kind;
+-    args->get_PermissionKind(&kind);
+-    if (kind == COREWEBVIEW2_PERMISSION_KIND_CLIPBOARD_READ) {
+-      args->put_State(COREWEBVIEW2_PERMISSION_STATE_ALLOW);
+-    }
+-    return S_OK;
++    return args->put_State(COREWEBVIEW2_PERMISSION_STATE_DENY);
++  }
++
++  // FluentQt: WebView2 can retain a callback after the owner or its
++  // initialization stack has gone away. Detach all borrowed captures.
++  void finish_creation() noexcept {
++    m_cb = nullptr;
++    m_attempt_handler = nullptr;
++  }
++  void detach() noexcept {
++    finish_creation();
++    m_msgCb = nullptr;
+   }
+
+   // Set the function that will perform the initiating logic for creating
+@@ -3669,26 +3683,26 @@
+   // Retry creating a WebView2 environment.
+   // The initiating logic for creating the environment is defined by the
+   // caller of set_attempt_handler().
+-  void try_create_environment() noexcept {
++  void try_create_environment(HRESULT previous = S_OK) noexcept {
+     // WebView creation fails with HRESULT_FROM_WIN32(ERROR_INVALID_STATE) if
+     // a running instance using the same user data folder exists, and the
+     // Environment objects have different EnvironmentOptions.
+     // Source: https://docs.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2environment?view=webview2-1.0.1150.38
+-    if (m_attempts < m_max_attempts) {
++    if (!m_cb) {
++      return;
++    }
++    if (IsWindow(m_window) && m_attempt_handler &&
++        previous != HRESULT_FROM_WIN32(ERROR_INVALID_STATE) &&
++        previous != E_ABORT && m_attempts < m_max_attempts) {
+       ++m_attempts;
+       auto res = m_attempt_handler();
+       if (SUCCEEDED(res)) {
+         return;
+       }
+-      // Not entirely sure if this error code only applies to
+-      // CreateCoreWebView2Controller so we check here as well.
+-      if (res == HRESULT_FROM_WIN32(ERROR_INVALID_STATE)) {
+-        return;
+-      }
+-      try_create_environment();
++      try_create_environment(res);
+       return;
+     }
+-    // Give up.
++    // Every terminal failure must complete the synchronous creation wait.
+     m_cb(nullptr, nullptr);
+   }
+
+@@ -3773,8 +3787,12 @@
+ };
+
+ class win32_edge_engine : public engine_base {
++  // FluentQt: delegate so destruction also runs if initialization throws.
++  win32_edge_engine() = default;
++
+ public:
+-  win32_edge_engine(bool debug, void *window) : m_owns_window{!window} {
++  win32_edge_engine(bool debug, void *window) : win32_edge_engine() {
++    m_owns_window = !window;
+     if (!is_webview2_available()) {
+       throw exception{WEBVIEW_ERROR_MISSING_DEPENDENCY,
+                       "WebView2 is unavailable"};
+@@ -3993,8 +4011,12 @@
+
+   virtual ~win32_edge_engine() {
+     if (m_com_handler) {
++      m_com_handler->detach();
+       m_com_handler->Release();
+       m_com_handler = nullptr;
++    }
++    if (m_controller) {
++      m_controller->Close();
+     }
+     if (m_webview) {
+       m_webview->Release();
+@@ -4027,7 +4049,7 @@
+       }
+       m_window = nullptr;
+     }
+-    if (m_owns_window) {
++    if (m_owns_window && m_message_window) {
+       // Not strictly needed for windows to close immediately but aligns
+       // behavior across backends.
+       deplete_run_loop_event_queue();
+@@ -4125,37 +4147,42 @@
+     // TODO: Skip if no content has begun loading yet. Can't check with
+     //       ICoreWebView2::get_Source because it returns "about:blank".
+     auto wjs = widen_string(js);
+-    m_webview->ExecuteScript(wjs.c_str(), nullptr);
++    if (FAILED(m_webview->ExecuteScript(wjs.c_str(), nullptr))) {
++      return error_info{WEBVIEW_ERROR_INVALID_STATE, "ExecuteScript failed"};
++    }
+     return {};
+   }
+
+   noresult set_html_impl(const std::string &html) override {
+-    m_webview->NavigateToString(widen_string(html).c_str());
++    if (FAILED(m_webview->NavigateToString(widen_string(html).c_str()))) {
++      return error_info{WEBVIEW_ERROR_INVALID_STATE, "NavigateToString failed"};
++    }
+     return {};
+   }
+
+   user_script add_user_script_impl(const std::string &js) override {
+     auto wjs = widen_string(js);
+-    std::wstring script_id;
+-    bool done{};
+-    webview2_user_script_added_handler handler{[&](HRESULT res, LPCWSTR id) {
+-      if (SUCCEEDED(res)) {
+-        script_id = id;
++    // The runtime can finish after cancellation. Keep the result off the stack.
++    struct script_result {
++      std::wstring id;
++      bool done{};
++    };
++    auto result = std::make_shared<script_result>();
++    auto *handler = new webview2_user_script_added_handler{[result](HRESULT res, LPCWSTR id) {
++      if (SUCCEEDED(res) && id) {
++        result->id = id;
+       }
+-      done = true;
++      result->done = true;
+     }};
+     auto res =
+-        m_webview->AddScriptToExecuteOnDocumentCreated(wjs.c_str(), &handler);
+-    if (SUCCEEDED(res)) {
+-      // Sadly we need to pump the even loop in order to get the script ID.
+-      while (!done) {
+-        deplete_run_loop_event_queue();
+-      }
+-    }
+-    // TODO: There's a non-zero chance that we didn't get the script ID.
+-    //       We need to convey the error somehow.
++        m_webview->AddScriptToExecuteOnDocumentCreated(wjs.c_str(), handler);
++    handler->Release();
++    if (FAILED(res) || !pump_until(result->done) || result->id.empty()) {
++      throw exception{WEBVIEW_ERROR_INVALID_STATE,
++                      "AddScriptToExecuteOnDocumentCreated failed"};
++    }
+     return user_script{js, std::unique_ptr<user_script::impl>{
+-                               new user_script::impl{script_id, wjs}}};
++                               new user_script::impl{result->id, wjs}}};
+   }
+
+   void
+@@ -4174,10 +4201,56 @@
+   }
+
+ private:
++  // WebView2 completes creation and script registration on this STA. A
++  // nested view shares its caller's deadline, even under continuous input.
++  bool pump_until(const bool &done) {
++    static thread_local ULONGLONG deadline{};
++    struct restore_deadline {
++      ULONGLONG previous;
++      ~restore_deadline() { deadline = previous; }
++    } restore{deadline};
++    if (!deadline) {
++      deadline = GetTickCount64() + 30000;
++    }
++    while (!done && m_widget) {
++      const auto now = GetTickCount64();
++      if (now >= deadline) {
++        return false;
++      }
++      const auto result = MsgWaitForMultipleObjectsEx(
++          0, nullptr, static_cast<DWORD>(deadline - now), QS_ALLINPUT,
++          MWMO_INPUTAVAILABLE);
++      if (result != WAIT_OBJECT_0) {
++        return false;
++      }
++      MSG msg{};
++      // Peek can itself run a sent message and complete the operation.
++      if (!PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
++        continue;
++      }
++      if (msg.message == WM_QUIT) {
++        PostQuitMessage(static_cast<int>(msg.wParam));
++        return false;
++      }
++      TranslateMessage(&msg);
++      DispatchMessageW(&msg);
++    }
++    return done && m_widget;
++  }
++
+   noresult embed(HWND wnd, bool debug, msg_cb_t cb) {
+-    std::atomic_flag flag = ATOMIC_FLAG_INIT;
+-    flag.test_and_set();
+-
++    bool done{};
++
++#if defined(FLUENT_QT_HAS_WEB_BRIDGE)
++    // Private hook defined by WebHost_win.cpp. Keep the full Unicode path
++    // alive throughout asynchronous environment creation and its retries.
++    extern std::wstring fluentqt_webview2_data_folder();
++    const auto folder = fluentqt_webview2_data_folder();
++    if (folder.empty()) {
++      return error_info{WEBVIEW_ERROR_UNSPECIFIED, "No local data folder"};
++    }
++    const auto *userDataFolder = folder.c_str();
++#else
+     wchar_t currentExePath[MAX_PATH];
+     GetModuleFileNameW(nullptr, currentExePath, MAX_PATH);
+     wchar_t *currentExeName = PathFindFileNameW(currentExePath);
+@@ -4189,19 +4262,20 @@
+     }
+     wchar_t userDataFolder[MAX_PATH];
+     PathCombineW(userDataFolder, dataPath, currentExeName);
++#endif
+
+     m_com_handler = new webview2_com_handler(
+         wnd, cb,
+         [&](ICoreWebView2Controller *controller, ICoreWebView2 *webview) {
+           if (!controller || !webview) {
+-            flag.clear();
++            done = true;
+             return;
+           }
+           controller->AddRef();
+           webview->AddRef();
+           m_controller = controller;
+           m_webview = webview;
+-          flag.clear();
++          done = true;
+         });
+
+     m_com_handler->set_attempt_handler([&] {
+@@ -4210,18 +4284,9 @@
+     });
+     m_com_handler->try_create_environment();
+
+-    // Pump the message loop until WebView2 has finished initialization.
+-    bool got_quit_msg = false;
+-    MSG msg;
+-    while (flag.test_and_set() && GetMessageW(&msg, nullptr, 0, 0) >= 0) {
+-      if (msg.message == WM_QUIT) {
+-        got_quit_msg = true;
+-        break;
+-      }
+-      TranslateMessage(&msg);
+-      DispatchMessageW(&msg);
+-    }
+-    if (got_quit_msg) {
++    const bool completed = pump_until(done);
++    m_com_handler->finish_creation();
++    if (!completed) {
+       return error_info{WEBVIEW_ERROR_CANCELED};
+     }
+     if (!m_controller || !m_webview) {
+@@ -4229,18 +4294,17 @@
+     }
+     ICoreWebView2Settings *settings = nullptr;
+     auto res = m_webview->get_Settings(&settings);
+-    if (res != S_OK) {
++    if (FAILED(res) || !settings) {
+       return error_info{WEBVIEW_ERROR_UNSPECIFIED, "get_Settings failed"};
+     }
+     res = settings->put_AreDevToolsEnabled(debug ? TRUE : FALSE);
+-    if (res != S_OK) {
++    if (SUCCEEDED(res)) {
++      res = settings->put_IsStatusBarEnabled(FALSE);
++    }
++    settings->Release();
++    if (FAILED(res)) {
+       return error_info{WEBVIEW_ERROR_UNSPECIFIED,
+-                        "put_AreDevToolsEnabled failed"};
+-    }
+-    res = settings->put_IsStatusBarEnabled(FALSE);
+-    if (res != S_OK) {
+-      return error_info{WEBVIEW_ERROR_UNSPECIFIED,
+-                        "put_IsStatusBarEnabled failed"};
++                        "WebView2 settings failed"};
+     }
+     add_init_script("function(message) {\n\
+   return window.chrome.webview.postMessage(message);\n\

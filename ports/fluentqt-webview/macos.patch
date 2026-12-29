@@ -1,0 +1,39 @@
+--- a/core/include/webview/webview.h
++++ b/core/include/webview/webview.h
+@@ -2462,7 +2462,14 @@
+           cls, "userContentController:didReceiveScriptMessage:"_sel,
+           (IMP)(+[](id self, SEL, id, id msg) {
++            auto body = objc::msg_send<id>(msg, "body"_sel);
++            if (!objc::msg_send<BOOL>(body, "isKindOfClass:"_sel,
++                                      "NSString"_cls)) {
++              return;
++            }
+             auto w = get_associated_webview(self);
+-            w->on_message(objc::msg_send<const char *>(
+-                objc::msg_send<id>(msg, "body"_sel), "UTF8String"_sel));
++            auto text = objc::msg_send<const char *>(body, "UTF8String"_sel);
++            if (w && text) {
++              w->on_message(text);
++            }
+           }),
+           "v@:@@");
+@@ -2646,19 +2653,4 @@
+                          "developerExtrasEnabled"_str);
+     }
+-
+-    // Equivalent Obj-C:
+-    // [[config preferences] setValue:@YES forKey:@"fullScreenEnabled"];
+-    objc::msg_send<id>(preferences, "setValue:forKey:"_sel, yes_value,
+-                       "fullScreenEnabled"_str);
+-
+-    // Equivalent Obj-C:
+-    // [[config preferences] setValue:@YES forKey:@"javaScriptCanAccessClipboard"];
+-    objc::msg_send<id>(preferences, "setValue:forKey:"_sel, yes_value,
+-                       "javaScriptCanAccessClipboard"_str);
+-
+-    // Equivalent Obj-C:
+-    // [[config preferences] setValue:@YES forKey:@"DOMPasteAllowed"];
+-    objc::msg_send<id>(preferences, "setValue:forKey:"_sel, yes_value,
+-                       "DOMPasteAllowed"_str);
+
+     auto ui_delegate = create_webkit_ui_delegate();
