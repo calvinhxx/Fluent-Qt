@@ -51,7 +51,7 @@ Fluent-Qt（FluentQt）以單一原生 C++17 實作為 C++、PySide6 與 WebAsse
 - **C++ / Python / WASM 同源原生核心** — Gallery 收錄的控制項包括可編輯 `DataGrid`、`DiffView`、`FlexLayout`、[圖表](docs/architecture/charts.md)、導覽、浮層、對話方塊與視窗，並非單純 QSS 樣式表，同一套 C++17 控制項同時支援 `Qt 5.15+`/`6.2+`、`PySide6` 與 `WebAssembly`。
 - **Page Studio + Qt Designer 視覺化設計** — 在瀏覽器中使用 **Page Studio** 編排頁面，或在 **Qt Creator** 與 `pyside6-designer` 中使用元件面板與表單範本。
 - **開箱即用的應用範本與 AI Skill** — 透過 `python3 tools/onboarding/fluentqt` 快速產生分層明確的 `monitor`、`workbench` 或 `existing-qt` 專案，並搭配 [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md) Skill 輔助介面開發。
-- **按需啟用擴充模組** — 一般 2D 應用僅相依 `Qt Widgets`；可依需求連結圖表資料轉換、聯動與標註（[ChartTools](docs/architecture/charts.md#optional-charttools)）、CPU 粒子背景（[Particles](docs/architecture/particles.md)）、3D 透視檢視（[Spatial](docs/architecture/spatial-view.md)）或 QML 混排宿主（[QmlBridge](docs/architecture/qml-bridge.md)）。
+- **按需啟用擴充模組** — 一般 2D 應用僅相依 `Qt Widgets`；可依需求連結圖表資料轉換、聯動與標註（[ChartTools](docs/architecture/charts.md#optional-charttools)）、CPU 粒子背景（[Particles](docs/architecture/particles.md)）、3D 透視檢視（[Spatial](docs/architecture/spatial-view.md)）或 QML 混排宿主（[QmlBridge](docs/architecture/qml-bridge.md)）。桌面 C++ 應用程式還可以透過 [WebBridge](docs/architecture/plugins.md#webbridge) 嵌入本機 HTML。
 
 ## 🧩 模組概覽
 
@@ -63,8 +63,13 @@ Fluent-Qt（FluentQt）以單一原生 C++17 實作為 C++、PySide6 與 WebAsse
 | [Particles](docs/architecture/particles.md) | `FluentQt::Particles` | CPU 繪製的動態粒子背景（`ParticleBackdrop`，無需 OpenGL），並支援 `ParticlesSession` 暫停與恢復。 |
 | [Spatial](docs/architecture/spatial-view.md) | `FluentQt::Spatial` | 為現有 `QWidget` 版面加上 3D 透視效果。若工作階段啟動或檢視建立失敗，由應用程式提供 [2D 版面](examples/hello_world/README.md)。 |
 | [QmlBridge](docs/architecture/qml-bridge.md) | `FluentQt::QmlBridge` | 透過 `QmlView` 在 Widgets 視窗內嵌入 QML 頁面，同時共享應用程式資料模型與 Fluent 主題。 |
+| [WebBridge](docs/architecture/plugins.md#webbridge) | `FluentQt::WebBridge` | `WebView` 使用 Windows、macOS 和 Linux（X11）的系統網頁引擎顯示本機 HTML，預設關閉。 |
 
-C++ 應用程式直接連結上述目標，Python 應用程式使用對應的 PySide6 模組，WebAssembly 則以同一套 C++ 程式碼編譯並在瀏覽器中執行。可在 Gallery 的 **Plugins → ChartTools**、**Plugins → Particles**、**Plugins → Spatial**（先開啟 **Settings → 3D Gallery**）與 **Plugins → QmlBridge → QmlView** 體驗擴充範例，或參閱 [QML 最小範例](examples/qml_bridge/)。
+C++ 應用程式直接連結上述目標；核心函式庫與前五個選用模組同時提供對應的 PySide6 模組，並由 WebAssembly 編譯同一份 C++ 程式碼在瀏覽器執行。
+
+WebBridge API 僅供桌面 C++ 應用程式使用。三端 Gallery 均可在 **Plugins → WebBridge → WebView** 中瀏覽旅行手記、預覽版本資訊表格及體驗共用計數器。在 **Source code** 中選取 **HTML** 即可複製網頁原始碼。啟用 WebBridge 的桌面 C++ 版使用系統網頁引擎，其他版本使用 Qt 富文字，不執行指令碼。
+
+可在 Gallery 的 **Plugins → ChartTools**、**Plugins → Particles**、**Plugins → Spatial**（先開啟 **Settings → 3D Gallery**）與 **Plugins → QmlBridge → QmlView** 體驗擴充範例，或參閱 [QML 最小範例](examples/qml_bridge/)。
 
 ## 🖼 Gallery 與線上文件
 
@@ -297,8 +302,9 @@ cmake --install build/fluentqt --config Release \
 | Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles`（自動包含 Plugins） | [Particles 整合](docs/architecture/particles.md) |
 | Plugins → Spatial | `-DFLUENT_QT_BUILD_SPATIAL=ON` | `FluentQt::Spatial`（自動包含 Plugins） | [Spatial Hello World](examples/hello_world/README.md) |
 | Plugins → QmlBridge | `-DFLUENT_QT_BUILD_QML_BRIDGE=ON` | `FluentQt::QmlBridge`（自動包含 Plugins） | [QML 宿主範例](examples/qml_bridge/) |
+| Plugins → WebBridge | `-DFLUENT_QT_BUILD_WEB_BRIDGE=ON` | `FluentQt::WebBridge`（自動包含 Plugins） | [WebBridge 整合](docs/architecture/plugins.md#webbridge) |
 
-從原始碼建置時，請在 `add_subdirectory()` 或 `FetchContent_MakeAvailable()` 之前設定這些選項。對應的 Python 建置會匯出 `fluentqt.plugins`、`fluentqt.charttools`、`fluentqt.particles`、`fluentqt.spatial` 與 `fluentqt.qmlbridge`，WebAssembly 則會編譯同一份 C++ 實作。
+從原始碼建置時，請在 `add_subdirectory()` 或 `FetchContent_MakeAvailable()` 之前設定這些選項。對應的 Python 建置會匯出 `fluentqt.plugins`、`fluentqt.charttools`、`fluentqt.particles`、`fluentqt.spatial` 與 `fluentqt.qmlbridge`。WebAssembly 也使用這五個模組的 C++ 實作。
 
 ### 本機建置 Gallery
 

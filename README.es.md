@@ -51,7 +51,7 @@ Fluent-Qt (FluentQt) lleva Fluent UI a Qt Widgets en C++, PySide6 y WebAssembly 
 - **Una sola implementación nativa en C++17** — Las entradas de Gallery como `DataGrid` editable, `DiffView`, `FlexLayout`, [gráficos](docs/architecture/charts.md), navegación, capas superpuestas, diálogos y ventanas ejecutan los mismos widgets C++17 en C++ (`Qt 5.15+` / `6.2+`), `PySide6` y `WebAssembly`, en lugar de simples hojas de estilo.
 - **Diseño visual y formularios `.ui` compartidos** — Diseña páginas en el navegador con **Page Studio** o usa la paleta de controles y las plantillas de formularios de **Qt Creator** y `pyside6-designer`.
 - **Plantillas iniciales de aplicación y Skill de IA** — genera proyectos por capas (`monitor`, `workbench`, `existing-qt`) mediante `python3 tools/onboarding/fluentqt` o construye interfaces con [`build-fluentqt-gui`](.agents/skills/build-fluentqt-gui/SKILL.md).
-- **Módulos de extensión opcionales** — las aplicaciones 2D estándar solo dependen de `Qt Widgets`; habilita transformaciones de datos, rangos vinculados y anotaciones de gráficos ([ChartTools](docs/architecture/charts.md#optional-charttools)), fondos de partículas en CPU ([Particles](docs/architecture/particles.md)), vistas con perspectiva 3D ([Spatial](docs/architecture/spatial-view.md)) o páginas QML integradas ([QmlBridge](docs/architecture/qml-bridge.md)) únicamente cuando los necesites.
+- **Módulos de extensión opcionales** — las aplicaciones 2D estándar solo dependen de `Qt Widgets`; habilita transformaciones de datos, rangos vinculados y anotaciones de gráficos ([ChartTools](docs/architecture/charts.md#optional-charttools)), fondos de partículas en CPU ([Particles](docs/architecture/particles.md)), vistas con perspectiva 3D ([Spatial](docs/architecture/spatial-view.md)) o páginas QML integradas ([QmlBridge](docs/architecture/qml-bridge.md)) únicamente cuando los necesites. Las aplicaciones de escritorio en C++ también pueden integrar HTML local con [WebBridge](docs/architecture/plugins.md#webbridge).
 
 ## 🧩 Módulos de la biblioteca
 
@@ -63,8 +63,13 @@ Fluent-Qt (FluentQt) lleva Fluent UI a Qt Widgets en C++, PySide6 y WebAssembly 
 | [Particles](docs/architecture/particles.md) | `FluentQt::Particles` | Fondos animados de partículas renderizados en CPU (`ParticleBackdrop`, sin necesidad de OpenGL) y pausa/reanudación con `ParticlesSession`. |
 | [Spatial](docs/architecture/spatial-view.md) | `FluentQt::Spatial` | Añade perspectiva 3D a diseños `QWidget` existentes. Si falla la activación de sesión o la vista, la app ofrece un [diseño 2D](examples/hello_world/README.md). |
 | [QmlBridge](docs/architecture/qml-bridge.md) | `FluentQt::QmlBridge` | `QmlView` para alojar páginas QML dentro de Widgets compartiendo modelos de la app y temas Fluent. |
+| [WebBridge](docs/architecture/plugins.md#webbridge) | `FluentQt::WebBridge` | `WebView` muestra HTML local con el motor web del sistema en Windows, macOS y Linux (X11). Está desactivado de forma predeterminada. |
 
-Las aplicaciones C++ enlazan estos objetivos directamente, las aplicaciones Python usan los módulos PySide6 equivalentes y WebAssembly compila el mismo código C++ para el navegador. Prueba los ejemplos de extensiones en Gallery bajo **Plugins → ChartTools**, **Plugins → Particles**, **Plugins → Spatial** (activa **Settings → 3D Gallery**) y **Plugins → QmlBridge → QmlView**, o consulta el [ejemplo mínimo de QML](examples/qml_bridge/).
+Las aplicaciones C++ enlazan estos objetivos directamente; para Core y los cinco primeros módulos opcionales, las aplicaciones Python usan los módulos PySide6 equivalentes y WebAssembly compila el mismo código C++ para el navegador.
+
+La API de WebBridge es exclusiva de las aplicaciones de escritorio en C++. Las tres versiones de Gallery ofrecen un diario de viaje, una tabla de notas de versión y un contador compartido en **Plugins → WebBridge → WebView**. Elige **HTML** en **Source code** para copiar el código de la página. La versión de escritorio en C++ con WebBridge usa el motor web del sistema. Las demás usan texto enriquecido de Qt sin ejecutar scripts.
+
+Prueba los ejemplos de extensiones en Gallery bajo **Plugins → ChartTools**, **Plugins → Particles**, **Plugins → Spatial** (activa **Settings → 3D Gallery**) y **Plugins → QmlBridge → QmlView**, o consulta el [ejemplo mínimo de QML](examples/qml_bridge/).
 
 ## 🖼 Gallery y Documentación en línea
 
@@ -297,8 +302,9 @@ Activa el módulo Plugins o una extensión concreta al configurar FluentQt y enl
 | Plugins → Particles | `-DFLUENT_QT_BUILD_PARTICLES=ON` | `FluentQt::Particles` (incluye Plugins) | [Integración de Particles](docs/architecture/particles.md) |
 | Plugins → Spatial | `-DFLUENT_QT_BUILD_SPATIAL=ON` | `FluentQt::Spatial` (incluye Plugins) | [Spatial Hello World](examples/hello_world/README.md) |
 | Plugins → QmlBridge | `-DFLUENT_QT_BUILD_QML_BRIDGE=ON` | `FluentQt::QmlBridge` (incluye Plugins) | [Ejemplo de host QML](examples/qml_bridge/) |
+| Plugins → WebBridge | `-DFLUENT_QT_BUILD_WEB_BRIDGE=ON` | `FluentQt::WebBridge` (incluye Plugins) | [Integración de WebBridge](docs/architecture/plugins.md#webbridge) |
 
-Al compilar desde las fuentes, define estas opciones antes de `add_subdirectory()` o `FetchContent_MakeAvailable()`. Las compilaciones Python correspondientes exponen `fluentqt.plugins`, `fluentqt.charttools`, `fluentqt.particles`, `fluentqt.spatial` y `fluentqt.qmlbridge`, y WebAssembly compila la implementación C++ compartida.
+Al compilar desde las fuentes, define estas opciones antes de `add_subdirectory()` o `FetchContent_MakeAvailable()`. Las compilaciones Python correspondientes exponen `fluentqt.plugins`, `fluentqt.charttools`, `fluentqt.particles`, `fluentqt.spatial` y `fluentqt.qmlbridge`. WebAssembly utiliza la implementación en C++ de estos cinco módulos.
 
 ### Compilar Gallery localmente
 

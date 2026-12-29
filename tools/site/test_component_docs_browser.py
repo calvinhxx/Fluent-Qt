@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Browser acceptance for the static Button/CheckBox documentation."""
+"""Browser acceptance for static component documentation."""
 
 import argparse
 import json
@@ -13,6 +13,45 @@ from playwright.sync_api import sync_playwright, expect
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import docs_i18n
 from documentation_guides import guide_ui
+
+
+def check_web_example(page, base_url):
+    source = Path(__file__).resolve().parents[2] / "app/view/widgets/samples/webbridge/index.html"
+    expected = source.read_text(encoding="utf-8")
+    page.goto(urljoin(base_url, "api/web-view/"))
+    example = page.locator(".usage-example").first
+    example.get_by_role("tab", name="HTML", exact=True).click()
+    code = example.locator('[role="tabpanel"]:not([hidden]) code')
+    assert code.text_content() == expected
+    assert code.locator("*").count() == 0
+    tokens = code.evaluate("""code => Object.fromEntries([...CSS.highlights].map(([name, ranges]) =>
+        [name, [...ranges].filter(range => range.startContainer === code.firstChild).map(String)]))""")
+    assert {"meta", "style", "script", "padding", "const"} <= set(tokens["fluent-kw"])
+    assert "charset" in tokens["fluent-typ"] and '"utf-8"' in tokens["fluent-str"]
+    assert any(token.startswith("#") for token in tokens["fluent-num"])
+    for prefix in ("/*", "//"):
+        assert any(token.startswith(prefix) for token in tokens["fluent-cmt"])
+    # Use the same edge cases as CodeBlockTest, independent of the current article.
+    sample = (r"<style/>@media screen { a:hover, strong::before, p:not(#abc) {"
+              r" color: #def; margin: -1px; letter-spacing: -.035em; width: 25%;"
+              r" b:focus { content: '{'; } } }</style>"
+              r"<script src=https://example.invalid/>const pattern = /['/*]/gi; let ratio = total / 2 / n;"
+              r"function test() { return /\'/.test('ok'); } const after = 42;</script>")
+    parts = page.evaluate("""source => {
+        const parts = {kw: [], str: [], num: [], typ: [], cmt: []};
+        highlightHtmlExample(source, (kind, index, count) => {
+            parts[kind].push(source.slice(index, index + count));
+        });
+        return parts;
+    }""", sample)
+    assert {"a", "hover", "strong", "before", "#abc", "focus"} <= set(parts["typ"])
+    assert {"#def", "-1px", "-.035em", "25%", "2", "42"} <= set(parts["num"])
+    assert {"https://example.invalid/", "/['/*]/gi", r"/\'/"} <= set(parts["str"])
+    assert {"color", "margin", "let", "return"} <= set(parts["kw"]) and parts["kw"].count("const") == 2
+    assert not parts["cmt"] and "/ 2 /" not in parts["str"]
+    example.locator("[data-copy]").click()
+    expect(page.locator(".copy-status")).to_have_text(page.locator("body").get_attribute("data-copy-success"))
+    assert page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n") == expected
 
 
 def main():
@@ -85,6 +124,8 @@ def main():
                     page.evaluate("scrollTo(0,0)")
                     page.screenshot(path=str(args.output / f"{component}-zh-desktop.png"))
                 results.append(path)
+        check_web_example(page, args.url)
+        results.append("api/web-view/")
         page.goto(urljoin(args.url, "api/?lang=zh&q=复选框"))
         expect(page.locator("h1")).to_have_text("CheckBox 复选框")
         expect(page.locator('[data-directory-entry]:not([hidden])')).to_have_count(1)
@@ -232,7 +273,7 @@ def main():
         context.close()
         browser.close()
     result = {"status": "pass", "pages": results, "checks": ["native images", "isolated light/dark previews without changing document or saved theme", "keyboard states",
-              "C++/PySide6 code tabs", "exact clipboard copy", "no source download or build panels", "Chinese search",
+              "C++/PySide6 code tabs", "HTML, CSS and JavaScript highlights", "exact clipboard copy", "no source download or build panels", "Chinese search",
               "homepage language inheritance", "two-link header", "shared theme including high contrast and system preferences",
               "390px layout and directory", "legacy entry redirects", "no-JavaScript reading", "offline runtime fallback",
               "document assets under 300 KB without runtime", "active text contrast"], "loading": loading, "page_errors": errors}
