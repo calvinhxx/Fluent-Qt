@@ -78,10 +78,18 @@ public:
             webkit_user_content_manager_unregister_script_message_handler(
                 webkit_web_view_get_user_content_manager(m_browser), "__webview__");
         }
-        // Qt owns the foreign QWindow wrapper. GTK owns its XID until the plug is destroyed.
-        // zh_CN: Qt 负责外部窗口的包装对象，GTK 持有底层 XID，最后再销毁。
-        if (m_container)
-            m_container->hide();
+        if (m_plug && gtk_widget_get_mapped(m_plug)) {
+            // Unmap on GTK's connection while Qt still owns the embedding parent.
+            // zh_CN: 在 Qt 的嵌入父窗口仍然有效时，让 GTK 完成取消映射。
+            gtk_widget_hide(m_plug);
+            gdk_display_sync(gtk_widget_get_display(m_plug));
+        }
+        // Detach the foreign XID before Qt destroys the container's native parent.
+        // zh_CN: 在 Qt 销毁原生父窗口前先解除外部 XID 的父子关系。
+        if (m_window) {
+            m_window->setParent(nullptr);
+            delete m_window.data();
+        }
         delete m_container.data();
         if (m_view)
             webview_destroy(m_view);
@@ -104,11 +112,17 @@ public:
             return false;
         configureBrowser(m_browser, m_inlineNavigation.get());
 
-        // GtkPlug marks its XEmbed child ready to map. Flush the GTK connection
-        // before Qt's separate XCB connection imports the XID.
-        // zh_CN: GtkPlug 标记子窗口可以映射，先同步 GTK 的 X11 连接再由 Qt 引入窗口。
+        // WebKit can finish loading before the hidden Qt container gets its first resize.
+        // zh_CN: 页面可能早于隐藏的 Qt 容器收到首次尺寸事件，先设置网页视口大小。
+        const auto scale = pageScale();
+        GtkAllocation allocation{0, 0, qMax(1, qRound(m_surface->width() * scale)),
+            qMax(1, qRound(m_surface->height() * scale))};
+        gtk_window_set_default_size(GTK_WINDOW(m_plug), allocation.width, allocation.height);
         gtk_widget_show_all(m_plug);
+        gtk_widget_size_allocate(GTK_WIDGET(m_browser), &allocation);
         const auto id = gtk_plug_get_id(GTK_PLUG(m_plug));
+        // Flush the GTK connection before Qt's separate XCB connection imports the XID.
+        // zh_CN: 先同步 GTK 的 X11 连接，再由 Qt 引入窗口。
         gdk_display_sync(gtk_widget_get_display(m_plug));
         if (!id || !m_surface)
             return false;
@@ -128,10 +142,7 @@ public:
         if (!m_surface || !m_container)
             return;
         m_container->setGeometry(m_surface->rect());
-        // GTK's integer output scale is already applied by WebKit.
-        // zh_CN: WebKit 已经应用 GTK 的整数缩放，仅补齐 Qt 的比例差异。
-        const int gtkScale = gtk_widget_get_scale_factor(GTK_WIDGET(m_browser));
-        const double zoom = m_surface->devicePixelRatioF() / qMax(1, gtkScale);
+        const double zoom = pageScale();
         if (!qFuzzyCompare(webkit_web_view_get_zoom_level(m_browser), zoom))
             webkit_web_view_set_zoom_level(m_browser, zoom);
     }
@@ -145,6 +156,14 @@ public:
     }
 
 private:
+    double pageScale() const
+    {
+        // GTK's integer output scale is already applied by WebKit.
+        // zh_CN: WebKit 已经应用 GTK 的整数缩放，仅补齐 Qt 的比例差异。
+        const int gtkScale = gtk_widget_get_scale_factor(GTK_WIDGET(m_browser));
+        return m_surface->devicePixelRatioF() / qMax(1, gtkScale);
+    }
+
     QPointer<QWidget> m_surface;
     QPointer<QWidget> m_container;
     QPointer<QWindow> m_window;
