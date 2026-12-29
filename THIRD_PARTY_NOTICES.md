@@ -15,14 +15,14 @@ FluentQt-specific family names and do not use Inter's Reserved Font Name.
 - Source and provenance: `third_party/fonts/inter/README.md`
 - License: `third_party/fonts/inter/LICENSE.txt`
 
-## Noto Sans SC WebAssembly fallback
+## Noto Sans SC subset for WebAssembly and WebBridge
 
-Supported WebAssembly builds embed `FluentQt UI Simplified Chinese`, a
-GB 2312 repertoire subset derived from Noto Sans SC. The subset is used only
-when the semantic Inter faces do not contain a requested Han glyph; desktop
-builds continue to use their platform font fallback. The derivative uses a
-FluentQt-specific family name and does not use the upstream Reserved Font
-Name. Noto Sans SC is licensed under the SIL Open Font License 1.1.
+`FluentQt UI Simplified Chinese` is a GB 2312 subset of Noto Sans SC,
+licensed under the SIL Open Font License 1.1. The derivative uses a
+FluentQt-specific family name and does not use the upstream Reserved Font Name.
+WebAssembly builds register this face as a fallback for Han characters.
+On desktop, the optional WebBridge module embeds the same subset for HTML
+content and loads it on demand. Native Qt widgets retain platform font fallback.
 
 - Source and provenance: `third_party/fonts/noto-sans-sc/README.md`
 - License: `third_party/fonts/noto-sans-sc/LICENSE.txt`
@@ -38,6 +38,24 @@ any proprietary Segoe font outlines.
 - Source and provenance: `third_party/icons/fluentui-system-icons/README.md`
 - License: `third_party/icons/fluentui-system-icons/LICENSE.txt`
 - Notice: `third_party/icons/fluentui-system-icons/NOTICE.txt`
+
+## webview
+
+The optional desktop WebBridge module uses [webview 0.12.0](https://github.com/webview/webview/tree/3ab4b5d722438fc8a13e6ca830c5e2372d19a01d)
+under the MIT License. The source archive includes the
+`ports/fluentqt-webview` overlay, its patches and `third_party/webview/LICENSE`.
+The overlay retrieves the pinned source when the feature is enabled.
+FluentQt isolates the private C and C++ symbols and Objective-C class names.
+The macOS patch validates script message types and removes private preference
+writes for the clipboard and full screen. The Windows patch limits waits
+during startup and script registration. It also helps the backend handle
+WebView2 initialization failures, release native resources and callbacks,
+report script and navigation errors, deny permission requests by default, and
+isolate local browser profiles by executable path. The Linux patch leaves
+script clipboard access disabled and scopes
+the NVIDIA rendering workaround to the affected WebKitGTK view.
+Packages built with WebBridge include a copy of the license. The host system
+supplies the browser engine.
 
 ## Qt runtime
 

@@ -32,7 +32,7 @@ flowchart TD
 | Contract | Use it when changing |
 |---|---|
 | [QMLPlus](qmlplus.md) | Managed/computed bindings, conditional states, binding restoration, motion, or stateful anchors |
-| [Plugins](plugins.md) | Optional extension registration, dependency-ordered activation, non-owning plugin lifetime, or widget factories |
+| [Plugins](plugins.md) | Optional extension registration, dependency-ordered activation, non-owning plugin lifetime, widget factories, or desktop [WebBridge](plugins.md#webbridge) |
 | [QmlBridge](qml-bridge.md) | Optional QmlSession lifecycle, application QML hosting, app-owned context models, theme tokens, and Quick initialization |
 | [Files and feedback](files-and-feedback.md) | File entry, file model lifecycle, transfer presentation, or actionable Toast |
 | [CodeBlock](code-block.md) | Read-only syntax colors, exact copying, bounded scrolling and Gallery reuse |

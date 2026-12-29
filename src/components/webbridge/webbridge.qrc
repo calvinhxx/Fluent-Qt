@@ -1,0 +1,7 @@
+<RCC>
+    <qresource prefix="/fluentqt/webbridge">
+        <file>fluent-web.css</file>
+        <file>bridge.js</file>
+        <file alias="fonts/FluentQtUISimplifiedChinese-Regular.otf">../../../res/fonts/FluentQtUISimplifiedChinese-Regular.otf</file>
+    </qresource>
+</RCC>

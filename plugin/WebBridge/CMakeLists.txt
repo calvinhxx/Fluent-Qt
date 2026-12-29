@@ -1,0 +1,1 @@
+fluent_qt_add_web_bridge_library()

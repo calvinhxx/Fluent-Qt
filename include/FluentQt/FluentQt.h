@@ -62,6 +62,9 @@ FLUENT_QT_EXPORT bool initializeResources();
 #endif
 #include <FluentQt/StatusInfo.h>
 #include <FluentQt/TextFields.h>
+#ifdef FLUENT_QT_HAS_WEB_BRIDGE
+#include <FluentQt/WebBridge.h>
+#endif
 #include <FluentQt/Windowing.h>
 
 #endif // FLUENTQT_FLUENTQT_H

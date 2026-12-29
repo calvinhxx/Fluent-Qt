@@ -96,12 +96,16 @@ configure_file("${FLUENT_QT_SOURCE_DIR}/docs/ai/generated/fluentqt-ai-catalog.js
     "${_package_root}/.agents/skills/build-fluentqt-gui/assets/fluentqt-ai-catalog.json" COPYONLY)
 file(COPY
     "${FLUENT_QT_SOURCE_DIR}/CMakeLists.txt"
+    "${FLUENT_QT_SOURCE_DIR}/vcpkg.json"
+    "${FLUENT_QT_SOURCE_DIR}/vcpkg-configuration.json"
     "${FLUENT_QT_SOURCE_DIR}/resources.qrc"
     "${FLUENT_QT_SOURCE_DIR}/llms.txt"
     "${FLUENT_QT_SOURCE_DIR}/LICENSE"
     "${FLUENT_QT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
     "${FLUENT_QT_SOURCE_DIR}/TRADEMARKS.md"
     DESTINATION "${_package_root}")
+file(COPY "${FLUENT_QT_SOURCE_DIR}/ports/fluentqt-webview"
+    DESTINATION "${_package_root}/ports")
 include("${FLUENT_QT_SOURCE_DIR}/cmake/FluentQtPluginModules.cmake")
 foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
     file(COPY "${FLUENT_QT_SOURCE_DIR}/cmake/FluentQt${_module}.cmake"
@@ -157,7 +161,17 @@ if(NOT _list_result EQUAL 0)
 endif()
 string(REPLACE "\r" "" _entries "${_entries}")
 string(REPLACE "\n" ";" _entries "${_entries}")
-set(_required cmake/FluentQtPluginModules.cmake plugin/CMakeLists.txt)
+set(_required cmake/FluentQtPluginModules.cmake plugin/CMakeLists.txt
+    res/fonts/FluentQtUISimplifiedChinese-Regular.otf third_party/fonts/noto-sans-sc/LICENSE.txt
+    vcpkg.json vcpkg-configuration.json third_party/webview/LICENSE third_party/webview/README.md
+    ports/fluentqt-webview/vcpkg.json ports/fluentqt-webview/portfile.cmake
+    ports/fluentqt-webview/fluentqt-webview-config.cmake
+    ports/fluentqt-webview/linux.patch ports/fluentqt-webview/windows.patch
+    ports/fluentqt-webview/macos.patch ports/fluentqt-webview/private-symbols.patch
+    src/components/webbridge/webbridge.qrc src/components/webbridge/fluent-web.css
+    src/components/webbridge/bridge.js src/compatibility/private/web/WebEngine.cpp
+    src/compatibility/private/web/WebHost_mac.mm src/compatibility/private/web/WebHost_win.cpp
+    src/compatibility/private/web/WebHost_linux.cpp)
 foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
     list(APPEND _required "cmake/FluentQt${_module}.cmake" "include/FluentQt/${_module}.h")
     if(NOT _module STREQUAL "Plugins")

@@ -76,7 +76,7 @@ implementation part of that common flow.
 | `FontCompat.h`, `PaintCompat.h`, `TextPaintCompat.h` | Font APIs, DPR-aware pixmaps and text painting |
 | `WindowChromeCompat.h/.cpp`, `WindowBackdropTypes.h/.cpp` | Public window facade and backdrop value types |
 | `private/` | Non-installed adapters, including pointer forwarding, date/time feature fallbacks, optional accessibility interfaces and widget presentation |
-| `private/quick/`, `private/spatial/` | Adapters owned by the optional QmlBridge and Spatial targets |
+| `private/quick/`, `private/spatial/`, `private/web/` | Adapters owned by the optional QmlBridge, Spatial, and WebBridge targets |
 | `private/spatial/renderer/` | Application-only RHI backend, built by `FluentQtSpatialRenderer`; excluded from the public Spatial target and installed SDK |
 | `platform/` | Native window backends implementing `private/WindowChromeBackend_p.h` |
 

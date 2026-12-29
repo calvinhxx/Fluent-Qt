@@ -36,7 +36,7 @@ report any assumption that affects the result and how you verified it.
 
 - CMake target ownership follows [uilib/](uilib/) for the Widgets library and its
   minimal example, [plugin/](plugin/) for the lifecycle framework and its
-  `plugin_extension`, `ChartTools`, `Particles`, `Spatial`, and `QmlBridge` subdirectories, and [app/](app/)
+  `plugin_extension`, `ChartTools`, `Particles`, `Spatial`, `QmlBridge`, and `WebBridge` subdirectories, and [app/](app/)
   for Gallery and its support targets. Keep this `add_subdirectory()` hierarchy
   consistent across IDEs. Library sources remain under `src/`; standalone
   example entry points and sources remain under `examples/`.
@@ -69,6 +69,10 @@ report any assumption that affects the result and how you verified it.
   lifecycle into the application. Keep plugin/host ownership borrowed; Python
   callers retain unparented plugin wrappers or provide a Qt owner. Do not add
   a separate browser manager.
+- Desktop web content lives in `webbridge/` (`fluent::webbridge`), owned by
+  `plugin/WebBridge`. Keep system web engines in `compatibility/private/web/`
+  and out of Widgets, PySide6 and browser builds. Use `WebSession` for the
+  borrowed view lifecycle and separate trusted scripts from markup previews.
 - Application QML hosts live in `qmlbridge/` (`fluent::qmlbridge`), built by
   opt-in `FluentQt::QmlBridge` with public Plugins and private Qt Qml/Quick/
   QuickWidgets dependencies. Keep Quick out of the Widgets core and base package
@@ -94,6 +98,11 @@ report any assumption that affects the result and how you verified it.
   mechanically rewriting untouched comments.
 - Update the accessibility inventory for new or materially changed visible
   components. Keep Gallery previews and displayed source semantically aligned.
+- Keep core and plugin Gallery entries in the shared ordered catalog. Synchronize
+  routes, sample IDs, interactions and teaching source across C++, Python and
+  WebAssembly. Desktop Galleries show their own language and the browser shows
+  both. Label portable examples honestly when an SDK binding or engine is
+  unavailable. Never invent a binding or drop a route from the shared contract.
 - Keep `examples/` focused on minimal library integration. Interactive component
   demonstrations belong in Gallery samples.
 - Do not keep empty component directories. A category addition/removal updates

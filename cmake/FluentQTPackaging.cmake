@@ -224,6 +224,15 @@ if(APPLE)
     install(FILES "${PROJECT_SOURCE_DIR}/third_party/runtime/fmt/LICENSE.txt"
         DESTINATION "${_fluent_qt_bundle_license_dir}/fmt"
         COMPONENT GalleryRuntime)
+    set(_fluent_qt_gallery_license_dir "${_fluent_qt_bundle_license_dir}")
+endif()
+if(TARGET FluentQtWebBridge)
+    install(FILES "${PROJECT_SOURCE_DIR}/third_party/webview/LICENSE"
+        DESTINATION "${_fluent_qt_gallery_license_dir}/webview"
+        COMPONENT GalleryRuntime)
+    install(FILES "${PROJECT_SOURCE_DIR}/third_party/fonts/noto-sans-sc/LICENSE.txt"
+        DESTINATION "${_fluent_qt_gallery_license_dir}/noto-sans-sc"
+        COMPONENT GalleryRuntime)
 endif()
 configure_file(
     "${PROJECT_SOURCE_DIR}/cmake/InstallDeployQtRuntime.cmake.in"
@@ -417,6 +426,10 @@ elseif(UNIX)
             string(APPEND CPACK_DEBIAN_DEVELOPMENT_PACKAGE_DEPENDS ", libgl-dev")
         endif()
         set(CPACK_DEBIAN_DEVELOPMENT_PACKAGE_SUGGESTS "${_sdk_quick}")
+        if(TARGET FluentQtWebBridge)
+            string(APPEND CPACK_DEBIAN_DEVELOPMENT_PACKAGE_SUGGESTS
+                ", pkg-config, libwebkit2gtk-4.1-dev, libgtk-3-dev, libx11-dev")
+        endif()
         # Gallery through v1.13.0 owned the headers, archives and CMake exports.
         set(CPACK_DEBIAN_DEVELOPMENT_PACKAGE_BREAKS "fluent-qt-gallery (<= 1.13.0)")
         set(CPACK_DEBIAN_DEVELOPMENT_PACKAGE_REPLACES "fluent-qt-gallery (<= 1.13.0)")

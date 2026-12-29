@@ -25,6 +25,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     include/FluentQt/TextFields.h
     include/FluentQt/Windowing.h
     include/FluentQt/WebAssembly.h
+    include/FluentQt/WebBridge.h
 
     src/compatibility/AccessibilityCompat.h
     src/compatibility/ApplicationCompat.h
@@ -201,6 +202,9 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/components/textfields/NumberBox.h
     src/components/textfields/PasswordBox.h
     src/components/textfields/TextEdit.h
+
+    src/components/webbridge/WebSession.h
+    src/components/webbridge/WebView.h
 
     src/components/windowing/TitleBar.h
     src/components/windowing/Window.h

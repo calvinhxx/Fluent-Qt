@@ -11,10 +11,10 @@
 
 `tools/fonts/generate_typography_assets.py --web-fallback` subsets the GB 2312
 repertoire and renames the derivative to `FluentQt UI Simplified Chinese`.
-`--check-web-fallback` verifies the committed output byte for byte. The
-generated face is embedded only by supported WebAssembly builds, where Qt
-cannot use host system fonts. Desktop builds continue to use the platform CJK
-fallback and do not carry this optional asset.
+`--check-web-fallback` verifies the committed output byte for byte.
+WebAssembly builds register the face with Qt for Han fallback. The optional
+desktop WebBridge module embeds it in a separate resource for HTML content.
+The desktop Widgets library uses the platform CJK fallback.
 
 The original inputs are not stored here. The
 [font-source helper](../../../tools/fonts/fetch_font_sources.py) restores verified

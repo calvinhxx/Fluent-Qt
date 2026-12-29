@@ -203,7 +203,7 @@ def simplified_chinese_codepoints() -> set[int]:
 
 
 def generate_simplified_chinese_fallback(output_dir: Path) -> Path:
-    """Build the optional WebAssembly fallback without a pan-CJK payload."""
+    """Build the Simplified Chinese subset for WebAssembly and WebBridge."""
     output_dir.mkdir(parents=True, exist_ok=True)
     options = subset.Options()
     options.layout_features = ["*"]
@@ -443,12 +443,12 @@ def main() -> None:
     parser.add_argument(
         "--web-fallback",
         action="store_true",
-        help="generate only the optional WebAssembly Simplified Chinese fallback",
+        help="generate only the Simplified Chinese subset for WebAssembly and WebBridge",
     )
     parser.add_argument(
         "--check-web-fallback",
         action="store_true",
-        help="verify only the committed WebAssembly fallback font",
+        help="verify only the committed WebAssembly and WebBridge fallback font",
     )
     args = parser.parse_args()
     try:
