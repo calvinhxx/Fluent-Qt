@@ -9,6 +9,7 @@
 #include <QTextCursor>
 #include <QTextDocument>
 #include <QTextImageFormat>
+#include <QtMath>
 #endif
 #include <QDialog>
 #include <QFile>
