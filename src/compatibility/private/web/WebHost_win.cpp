@@ -13,8 +13,9 @@
 #include <windows.h>
 #include <WebView2.h>
 #include <wrl.h>
-#include <cwchar>
+#include <algorithm>
 #include <string>
+#include <string_view>
 
 namespace fluentqt_webview::detail {
 // Private hook for the patched engine. Use the entire executable path, not just its file name.
@@ -41,14 +42,29 @@ namespace {
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
 
+bool matchesInlineDocument(std::wstring_view uri, const QByteArray& html)
+{
+    // NavigateToString may report the encoded document at NavigationStarting even
+    // when the resulting page has an about:blank source. Accept only our own bytes.
+    // zh_CN: 部分 WebView2 在导航开始时报告编码后的文档，只允许宿主刚提交的内容。
+    if (html.isEmpty())
+        return false;
+    if (uri == L"about:blank")
+        return true;
+    constexpr std::wstring_view prefix = L"data:text/html;charset=utf-8;base64,";
+    if (uri.substr(0, prefix.size()) != prefix)
+        return false;
+    uri.remove_prefix(prefix.size());
+    const auto encoded = html.toBase64();
+    return std::equal(uri.begin(), uri.end(), encoded.cbegin(), encoded.cend());
+}
+
 HRESULT restrictNavigation(ICoreWebView2NavigationStartingEventArgs* args, InlineNavigation& requests)
 {
-    // NavigateToString uses about:blank for the inline document.
-    // zh_CN: NavigateToString 将内联文档的地址设为 about:blank。
     LPWSTR uri = nullptr;
-    const bool blank = SUCCEEDED(args->get_Uri(&uri)) && uri && std::wcscmp(uri, L"about:blank") == 0;
+    const bool local = SUCCEEDED(args->get_Uri(&uri)) && uri && matchesInlineDocument(uri, requests.pendingHtml());
     CoTaskMemFree(uri);
-    if (!blank)
+    if (!local)
         return args->put_Cancel(TRUE);
 #ifdef __ICoreWebView2NavigationStartingEventArgs3_INTERFACE_DEFINED__
     ComPtr<ICoreWebView2NavigationStartingEventArgs3> navigation;

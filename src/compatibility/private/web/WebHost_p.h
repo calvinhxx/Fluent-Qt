@@ -25,17 +25,22 @@ inline QWidget* createWebSurface(QWidget* owner)
 // zh_CN: 每次宿主提交只允许一次内联导航，新文档就绪时清除被合并或取消的请求。
 class InlineNavigation {
 public:
+    const QByteArray& pendingHtml() const { return m_html; }
+
     bool accept()
     {
         if (!m_pending)
             return false;
         --m_pending;
+        if (!m_pending)
+            m_html.clear();
         return true;
     }
 
 private:
     friend class WebHost;
     quint64 m_pending = 0;
+    QByteArray m_html;
 };
 
 class WebHost {
@@ -45,12 +50,17 @@ public:
     bool setHtml(const QByteArray& html)
     {
         ++m_inlineNavigation->m_pending;
+        m_inlineNavigation->m_html = html;
         if (WEBVIEW_SUCCEEDED(webview_set_html(handle(), html.constData())))
             return true;
         documentReady();
         return false;
     }
-    void documentReady() { m_inlineNavigation->m_pending = 0; }
+    void documentReady()
+    {
+        m_inlineNavigation->m_pending = 0;
+        m_inlineNavigation->m_html.clear();
+    }
     virtual QString cssColor(const QColor& color) const
     {
         return QStringLiteral("rgba(%1,%2,%3,%4)")
