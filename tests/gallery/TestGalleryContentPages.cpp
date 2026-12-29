@@ -3,6 +3,9 @@
 #ifdef FLUENT_QT_HAS_QML_BRIDGE
 #include <FluentQt/QmlBridge.h>
 #endif
+#ifdef FLUENT_QT_HAS_WEB_BRIDGE
+#include <FluentQt/WebBridge.h>
+#endif
 
 #include <algorithm>
 #include <functional>
@@ -42,6 +45,7 @@
 #include <QPixmap>
 #include <QPainter>
 #include <QSvgRenderer>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QSortFilterProxyModel>
@@ -50,6 +54,7 @@
 #include <QStringList>
 #include <QTest>
 #include <QHelpEvent>
+#include <QTextBrowser>
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QTimer>
@@ -157,6 +162,7 @@
 #include "view/widgets/GallerySampleCard.h"
 #include "view/widgets/GallerySampleCatalog.h"
 #include "view/widgets/samples/SampleBuilders.h"
+#include "view/widgets/samples/WebViewSample.h"
 #include "view/shell/GalleryWindow.h"
 #include "view/support/GalleryToast.h"
 #include "viewmodel/GalleryNavigationViewModel.h"
@@ -1800,11 +1806,13 @@ TEST_F(GalleryContentPagesTest, ComponentReferencesMatchPublicIntegrationSurface
             const bool isSpatial = category.id == QStringLiteral("spatial");
             const bool isChartTools = category.id == QStringLiteral("chart-tools");
             const bool isQmlBridge = category.id == QStringLiteral("qml-bridge");
+            const bool isWebBridge = category.id == QStringLiteral("web-bridge");
             const bool isParticles = category.id == QStringLiteral("particles");
             EXPECT_EQ(reference.cmakeTarget,
                 isSpatial          ? QStringLiteral("FluentQt::Spatial")
                     : isChartTools ? QStringLiteral("FluentQt::ChartTools")
                     : isQmlBridge  ? QStringLiteral("FluentQt::QmlBridge")
+                    : isWebBridge  ? QStringLiteral("FluentQt::WebBridge")
                     : isParticles
                     ? QStringLiteral("FluentQt::Particles")
                     : QStringLiteral("FluentQt::FluentQt"));
@@ -1828,6 +1836,11 @@ TEST_F(GalleryContentPagesTest, ComponentReferencesMatchPublicIntegrationSurface
                 EXPECT_EQ(reference.pythonImport,
                     QStringLiteral("from fluentqt.charttools import %1").arg(component.title));
                 EXPECT_TRUE(reference.pythonInstall.contains(QStringLiteral("FLUENT_QT_BUILD_CHART_TOOLS=ON")));
+            } else if (isWebBridge) {
+                EXPECT_EQ(reference.header, QStringLiteral("<FluentQt/WebBridge.h>"));
+                EXPECT_TRUE(reference.hasPythonReference());
+                EXPECT_EQ(reference.pythonType, QStringLiteral("QTextBrowser (Gallery example only)"));
+                EXPECT_EQ(reference.pythonImport, QStringLiteral("from PySide6.QtWidgets import QTextBrowser"));
             } else if (isQmlBridge) {
                 EXPECT_EQ(reference.header, QStringLiteral("<FluentQt/QmlBridge.h>"));
                 EXPECT_TRUE(reference.hasPythonReference());
@@ -2226,6 +2239,7 @@ TEST_F(GalleryContentPagesTest, AllControlsRouteListsEveryComponent)
     EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("chart-tools-session")));
     EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("chart-dataset")));
     EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("qml-view")));
+    EXPECT_FALSE(page->componentRouteIds().contains(QStringLiteral("web-view")));
 }
 
 TEST_F(GalleryContentPagesTest, PluginLandingListsModulesSeparatelyFromControls)
@@ -2245,11 +2259,7 @@ TEST_F(GalleryContentPagesTest, PluginLandingListsModulesSeparatelyFromControls)
 #ifdef FLUENT_QT_HAS_CHART_TOOLS
     modules.append(QStringLiteral("chart-tools"));
 #endif
-    if (modules.isEmpty()) {
-        EXPECT_EQ(entry, nullptr);
-        EXPECT_EQ(navigation.itemById(QStringLiteral("plugins")), nullptr);
-        return;
-    }
+    modules.append(QStringLiteral("web-bridge"));
     ASSERT_NE(entry, nullptr);
     GalleryCategoryPage page(*entry, navigation);
     EXPECT_EQ(page.componentRouteIds(), modules);
@@ -2285,6 +2295,298 @@ TEST_F(GalleryContentPagesTest, PluginLandingListsModulesSeparatelyFromControls)
     EXPECT_EQ(window.currentRouteId(), "chart-tools-session");
     EXPECT_TRUE(window.navigateToSearchResult("ChartDataset"));
     EXPECT_EQ(window.currentRouteId(), "chart-dataset");
+#endif
+}
+
+TEST_F(GalleryContentPagesTest, Contract_WebBridgeSharesRoutesAndTeachingSources)
+{
+    GalleryNavigationViewModel navigation;
+    const auto samples = fluent::gallery::gallerySamplesForRoute("web-view");
+    EXPECT_EQ(navigation.parentRouteId("web-bridge"), "plugins");
+    EXPECT_EQ(navigation.parentRouteId("web-view"), "web-bridge");
+    const auto* module = galleryContentEntry("web-bridge");
+    ASSERT_NE(module, nullptr);
+    GalleryCategoryPage page(*module, navigation);
+    EXPECT_EQ(page.componentRouteIds(), QStringList{"web-view"});
+    GalleryWindow window;
+    EXPECT_TRUE(window.navigateToSearchResult("WebBridge"));
+    EXPECT_EQ(window.currentRouteId(), "web-bridge");
+    EXPECT_TRUE(window.navigateToSearchResult("WebView"));
+    EXPECT_EQ(window.currentRouteId(), "web-view");
+    ASSERT_EQ(samples.size(), 3);
+    EXPECT_EQ(samples.first().id, "web-view-page");
+    EXPECT_EQ(samples.at(1).id, "web-view-preview");
+    EXPECT_EQ(samples.last().id, "web-view-controls");
+    QFile journal(":/app/samples/webbridge/index.html");
+    ASSERT_TRUE(journal.open(QIODevice::ReadOnly));
+    const auto html = QString::fromUtf8(journal.readAll());
+    EXPECT_TRUE(html.contains("A day above the clouds"));
+    EXPECT_TRUE(html.contains("href=\"#packing\""));
+    using fluent::gallery::WebViewSample;
+    EXPECT_TRUE(html.startsWith("<!doctype html>"));
+    const auto fragment = WebViewSample::journalPart("fluent");
+    ASSERT_FALSE(fragment.isEmpty());
+    EXPECT_FALSE(fragment.contains("<!doctype"));
+    EXPECT_FALSE(fragment.contains("<title>"));
+    EXPECT_FALSE(fragment.contains("<meta"));
+    EXPECT_TRUE(fragment.contains("<style>"));
+    EXPECT_TRUE(fragment.contains("<script>"));
+    EXPECT_TRUE(fragment.contains(WebViewSample::journalPart("article")));
+    EXPECT_TRUE(WebViewSample::journalPart("article").startsWith("<main"));
+    EXPECT_TRUE(WebViewSample::journalPart("cover").startsWith("<svg"));
+    EXPECT_TRUE(WebViewSample::journalPart("absent").isEmpty());
+    EXPECT_TRUE(samples.first().usageSnippet.contains("setHtml"));
+    EXPECT_TRUE(samples.at(1).usageSnippet.contains("setPreviewHtml"));
+    const auto& source = samples.at(1).codeSnippet;
+    EXPECT_TRUE(source.contains("<table "));
+    EXPECT_TRUE(source.contains("<thead><tr><th>"));
+    EXPECT_TRUE(source.contains("<tbody>"));
+    EXPECT_TRUE(source.contains("<tr><td>"));
+    EXPECT_TRUE(source.contains("<a href="));
+    EXPECT_TRUE(source.contains("<script>document.body.textContent"));
+    EXPECT_TRUE(samples.last().usageSnippet.contains("messageReceived"));
+    EXPECT_TRUE(samples.last().usageSnippet.contains("postMessage"));
+    EXPECT_TRUE(samples.last().codeSnippet.contains("window.fluent.postMessage"));
+    EXPECT_TRUE(samples.last().codeSnippet.contains("setZoomFactor"));
+    const auto* entry = galleryContentEntry("web-view");
+    ASSERT_NE(entry, nullptr);
+    GalleryComponentPageOptions options;
+    options.requestBilingualDocumentation = true;
+    GalleryComponentPage bilingual(*entry, navigation, options);
+    ASSERT_TRUE(bilingual.bilingualDocumentationEnabled());
+    ASSERT_NE(bilingual.referenceCard()->languageSelector(), nullptr);
+    bilingual.referenceCard()->languageSelector()->pythonButton()->click();
+    ASSERT_EQ(bilingual.sampleCount(), 3);
+    for (auto* card : bilingual.sampleCards()) {
+        ASSERT_NE(card->codeBlock(), nullptr);
+        EXPECT_EQ(card->codeBlock()->codeLanguage(), GalleryCodeLanguage::Python);
+        const auto python = galleryPythonSnippet("web-view", card->sampleId());
+        EXPECT_TRUE(python.contains("QTextBrowser"));
+        EXPECT_FALSE(python.contains("fluentqt.webbridge"));
+        auto* block = card->codeBlock();
+        auto* tabs = block->findChild<fluent::navigation::SelectorBar*>("galleryCodeBlockSourceSelector");
+        ASSERT_NE(tabs, nullptr);
+        ASSERT_EQ(tabs->itemCount(), 3);
+        EXPECT_FALSE(tabs->isHidden());
+        tabs->setSelectedIndex(2);
+        for (const auto language : {GalleryCodeLanguage::Python, GalleryCodeLanguage::Cpp}) {
+            block->setCodeLanguage(language);
+            ASSERT_EQ(block->sourceFileBundle().size(), 2);
+            EXPECT_EQ(block->sourceLanguage(), "html");
+            EXPECT_EQ(block->code(), block->sourceFileBundle().last().code);
+            if (card->sampleId() == "web-view-page") {
+                EXPECT_EQ(block->code(), html);
+                block->copyButton()->click();
+                EXPECT_EQ(QApplication::clipboard()->text(), html);
+            }
+        }
+        tabs->setSelectedIndex(1);
+        EXPECT_EQ(block->sourceLanguage(), "cpp");
+        EXPECT_EQ(block->code(), block->sourceFileBundle().first().code);
+        tabs->setSelectedIndex(0);
+        EXPECT_EQ(block->code(), block->sourceFileBundle().first().usageSnippet);
+        block->setCodeLanguage(GalleryCodeLanguage::Python);
+        EXPECT_NE(card->findChild<Button*>("openWebView"), nullptr);
+#ifdef FLUENT_QT_HAS_WEB_BRIDGE
+        EXPECT_EQ(card->findChild<fluent::webbridge::WebSession*>(), nullptr);
+        EXPECT_EQ(card->findChild<fluent::webbridge::WebView*>(), nullptr);
+#endif
+    }
+    bilingual.referenceCard()->languageSelector()->cppButton()->click();
+    EXPECT_EQ(bilingual.codeLanguage(), GalleryCodeLanguage::Cpp);
+}
+
+TEST_F(GalleryContentPagesTest, Contract_WebBridgeSamplesOpenOnDemandAndReleaseOnHide)
+{
+    using fluent::textfields::Label;
+    const auto samples = fluent::gallery::gallerySamplesForRoute("web-view");
+    ASSERT_EQ(samples.size(), 3);
+#ifndef FLUENT_QT_HAS_WEB_BRIDGE
+    QWidget host;
+    host.resize(840, 680);
+    host.show();
+    for (const auto& sample : samples) {
+        SCOPED_TRACE(sample.id.toStdString());
+        std::unique_ptr<QWidget> preview(sample.createPreview(&host));
+        preview->show();
+        auto* open = preview->findChild<Button*>("openWebView");
+        ASSERT_NE(open, nullptr);
+        open->click();
+        QPointer<QTextBrowser> page = host.findChild<QTextBrowser*>("webDocument");
+        ASSERT_TRUE(page);
+        EXPECT_FALSE(page->viewport()->autoFillBackground());
+        EXPECT_FALSE(page->openLinks());
+        EXPECT_FALSE(page->openExternalLinks());
+        auto* theme = host.findChild<Button*>("webTheme");
+        auto* scale = host.findChild<fluent::basicinput::RadioButton*>("webZoom200");
+        ASSERT_TRUE(theme && scale);
+        auto* status = host.findChild<Label*>("webStatus");
+        ASSERT_TRUE(status);
+        ASSERT_TRUE(QTest::qWaitFor([&] { return status->isVisible() && status->height() > 0; }));
+        const auto background = page->palette().color(QPalette::Base);
+        theme->click();
+        EXPECT_NE(page->palette().color(QPalette::Base), background);
+        const auto original = QFontInfo(page->document()->defaultFont()).pixelSize();
+        scale->click();
+        EXPECT_GT(QFontInfo(page->document()->defaultFont()).pixelSize(), original);
+        if (sample.id == "web-view-page") {
+            const auto text = page->toPlainText();
+            EXPECT_TRUE(text.contains("A day above the clouds"));
+            EXPECT_FALSE(text.contains("addEventListener"));
+            EXPECT_FALSE(text.contains("linearGradient"));
+            const auto cursor = page->document()->find(QString(QChar::ObjectReplacementCharacter));
+            ASSERT_FALSE(cursor.isNull());
+            const auto image = cursor.charFormat().toImageFormat();
+            const QSvgRenderer svg(fluent::gallery::WebViewSample::journalPart("cover").toUtf8());
+            const auto size = svg.viewBoxF().size();
+            ASSERT_FALSE(size.isEmpty());
+            ASSERT_GT(image.width(), 0);
+            EXPECT_NEAR(image.height(), image.width() * size.height() / size.width(), 1.0);
+            EXPECT_TRUE(QTest::qWaitFor([&] { return page->verticalScrollBar()->maximum() > 0; }));
+            page->anchorClicked(QUrl("#packing"));
+            EXPECT_GT(page->verticalScrollBar()->value(), 0);
+            page->anchorClicked(QUrl("#top"));
+            EXPECT_LE(page->verticalScrollBar()->value(), 10);
+            EXPECT_EQ(page->horizontalScrollBar()->maximum(), 0);
+        } else if (sample.id == "web-view-preview") {
+            EXPECT_TRUE(page->toPlainText().contains("Display settings"));
+            EXPECT_TRUE(page->toPlainText().contains("Web zoom"));
+            EXPECT_FALSE(page->toHtml().contains("#display"));
+        } else {
+            auto* add = host.findChild<Button*>("qtIncrement");
+            auto* label = host.findChild<Label*>("qtCount");
+            ASSERT_TRUE(add && label);
+            add->click();
+            EXPECT_TRUE(page->toPlainText().contains("Checks 1"));
+            page->anchorClicked(QUrl("#increment"));
+            EXPECT_EQ(label->text(), QStringLiteral("Qt · Checks 2"));
+            EXPECT_TRUE(page->toPlainText().contains("Checks 2"));
+            theme->click();
+            EXPECT_TRUE(page->toPlainText().contains("Checks 2"));
+            EXPECT_TRUE(status->text().contains("Displayed count 2"));
+            page->anchorClicked(QUrl("#other"));
+            EXPECT_EQ(label->text(), QStringLiteral("Qt · Checks 2"));
+        }
+        preview->hide();
+        EXPECT_TRUE(QTest::qWaitFor([&] { return !page; }));
+    }
+#else
+    using fluent::webbridge::WebView;
+    for (const auto& sample : samples) {
+        SCOPED_TRACE(sample.id.toStdString());
+        // Opening a native preview from a scrolled card must not change how its owner is painted.
+        QScrollArea page;
+        page.resize(360, 200);
+        auto* preview = sample.createPreview(nullptr);
+        ASSERT_NE(preview, nullptr);
+        preview->resize(300, 400);
+        page.setWidget(preview);
+        page.show();
+        page.verticalScrollBar()->setValue(80);
+        ASSERT_GT(page.verticalScrollBar()->value(), 0);
+        auto* open = preview->findChild<Button*>("openWebView");
+        ASSERT_NE(open, nullptr);
+        auto* const viewportHandle = page.viewport()->windowHandle();
+        auto* const buttonHandle = open->windowHandle();
+        open->click();
+        QPointer<WebView> view = preview->findChild<WebView*>();
+        ASSERT_TRUE(view);
+        ASSERT_TRUE(QTest::qWaitFor(
+            [&] {
+                return view && (view->status() == WebView::Status::Ready || view->status() == WebView::Status::Error);
+            },
+            20000));
+        EXPECT_EQ(page.viewport()->windowHandle(), viewportHandle);
+        EXPECT_EQ(open->windowHandle(), buttonHandle);
+        auto* status = preview->findChild<Label*>("webStatus");
+        auto* fallback = preview->findChild<Label*>("webFallback");
+        ASSERT_TRUE(status && fallback);
+        auto* add = preview->findChild<Button*>("qtIncrement");
+        const bool interactive = sample.id == "web-view-controls";
+        EXPECT_EQ(add != nullptr, interactive);
+        if (QGuiApplication::platformName() == "cocoa")
+            ASSERT_EQ(view->status(), WebView::Status::Ready) << view->lastError().toStdString();
+        if (view->status() == WebView::Status::Error) {
+            EXPECT_FALSE(view->isVisible());
+            EXPECT_TRUE(fallback->isVisible());
+            EXPECT_FALSE(view->lastError().isEmpty());
+            EXPECT_TRUE(status->text().contains(view->lastError()));
+            if (add)
+                EXPECT_FALSE(add->isEnabled());
+            else if (sample.id == "web-view-page")
+                EXPECT_TRUE(fallback->text().contains("Fieldnotes"));
+            else {
+                EXPECT_TRUE(fallback->text().contains("Display settings"));
+                EXPECT_TRUE(fallback->text().contains("Web zoom"));
+                EXPECT_FALSE(fallback->text().contains("<"));
+            }
+        } else {
+            EXPECT_FALSE(fallback->isVisible());
+            EXPECT_TRUE(status->text().contains(view->backendName()));
+            auto* theme = preview->findChild<Button*>("webTheme");
+            ASSERT_NE(theme, nullptr);
+            const bool journal = sample.id == "web-view-page";
+            if (journal) {
+                // Instrument only the test copy of the trusted fragment, never the copyable page.
+                QFont hostFont = view->font();
+                hostFont.setPixelSize(19);
+                view->setFont(hostFont);
+                const auto probe = QStringLiteral(R"html(<script>
+window.addEventListener("fluentmessage", () => {
+    const root = document.documentElement;
+    const body = getComputedStyle(document.body);
+    const inherited = getComputedStyle(root);
+    const scroller = root.hasAttribute("data-scaled") ? document.body : document.scrollingElement;
+    document.querySelector('a[href="#packing"]').click();
+    const moved = scroller.scrollTop > 0;
+    document.querySelector('a[href="#top"]').click();
+    window.fluent.postMessage({
+        font: body.fontSize, family: body.fontFamily === inherited.fontFamily,
+        line: body.lineHeight === inherited.lineHeight, moved, top: scroller.scrollTop
+    });
+});
+</script>)html");
+                ASSERT_TRUE(view->setHtml(fluent::gallery::WebViewSample::journalPart("fluent") + probe));
+                ASSERT_TRUE(QTest::qWaitFor([&] { return view && view->status() == WebView::Status::Ready; }, 20000));
+            }
+            const auto original = view->effectiveTheme();
+            theme->click();
+            EXPECT_NE(view->effectiveTheme(), original);
+            EXPECT_EQ(fluent::FluentElement::currentTheme(), fluent::FluentElement::Light);
+            for (int percent : {125, 150, 200, 100}) {
+                auto* choice = preview->findChild<fluent::basicinput::RadioButton*>(QString("webZoom%1").arg(percent));
+                ASSERT_NE(choice, nullptr);
+                choice->click();
+                EXPECT_EQ(view->zoomFactor(), percent / 100.0);
+                if (journal) {
+                    SCOPED_TRACE(percent);
+                    QSignalSpy reply(view.data(), &WebView::messageReceived);
+                    ASSERT_TRUE(view->postMessage({}));
+                    ASSERT_TRUE(!reply.isEmpty() || reply.wait(5000));
+                    const auto result = reply.first().at(0).toJsonObject();
+                    EXPECT_EQ(result.value("font").toString(), "19px");
+                    EXPECT_TRUE(result.value("family").toBool());
+                    EXPECT_TRUE(result.value("line").toBool());
+                    EXPECT_TRUE(result.value("moved").toBool());
+                    EXPECT_NEAR(result.value("top").toDouble(-1), 0, 0.5);
+                }
+            }
+            if (interactive) {
+                ASSERT_TRUE(add && add->isEnabled());
+                add->click();
+                EXPECT_TRUE(QTest::qWaitFor([&] { return status->text().contains("Confirmed count 1"); }, 5000));
+            } else if (sample.id == "web-view-preview") {
+                EXPECT_FALSE(view->postMessage({{"count", 1}}));
+            }
+        }
+        open->click();
+        EXPECT_EQ(preview->findChildren<WebView*>().size(), 1);
+        preview->hide();
+        EXPECT_TRUE(QTest::qWaitFor([&] { return !view; }));
+        page.verticalScrollBar()->setValue(0);
+        EXPECT_EQ(page.viewport()->windowHandle(), viewportHandle);
+        EXPECT_EQ(open->windowHandle(), buttonHandle);
+    }
 #endif
 }
 
@@ -5074,13 +5376,8 @@ TEST_F(GalleryContentPagesTest, EverySampleHasCppAndGeneratedPythonTeachingSourc
                         << "QML belongs in a separate named source file";
                 }
                 EXPECT_FALSE(sample.codeSnippet.contains(QStringLiteral("import QtQuick.Controls")));
-                const QString pythonSource = galleryPythonSnippet(component.id, sample.id);
-                if (reference.hasPythonReference()) {
-                    EXPECT_FALSE(pythonSource.isEmpty());
-                    ++pythonSamples;
-                } else {
-                    EXPECT_TRUE(pythonSource.isEmpty());
-                }
+                EXPECT_FALSE(galleryPythonSnippet(component.id, sample.id).isEmpty());
+                ++pythonSamples;
 
                 std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
                 ASSERT_NE(preview, nullptr);
@@ -5120,7 +5417,7 @@ TEST_F(GalleryContentPagesTest, EverySampleHasCppAndGeneratedPythonTeachingSourc
                 // zh_CN: 对话框、浮层、提示以及托管 Toast 堆叠示例会在触发后创建瞬态表面；
                 // Window 示例使用嵌入式 chrome 模拟，避免嵌套顶层窗口。
                 const bool deferredPreview = category.id == QStringLiteral("dialogs-flyouts")
-                    || component.id == QStringLiteral("tooltip")
+                    || component.id == QStringLiteral("web-view") || component.id == QStringLiteral("tooltip")
                     || (component.id == QStringLiteral("toast")
                         && (sample.id == QStringLiteral("toast-stacking")
                             || sample.id == QStringLiteral("toast-update-key")))
@@ -5142,7 +5439,8 @@ TEST_F(GalleryContentPagesTest, EverySampleHasCppAndGeneratedPythonTeachingSourc
                 codeSampleIds.append(sample.id);
                 ++auditedSamples;
             }
-            EXPECT_EQ(galleryPythonSnippetsAvailable(component.id, codeSampleIds), reference.hasPythonReference());
+            EXPECT_TRUE(reference.hasPythonReference()) << component.id.toStdString();
+            EXPECT_TRUE(galleryPythonSnippetsAvailable(component.id, codeSampleIds)) << component.id.toStdString();
         }
     }
 

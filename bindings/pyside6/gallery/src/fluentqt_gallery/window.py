@@ -1051,7 +1051,9 @@ def build_component_page(
     _add_section_heading(layout, "Overview", content)
     layout.addWidget(_body(entry.description, content))
     _add_section_heading(layout, "Use", content)
-    reference = GalleryReferenceCard(entry.name, entry.category_id, content)
+    reference = GalleryReferenceCard(
+        entry.name, entry.category_id, content, portable_widget=entry.portable_widget
+    )
     layout.addWidget(reference)
     _add_section_heading(layout, "Live examples", content)
     if entry.category_id == "spatial":
@@ -3165,16 +3167,16 @@ class GalleryWindow(fluentqt.Window):
                 if actual_ids != expected_ids:
                     raise AssertionError("SampleCard order differs from native contract")
                 for result in results:
-                    if result.parity_level != "native-equivalent":
+                    if result.parity_level != entry.parity_level:
                         raise AssertionError(
-                            "{0} is only {1}, not a native-equivalent port".format(
-                                result.sample_id, result.parity_level
+                            "{0} has parity level {1}, expected {2}".format(
+                                result.sample_id, result.parity_level, entry.parity_level
                             )
                         )
-                    if entry.name not in result.covered_types:
+                    if entry.preview_type not in result.covered_types:
                         raise AssertionError(
-                            "{0} does not instantiate fluentqt.{1}".format(
-                                result.sample_id, entry.name
+                            "{0} does not cover {1}".format(
+                                result.sample_id, entry.preview_type
                             )
                         )
                     if not result.source.strip():

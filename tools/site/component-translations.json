@@ -508,6 +508,15 @@
     "usage": "先激活 QmlSession，再通过 QmlSession::createView() 创建 QmlView 并加载 QML 文件。若与 OpenGL 控件共用窗口，需在创建首个 Quick 视图前先选择图形后端。",
     "usage_en": "Activate a QmlSession, create a QmlView with QmlSession::createView(), and load a QML URL. When sharing a window with OpenGL views, select the Quick graphics backend before creating the first Quick view."
   },
+  "web-view": {
+    "name": "网页视图",
+    "description": "在桌面 C++ 应用中用系统网页引擎预览本地 HTML，或与应用自带的可信网页交换消息。",
+    "description_en": "Use the system web engine in a desktop C++ app to preview local HTML or exchange messages with a trusted page.",
+    "sample": "web-view-page",
+    "example": "浏览旅行手记",
+    "usage": "打开 Fieldnotes 旅行手记，点击页内链接跳转到不同章节。切换到 HTML 标签可查看和复制网页源码。桌面 C++ 版启用 WebBridge 后通过 setHtml() 加载应用自带的可信页面。其他版本用 Qt 富文本展示文章，不执行脚本。",
+    "usage_en": "Follow the chapter links in Fieldnotes. Open the HTML tab to view and copy the page source. Desktop C++ with WebBridge loads the trusted, bundled page with setHtml(). Other builds display the article as Qt rich text without running scripts."
+  },
   "menu": {
     "name": "菜单",
     "description": "弹出式命令菜单，支持分组、快捷键、勾选项和多级子菜单。",

@@ -254,6 +254,8 @@ ROUTE_ICON_NAMES = {
     "chart-tools-session": "ic_fluent_data_trending_20_regular",
     "chart-dataset": "ic_fluent_data_funnel_20_regular",
     "qml-bridge": "ic_fluent_code_20_regular",
+    "web-bridge": "ic_fluent_globe_20_regular",
+    "web-view": "ic_fluent_globe_desktop_20_regular",
     "all-controls": chr(0xE890),
     "basic-input": chr(0xE73E),
     "collections": chr(0xE80A),
@@ -1891,6 +1893,8 @@ class GalleryReferenceCard(QFrame):
         api_type: str,
         category_id: str,
         parent: QWidget | None = None,
+        *,
+        portable_widget: str = "",
     ) -> None:
         super().__init__(parent)
         self.setObjectName("galleryComponentReferenceCard")
@@ -1903,11 +1907,13 @@ class GalleryReferenceCard(QFrame):
         layout.setColumnStretch(1, 1)
         self._keys = []
         self._values = []
-        module = _REFERENCE_MODULES[category_id]
+        module = "PySide6.QtWidgets" if portable_widget else _REFERENCE_MODULES[category_id]
         for row, (name, value, object_name) in enumerate(
             (
                 (
                     "Import",
+                    f"from {module} import {portable_widget}"
+                    if portable_widget else
                     "import fluentqt\nfrom fluentqt.spatial import SpatialView, SpatialItem"
                     if category_id == "spatial" else
                     "from fluentqt.{0} import {1}".format(module, api_type)
@@ -1918,12 +1924,14 @@ class GalleryReferenceCard(QFrame):
                 ),
                 (
                     "Type",
+                    f"{portable_widget} (Gallery example only)"
+                    if portable_widget else
                     api_type if category_id in {"spatial", "particles", "qml-bridge", "chart-tools"} else "fluentqt.{0}".format(api_type),
                     "galleryComponentReferenceType",
                 ),
                 (
                     "Module",
-                    "fluentqt.{0}".format(module),
+                    module if portable_widget else "fluentqt.{0}".format(module),
                     "galleryComponentReferenceModule",
                 ),
             )

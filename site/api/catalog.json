@@ -23,9 +23,9 @@
     "docs/ai/generated/fluentqt-ai-catalog.json"
   ],
   "summary": {
-    "components": 109,
-    "public_headers": 199,
-    "categories": 17
+    "components": 110,
+    "public_headers": 202,
+    "categories": 18
   },
   "categories": [
     {
@@ -77,6 +77,11 @@
       "id": "chart-tools",
       "title": "ChartTools",
       "component_count": 2
+    },
+    {
+      "id": "web-bridge",
+      "title": "WebBridge",
+      "component_count": 1
     },
     {
       "id": "menus-toolbars",
@@ -3971,6 +3976,7 @@
         "installed_declaration_header": "<FluentQt/components/particles/ParticleBackdrop.h>",
         "qualified_type": "fluent::particles::ParticleBackdrop",
         "target": "FluentQt::Particles",
+        "build_option": "FLUENT_QT_BUILD_PARTICLES=ON",
         "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/particles/ParticleBackdrop.h"
       },
       "python": {
@@ -4033,6 +4039,7 @@
         "installed_declaration_header": "<FluentQt/components/spatial/SpatialView.h>",
         "qualified_type": "fluent::spatial::SpatialView",
         "target": "FluentQt::Spatial",
+        "build_option": "FLUENT_QT_BUILD_SPATIAL=ON",
         "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/spatial/SpatialView.h"
       },
       "python": {
@@ -4214,6 +4221,7 @@
         "installed_declaration_header": "<FluentQt/components/spatial/SpatialItem.h>",
         "qualified_type": "fluent::spatial::SpatialItem",
         "target": "FluentQt::Spatial",
+        "build_option": "FLUENT_QT_BUILD_SPATIAL=ON",
         "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/spatial/SpatialItem.h"
       },
       "python": {
@@ -4341,6 +4349,7 @@
         "installed_declaration_header": "<FluentQt/components/qmlbridge/QmlView.h>",
         "qualified_type": "fluent::qmlbridge::QmlView",
         "target": "FluentQt::QmlBridge",
+        "build_option": "FLUENT_QT_BUILD_QML_BRIDGE=ON",
         "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/qmlbridge/QmlView.h"
       },
       "python": {
@@ -4403,6 +4412,7 @@
         "installed_declaration_header": "<FluentQt/components/charttools/ChartToolsSession.h>",
         "qualified_type": "fluent::charttools::ChartToolsSession",
         "target": "FluentQt::ChartTools",
+        "build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON",
         "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charttools/ChartToolsSession.h"
       },
       "python": {
@@ -4465,6 +4475,7 @@
         "installed_declaration_header": "<FluentQt/components/charttools/ChartDataset.h>",
         "qualified_type": "fluent::charttools::ChartDataset",
         "target": "FluentQt::ChartTools",
+        "build_option": "FLUENT_QT_BUILD_CHART_TOOLS=ON",
         "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/charttools/ChartDataset.h"
       },
       "python": {
@@ -4510,6 +4521,63 @@
           },
           "dark": {
             "url": "../assets/component-previews/chart-dataset/basic-dark.png"
+          }
+        }
+      }
+    },
+    {
+      "id": "web-view",
+      "title": "WebView",
+      "category_id": "web-bridge",
+      "description": "Read a travel journal, preview a table or share a counter with a page. The desktop C++ plugin uses a native web view. Other builds use Qt rich text without scripts.",
+      "capabilities": [
+        "web-content"
+      ],
+      "cpp": {
+        "public_header": "<FluentQt/WebBridge.h>",
+        "installed_declaration_header": "<FluentQt/components/webbridge/WebView.h>",
+        "qualified_type": "fluent::webbridge::WebView",
+        "target": "FluentQt::WebBridge",
+        "build_option": "FLUENT_QT_BUILD_WEB_BRIDGE=ON",
+        "declaration_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/webbridge/WebView.h"
+      },
+      "python": null,
+      "gallery": {
+        "route_id": "web-view",
+        "url": "https://calvinhxx.github.io/Fluent-Qt/gallery/?route=web-view",
+        "sample_source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/app/view/widgets/samples/WebBridgeSamples.cpp"
+      },
+      "tests": [
+        {
+          "target": "test_web_bridge_native",
+          "ctest_label": "test_web_bridge_native",
+          "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/tests/components/webbridge/TestWebBridgeNative.cpp"
+        }
+      ],
+      "sample_count": 3,
+      "documentation": {
+        "name": {
+          "en": "WebView",
+          "zh": "网页视图"
+        },
+        "description": {
+          "en": "Use the system web engine in a desktop C++ app to preview local HTML or exchange messages with a trusted page.",
+          "zh": "在桌面 C++ 应用中用系统网页引擎预览本地 HTML，或与应用自带的可信网页交换消息。"
+        },
+        "urls": {
+          "en": "web-view/",
+          "zh": "../zh-CN/api/web-view/"
+        },
+        "preview": {
+          "alt": {
+            "en": "WebView: Explore a travel journal",
+            "zh": "网页视图的真实 Gallery 示例"
+          },
+          "light": {
+            "url": "../assets/component-previews/web-view/basic-light.png"
+          },
+          "dark": {
+            "url": "../assets/component-previews/web-view/basic-dark.png"
           }
         }
       }
@@ -7106,6 +7174,13 @@
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/include/FluentQt/WebAssembly.h"
     },
     {
+      "include": "<FluentQt/WebBridge.h>",
+      "source": "include/FluentQt/WebBridge.h",
+      "summary": "Public declarations provided by WebBridge.",
+      "declarations": [],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/include/FluentQt/WebBridge.h"
+    },
+    {
       "include": "<FluentQt/compatibility/AccessibilityCompat.h>",
       "source": "src/compatibility/AccessibilityCompat.h",
       "summary": "Return type of QAccessibleInterface::relations() across Qt 5 and Qt 6.",
@@ -8763,6 +8838,25 @@
         "TextEdit"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/textfields/TextEdit.h"
+    },
+    {
+      "include": "<FluentQt/components/webbridge/WebSession.h>",
+      "source": "src/components/webbridge/WebSession.h",
+      "summary": "GUI-thread lifecycle for desktop web content. The host and all views are borrowed.",
+      "declarations": [
+        "WebSession"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/webbridge/WebSession.h"
+    },
+    {
+      "include": "<FluentQt/components/webbridge/WebView.h>",
+      "source": "src/components/webbridge/WebView.h",
+      "summary": "Desktop system web view. Attach to an active WebSession before loading content.",
+      "declarations": [
+        "WebView",
+        "Status"
+      ],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/components/webbridge/WebView.h"
     },
     {
       "include": "<FluentQt/components/windowing/TitleBar.h>",

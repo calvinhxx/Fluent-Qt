@@ -3,6 +3,8 @@
     <qresource prefix="/app">
         <file alias="assets/release-history.json">../tools/site/release-history.json</file>
         <file alias="playgrounds/button.json">assets/playgrounds/button.json</file>
+        <file alias="samples/WebViewSample.h">view/widgets/samples/WebViewSample.h</file>
+        <file alias="samples/webbridge/index.html">view/widgets/samples/webbridge/index.html</file>
         <file alias="samples/AsyncSearchSample.h">view/widgets/samples/AsyncSearchSample.h</file>
         <file alias="samples/CaretCompletionSample.h">view/widgets/samples/CaretCompletionSample.h</file>
         <file alias="samples/TimelineReplaySample.h">view/widgets/samples/TimelineReplaySample.h</file>
@@ -169,5 +171,6 @@
         <file alias="assets/control_images/spatial/SpatialView.svg">../tools/gallery/artwork/spatial/SpatialView.svg</file>
         <file alias="assets/control_images/spatial/SpatialItem.svg">../tools/gallery/artwork/spatial/SpatialItem.svg</file>
         <file alias="assets/control_images/qml-bridge/QmlView.svg">../tools/gallery/artwork/qml-bridge/QmlView.svg</file>
+        <file alias="assets/control_images/web-bridge/WebView.svg">../tools/gallery/artwork/web-bridge/WebView.svg</file>
     </qresource>
 </RCC>

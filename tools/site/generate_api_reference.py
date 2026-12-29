@@ -154,6 +154,7 @@ def _component_records(
                     "installed_declaration_header": _installed_include(declaration),
                     "qualified_type": cpp["qualified_type"],
                     "target": cpp["cmake_target"],
+                    **({"build_option": cpp["build_option"]} if "build_option" in cpp else {}),
                     "declaration_url": REPOSITORY_BLOB + declaration,
                 },
                 "python": component["python"],

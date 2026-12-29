@@ -282,7 +282,8 @@
       "text-edit",
       "thought-chain",
       "toggle-button",
-      "toggle-switch"
+      "toggle-switch",
+      "web-view"
     ]
   },
   "components": [

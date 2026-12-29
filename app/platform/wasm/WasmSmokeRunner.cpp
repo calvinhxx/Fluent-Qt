@@ -35,6 +35,7 @@
 #include <QSizePolicy>
 #include <QTimer>
 #include <QTextBlock>
+#include <QTextBrowser>
 #include <QTextDocument>
 #include <QTextLayout>
 #include <QVariantAnimation>
@@ -288,6 +289,7 @@ const QStringList& changedSampleProbeRoutes()
         QStringLiteral("navigation-view"),
         QStringLiteral("tab-view"),
         QStringLiteral("teaching-tip"),
+        QStringLiteral("web-view"),
     };
     return routes;
 }
@@ -393,6 +395,9 @@ private:
         if (currentRouteReady(m_currentRoute)) {
             QApplication::sendPostedEvents(nullptr, QEvent::LayoutRequest);
             QApplication::processEvents();
+            auto* component = qobject_cast<GalleryComponentPage*>(m_window->currentContentPage());
+            if (component && !component->bilingualDocumentationEnabled())
+                return fail(QStringLiteral("Missing C++ / Python example source for %1").arg(m_currentRoute));
             if (m_currentRoute == QStringLiteral("settings")) {
                 SettingsPage* settingsPage = m_window->currentSettingsPage();
                 auto* motionChoice = settingsPage
@@ -516,6 +521,8 @@ private:
 
     bool verifyChangedSampleRoute(QString* failure) const
     {
+        if (m_currentRoute == QStringLiteral("web-view"))
+            return verifyWebViewRoute(failure);
         if (m_currentRoute == QStringLiteral("multi-select-combobox"))
             return verifyMultiSelectRoute(failure);
         if (m_currentRoute == QStringLiteral("list-view"))
@@ -529,6 +536,76 @@ private:
         }
         return rejectSmoke(failure,
             QStringLiteral("No changed-sample probe is registered for route %1").arg(m_currentRoute));
+    }
+
+    bool verifyWebViewRoute(QString* failure) const
+    {
+        auto* page = qobject_cast<GalleryComponentPage*>(m_window->currentContentPage());
+        if (!page || !page->bilingualDocumentationEnabled() || page->sampleCount() != 3)
+            return rejectSmoke(failure, QStringLiteral("WebView needs all three bilingual Gallery samples"));
+
+        const auto cards = page->sampleCards();
+        for (auto* card : cards) {
+            auto* block = card->codeBlock();
+            if (!block || !block->languageSelector() || !block->hasPythonCode())
+                return rejectSmoke(failure, QStringLiteral("Missing WebView language selector"));
+            block->setCodeLanguage(GalleryCodeLanguage::Python);
+            if (!block->code().contains(QStringLiteral("QTextBrowser")))
+                return rejectSmoke(failure, QStringLiteral("WebView Python example did not load"));
+            auto* selector = block->findChild<navigation::SelectorBar*>(
+                QStringLiteral("galleryCodeBlockSourceSelector"));
+            if (!selector || selector->itemCount() != 3 || selector->isHidden())
+                return rejectSmoke(failure, QStringLiteral("WebView needs an HTML tab"));
+            selector->setSelectedIndex(2);
+            const auto html = block->code();
+            if (block->sourceLanguage() != QStringLiteral("html") || html.isEmpty())
+                return rejectSmoke(failure, QStringLiteral("Missing WebView HTML source"));
+            block->setCodeLanguage(GalleryCodeLanguage::Cpp);
+            if (block->sourceLanguage() != QStringLiteral("html")
+                || (card->sampleId() == QStringLiteral("web-view-page")
+                    && (block->code() != html || !html.contains(QStringLiteral("A day above the clouds")))))
+                return rejectSmoke(failure, QStringLiteral("WebView lost the HTML tab or its shared article"));
+            selector->setSelectedIndex(0);
+        }
+
+        // Exercise the portable page inside the browser's existing Qt surface.
+        auto* journal = cards.first()->findChild<basicinput::Button*>(QStringLiteral("openWebView"));
+        if (!journal || cards.first()->sampleId() != QStringLiteral("web-view-page"))
+            return rejectSmoke(failure, QStringLiteral("WebView journal is missing or out of order"));
+        journal->click();
+        auto* reader = journal->window()->findChild<QTextBrowser*>(QStringLiteral("webDocument"));
+        if (!reader || !reader->isVisible() || !reader->toPlainText().contains(QStringLiteral("Cedar Ridge")))
+            return rejectSmoke(failure, QStringLiteral("WebView article is missing"));
+        if (reader->viewport()->autoFillBackground())
+            return rejectSmoke(failure, QStringLiteral("WebView article must share the dialog surface during fade-in"));
+        auto* journalDialog = journal->window()->findChild<dialogs_flyouts::Dialog*>(
+            QStringLiteral("webViewExampleWindow"));
+        if (!journalDialog)
+            return rejectSmoke(failure, QStringLiteral("Missing WebView journal dialog"));
+        // Finish closing before looking up the next sample's dialog with the same name.
+        journalDialog->setAnimationEnabled(false);
+        journalDialog->accept();
+        QApplication::sendPostedEvents(journalDialog, QEvent::DeferredDelete);
+        auto* open = cards.last()->findChild<basicinput::Button*>(QStringLiteral("openWebView"));
+        if (!open || cards.last()->sampleId() != QStringLiteral("web-view-controls"))
+            return rejectSmoke(failure, QStringLiteral("WebView counter is missing or out of order"));
+        open->click();
+        // Dialog is a sibling of the Gallery window on the browser's Qt desktop.
+        auto* dialog = open->window()->findChild<dialogs_flyouts::Dialog*>(QStringLiteral("webViewExampleWindow"));
+        if (!dialog || !dialog->isVisible())
+            return rejectSmoke(failure, QStringLiteral("WebView counter dialog did not open"));
+        auto* document = dialog->findChild<QTextBrowser*>(QStringLiteral("webDocument"));
+        auto* increment = dialog->findChild<basicinput::Button*>(QStringLiteral("qtIncrement"));
+        auto* close = dialog->findChild<basicinput::Button*>(QStringLiteral("webClose"));
+        if (!document || !increment || !close || document->openLinks() || document->openExternalLinks())
+            return rejectSmoke(failure,
+                QStringLiteral("WebView portable counter is missing controls or permits links"));
+        increment->click();
+        document->anchorClicked(QUrl(QStringLiteral("#increment")));
+        if (!document->toPlainText().contains(QStringLiteral("Checks 2")))
+            return rejectSmoke(failure, QStringLiteral("WebView counter did not update from both controls"));
+        close->click();
+        return true;
     }
 
     bool verifyMultiSelectRoute(QString* failure) const
@@ -1080,7 +1157,9 @@ private:
         const qint64 finalHeapBreakMiB = heapBreakMiB();
         QString changedSampleSummary;
         if (m_requireChangedSampleProbes) {
-            changedSampleSummary = QStringLiteral("changed sample probes passed for all 5 routes; ");
+            changedSampleSummary =
+                QStringLiteral("changed sample probes passed for all %1 routes; ")
+                    .arg(changedSampleProbeRoutes().size());
         } else if (!m_changedSampleRoutesPassed.isEmpty()) {
             QStringList passedRoutes;
             for (const QString& routeId : changedSampleProbeRoutes()) {

@@ -44,6 +44,15 @@ CATEGORY_API = {
         "cmake_target": "FluentQt::QmlBridge",
         "build_option": "FLUENT_QT_BUILD_QML_BRIDGE=ON",
     },
+    "web-bridge": {
+        "cpp_header": "WebBridge.h",
+        "cpp_namespace": "fluent::webbridge",
+        "python_module": None,
+        "source_directory": "webbridge",
+        "sample_source": "WebBridgeSamples.cpp",
+        "cmake_target": "FluentQt::WebBridge",
+        "build_option": "FLUENT_QT_BUILD_WEB_BRIDGE=ON",
+    },
     "spatial": {
         "cpp_header": "Spatial.h",
         "cpp_namespace": "fluent::spatial",
@@ -150,6 +159,7 @@ TEST_SOURCE_OVERRIDES = {
     "chart-tools-session": "TestChartTools.cpp",
     "chart-dataset": "TestChartTools.cpp",
     "qml-view": "TestQmlBridge.cpp",
+    "web-view": "TestWebBridgeNative.cpp",
     "spatial-item": "TestSpatialView.cpp",
     "title-bar": "TestWindow.cpp",
     "line-chart": "TestChartView.cpp",
@@ -209,7 +219,8 @@ def _gallery_contract(project_root: Path) -> dict[str, object]:
         / "generate_gallery_contract.py"
     )
     module = _load_module("_fluentqt_gallery_contract", generator_path)
-    return module.generate_contract(project_root, include_cpp_only=True)
+    # The Gallery keeps full host files. Public examples share its concise Key usage.
+    return module.generate_contract(project_root, include_cpp_only=True, prefer_key_usage=True)
 
 
 def _project_version(project_root: Path) -> str:
@@ -488,6 +499,8 @@ def generate_catalog(project_root: Path) -> dict[str, object]:
                         f"{category_api['cpp_namespace']}::{component['api_type']}"
                     ),
                     "cmake_target": category_api.get("cmake_target", "FluentQt::FluentQt"),
+                    **({"build_option": category_api["build_option"]}
+                       if "build_option" in category_api else {}),
                 },
                 "python": {
                     "package": "FluentQt",

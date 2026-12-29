@@ -160,11 +160,16 @@ Package checks verify portability and asset contracts; quality claims require th
 | Agent workflow and consumer acceptance | [build-fluentqt-gui](../../.agents/skills/build-fluentqt-gui/SKILL.md) |
 | Optional project analysis exchange | [Project analysis schema](project-analysis.schema.json) |
 
+For WebView, the AI catalog and website use the desktop C++ branch of each
+Gallery **Key usage** example. The Gallery **Full example** tab retains the
+shared implementation, and **HTML** contains the corresponding page or fragment.
+
 Do not hand-edit generated catalogs or the Skill snapshot. Regenerate after
 component, sample, binding, test, or guidance changes:
 
 ```bash
 python3 tools/ai/generate_ai_catalog.py --project-root .
+python3 tools/dev/fluent_qt_repository_size.py
 ```
 
 After Skill or AI documentation changes, run the asset gate. It checks catalog

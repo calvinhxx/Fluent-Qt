@@ -88,6 +88,8 @@ part of CodeBlock's API.
 Gallery's `code-block` route demonstrates selection, copying, folding, bounded
 scrolling with a wrap toggle and a unified diff. Gallery source panels also reuse CodeBlock, with
 unlimited visible lines and an initially collapsed state.
+To inspect a complete HTML document, open **Plugins → WebBridge → WebView**,
+expand **Source code** under **Explore a travel journal**, and select **HTML**.
 
 <!-- docs-nav:bottom:start -->
 ---

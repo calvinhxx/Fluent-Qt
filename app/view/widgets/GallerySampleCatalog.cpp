@@ -19,6 +19,7 @@
 #include "samples/SpatialSamples.h"
 #include "samples/StatusInfoSamples.h"
 #include "samples/TextFieldsSamples.h"
+#include "samples/WebBridgeSamples.h"
 #include "samples/WindowingSamples.h"
 
 namespace fluent::gallery {
@@ -56,6 +57,7 @@ QVector<GallerySample> gallerySamplesForRoute(const QString& routeId)
 #ifdef FLUENT_QT_HAS_SPATIAL
         &spatialSamples,
 #endif
+        &webBridgeSamples,
     };
 
     for (SampleResolver resolver : resolvers) {

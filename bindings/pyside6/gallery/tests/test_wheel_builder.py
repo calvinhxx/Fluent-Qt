@@ -43,9 +43,11 @@ class GalleryWheelBuilderTest(unittest.TestCase):
             "identity.py",
             "metrics.py",
             "native_samples.py",
+            "native_samples_webbridge.py",
             "visual.py",
             "window.py",
             "assets/app-icon.png",
+            "assets/webbridge/index.html",
             "whats_new.py",
             "assets/release-history.json",
             "assets/icon_aliases.json",
@@ -94,6 +96,8 @@ class GalleryWheelBuilderTest(unittest.TestCase):
                     "fluentqt_gallery-1.5.0.dist-info/WHEEL"
                 ).decode("utf-8")
             self.assertIn("fluentqt_gallery/__init__.py", names)
+            self.assertIn("fluentqt_gallery/native_samples_webbridge.py", names)
+            self.assertIn("fluentqt_gallery/assets/webbridge/index.html", names)
             self.assertFalse(any(name.startswith("fluentqt/") for name in names))
             self.assertIn("Requires-Python: >=3.11,<3.14", metadata)
             parsed = Parser().parsestr(metadata)

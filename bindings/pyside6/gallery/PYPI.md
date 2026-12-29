@@ -28,7 +28,12 @@ No separate `.exe`, `.dmg`, or `.deb` is required for the Python application.
 - The same component categories and ordered routes as the native C++ Gallery.
 - Live Python examples for input, layout, collections, charts, date and time,
   overlays, navigation, scrolling, status, text fields, windowing, and optional
-  Plugins modules (Particles, Spatial, QmlBridge).
+  Plugins modules (Particles, Spatial, QmlBridge and ChartTools).
+- **Plugins → WebBridge → WebView** includes an illustrated travel journal,
+  a release-notes table and a shared counter with a local action link.
+  Open **Source code** to copy the Python example and its **HTML** tab.
+  These examples use Qt rich text without executing JavaScript and do not
+  require a Python binding for the native C++ WebBridge plugin.
 - Fluent Light and Dark themes, accent customization, responsive navigation,
   search, isolated settings, and native window integration.
 - Packaged artwork and source snippets without adding Gallery assets to the

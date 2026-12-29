@@ -186,6 +186,13 @@ class CatalogMcpTest(unittest.TestCase):
         self.assertTrue(any(item["id"] == "spatial-view" for item in sp["results"]))
         self.assertTrue(all(item["cpp"]["cmake_target"] == "FluentQt::Spatial" for item in sp["results"]))
 
+        web_query = {"query": "WebView", "cmake_target": "FluentQt::WebBridge"}
+        _, native = self.call(server, "catalog_search_components", web_query)
+        self.assertEqual([item["id"] for item in native["results"]], ["web-view"])
+        self.assertEqual(native["results"][0]["cpp"]["build_option"], "FLUENT_QT_BUILD_WEB_BRIDGE=ON")
+        _, python = self.call(server, "catalog_search_components", {**web_query, "python_only": True})
+        self.assertEqual(python["results"], [])
+
         for ident in ("heat-map-chart", "HeatMapChart", "fluent::charts::HeatMapChart"):
             raw, comp = self.call(server, "catalog_get_component", {"component": ident, "include_samples": True})
             self.assertFalse(raw.get("isError", False))
@@ -264,6 +271,21 @@ class CatalogMcpTest(unittest.TestCase):
 
         raw_miss, _ = self.call(server, "catalog_get_samples", {"sample_id": "does-not-exist"})
         self.assertTrue(raw_miss["isError"])
+
+    def test_web_view_exposes_public_key_usage_instead_of_repeating_the_gallery_header(self) -> None:
+        _, result = self.call(self.new_server(), "catalog_get_samples", {"component": "web-view", "language": "cpp"})
+        samples = {sample["sample_id"]: sample for sample in result["samples"]}
+        self.assertEqual(set(samples), {"web-view-page", "web-view-preview", "web-view-controls"})
+        for sample in samples.values():
+            self.assertFalse(sample["cpp_truncated"])
+            code = sample["cpp_snippet"]
+            self.assertIn("#include <FluentQt/WebBridge.h>", code)
+            self.assertNotIn("FLUENT_QT_HAS_WEB_BRIDGE", code)
+            self.assertNotIn("WebViewSample", code)
+        self.assertIn("setHtml(", samples["web-view-page"]["cpp_snippet"])
+        self.assertIn("setPreviewHtml(", samples["web-view-preview"]["cpp_snippet"])
+        self.assertIn("messageReceived", samples["web-view-controls"]["cpp_snippet"])
+        self.assertIn("postMessage(", samples["web-view-controls"]["cpp_snippet"])
 
     def test_button_auto_exclusive_uses_the_qt_spelling(self) -> None:
         for language in ("cpp", "python"):

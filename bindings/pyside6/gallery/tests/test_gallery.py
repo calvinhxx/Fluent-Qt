@@ -76,6 +76,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QSizePolicy,
+    QTextBrowser,
     QVBoxLayout,
     QWidget,
     QWidgetItem,
@@ -367,10 +368,25 @@ def _python_language_member_equivalents(module: ast.AST) -> set[str]:
         if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                 and node.func.attr == "items" and not node.args):
             equivalents.update({"cbegin", "cend", "key"})
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if (node.func.attr == "encode" and node.args
+                    and isinstance(node.args[0], ast.Constant) and node.args[0].value == "utf-8"):
+                equivalents.add("toUtf8")
+            if (node.func.attr == "read_text" and any(
+                    kw.arg == "encoding" and isinstance(kw.value, ast.Constant) and kw.value.value == "utf-8"
+                    for kw in node.keywords)):
+                equivalents.add("readAll")
         if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
                 and node.value.value == ""):
             equivalents.add("clear")
         if isinstance(node, ast.Subscript):
+            # A bounded slice starting at a marker in the same string is QString::mid.
+            if (isinstance(node.slice, ast.Slice) and node.slice.step is None
+                    and node.slice.upper is not None and isinstance(node.slice.lower, ast.Call)
+                    and isinstance(node.slice.lower.func, ast.Attribute)
+                    and node.slice.lower.func.attr == "index"
+                    and ast.unparse(node.slice.lower.func.value) == ast.unparse(node.value)):
+                equivalents.add("mid")
             # The inspector returns a dict of plain lists of rectangle dicts.
             if (isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Attribute)
                     and node.value.func.attr == "inspect_hit_regions" and node.value.args
@@ -3813,6 +3829,152 @@ print(json.dumps([name for name in heavy_modules if name in sys.modules]))
         self.assertTrue(expected)
         self.assertEqual(ported_sample_keys(), expected)
 
+    def test_web_bridge_portable_samples_are_searchable_and_do_not_require_a_browser(self):
+        from fluentqt_gallery.native_source_files import source_files_for_sample
+
+        window = GalleryWindow()
+        self.addCleanup(window.deleteLater)
+        self.addCleanup(window.close)
+        window.resize(1100, 780)
+        window.show()
+        for title, route in (("WebBridge", "web-bridge"), ("WebView", "web-view")):
+            self.assertEqual(gallery_window_module._best_search_route(title).id, route)
+            self.assertIsNone(window.visit_route(route))
+        self.assertEqual(ROUTE_BY_ID["web-bridge"].parent_id, "plugins")
+        self.assertEqual(ROUTE_BY_ID["web-view"].parent_id, "web-bridge")
+        page = window._pages["web-view"][1]
+        reference = page._gallery_reference_card
+        self.assertEqual(reference.findChild(fluentqt.Label, "galleryComponentReferenceImport").text(),
+                         "from PySide6.QtWidgets import QTextBrowser")
+        self.assertIn("Gallery example only", reference.findChild(
+            fluentqt.Label, "galleryComponentReferenceType").text())
+        initial_theme = fluentqt.current_theme()
+        self.assertEqual([r.sample_id for r in page._gallery_sample_results],
+                         ["web-view-page", "web-view-preview", "web-view-controls"])
+        for card in page._gallery_sample_cards:
+            result = card._gallery_result
+            with self.subTest(sample=result.sample_id):
+                self.assertEqual(result.parity_level, "portable")
+                self.assertEqual(result.covered_types, ("QTextBrowser",))
+                self.assertNotIn("fluentqt.webbridge", result.preview_source)
+                host, html = source_files_for_sample(result.sample_id, result)
+                self.assertEqual((host["language"], html["language"]), ("python", "html"))
+                # The exported host must contain only the demo on this card.
+                self.assertEqual("QSvgRenderer" in host["code"], result.sample_id == "web-view-page")
+                self.assertEqual("qtIncrement" in host["code"], result.sample_id == "web-view-controls")
+                self.assertEqual("FontRole.BodyStrong" in host["code"], result.sample_id == "web-view-page")
+                block = card._gallery_source_expander
+                self.assertEqual(block.code(), result.source)
+                block._source_selector.setSelectedIndex(2)
+                self.assertEqual(block.code(), html["code"])
+                self.assertEqual(block.language(), "html")
+                block._source_selector.setSelectedIndex(1)
+                self.assertEqual(block.code(), host["code"])
+                self.assertEqual(block.language(), "python")
+                self.assertNotIn(html["code"], host["code"])
+                block._source_selector.setSelectedIndex(0)
+                self.assertEqual(block.code(), result.source)
+                with TemporaryDirectory() as directory:
+                    source = Path(directory) / host["name"]
+                    (source.parent / html["name"]).write_text(html["code"], encoding="utf-8")
+                    namespace = {"__name__": "web_example", "__file__": str(source)}
+                    exec(compile(host["code"], str(source), "exec"), namespace)
+                    self.assertEqual(namespace["html"], html["code"])
+                    if result.sample_id == "web-view-page":
+                        section = namespace["section"]
+                        self.assertTrue(section("fluent").startswith("<style>"))
+                        self.assertNotIn("<meta", section("fluent"))
+                        self.assertTrue(section("cover").startswith("<svg"))
+                        self.assertEqual(section("absent"), "")
+                        namespace["html"] = "<!-- article:begin --><main>incomplete"
+                        self.assertEqual(section("article"), "")
+                        namespace["html"] = html["code"]
+                    namespace["panel"].deleteLater()
+                trigger = result.widget.findChild(fluentqt.Button, "openWebView")
+                if result.sample_id == "web-view-page":
+                    cover = result.widget.findChild(QLabel, "webJournalCover")
+                    self.assertTrue(_wait_until(cover.isVisible))
+                    self.assertEqual(cover.size(), QSize(168, 96))
+                    self.assertFalse(cover.pixmap().isNull())
+                    self.assertEqual(trigger.text(), "Open journal")
+                    maximum_width = result.widget.maximumWidth()
+                    result.widget.setMaximumWidth(340)
+                    self.assertTrue(_wait_until(cover.isHidden))
+                    self.assertTrue(trigger.isVisible())
+                    result.widget.setMaximumWidth(maximum_width)
+                    self.assertTrue(_wait_until(cover.isVisible))
+                trigger.click()
+                dialog = result.widget.dialog
+                self.assertTrue(_wait_until(dialog.isVisible))
+                trigger.click()
+                self.assertIs(result.widget.dialog, dialog)
+                view = dialog.findChild(QTextBrowser, "webDocument")
+                self.assertTrue(view.isReadOnly())
+                self.assertFalse(view.viewport().autoFillBackground())
+                status = dialog.findChild(fluentqt.Label, "webStatus")
+                self.assertTrue(_wait_until(lambda: status.isVisible() and status.height() > 0))
+                self.assertFalse(view.openLinks())
+                self.assertFalse(view.openExternalLinks())
+                before = view.palette().color(QPalette.Base)
+                dialog.findChild(fluentqt.Button, "webTheme").click()
+                self.assertNotEqual(view.palette().color(QPalette.Base), before)
+                self.assertEqual(fluentqt.current_theme(), initial_theme)
+                base = view.document().defaultFont().pixelSize()
+                for percent in (125, 150, 200, 100):
+                    dialog.findChild(fluentqt.RadioButton, f"webZoom{percent}").click()
+                    self.assertEqual(view.document().defaultFont().pixelSize(), (base * percent + 50) // 100)
+                if result.sample_id == "web-view-page":
+                    self.assertEqual(html["name"], "index.html")
+                    canonical = Path(__file__).resolve().parents[4] / "app/view/widgets/samples/webbridge/index.html"
+                    self.assertEqual(html["code"], canonical.read_text(encoding="utf-8"))
+                    self.assertIn("A day above the clouds", view.toPlainText())
+                    self.assertIn("Packing list", view.toPlainText())
+                    self.assertNotIn("querySelectorAll", view.toPlainText())
+                    cursor = view.document().find(chr(0xfffc))
+                    self.assertFalse(cursor.isNull())
+                    image = cursor.charFormat().toImageFormat()
+                    self.assertEqual(image.name(), "fieldnotes:cover")
+                    cover = result.widget.reader_cover
+                    self.assertFalse(cover.isNull())
+                    self.assertAlmostEqual(image.height() / image.width(), cover.height() / cover.width())
+                    scroll = view.verticalScrollBar()
+                    self.assertTrue(_wait_until(lambda: scroll.maximum() > 0))
+                    view.anchorClicked.emit(QUrl("#packing"))
+                    self.assertGreater(scroll.value(), 0)
+                    position = scroll.value()
+                    view.anchorClicked.emit(QUrl("https://example.com/#top"))
+                    self.assertEqual(scroll.value(), position)
+                    view.anchorClicked.emit(QUrl("#top"))
+                    self.assertLess(scroll.value(), position)
+                elif result.sample_id == "web-view-preview":
+                    self.assertIn("<table", view.toHtml())
+                    self.assertNotIn("href=", view.toHtml())
+                    self.assertIn("Display settings", view.toPlainText())
+                else:
+                    count = dialog.findChild(fluentqt.Label, "qtCount")
+                    dialog.findChild(fluentqt.Button, "qtIncrement").click()
+                    self.assertIn("Page · Checks 1", view.toPlainText())
+                    view.anchorClicked.emit(QUrl("https://example.com/#increment"))
+                    self.assertEqual(count.text(), "Qt · Checks 1")
+                    view.anchorClicked.emit(QUrl("#increment"))
+                    self.assertEqual(count.text(), "Qt · Checks 2")
+                    dialog.findChild(fluentqt.Button, "webTheme").click()
+                    self.assertIn("Page · Checks 2", view.toPlainText())
+                    self.assertIn(view.palette().link().color().name(), view.document().defaultStyleSheet())
+                    self.assertEqual(status.text(), "Qt rich text · Displayed count 2")
+                dialog.findChild(fluentqt.Button, "webClose").click()
+                self.assertTrue(_wait_until(lambda: result.widget.dialog is None))
+                if result.sample_id == "web-view-page":
+                    trigger.click()
+                    self.assertTrue(_wait_until(result.widget.dialog.isVisible))
+                    self.assertIs(result.widget.reader_cover, cover)
+                    result.widget.dialog.accept()
+                    self.assertTrue(_wait_until(lambda: result.widget.dialog is None))
+        trigger.click()
+        self.assertTrue(_wait_until(result.widget.dialog.isVisible))
+        window.navigate("home", animated=False)
+        self.assertTrue(_wait_until(lambda: result.widget.dialog is None))
+
     def test_unknown_route_has_no_teaching_override_but_cannot_build(self):
         from fluentqt_gallery.native_samples import _explicit_display_override
 
@@ -6935,6 +7097,15 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
         )))
         self.assertEqual(
             _python_language_member_equivalents(ast.parse(
+                'text = path.read_text(encoding="utf-8")\ntext[text.index("<svg"):end].encode("utf-8")'
+            )),
+            {"readAll", "mid", "toUtf8"},
+        )
+        self.assertEqual(_python_language_member_equivalents(ast.parse(
+            'path.read_text\ntext[other.index("<svg"):end].encode("ascii")'
+        )), set())
+        self.assertEqual(
+            _python_language_member_equivalents(ast.parse(
                 'saved = text.split("Next:")[0]\n'
                 'markdown = name.endswith(".md")\nbody = "notes" * 40\n'
             )),
@@ -6952,6 +7123,18 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
         app = QApplication.instance()
         self.assertIsNotNone(app)
         for entry in ENTRIES:
+            if entry.route_id == "web-view":
+                # One portable C++ header implements all three cards. Check its API against the
+                # union of the three independently runnable Python exports, not unrelated code
+                # in each export. The interaction test above verifies the individual cards.
+                from fluentqt_gallery.native_source_files import source_files_for_sample
+                web_hosts = {}
+                for card in entry.samples:
+                    example = build_sample(entry.route_id, card.id)
+                    try:
+                        web_hosts[card.id] = source_files_for_sample(card.id, example)[0]["code"]
+                    finally:
+                        example.widget.deleteLater()
             for sample in entry.samples:
                 with self.subTest(route=entry.route_id, sample=sample.id):
                     # Bridge host code and its QML page are separate source files.
@@ -6959,6 +7142,21 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                     # executes the complete file bundle and checks its QML bytes.
                     cpp_source = sample.cpp_snippet
                     cpp_api_source = cpp_source
+                    if entry.route_id == "web-view":
+                        # Compare the same portable build C++ uses in WASM. The other branch uses
+                        # a desktop system web engine and is covered by the native bridge tests.
+                        cpp_api_source = re.sub(
+                            r"^#(ifdef|ifndef) FLUENT_QT_HAS_WEB_BRIDGE\n(.*?)(?:^#else\n(.*?))?^#endif",
+                            lambda m: (m[3] or "") if m[1] == "ifdef" else m[2],
+                            cpp_source, flags=re.MULTILINE | re.DOTALL,
+                        )
+                        self.assertIn("new QTextBrowser(", cpp_api_source)
+                        self.assertNotIn("new webbridge::WebSession(", cpp_api_source)
+                        # Keep raw HTML as one literal so attribute quotes stay inside the document.
+                        cpp_api_source = re.sub(
+                            r'R"html\((.*?)\)html"', lambda m: json.dumps(m[1]),
+                            cpp_api_source, flags=re.DOTALL,
+                        )
                     if entry.route_id == "code-block":
                         # Code shown inside the block is data, not an executed
                         # API call. Compare the outer CodeBlock setup only.
@@ -6984,8 +7182,8 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                         result = build_sample(entry.route_id, sample.id)
                         self.assertEqual(result.route_id, entry.route_id)
                         self.assertEqual(result.sample_id, sample.id)
-                        self.assertEqual(result.parity_level, "native-equivalent")
-                        self.assertIn(entry.name, result.covered_types)
+                        self.assertEqual(result.parity_level, entry.parity_level)
+                        self.assertIn(entry.preview_type, result.covered_types)
                         self.assertTrue(result.source.strip())
                         self.assertTrue(result.preview_source.strip())
                         self.assertLessEqual(len(result.source.splitlines()), 80)
@@ -7251,6 +7449,9 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                         files = source_files_for_sample(sample.id, result)
                         if files:
                             contract_source = files[0]["code"]
+                            if entry.route_id == "web-view":
+                                self.assertEqual(contract_source, web_hosts[sample.id])
+                                contract_source = "\n".join(web_hosts.values())
                         elif entry.category_id in {"spatial", "qml-bridge"} or sample.id == "chart-view-linked-analysis":
                             contract_source = result.preview_source
                         else:
@@ -7402,6 +7603,9 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                         python_members.update(
                             _python_language_member_equivalents(contract_tree)
                         )
+                        if entry.route_id == "web-view" and "partition" in python_members:
+                            # str.partition both locates the marker and returns the two slices.
+                            python_members.update({"indexOf", "mid"})
                         for member, aliases in (
                             _CPP_DISPLAY_MEMBER_ALIASES.items()
                         ):
@@ -7423,6 +7627,10 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                                 "fluentqt.ToolTip.attach(",
                                 result.source,
                             )
+                        if entry.route_id == "web-view":
+                            # QObject.property returns None in Python for an invalid QVariant.
+                            self.assertIn('value = view.property("counterValue")', web_hosts["web-view-controls"])
+                            self.assertIn("if value is None:", web_hosts["web-view-controls"])
                         self.assertEqual(
                             missing_cpp_methods,
                             set(),
@@ -7652,7 +7860,7 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
                     tuple(sample.id for sample in entry.samples),
                 )
                 self.assertTrue(
-                    all(result.parity_level == "native-equivalent" for result in results)
+                    all(result.parity_level == entry.parity_level for result in results)
                 )
                 self.assertTrue(all(result.source_driven for result in results))
                 unsafe_labels = []

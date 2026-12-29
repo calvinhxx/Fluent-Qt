@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <title>WebView</title>
+  <rect x="3" y="3" width="66" height="66" rx="16" fill="#136ba6"/>
+  <g fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="12" y="16" width="48" height="40" rx="5"/>
+    <path d="M12 26h48M18 21h1m4 0h1" opacity=".8"/>
+    <circle cx="36" cy="41" r="10"/>
+    <ellipse cx="36" cy="41" rx="4.5" ry="10"/>
+    <path d="M26 41h20"/>
+  </g>
+</svg>

@@ -47,6 +47,15 @@ class GalleryEntry:
     category_id: str
     description: str
     samples: tuple[GallerySampleEntry, ...]
+    portable_widget: str = ""
+
+    @property
+    def parity_level(self) -> str:
+        return "portable" if self.portable_widget else "native-equivalent"
+
+    @property
+    def preview_type(self) -> str:
+        return self.portable_widget or self.name
 
     @property
     def support_type(self) -> bool:
@@ -88,6 +97,11 @@ def _load_contract() -> dict[str, object]:
         )
     routes = contract["routes"]
     components = contract["components"]
+    for component in components:
+        if "portable_widget" in component:
+            widget = component["portable_widget"]
+            if not isinstance(widget, str) or not re.fullmatch(r"Q[A-Z][a-zA-Z0-9]*", widget):
+                raise RuntimeError("Invalid portable Gallery widget for " + component["id"])
     route_ids = {r["id"] for r in routes}
     component_ids = {c["id"] for c in components}
     samples = [(c["id"], s["id"]) for c in components for s in c["samples"]]
@@ -156,6 +170,7 @@ ENTRIES = tuple(
         route_id=component["id"],
         title=component["title"],
         name=component["api_type"],
+        portable_widget=component.get("portable_widget", ""),
         category_id=component["category_id"],
         description=component["description"],
         samples=tuple(
@@ -242,10 +257,10 @@ def catalog_coverage_errors(manifest_classes: Iterable[str]) -> list[str]:
         manifest.update(("ChartToolsSession", "ChartDataset"))
     if QML_BRIDGE_AVAILABLE:
         manifest.add("QmlView")
-    routed = {entry.name for entry in ENTRIES}
+    routed = {entry.name for entry in ENTRIES if not entry.portable_widget}
     covered = routed | set(SUPPORT_TYPES)
     errors = []
-    if len(ENTRIES) != len(routed):
+    if len(ENTRIES) != len(ENTRY_BY_NAME):
         errors.append("Gallery component routes contain duplicate API types")
     missing = sorted(manifest - covered)
     extra = sorted(covered - manifest)

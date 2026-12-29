@@ -4,7 +4,8 @@ Every registered builder owns one or more exact ``(route_id, sample_id)`` keys.
 Returning a ``PreviewResult`` with ``native-equivalent`` means the preview and
 the displayed Python source exercise the same public capability as the native
 card.  Unregistered cards intentionally fall back to ``component-smoke`` and
-are rejected by the parity acceptance test.
+are rejected by the parity acceptance test. Portable examples must be
+explicitly declared in the catalog and exercise the declared Qt preview type.
 """
 
 from __future__ import annotations
@@ -1362,6 +1363,8 @@ _CPP_DISPLAY_MEMBER_ALIASES = {
     "setInitialItem": ("setInitialOwnedItem",),
     "setThemeOverrides": ("set_widget_theme_overrides",),
     "effectiveTheme": ("widget_theme_tokens",),
+    "effectiveThemeUsesDarkAppearance": ("theme_uses_dark_appearance",),
+    "raise": ("raise_",),
     "themeColorsRef": ("widget_theme_tokens",),
     "themeFont": ("font_for_role",),
     "toQFont": ("font_for_role",),
@@ -2219,6 +2222,8 @@ def _explicit_display_override(route_id: str, sample_id: str) -> str | None:
         from ._teaching_controls import display_source
     elif category == "chart-tools":
         from .native_samples_charttools import display_source
+    elif category == "web-bridge":
+        from .native_samples_webbridge import display_source
     elif category in {"layout", "collections", "charts", "dialogs-flyouts"}:
         from ._teaching_layout import display_source
     elif category == "menus-toolbars":
@@ -2630,7 +2635,7 @@ def build_native_sample(
     result.source = _teaching_source(route_id, sample_id, result.source)
     result.route_id = route_id
     result.sample_id = sample_id
-    result.parity_level = "native-equivalent"
+    result.parity_level = ENTRY_BY_ROUTE_ID[route_id].parity_level
     return result
 
 
@@ -2653,6 +2658,7 @@ from . import native_samples_status as _native_samples_status  # noqa: E402,F401
 from . import native_samples_text_window as _native_samples_text_window  # noqa: E402,F401
 from . import native_samples_files as _native_samples_files  # noqa: E402,F401
 from . import native_samples_datetime as _native_samples_datetime  # noqa: E402,F401
+from . import native_samples_webbridge as _native_samples_webbridge  # noqa: E402,F401
 from .spatial_support import SPATIAL_AVAILABLE  # noqa: E402
 
 if SPATIAL_AVAILABLE:

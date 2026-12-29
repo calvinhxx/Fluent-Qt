@@ -100,7 +100,7 @@ def collect(catalog, capture=None):
     canonical = json.loads((ROOT / "docs/ai/generated/fluentqt-ai-catalog.json").read_text(encoding="utf-8"))
     samples = {(c["id"], s["id"]): s for c in canonical["components"] for s in c["samples"]}
     python = json.loads((ROOT / "app/data/gallery_python_snippets.json").read_text(encoding="utf-8"))
-    python = {(s["route_id"], s["sample_id"]): s["source"] for s in python["samples"]}
+    python = {(s["route_id"], s["sample_id"]): s for s in python["samples"]}
     images = {(s["component"], s["state"], s["theme"]): s for s in capture["images"]}
     documents = []
     for doc in config():
@@ -117,7 +117,11 @@ def collect(catalog, capture=None):
         for example in doc["examples"]:
             key = (component_id, example["sample"])
             example["cpp"] = samples[key]["cpp_snippet"]
-            example["python"] = python[key]
+            snippet = python[key]
+            example["python"] = snippet["source"]
+            for source in snippet.get("source_files", ()):
+                if source["language"] == "html":
+                    example["html"] = source["code"]
         doc["api"] = resolve_type(components[component_id]["cpp"]["qualified_type"])["members"]
         doc["component"] = components[component_id]
         doc["catalog"] = catalog
@@ -163,7 +167,9 @@ def component_directory(doc, documents, page, language):
             current = ' aria-current="page"' if component["id"] == doc["id"] else ''
             external = '' if documented else ' target="_blank" rel="noopener"'
             kind = '' if documented else '<span class="reference-kind">API</span>'
-            search_names = [name, component['id'], component['cpp']['qualified_type'], component['python']['import_statement']]
+            search_names = [name, component['id'], component['cpp']['qualified_type']]
+            if component['python']:
+                search_names.append(component['python']['import_statement'])
             if documented:
                 search_names.extend([documented['name']['en'], documented['name']['zh']])
             terms = ' '.join(dict.fromkeys(search_names))
@@ -226,11 +232,14 @@ def picture(preview, page, language, eager=False, alt_text=None):
             f'loading="{"eager" if eager else "lazy"}" decoding="async"{priority}></picture>')
 
 
-def code_block(cpp, python, name, key, language):
+def code_block(cpp, python, name, key, language, *, html=None):
     words = shell_words(language)
     copy_label = escape(words["copy"])
     tabs, panels = [], []
-    for index, (kind, label, source) in enumerate((('cpp', 'C++', cpp), ('python', 'PySide6', python))):
+    sources = [('cpp', 'C++', cpp), ('python', 'PySide6', python)]
+    if html:
+        sources.append(('html', 'HTML', html))
+    for index, (kind, label, source) in enumerate(sources):
         pid = key + '-' + kind
         tabs.append(f'<button type="button" role="tab" id="tab-{pid}" aria-controls="{pid}" aria-selected="{str(index == 0).lower()}" tabindex="{0 if index == 0 else -1}">{label}</button>')
         panels.append(f'<div role="tabpanel" id="{pid}" aria-labelledby="tab-{pid}"{" hidden" if index else ""}><pre tabindex="0"><code>{escape(source)}</code></pre></div>')
@@ -240,8 +249,13 @@ def code_block(cpp, python, name, key, language):
 def example_source(example, component, kind):
     source = example[kind].strip()
     if kind == 'python':
-        return source if re.search(r'^import fluentqt\b', source, re.M) else 'import fluentqt\n\n' + source
+        if component['python'] is None or re.search(r'^import fluentqt\b', source, re.M):
+            return source
+        return 'import fluentqt\n\n' + source
     header = component['cpp']['public_header']
+    # Complete examples own their imports and any optional plugin guards.
+    if source.startswith('#pragma once') or f'#include {header}' in source.splitlines():
+        return source
     namespace = component['cpp']['qualified_type'].rsplit('::', 1)[0]
     return f'#include {header}\nusing namespace {namespace};\n\n' + source
 
@@ -336,7 +350,7 @@ def render_document(doc, documents, language):
         localized_example = localized['examples'][example['sample']]
         examples.append(f'<section class="usage-example" aria-labelledby="example-title-{i}"><h3 id="example-title-{i}">{escape(localized_example["name"])}</h3><p>{escape(localized_example["description"])}</p>'
             + code_block(example_source(example, component, 'cpp'), example_source(example, component, 'python'),
-                         localized_example['name'], 'example-' + str(i), language) + '</section>')
+                         localized_example['name'], 'example-' + str(i), language, html=example.get('html')) + '</section>')
     body += f'<section id="usage" aria-labelledby="usage-title"><h2 id="usage-title">{escape(words["usage"])}</h2>{"".join(examples)}</section>'
     body += f'<section id="api" aria-labelledby="api-title"><div class="section-heading"><h2 id="api-title">API</h2><a href="{escape(component["cpp"]["declaration_url"])}">{escape(words["source"])} {icon("external")}</a></div>'
     body += api_search(language) + component_api(component, doc['catalog'], page, language) + '</section>'

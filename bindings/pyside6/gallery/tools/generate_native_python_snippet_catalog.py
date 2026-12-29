@@ -47,6 +47,10 @@ def _stale_runtime_package_files() -> list[str]:
         packaged = runtime_dir / "assets/qml_bridge/atomic" / name
         if not packaged.is_file() or packaged.read_bytes() != source.read_bytes():
             stale.append("assets/qml_bridge/atomic/" + name)
+    page = atomic_source.parent / "webbridge/index.html"
+    packaged = runtime_dir / "assets/webbridge/index.html"
+    if not packaged.is_file() or packaged.read_bytes() != page.read_bytes():
+        stale.append("assets/webbridge/index.html")
     return stale
 
 
@@ -83,18 +87,18 @@ def generate_catalog() -> dict[str, object]:
                             sample.id,
                         )
                     )
-                if result.parity_level != "native-equivalent":
+                if result.parity_level != entry.parity_level:
                     raise RuntimeError(
-                        "Python sample is only {0}, not native-equivalent: {1}/{2}".format(
+                        "Unexpected Python sample parity level {0} for {1}/{2}".format(
                             result.parity_level,
                             entry.route_id,
                             sample.id,
                         )
                     )
-                if entry.name not in result.covered_types:
+                if entry.preview_type not in result.covered_types:
                     raise RuntimeError(
                         "Python sample does not cover {0}: {1}/{2}".format(
-                            entry.name,
+                            entry.preview_type,
                             entry.route_id,
                             sample.id,
                         )

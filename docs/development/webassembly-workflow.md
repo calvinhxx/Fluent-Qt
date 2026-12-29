@@ -406,9 +406,10 @@ GPU performance approval.
 
 WebAssembly builds embed
 `res/fonts/FluentQtUISimplifiedChinese-Regular.otf`, a GB2312 subset generated
-from the pinned Noto Sans SC source. CMake includes it only when
-`FLUENT_QT_BUILD_WEBASSEMBLY_SUPPORT` is enabled under Emscripten, so native
-binaries do not inherit its approximately 1.9 MiB payload.
+from the pinned Noto Sans SC source. CMake adds it to the Widgets resources
+only when `FLUENT_QT_BUILD_WEBASSEMBLY_SUPPORT` is enabled under Emscripten.
+On desktop, the optional WebBridge module embeds the same approximately
+1.9 MiB font in its own resources for HTML content.
 
 Regenerate or verify that asset with pinned fontTools 4.59.1:
 
@@ -426,7 +427,11 @@ components contain no WebAssembly-specific font branches.
 The Gallery owns condition-driven browser checks selected by a query parameter:
 
 - `?wasm-smoke=fast` visits four representative routes;
-- `?wasm-smoke=full` traverses the complete route catalog;
+- `?wasm-smoke=full` traverses the complete route catalog and checks bilingual
+  example source on every component page. On the WebView page it checks that
+  the HTML tab stays selected when switching host languages, opens the travel
+  journal and increments the shared counter from both the Qt button and the
+  local rich text link. These examples use Qt without loading a native web engine.
 - both tiers verify WebLocalStorage, asynchronous dialog/menu completion, a
   bounded secondary Fluent window, a three-action menu, the seven-action
   PasswordBox editing menu, physical browser-key delivery into a real Fluent

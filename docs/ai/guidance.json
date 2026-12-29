@@ -1061,6 +1061,17 @@
       ]
     },
     {
+      "id": "web-content",
+      "question": "How can a desktop Qt Widgets application display local HTML?",
+      "candidates": [
+        {
+          "component_id": "web-view",
+          "choose_when": "Enable WebBridge in a desktop C++ build to preview basic markup with setPreviewHtml() or exchange JSON messages with trusted HTML authored by the application using setHtml().",
+          "avoid_when": "Use another host for remote navigation or untrusted scripts. The Python and browser Galleries teach the interactions with Qt controls. They do not provide native WebBridge bindings."
+        }
+      ]
+    },
+    {
       "id": "spatial-composition",
       "question": "How can existing widgets gain perspective and depth?",
       "candidates": [

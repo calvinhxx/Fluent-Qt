@@ -230,7 +230,7 @@ COMPONENT_TYPE_BY_ID: dict[str, str] = {
     "tooltip": "ToolTip",
 }
 
-NON_STUDIO_COMPONENT_IDS: frozenset[str] = frozenset({"chart-tools-session", "chart-dataset"})
+NON_STUDIO_COMPONENT_IDS: frozenset[str] = frozenset({"chart-tools-session", "chart-dataset", "web-view"})
 
 STUDIO_TEMPLATE_KEYS: tuple[str, ...] = (
     "starter",

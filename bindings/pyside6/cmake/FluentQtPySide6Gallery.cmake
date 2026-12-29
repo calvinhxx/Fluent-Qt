@@ -64,6 +64,7 @@ set(FLUENTQT_PYSIDE6_GALLERY_FILES
     native_samples_qmlbridge.py
     native_samples_status.py
     native_samples_text_window.py
+    native_samples_webbridge.py
     native_source_files.py
     panel_sampler.py
     particle_compositor.py
@@ -143,6 +144,13 @@ configure_file("${_gallery_release_history}"
 install(FILES "${_gallery_release_history}" DESTINATION fluentqt_gallery/assets
     COMPONENT FluentQtPySide6Gallery EXCLUDE_FROM_ALL)
 list(APPEND FLUENTQT_PYSIDE6_GALLERY_SOURCE_PATHS "${_gallery_release_history}")
+# The portable reader and the HTML tab use the same page as the native Gallery.
+set(_gallery_web_page "${PROJECT_SOURCE_DIR}/app/view/widgets/samples/webbridge/index.html")
+configure_file("${_gallery_web_page}"
+    "${FLUENTQT_PYSIDE6_GALLERY_ASSET_PACKAGE_DIR}/webbridge/index.html" COPYONLY)
+install(FILES "${_gallery_web_page}" DESTINATION fluentqt_gallery/assets/webbridge
+    COMPONENT FluentQtPySide6Gallery EXCLUDE_FROM_ALL)
+list(APPEND FLUENTQT_PYSIDE6_GALLERY_SOURCE_PATHS "${_gallery_web_page}")
 # Remove retired tiles from incremental build-tree packages.
 file(REMOVE "${FLUENTQT_PYSIDE6_GALLERY_ASSET_PACKAGE_DIR}/home_header_tiles/Header-WinUI.png")
 file(GLOB_RECURSE FLUENTQT_PYSIDE6_GALLERY_ASSET_FILES

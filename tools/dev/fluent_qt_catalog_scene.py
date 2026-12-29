@@ -104,9 +104,9 @@ def materialize(args: argparse.Namespace) -> Path:
     staging = QWidget()
     result = build_sample(args.route, args.sample, staging)
     try:
-        if result.parity_level != "native-equivalent":
+        if result.parity_level != entry.parity_level:
             raise RuntimeError(
-                "Catalog sample {0}/{1} is not native-equivalent".format(
+                "Catalog sample {0}/{1} does not implement its declared preview".format(
                     args.route, args.sample
                 )
             )
