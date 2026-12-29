@@ -375,6 +375,8 @@ runtime ownership or compatibility; the generated-wrapper verifier's unit
 tests are distinct from checking an actual generated binding.
 
 The compatibility boundary gate runs first and stops preflight on a violation.
+The shared checks then enforce the [tracked file size limits](ci-workflow.md#repository-size-and-font-inputs).
+Run them after regenerating catalogs so the local check measures the files CI will see.
 Quick mode also includes it for C++ sources/headers and Python library/Gallery
 sources, even when runtime selection is limited to one owner.
 
