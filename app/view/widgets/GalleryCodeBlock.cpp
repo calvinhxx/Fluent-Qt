@@ -1,6 +1,7 @@
 #include "GalleryCodeBlock.h"
 
 #include <QHBoxLayout>
+#include <QHash>
 #include <QPointer>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
@@ -13,6 +14,27 @@
 #include "view/support/GalleryToast.h"
 
 namespace fluent::gallery {
+namespace {
+QString webSourceTitle(const QString& language)
+{
+    static const QHash<QString, QString> titles{{QStringLiteral("html"), QStringLiteral("HTML")},
+        {QStringLiteral("htm"), QStringLiteral("HTML")}, {QStringLiteral("css"), QStringLiteral("CSS")},
+        {QStringLiteral("javascript"), QStringLiteral("JavaScript")},
+        {QStringLiteral("js"), QStringLiteral("JavaScript")}};
+    return titles.value(language);
+}
+
+QString companionTitle(const QVector<GallerySourceFile>& files)
+{
+    if (files.size() != 2 || !files.last().usageSnippet.isEmpty())
+        return {};
+    const auto& host = files.first();
+    if ((host.language != QStringLiteral("cpp") && host.language != QStringLiteral("python"))
+        || host.usageSnippet.isEmpty() || host.usageSnippet == host.code)
+        return {};
+    return webSourceTitle(files.last().language);
+}
+} // namespace
 
 GalleryCodeBlock::GalleryCodeBlock(const QString& code, QWidget* parent) : GalleryCodeBlock(code, QString(), parent) {}
 
@@ -60,11 +82,11 @@ GalleryCodeBlock::GalleryCodeBlock(const QString& cppCode, const QString& python
             &GalleryCodeBlock::setCodeLanguage);
         topRow->addWidget(m_languageSelector, 0, Qt::AlignVCenter);
     } else {
-        m_langLabel = new textfields::Label(QStringLiteral("C++"), m_contentInner);
-        m_langLabel->setObjectName(QStringLiteral("galleryCodeBlockLang"));
-        m_langLabel->setFluentTypography(Typography::FontRole::Caption);
-        m_langLabel->setTextColorRole(textfields::Label::TextColorRole::Secondary);
-        topRow->addWidget(m_langLabel, 0, Qt::AlignVCenter);
+        auto* language = new textfields::Label(QStringLiteral("C++"), m_contentInner);
+        language->setObjectName(QStringLiteral("galleryCodeBlockLang"));
+        language->setFluentTypography(Typography::FontRole::Caption);
+        language->setTextColorRole(textfields::Label::TextColorRole::Secondary);
+        topRow->addWidget(language, 0, Qt::AlignVCenter);
     }
 
     m_sourceSelector = new navigation::SelectorBar(m_contentInner);
@@ -144,6 +166,10 @@ const QVector<GallerySourceFile>& GalleryCodeBlock::sourceFiles() const
 const GallerySourceFile* GalleryCodeBlock::currentFile() const
 {
     const auto& files = sourceFiles();
+    if (files.size() == 1)
+        return &files.first();
+    if (m_companionTab >= 0)
+        return m_sourceSelector->selectedIndex() == m_companionTab ? &files.last() : &files.first();
     const int index = m_fileSelector ? m_fileSelector->currentIndex() : -1;
     return index >= 0 && index < files.size() ? &files.at(index) : nullptr;
 }
@@ -164,24 +190,35 @@ void GalleryCodeBlock::setSourceFiles(const QVector<GallerySourceFile>& cppFiles
     refreshDisplayedCode();
 }
 
-void GalleryCodeBlock::rebuildFileSelector(const QString& preferredName)
+void GalleryCodeBlock::rebuildFileSelector()
 {
-    if (!sourceFiles().isEmpty())
+    const auto& files = sourceFiles();
+    const auto title = companionTitle(files);
+    const QSignalBlocker sourceBlocker(m_sourceSelector);
+    if (!title.isEmpty()) {
+        if (m_companionTab < 0)
+            m_companionTab = m_sourceSelector->addItem(title);
+        else
+            m_sourceSelector->setItemText(m_companionTab, title);
+    } else if (m_companionTab >= 0) {
+        if (m_sourceSelector->selectedIndex() == m_companionTab)
+            m_sourceSelector->setSelectedIndex(0);
+        m_sourceSelector->removeItem(m_companionTab);
+        m_companionTab = -1;
+    }
+    const bool showFiles = files.size() > 1 && m_companionTab < 0;
+    if (showFiles)
         ensureFileSelector();
     if (!m_fileSelector)
         return;
     const QSignalBlocker blocker(m_fileSelector);
     m_fileSelector->clear();
-    int selected = 0;
-    const auto& files = sourceFiles();
-    for (int index = 0; index < files.size(); ++index) {
-        m_fileSelector->addItem(files.at(index).name);
-        if (files.at(index).name == preferredName)
-            selected = index;
+    if (showFiles) {
+        for (const auto& file : files)
+            m_fileSelector->addItem(file.name);
+        m_fileSelector->setCurrentIndex(0);
     }
-    if (!files.isEmpty())
-        m_fileSelector->setCurrentIndex(selected);
-    m_fileRow->setVisible(files.size() > 1);
+    m_fileRow->setVisible(showFiles);
 }
 
 void GalleryCodeBlock::updateSourceControls()
@@ -190,16 +227,17 @@ void GalleryCodeBlock::updateSourceControls()
     const bool hasExcerpt = file
         ? !file->usageSnippet.isEmpty() && file->usageSnippet != file->code
         : !m_cppExcerpt.isEmpty() && m_codeLanguage == GalleryCodeLanguage::Cpp;
-    m_sourceSelector->setVisible(hasExcerpt);
-    if (!m_fileLanguage)
+    m_sourceSelector->setVisible(hasExcerpt || m_companionTab >= 0);
+    if (!m_fileLanguage || m_fileRow->isHidden())
         return;
     const auto language = sourceLanguage();
     m_fileLanguage->setText(language == QStringLiteral("cpp") ? QStringLiteral("C++")
             : language == QStringLiteral("python")            ? QStringLiteral("Python")
             : language == QStringLiteral("qml")               ? QStringLiteral("QML")
-            : language == QStringLiteral("xml")
-            ? QStringLiteral("XML")
-            : QStringLiteral("CMake"));
+            : language == QStringLiteral("xml")               ? QStringLiteral("XML")
+            : language == QStringLiteral("cmake")
+            ? QStringLiteral("CMake")
+            : webSourceTitle(language));
 }
 
 void GalleryCodeBlock::setCppExcerpt(const QString& code)
@@ -227,7 +265,6 @@ void GalleryCodeBlock::setCodeLanguage(GalleryCodeLanguage language)
 
     m_codeLanguage = language;
     rebuildFileSelector();
-    updateSourceControls();
     if (m_languageSelector)
         m_languageSelector->setLanguage(language);
     QPointer<GalleryCodeBlock> guard(this);

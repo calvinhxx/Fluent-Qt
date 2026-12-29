@@ -46,16 +46,14 @@ GalleryPythonSnippetCatalog GalleryPythonSnippetCatalog::fromJson(const QByteArr
     QJsonParseError error;
     const QJsonDocument document = QJsonDocument::fromJson(payload, &error);
     if (error.error != QJsonParseError::NoError || !document.isObject()) {
-        LOG_WARN(QStringLiteral("Gallery Python snippet resource is invalid: %1")
-                     .arg(error.errorString()));
+        LOG_WARN(QStringLiteral("Gallery Python snippet resource is invalid: %1").arg(error.errorString()));
         return data;
     }
 
     const QJsonObject root = document.object();
     const QJsonValue schemaVersion = root.value(QStringLiteral("schema_version"));
     const QJsonValue samplesValue = root.value(QStringLiteral("samples"));
-    if (!schemaVersion.isDouble() || schemaVersion.toInt() != kExpectedSchemaVersion ||
-        !samplesValue.isArray()) {
+    if (!schemaVersion.isDouble() || schemaVersion.toInt() != kExpectedSchemaVersion || !samplesValue.isArray()) {
         LOG_WARN(QStringLiteral("Gallery Python snippet resource has an unsupported schema"));
         return data;
     }
@@ -75,8 +73,7 @@ GalleryPythonSnippetCatalog GalleryPythonSnippetCatalog::fromJson(const QByteArr
         const QString sampleId = sample.value(QStringLiteral("sample_id")).toString();
         const QString source = sample.value(QStringLiteral("source")).toString();
         if (routeId.isEmpty() || sampleId.isEmpty() || source.trimmed().isEmpty()) {
-            LOG_WARN(
-                QStringLiteral("Gallery Python snippet resource contains an incomplete entry"));
+            LOG_WARN(QStringLiteral("Gallery Python snippet resource contains an incomplete entry"));
             if (!routeId.isEmpty())
                 data.m_invalidRouteIds.insert(routeId);
             continue;
@@ -84,8 +81,7 @@ GalleryPythonSnippetCatalog GalleryPythonSnippetCatalog::fromJson(const QByteArr
 
         const QString key = snippetKey(routeId, sampleId);
         if (seenKeys.contains(key)) {
-            LOG_WARN(
-                QStringLiteral("Gallery Python snippet resource contains a duplicate entry: %1/%2")
+            LOG_WARN(QStringLiteral("Gallery Python snippet resource contains a duplicate entry: %1/%2")
                     .arg(routeId, sampleId));
             data.m_invalidRouteIds.insert(routeId);
             continue;
@@ -98,23 +94,22 @@ GalleryPythonSnippetCatalog GalleryPythonSnippetCatalog::fromJson(const QByteArr
             QVector<GallerySourceFile> files;
             QSet<QString> names;
             bool valid = filesValue.isArray() && !filesValue.toArray().isEmpty();
-            const QSet<QString> languages{QStringLiteral("cpp"), QStringLiteral("python"),
-                                          QStringLiteral("qml"), QStringLiteral("xml"),
-                                          QStringLiteral("cmake")};
+            static const QSet<QString> languages{QStringLiteral("cpp"), QStringLiteral("python"), QStringLiteral("qml"),
+                QStringLiteral("xml"), QStringLiteral("cmake"), QStringLiteral("html"), QStringLiteral("htm"),
+                QStringLiteral("css"), QStringLiteral("javascript"), QStringLiteral("js")};
             for (const auto& value : filesValue.toArray()) {
                 const auto file = value.toObject();
                 const QString name = file.value(QStringLiteral("name")).toString();
                 const QString language = file.value(QStringLiteral("language")).toString();
                 const QString code = file.value(QStringLiteral("code")).toString();
-                if (!value.isObject() || name.isEmpty() || name.contains(QLatin1Char('/')) ||
-                    name.contains(QLatin1Char('\\')) || names.contains(name) ||
-                    !languages.contains(language) || code.trimmed().isEmpty()) {
+                if (!value.isObject() || name.isEmpty() || name.contains(QLatin1Char('/'))
+                    || name.contains(QLatin1Char('\\')) || names.contains(name) || !languages.contains(language)
+                    || code.trimmed().isEmpty()) {
                     valid = false;
                     break;
                 }
                 names.insert(name);
-                files.append(
-                    {name, language, code, file.value(QStringLiteral("usage_snippet")).toString()});
+                files.append({name, language, code, file.value(QStringLiteral("usage_snippet")).toString()});
             }
             if (valid)
                 data.m_sourceFiles.insert(key, files);
@@ -143,14 +138,12 @@ GalleryPythonSnippetCatalog GalleryPythonSnippetCatalog::fromJson(const QByteArr
     const QJsonObject summary = root.value(QStringLiteral("summary")).toObject();
     const int declaredSampleCount = summary.value(QStringLiteral("sample_count")).toInt(-1);
     const int declaredComponentCount = summary.value(QStringLiteral("component_count")).toInt(-1);
-    const int declaredFoundationCount =
-        summary.value(QStringLiteral("foundation_topic_count")).toInt();
-    if (declaredSampleCount != samples.size() ||
-        declaredComponentCount + declaredFoundationCount != parsedRouteIds.size()) {
+    const int declaredFoundationCount = summary.value(QStringLiteral("foundation_topic_count")).toInt();
+    if (declaredSampleCount != samples.size()
+        || declaredComponentCount + declaredFoundationCount != parsedRouteIds.size()) {
         // Summary values are generated diagnostics, not a runtime allowlist.
         // Catalog growth must not disable otherwise complete routes.
-        LOG_WARN(QStringLiteral(
-            "Gallery Python snippet resource summary is stale; using parsed entries"));
+        LOG_WARN(QStringLiteral("Gallery Python snippet resource summary is stale; using parsed entries"));
     }
     return data;
 }
@@ -163,18 +156,16 @@ QString GalleryPythonSnippetCatalog::snippet(const QString& routeId, const QStri
 }
 
 QVector<GallerySourceFile> GalleryPythonSnippetCatalog::sourceFiles(const QString& routeId,
-                                                                    const QString& sampleId) const
+    const QString& sampleId) const
 {
     if (!m_loaded || m_invalidRouteIds.contains(routeId))
         return {};
     return m_sourceFiles.value(snippetKey(routeId, sampleId));
 }
 
-bool GalleryPythonSnippetCatalog::hasCompleteRoute(const QString& routeId,
-                                                   const QStringList& sampleIds) const
+bool GalleryPythonSnippetCatalog::hasCompleteRoute(const QString& routeId, const QStringList& sampleIds) const
 {
-    if (!m_loaded || routeId.isEmpty() || sampleIds.isEmpty() ||
-        m_invalidRouteIds.contains(routeId)) {
+    if (!m_loaded || routeId.isEmpty() || sampleIds.isEmpty() || m_invalidRouteIds.contains(routeId)) {
         return false;
     }
     for (const QString& sampleId : sampleIds) {

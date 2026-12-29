@@ -1979,6 +1979,12 @@ class GalleryReferenceCard(QFrame):
 class GalleryCodeBlock(fluentqt.CodeBlock):
     """Gallery source selection around the shared native CodeBlock."""
 
+    _WEB_TITLES = {
+        "html": "HTML", "htm": "HTML", "css": "CSS", "javascript": "JavaScript", "js": "JavaScript",
+    }
+    _LANGUAGE_NAMES = {"cpp": "C++", "python": "Python", "qml": "QML", "xml": "XML", "cmake": "CMake",
+                       **_WEB_TITLES}
+
     def __init__(self, code: str, parent: QWidget | None = None,
                  *, full_code: str | None = None,
                  source_files: Iterable[dict[str, str]] | None = None) -> None:
@@ -2020,13 +2026,20 @@ class GalleryCodeBlock(fluentqt.CodeBlock):
         self._source_selector.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
         self._source_selector.addItem("Key usage")
         self._source_selector.addItem("Full example")
+        self._companion_tab = None
+        if len(self._source_files) == 2:
+            host, companion = self._source_files
+            title = self._WEB_TITLES.get(companion["language"])
+            if (title and host["language"] in ("python", "cpp") and self._has_excerpt(host)
+                    and not companion.get("usage_snippet")):
+                self._companion_tab = self._source_selector.addItem(title)
         self._source_selector.setSelectedIndex(0)
         self._source_selector.selectedIndexChanged.connect(self._update_selected_source)
         top.addWidget(self._source_selector, 0, Qt.AlignVCenter)
         top.addStretch()
         layout.insertLayout(0, top)
         self._file_selector = None
-        if len(self._source_files) > 1:
+        if len(self._source_files) > 1 and self._companion_tab is None:
             files = QHBoxLayout()
             files.setContentsMargins(0, 0, 0, 0)
             files.setSpacing(8)
@@ -2059,8 +2072,9 @@ class GalleryCodeBlock(fluentqt.CodeBlock):
         self._update_selected_source()
 
     @staticmethod
-    def _language_name(language: str) -> str:
-        return {"cpp": "C++", "python": "Python", "qml": "QML"}.get(language, language)
+    def _has_excerpt(source: dict[str, str]) -> bool:
+        usage = source.get("usage_snippet")
+        return bool(usage and usage != source["code"])
 
     def _select_file(self, index: int) -> None:
         if 0 <= index < len(self._source_files):
@@ -2068,16 +2082,19 @@ class GalleryCodeBlock(fluentqt.CodeBlock):
             self._update_selected_source()
 
     def _update_selected_source(self, *_unused: object) -> None:
+        tab = self._source_selector.selectedIndex()
+        if self._companion_tab is not None:
+            self._file_index = 1 if tab == self._companion_tab else 0
         source = self._source_files[self._file_index] if self._source_files else {
             "language": "python", "code": self._full_code,
             "usage_snippet": self._key_code,
         }
-        usage = source.get("usage_snippet", "")
-        has_excerpt = bool(usage and usage != source["code"])
-        self._source_selector.setVisible(has_excerpt)
+        has_excerpt = self._has_excerpt(source)
+        self._source_selector.setVisible(has_excerpt or self._companion_tab is not None)
         self._code_language = source["language"]
-        self._language.setText(self._language_name(self._code_language))
-        self._code = source["code"] if self._source_selector.selectedIndex() == 1 or not has_excerpt else usage
+        language = self._source_files[0]["language"] if self._companion_tab is not None else self._code_language
+        self._language.setText(self._LANGUAGE_NAMES.get(language, language))
+        self._code = source["usage_snippet"] if tab == 0 and has_excerpt else source["code"]
         self.setLanguage(self._code_language)
         self.setCode(self._code)
         self.setHeaderText("Source code")
