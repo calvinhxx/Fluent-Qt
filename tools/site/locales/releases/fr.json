@@ -1,4 +1,12 @@
 {
+"d8284c36":"Le module facultatif `WebBridge` permet aux applications de bureau C++ d’utiliser le moteur web du système pour prévisualiser du HTML ou échanger des messages avec une page de confiance.",
+"4ceb3ff8":"Toute l’étiquette de `CheckBox` ou de `RadioButton` est cliquable. Cliquer dans l’espace vide qui suit reste sans effet.",
+"6b023122":"Dans `DiffView`, vous pouvez copier une modification, ajouter une note et demander son acceptation ou son rejet.",
+"c6e2a6a2":"Avec `pasteStarted()` et `pasteCompleted()` dans `DataGrid`, regroupez les cellules collées pour annuler le collage en une seule opération.",
+"8eb1a18d":"Les signets de `ChartToolsSession` rétablissent la plage de l’axe X, le point sélectionné et les repères dans la session en cours.",
+"7f428146":"Ouvrez le carnet de voyage, l’aperçu du tableau et le compteur dans `WebView`. L’onglet HTML permet de consulter et de copier le code source de la page.",
+"a4cc2b80":"Consultez les alertes de température dans les exemples `ImageViewer` et `SpatialView`.",
+"2150e614":"Page Studio vérifie les mises en page à différentes largeurs et permet de partager les résultats sélectionnés.",
 "af2afd1b":"Dans `TreeView`, vous pouvez régler la hauteur minimale des lignes, alterner leurs couleurs et afficher des séparateurs horizontaux ou verticaux.",
 "84a0a505":"`AddressBar` regroupe le début des chemins longs dans le menu « … ». Vous pouvez faire défiler les longues listes de dossiers.",
 "b196256c":"Les boutons de couleur d’accentuation ont un contour plus discret dans les thèmes clair et sombre. En mode de contraste élevé, le contour reste marqué.",

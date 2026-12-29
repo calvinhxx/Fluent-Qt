@@ -1,4 +1,12 @@
 {
+"d8284c36":"Con el complemento opcional `WebBridge`, las aplicaciones de escritorio en C++ pueden usar el motor web del sistema para previsualizar HTML o intercambiar mensajes con una página de confianza.",
+"4ceb3ff8":"Puede pulsar en toda la etiqueta de `CheckBox` o `RadioButton`. El espacio en blanco que sigue a la etiqueta no responde a los clics.",
+"6b023122":"En `DiffView` puede copiar un solo cambio, añadir una nota y solicitar que se acepte o se rechace.",
+"c6e2a6a2":"Use `pasteStarted()` y `pasteCompleted()` en `DataGrid` para agrupar las celdas pegadas en una sola operación de deshacer.",
+"8eb1a18d":"Los marcadores de `ChartToolsSession` restauran el intervalo del eje X, el punto seleccionado y las marcas en la sesión actual.",
+"7f428146":"Abra el diario de viaje, la vista previa de la tabla y el contador en `WebView`. En la pestaña HTML puede ver y copiar el código fuente de la página.",
+"a4cc2b80":"Revise las alertas de temperatura en los ejemplos de `ImageViewer` y `SpatialView`.",
+"2150e614":"Page Studio comprueba los diseños con distintos anchos y permite compartir los resultados seleccionados.",
 "af2afd1b":"En `TreeView` puede ajustar la altura mínima de las filas, alternar sus colores y mostrar líneas horizontales o verticales.",
 "84a0a505":"`AddressBar` agrupa el inicio de las rutas largas en el menú «…». Puede desplazarse por las listas largas de carpetas.",
 "b196256c":"Los botones de color de énfasis tienen un borde más sutil en los temas claro y oscuro. En el modo de alto contraste conservan un borde marcado.",
