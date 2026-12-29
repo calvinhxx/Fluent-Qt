@@ -385,7 +385,9 @@ instead of falling back to an unthemed Qt editor.
 `CodeBlock` exposes the existing Expander header, a named and focusable Copy
 button, and selectable native Label text. The header can fold the block without
 changing its code; copying does not toggle folding. Keyboard selection and copy
-retain source whitespace, including repeated Unicode spaces. Unified diffs keep
+retain source whitespace, including repeated Unicode spaces. HTML tags and
+embedded styles and scripts remain selectable source text. Their syntax colors
+are disabled in high contrast, as for other languages. Unified diffs keep
 their literal `+` and `-` markers in every theme. High contrast uses primary text
 without row tints. Focused tests are in
 `tests/components/textfields/TestCodeBlock.cpp`, including clipped rendering

@@ -49,6 +49,9 @@ class FLUENT_QT_EXPORT DiffView : public QWidget, public FluentElement, public Q
     /**
      * @brief Syntax highlighting language. Changing it preserves the current hunk and scroll position.
      * zh_CN: 语法高亮语言。切换语言时保留当前差异块和滚动位置。
+     *
+     * Both panes support C++, Python, QML, HTML, CSS and JavaScript. Other languages use plain text.
+     * zh_CN: 两侧均支持 C++、Python、QML、HTML、CSS 和 JavaScript 高亮，其他语言以纯文本显示。
      */
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY languageChanged)
     /**

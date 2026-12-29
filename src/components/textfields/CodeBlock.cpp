@@ -431,10 +431,13 @@ void CodeBlock::setLanguage(const QString& language)
     if (m_language == value)
         return;
     m_language = value;
-    setHeaderText(value == QStringLiteral("cpp") ? QStringLiteral("C++")
-            : value == QStringLiteral("python")  ? QStringLiteral("Python")
-            : value == QStringLiteral("qml")     ? QStringLiteral("QML")
-            : detail::isDiffLanguage(value)      ? QStringLiteral("Diff")
+    setHeaderText(value == QStringLiteral("cpp")  ? QStringLiteral("C++")
+            : value == QStringLiteral("python")   ? QStringLiteral("Python")
+            : value == QStringLiteral("qml")      ? QStringLiteral("QML")
+            : detail::isHtmlLanguage(value)       ? QStringLiteral("HTML")
+            : value == QStringLiteral("css")      ? QStringLiteral("CSS")
+            : detail::isJavaScriptLanguage(value) ? QStringLiteral("JavaScript")
+            : detail::isDiffLanguage(value)       ? QStringLiteral("Diff")
             : value == QStringLiteral("plain")
             ? tr("Plain text")
             : value);

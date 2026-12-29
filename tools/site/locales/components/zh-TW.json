@@ -92,7 +92,7 @@
 "tooltip":{"name":"工具提示","description":"滑鼠懸停於控制項上方時，在旁顯示的簡短說明標籤。","example":"懸停顯示說明","usage":"使用 setText() 設定提示文字，在滑鼠移入或移出目標控制項時顯示或隱藏。"},
 "auto-suggest-box":{"name":"自動建議方塊","description":"輸入關鍵字時彈出建議清單的搜尋輸入框，支援本機與非同步建議、載入、分頁與重試。","example":"建議與提交","usage":"使用 setSuggestions() 填入建議項目，並連接 textChangedWithReason、suggestionChosen 與 querySubmitted 來處理輸入、點擊與搜尋提交。"},
 "tag-input":{"name":"標籤輸入框","description":"以精簡標籤形式選取多個值，支援非同步建議與原生文字輸入。","example":"選取與移除標籤","usage":"使用 setSuggestions() 提供補全建議、addItem() 新增標籤，並支援滑鼠點擊或鍵盤刪除標籤。"},
-"code-block":{"name":"程式碼區塊","description":"支援語法高亮度顯示、精確複製、摺疊與有限捲動的唯讀程式碼元件。","example":"閱讀與複製程式碼","usage":"使用 setCode() 傳入程式碼，並以 setLanguage() 選擇 C++、Python 或 QML。若要突顯現有修補檔中新增與刪除的行，請指定 diff 或 patch。其他語言和高對比模式會以純文字顯示。可從標題列複製全部內容或摺疊區塊。"},
+"code-block":{"name":"程式碼區塊","description":"支援語法高亮度顯示、精確複製、摺疊與有限捲動的唯讀程式碼元件。","example":"閱讀與複製程式碼","usage":"使用 setCode() 傳入程式碼，並以 setLanguage() 選擇 C++、Python、QML、HTML、CSS 或 JavaScript。HTML 中的樣式與指令碼區塊也會醒目顯示。若要突顯現有修補檔中新增與刪除的行，請指定 diff 或 patch。其他語言和高對比模式會以純文字顯示。可從標題列複製全部內容或摺疊區塊。"},
 "label":{"name":"文字標籤","description":"支援 Fluent 預設字型樣式與文字省略顯示的靜態文字標籤。","example":"字型樣式","usage":"使用 setFluentTypography() 指定 Caption、Body、Subtitle 等預設字型樣式，切換佈景主題後仍保持一致。"},
 "line-edit":{"name":"單行輸入框","description":"具備 Fluent 樣式與清除按鈕的單行文字方塊。","example":"單位與行內操作","usage":"使用 setTrailingText() 顯示單位、setTrailingWidget() 加入行內操作，並為輸入框與清除按鈕設定無障礙名稱。"},
 "number-box":{"name":"數值輸入框","description":"支援微調按鈕、行內運算式計算與拖曳調值的數值輸入框。","example":"購買數量與小數位數","usage":"Split 會在數值兩側顯示減號和加號。呼叫 setEmptyAllowed(false) 後，清空欄位再確認時會恢復上次的數值。用 setTrailingText() 顯示單位。"},
