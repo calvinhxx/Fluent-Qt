@@ -489,6 +489,14 @@ def run(browser, base_url, output, screenshots=False, routes=None, exhaustive=Tr
                 expect(page.locator('[data-property="queryButtonPlacement"]')).to_be_visible()
                 remember('query-placement-requires-query-icon');reset()
             if route=='button':
+                def tab_into_button():
+                    # The iframe defers focus synchronization. Tab must follow a real Qt blur.
+                    focused_control = STATE + '.preview.controls.some(control => control.focused)'
+                    page.locator('.playground-close').focus()
+                    frame.wait_for_function('!' + focused_control, timeout=5000)
+                    page.keyboard.press('Tab')
+                    frame.wait_for_function(focused_control, timeout=5000)
+
                 reset(); edit('checkable',False)
                 for theme in ('light','dark'):
                     page.emulate_media(color_scheme=theme)
@@ -500,19 +508,19 @@ def run(browser, base_url, output, screenshots=False, routes=None, exhaustive=Tr
                         expect(page.locator('#playground-focusVisual-note')).to_contain_text('Tab')
                         idle=pixels(theme+'-'+style+'-idle-on')
                         assert idle==off, 'focusVisual must not focus an idle button'
-                        page.locator('.playground-close').focus();page.keyboard.press('Tab')
+                        tab_into_button()
                         focused=pixels(theme+'-'+style+'-keyboard-focused')
                         assert any(w['focused'] for w in state()['preview']['controls']), 'Tab did not focus the Qt button'
                         assert focused!=idle, 'focus ring has no visible effect after Tab'
                         click()
                         assert pixels(theme+'-'+style+'-clicked')==idle, 'pointer click left the keyboard ring visible'
                         assert any(w['focused'] for w in state()['preview']['controls']), 'pointer click lost Qt focus'
-                        page.locator('.playground-close').focus();page.keyboard.press('Tab')
+                        tab_into_button()
                         assert pixels(theme+'-'+style+'-refocused')==focused, 'Tab did not restore the ring after a click'
                         # Moving focus back to the editor must remove the cue without clearing the property.
                         page.locator('.playground-category-tab[data-tab="appearance"]').click()
                         assert pixels(theme+'-'+style+'-blurred')==idle, 'focus ring remained after blur'
-                        page.locator('.playground-close').focus();page.keyboard.press('Tab')
+                        tab_into_button()
                         assert pixels(theme+'-'+style+'-focused')==focused, 'Tab did not focus the real preview'
                         if screenshots and theme=='light' and style=='Subtle':
                             page.locator('.playground-popover').screenshot(path=str(output/'button-focus-guidance.png'))
