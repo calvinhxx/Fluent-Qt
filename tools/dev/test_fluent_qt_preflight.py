@@ -190,6 +190,21 @@ class LocalPreflightTest(unittest.TestCase):
             self.assertIn("synthetic compatibility boundary violation",
                           Path(result["checks"][0]["log"]).read_text(encoding="utf-8"))
 
+    def test_checks_only_rejects_oversized_catalog_before_packaging(self):
+        def run(label, command, *_):
+            return {"label": label, "returncode": int("tools/dev/fluent_qt_repository_size.py" in command)}
+
+        with tempfile.TemporaryDirectory() as temporary, \
+                mock.patch.object(MODULE, "run_logged", side_effect=run), redirect_stdout(io.StringIO()):
+            report = Path(temporary) / "report.json"
+            self.assertEqual(MODULE.main(["--checks-only", "--report", str(report)]), 1)
+            result = json.loads(report.read_text(encoding="utf-8"))
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual(result["checks"], [
+                {"label": "compatibility boundaries", "returncode": 0},
+                {"label": "tracked file size limits", "returncode": 1},
+            ])
+
     def test_quick_plan_uses_head_and_does_not_execute_checks(self):
         with tempfile.TemporaryDirectory() as temporary, \
                 mock.patch.object(MODULE, "changed_paths", return_value=["tests/components/basicinput/TestButton.cpp"]) as changed, \

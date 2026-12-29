@@ -158,6 +158,7 @@ def integration_checks(output_dir: Path) -> list[tuple[str, list[str]]]:
     contract = str(output_dir / "gallery-contract.json")
     return [
         compatibility_boundary_check(),
+        ("tracked file size limits", [python, "tools/dev/fluent_qt_repository_size.py"]),
         ("CI component registration", [python, ".github/scripts/test_classify_ci_changes.py"]),
         ("C++ build and install matrix", [python, ".github/scripts/validate-ci-cpp-matrix.py"]),
         ("WASM build cache", [python, ".github/scripts/test_wasm_build_cache.py"]),
@@ -188,7 +189,6 @@ def lightweight_checks(
 ) -> list[tuple[str, list[str]]]:
     python = sys.executable
     checks = integration_checks(output_path.parent) + [
-        ("tracked file size limits", [python, "tools/dev/fluent_qt_repository_size.py"]),
         ("C++ matrix contracts", [python, ".github/scripts/test_validate_ci_cpp_matrix.py"]),
         ("GitHub publication protocol", [python, "scripts/release/test_publish_github.py"]),
         ("vcpkg submission protocol", [python, "scripts/release/test_submit_vcpkg_port.py"]),

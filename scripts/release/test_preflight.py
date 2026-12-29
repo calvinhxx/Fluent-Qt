@@ -132,6 +132,9 @@ class ReleasePreflightTest(unittest.TestCase):
         self.assertEqual(dict(checks)["Gallery public header boundary"],
                          [sys.executable, ".github/scripts/validate-gallery-boundary.py"])
         self.assertEqual(sum(label == "Gallery wheel builder" for label, _ in checks), 1)
+        self.assertEqual(dict(shared)["tracked file size limits"],
+                         [sys.executable, "tools/dev/fluent_qt_repository_size.py"])
+        self.assertEqual(sum(label == "tracked file size limits" for label, _ in checks), 1)
         self.assertEqual([command for label, command in checks if label == "website release history"],
                          [[sys.executable, "tools/site/test_release_history.py"]])
         self.assertTrue({"Gallery artwork validator", "Gallery artwork source contracts", "Gallery artwork inventory"}.issubset(dict(shared)))
@@ -150,8 +153,6 @@ class ReleasePreflightTest(unittest.TestCase):
                                         "v1.7.2", "v1.8.0", Path("notes.md"))
         output = Path("stage/notes.md")
         checks = dict(MODULE.lightweight_checks(context, output))
-        self.assertEqual(checks["tracked file size limits"],
-                         [sys.executable, "tools/dev/fluent_qt_repository_size.py"])
         for label in ("C++ build and install matrix", "Designer registrations",
                       "Studio metadata and translations", "Studio interactions",
                       "GitHub publication protocol", "vcpkg submission protocol"):

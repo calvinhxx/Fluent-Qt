@@ -593,8 +593,8 @@ def generate_catalog(project_root: Path) -> dict[str, object]:
 
 
 def serialized_catalog(catalog: dict[str, object]) -> str:
-    # Keep one field per line for diffs while limiting whitespace in the tracked catalog.
-    return json.dumps(catalog, ensure_ascii=False, indent=1) + "\n"
+    # Keep one field per line for diffs without repeating indentation at every nesting level.
+    return json.dumps(catalog, ensure_ascii=False, indent=0) + "\n"
 
 
 def write_catalog(catalog: dict[str, object], output: Path) -> None:
