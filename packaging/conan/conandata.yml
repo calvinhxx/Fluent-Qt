@@ -1,4 +1,7 @@
 sources:
+  "1.14.3":
+    url: "https://github.com/calvinhxx/Fluent-Qt/releases/download/v1.14.3/FluentQt-1.14.3-source.zip"
+    sha256: "2334fd662cabe2b3d82df649d1af5365d5e7701a94f98f08be3b711fc86ddedc"
   "1.14.2":
     url: "https://github.com/calvinhxx/Fluent-Qt/releases/download/v1.14.2/FluentQt-1.14.2-source.zip"
     sha256: "b79c266fa155323a257824ff46c20c4848d0ffea57e396d872b87ad18facc7b5"
