@@ -2,6 +2,92 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.14.3",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "5394374cd898a30af53ca27d9023926bd6eb4773c21aec2749c4498cbb607156",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "The optional `WebBridge` plugin lets desktop C++ apps preview HTML or exchange messages with a trusted page using the system web engine.",
+            "zh": "桌面 C++ 应用可按需启用 `WebBridge` 插件，使用系统网页引擎预览 HTML，或与可信网页交换消息。"
+          },
+          "changes": [
+            {
+              "en": "You can click the entire label of a `CheckBox` or `RadioButton`. Empty space beyond the label stays inactive.",
+              "zh": "`CheckBox` 和 `RadioButton` 的整段标签文字都能点击。点击行尾多余的空白不会改变选中状态。"
+            },
+            {
+              "en": "`DiffView` lets you copy a single change, add a note and request acceptance or rejection.",
+              "zh": "在 `DiffView` 中，可单独复制一个变更块、添加备注，或请求接受或拒绝该变更。"
+            },
+            {
+              "en": "Use `pasteStarted()` and `pasteCompleted()` in `DataGrid` to group pasted cells into one undo step.",
+              "zh": "通过 `DataGrid` 的 `pasteStarted()` 和 `pasteCompleted()` 信号，可将一次粘贴的所有单元格修改合并为一步撤销。"
+            },
+            {
+              "en": "Bookmarks in `ChartToolsSession` restore the X range, selected point and marks within the current session.",
+              "zh": "`ChartToolsSession` 的书签可在当前会话内恢复横轴范围、选中的数据点和标记。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "web-view",
+            "checkbox",
+            "radio-button",
+            "diff-view",
+            "code-block",
+            "data-grid",
+            "chart-tools-session",
+            "flip-view"
+          ],
+          "headers": [
+            "src/components/webbridge/WebSession.h",
+            "src/components/webbridge/WebView.h",
+            "src/components/basicinput/CheckBox.h",
+            "src/components/basicinput/RadioButton.h",
+            "src/components/textfields/DiffView.h",
+            "src/components/textfields/CodeBlock.h",
+            "src/components/collections/DataGrid.h",
+            "src/components/charttools/ChartToolsSession.h",
+            "src/components/collections/FlipView.h"
+          ]
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "Open the travel journal, table preview and counter in `WebView`. Select the HTML tab to view and copy the page source.",
+            "zh": "在 `WebView` 示例中打开旅行手记、表格预览和计数器。切换到 HTML 标签页即可查看和复制网页源码。"
+          },
+          "changes": [
+            {
+              "en": "Try reviewing thermal alerts in the `ImageViewer` and `SpatialView` examples.",
+              "zh": "在 `ImageViewer` 和 `SpatialView` 示例中查看温度告警。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "web-view",
+            "image-viewer",
+            "spatial-view"
+          ],
+          "headers": []
+        },
+        {
+          "scope": "project",
+          "summary": {
+            "en": "Page Studio checks layouts at different widths and lets you share selected findings.",
+            "zh": "在 Page Studio 中，可检查不同宽度下的布局，并选择要分享的检查结果。"
+          },
+          "changes": [],
+          "migrations": [],
+          "related": [],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.14.2",
       "status": "published",
       "published_at": "2026-12-26T12:37:57Z",

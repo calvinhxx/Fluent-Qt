@@ -18,7 +18,7 @@ if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND FLUENT_QT_BUILD_WEB_BR
     list(APPEND VCPKG_MANIFEST_FEATURES web-bridge)
 endif()
 
-project(FluentQt VERSION 1.14.2 LANGUAGES CXX C)
+project(FluentQt VERSION 1.14.3 LANGUAGES CXX C)
 
 include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)

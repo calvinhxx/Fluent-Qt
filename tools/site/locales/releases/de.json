@@ -1,4 +1,12 @@
 {
+"d8284c36":"Mit dem optionalen Plugin `WebBridge` können C++-Desktopanwendungen über die Web-Engine des Systems HTML anzeigen oder Nachrichten mit einer vertrauenswürdigen Seite austauschen.",
+"4ceb3ff8":"Die gesamte Beschriftung von `CheckBox` und `RadioButton` ist anklickbar. Ein Klick in den freien Bereich dahinter bleibt ohne Wirkung.",
+"6b023122":"In `DiffView` können Sie eine einzelne Änderung kopieren, eine Notiz hinzufügen und die Annahme oder Ablehnung anfordern.",
+"c6e2a6a2":"Mit `pasteStarted()` und `pasteCompleted()` in `DataGrid` können Sie das Einfügen mehrerer Zellen in einem Schritt rückgängig machen.",
+"8eb1a18d":"Lesezeichen in `ChartToolsSession` stellen in der aktuellen Sitzung den X-Achsenbereich, den ausgewählten Punkt und die Markierungen wieder her.",
+"7f428146":"Öffnen Sie in `WebView` das Reisetagebuch, die Tabellenvorschau und den Zähler. Auf der Registerkarte HTML können Sie den Quelltext der Seite ansehen und kopieren.",
+"a4cc2b80":"Prüfen Sie Temperaturwarnungen in den Beispielen für `ImageViewer` und `SpatialView`.",
+"2150e614":"Page Studio prüft Layouts bei verschiedenen Breiten. Sie können ausgewählte Ergebnisse teilen.",
 "af2afd1b":"In `TreeView` können Sie die Mindesthöhe der Zeilen festlegen, Zeilen abwechselnd einfärben und horizontale oder vertikale Gitternetzlinien einblenden.",
 "84a0a505":"`AddressBar` fasst den Anfang langer Pfade im Menü „…“ zusammen. Durch lange Ordnerlisten können Sie scrollen.",
 "b196256c":"Schaltflächen in der Akzentfarbe haben im hellen und dunklen Design einen dezenteren Rand. Im Hochkontrastmodus bleibt der Rand kräftig.",
