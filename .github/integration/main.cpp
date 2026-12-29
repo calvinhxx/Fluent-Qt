@@ -83,6 +83,12 @@ int main(int argc, char* argv[])
     if (!session.activate() || !session.isActive() || !session.deactivate())
         return 11;
 #endif
+#ifdef FLUENT_QT_INTEGRATION_WEB_BRIDGE
+    fluent::webbridge::WebSession web;
+    fluent::webbridge::WebView view;
+    if (!web.activate() || !web.attachView(&view) || !view.isActive() || !web.deactivate() || view.isActive())
+        return 12;
+#endif
     fluent::status_info::Avatar avatar(QStringLiteral("Ada Lovelace"));
 #ifdef FLUENT_QT_HAS_SPATIAL
     fluent::spatial::SpatialRuntime::prepareApplication();

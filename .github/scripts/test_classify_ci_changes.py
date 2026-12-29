@@ -537,7 +537,11 @@ class ClassifyCiChangesTest(unittest.TestCase):
             encoding="utf-8"
         )
         registered = set(re.findall(r"add_subdirectory\(([a-z_]+)\)", contents))
-        self.assertEqual(registered, set(MODULE.CPP_COMPONENT_TEST_GROUPS))
+        self.assertFalse(MODULE.CPP_COMPONENT_TEST_GROUPS & MODULE.INDEPENDENT_CPP_COMPONENT_GROUPS)
+        self.assertEqual(
+            registered,
+            set(MODULE.CPP_COMPONENT_TEST_GROUPS) | set(MODULE.INDEPENDENT_CPP_COMPONENT_GROUPS),
+        )
 
     def test_source_categories_cannot_be_omitted_from_both_test_lists(self):
         source_groups = {
@@ -546,7 +550,8 @@ class ClassifyCiChangesTest(unittest.TestCase):
         }
         # Foundation owns the tests registered directly in tests/components.
         self.assertEqual(
-            source_groups - {"foundation"}, set(MODULE.CPP_COMPONENT_TEST_GROUPS),
+            source_groups - {"foundation"},
+            set(MODULE.CPP_COMPONENT_TEST_GROUPS) | set(MODULE.INDEPENDENT_CPP_COMPONENT_GROUPS),
             "Register each new component category in tests and CI selection",
         )
 
@@ -556,8 +561,51 @@ class ClassifyCiChangesTest(unittest.TestCase):
         optional_groups = set(re.findall(
             r"list\(APPEND _fluent_qt_component_groups ([a-z_]+)\)", contents,
         )) - {"gallery"}
-        self.assertEqual(set(groups) | optional_groups, set(MODULE.CPP_COMPONENT_TEST_GROUPS))
+        self.assertEqual(
+            set(groups) | optional_groups,
+            set(MODULE.CPP_COMPONENT_TEST_GROUPS) | set(MODULE.INDEPENDENT_CPP_COMPONENT_GROUPS),
+        )
         self.assertIn("list(APPEND _fluent_qt_component_groups gallery)", contents)
+
+    def test_webbridge_only_paths_stay_out_of_pyside_wasm_and_default_cpp_selection(self):
+        paths = (
+            *sorted(MODULE.WEBBRIDGE_ONLY_FILES),
+            "plugin/WebBridge/CMakeLists.txt",
+            "ports/fluentqt-webview/portfile.cmake",
+            "src/compatibility/private/web/WebHost_mac.mm",
+            "src/components/webbridge/WebView.cpp",
+            "src/components/webbridge/webbridge.qrc",
+            "tests/components/webbridge/TestWebBridge.cpp",
+            "third_party/webview/LICENSE",
+        )
+        for path in paths:
+            with self.subTest(path=path):
+                self.assert_classification([path], native=True, pyside=False, wasm=False)
+                self.assert_cpp_selection([path], scope="none", labels="", targets=())
+        readme = "third_party/webview/README.md"
+        self.assert_classification([readme], native=False, pyside=False, wasm=False)
+        self.assert_cpp_selection([readme], scope="none", labels="", targets=())
+
+    def test_webbridge_routing_does_not_hide_shared_or_gallery_changes(self):
+        web_file = "src/components/webbridge/WebView.cpp"
+        for path in ("CMakeLists.txt", "src/components/foundation/FluentElement.cpp"):
+            with self.subTest(path=path):
+                self.assert_classification([web_file, path], native=True, pyside=True, wasm=True)
+                self.assert_cpp_selection(
+                    [web_file, path], scope="all", labels="^qt$", targets=["fluent_qt_all_tests"],
+                )
+        for gallery_sample in ("app/view/widgets/samples/WebViewSample.h",
+                               "app/view/widgets/samples/webbridge/index.html"):
+            with self.subTest(path=gallery_sample):
+                self.assert_classification([web_file, gallery_sample], native=True, pyside=True, wasm=True)
+                self.assert_cpp_selection(
+                    [web_file, gallery_sample], scope="selected", labels="^(gallery)$",
+                    targets=["fluent_qt_gallery_tests"],
+                )
+        self.assert_cpp_selection(
+            [web_file, "src/components/basicinput/Button.cpp"],
+            scope="selected", labels="^(basicinput)$", targets=["fluent_qt_basicinput_tests"],
+        )
 
     def test_qml_bridge_changes_select_its_optional_owner(self):
         for path in (

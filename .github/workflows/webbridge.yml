@@ -1,0 +1,217 @@
+name: WebBridge native tests
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &webbridge_paths
+      - '.github/workflows/webbridge.yml'
+      - '.github/scripts/check-webbridge-symbols.py'
+      - 'CMakeLists.txt'
+      - 'CMakePresets.json'
+      - 'vcpkg.json'
+      - 'vcpkg-configuration.json'
+      - 'ports/fluentqt-webview/**'
+      - 'cmake/FluentQtWebBridge.cmake'
+      - 'plugin/WebBridge/**'
+      - 'include/FluentQt/WebBridge.h'
+      - 'src/components/webbridge/**'
+      - 'src/compatibility/private/web/**'
+      - 'third_party/webview/**'
+      - 'res/fonts/FluentQtUISimplifiedChinese-Regular.otf'
+      - 'src/components/foundation/plugins/**'
+      - 'src/components/foundation/FluentElement.*'
+      - 'tests/components/webbridge/**'
+      - 'app/view/widgets/samples/WebBridgeSamples.*'
+      - 'app/view/widgets/samples/WebViewSample.h'
+      - 'app/view/widgets/samples/webbridge/**'
+      - 'app/gallery_resources.qrc'
+      - 'tools/gallery/artwork/web-bridge/**'
+  push:
+    branches: [main]
+    paths: *webbridge_paths
+
+concurrency:
+  group: webbridge-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.engine }} on ${{ matrix.os }} (shared ${{ matrix.shared }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.gallery == 'ON' && 75 || 45 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            engine: WebKitGTK
+            preset: vcpkg-linux
+            shared: 'OFF'
+            gallery: 'OFF'
+          - os: macos-15
+            engine: WKWebView
+            preset: vcpkg-osx
+            qt_arch: clang_64
+            shared: 'OFF'
+            gallery: 'ON'
+          - os: windows-2022
+            engine: WebView2
+            preset: vcpkg-windows
+            qt_arch: win64_msvc2022_64
+            shared: 'ON'
+            gallery: 'OFF'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install Qt and WebKitGTK
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          bash .github/scripts/install-linux-dependencies.sh apt6
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+            pkg-config libwebkit2gtk-4.1-dev libgtk-3-dev libx11-dev xauth
+
+      - name: Install Qt
+        if: runner.os != 'Linux'
+        uses: jurplel/install-qt-action@48d3ad6db93f3627c8ee7a0454bc6f3744f7e730 # v4.3.1
+        with:
+          version: '6.9.3'
+          arch: ${{ matrix.qt_arch }}
+          cache: true
+
+      - name: Install WebView2 SDK and check the Evergreen Runtime
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -ExcludeVersion -NonInteractive `
+            -Source https://api.nuget.org/v3/index.json -OutputDirectory $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw "Failed to install the WebView2 SDK" }
+          "WEBVIEW2_SDK_ROOT=$env:RUNNER_TEMP\Microsoft.Web.WebView2" >> $env:GITHUB_ENV
+          $client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $versions = Get-ItemProperty -Path "HKLM:\SOFTWARE\WOW6432Node\$client", "HKCU:\Software\$client" `
+            -Name pv -ErrorAction SilentlyContinue | Where-Object { [version]$_.pv -gt [version]'0.0.0.0' }
+          if (!$versions) {
+            $installer = Join-Path $env:RUNNER_TEMP MicrosoftEdgeWebview2Setup.exe
+            Invoke-WebRequest https://go.microsoft.com/fwlink/p/?LinkId=2124703 -OutFile $installer
+            $signature = Get-AuthenticodeSignature $installer
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+              throw "Invalid WebView2 bootstrapper signature"
+            }
+            $setup = Start-Process $installer -ArgumentList '/silent', '/install' -Wait -PassThru
+            if ($setup.ExitCode) { throw "WebView2 Runtime setup failed with code $($setup.ExitCode)" }
+          }
+
+      - name: Configure the optional desktop plugin
+        shell: pwsh
+        run: |
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
+          if (!$env:VCPKG_ROOT) { throw "Missing vcpkg installation" }
+          "VCPKG_ROOT=$env:VCPKG_ROOT" >> $env:GITHUB_ENV
+          $options = @('--preset', '${{ matrix.preset }}', '-DFLUENT_QT_BUILD_WEB_BRIDGE=ON',
+            '-DFLUENT_QT_BUILD_SHARED=${{ matrix.shared }}', '-DFLUENT_QT_INSTALL=ON',
+            '-DFLUENT_QT_BUILD_GALLERY=${{ matrix.gallery }}', '-DFLUENT_QT_BUILD_EXAMPLES=OFF',
+            '-DFLUENT_QT_BUILD_QML_BRIDGE=OFF', '-DFLUENT_QT_BUILD_SPATIAL=OFF')
+          if ($env:QT_ROOT_DIR) { $options += "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" }
+          cmake @options
+
+      - name: Verify the WebBridge overlay resolved from vcpkg
+        shell: python
+        working-directory: build/${{ matrix.preset }}
+        run: |
+          from pathlib import Path
+
+          cache = {}
+          for line in Path("CMakeCache.txt").read_text(encoding="utf-8").splitlines():
+              if "=" in line and not line.startswith(("#", "//")):
+                  key, value = line.split("=", 1)
+                  cache[key.split(":", 1)[0]] = value
+          root = Path(cache["VCPKG_INSTALLED_DIR"]) / cache["VCPKG_TARGET_TRIPLET"]
+          expected = root / "share/fluentqt-webview"
+          if cache.get("FLUENT_QT_WEBVIEW_INCLUDE_DIR") or Path(cache["fluentqt-webview_DIR"]).resolve() != expected.resolve():
+              raise SystemExit("WebBridge did not resolve the private vcpkg package")
+          if not (root / "include/fluentqt-webview/webview/webview.h").is_file():
+              raise SystemExit("Missing patched webview implementation header")
+
+      - name: Build WebBridge tests and the SDK
+        shell: pwsh
+        run: |
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          $targets = @('test_web_bridge', 'test_web_bridge_native', 'fluent_qt_development')
+          if ('${{ matrix.gallery }}' -eq 'ON') { $targets += 'test_gallery_content_pages' }
+          & $python tools/dev/fluent_qt_build.py --preset ${{ matrix.preset }} --target @targets
+
+      - name: Run lifecycle and native rendering tests
+        shell: pwsh
+        env:
+          # Exercise the missing-display path. CTest pins the native cases to cocoa/windows/xcb.
+          QT_QPA_PLATFORM: offscreen
+          GTEST_OUTPUT: xml:${{ runner.temp }}/webbridge-results/
+        run: |
+          # Select each suite independently. The Linux preset excludes local desktop tests.
+          function Invoke-WebBridgeTests([string]$suite, [string]$selector, [string]$pattern) {
+            $report = Join-Path $env:RUNNER_TEMP "$suite.xml"
+            $options = @('--test-dir', 'build/${{ matrix.preset }}', '-C', 'Debug',
+              $selector, $pattern, '--output-on-failure', '--no-tests=error', '--output-junit', $report)
+            if ($IsLinux) { xvfb-run -a ctest @options } else { ctest @options }
+            if ($LASTEXITCODE) { throw "$suite failed" }
+            [xml]$result = Get-Content $report -Raw
+            if ($result.SelectNodes('//skipped').Count -or $result.InnerText -match '\[  SKIPPED \]|Running 0 tests') {
+              throw "$suite skipped a required test"
+            }
+          }
+          Invoke-WebBridgeTests lifecycle '-L' '^test_web_bridge$'
+          Invoke-WebBridgeTests native '-L' '^test_web_bridge_native$'
+          if ('${{ matrix.gallery }}' -eq 'ON') {
+            $env:QT_QPA_PLATFORM = 'cocoa'
+            Invoke-WebBridgeTests gallery '-R' '^GalleryContentPagesTest\.Contract_WebBridge'
+          }
+
+      - name: Verify installed Widgets and WebBridge consumers
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $python = if ($IsWindows) { 'python' } else { 'python3' }
+          $sdk = Join-Path $env:RUNNER_TEMP 'webbridge-sdk'
+          cmake --install build/${{ matrix.preset }} --config Debug --component Development --prefix $sdk
+          if ($LASTEXITCODE) { throw 'Development installation failed' }
+          $licenses = Join-Path $sdk 'share/licenses/FluentQt/third_party'
+          cmake -E compare_files third_party/fonts/noto-sans-sc/LICENSE.txt "$licenses/noto-sans-sc/LICENSE.txt"
+          if ($LASTEXITCODE) { throw 'Missing or incorrect Noto Sans SC license' }
+          cmake -E compare_files third_party/webview/LICENSE "$licenses/webview/LICENSE"
+          if ($LASTEXITCODE) { throw 'Missing or incorrect webview license' }
+          if ((Test-Path "$sdk/include/fluentqt-webview") -or
+              (Select-String -Path "$sdk/lib/cmake/FluentQt/*.cmake" -SimpleMatch 'fluentqt-webview')) {
+            throw 'Private webview dependency leaked into the installed SDK'
+          }
+          if (!$IsWindows -and '${{ matrix.shared }}' -eq 'OFF') {
+            & $python .github/scripts/check-webbridge-symbols.py "$sdk/lib/libFluentQtWebBridge.a"
+            if ($LASTEXITCODE) { throw 'Static webview symbol isolation failed' }
+          }
+          if ($IsWindows) { $env:PATH = "$sdk\bin;$env:PATH" }
+          foreach ($web in 'OFF', 'ON') {
+            $dir = Join-Path $env:RUNNER_TEMP "consumer-web-$web"
+            $options = @('-S', '.github/integration', '-B', $dir, '-DCMAKE_BUILD_TYPE=Debug',
+              "-DFluentQt_DIR=$sdk/lib/cmake/FluentQt", '-DFLUENT_QT_INTEGRATION_MODE=INSTALLED',
+              "-DFLUENT_QT_INTEGRATION_WEB_BRIDGE=$web", '-DFLUENT_QT_INTEGRATION_EXPECT_SHARED=${{ matrix.shared }}')
+            if ($env:QT_ROOT_DIR) { $options += "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" }
+            cmake @options
+            if ($LASTEXITCODE) { throw "Consumer configure failed (WebBridge $web)" }
+            & $python tools/dev/fluent_qt_build.py $dir --config Debug
+            if ($LASTEXITCODE) { throw "Consumer build failed (WebBridge $web)" }
+            ctest --test-dir $dir -C Debug --output-on-failure --no-tests=error
+            if ($LASTEXITCODE) { throw "Consumer tests failed (WebBridge $web)" }
+          }
+
+      - name: Save platform geometry and text metrics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: webbridge-${{ matrix.engine }}
+          path: ${{ runner.temp }}/webbridge-results/*.xml
+          if-no-files-found: error
