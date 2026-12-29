@@ -10,6 +10,7 @@
 #include <QRegularExpression>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QScreen>
 #include <QThread>
 #include <QTimer>
 #include <QUuid>
@@ -186,9 +187,9 @@ struct WebView::Private {
         body.clear();
         surface->hide();
     }
-    bool send(const QByteArray& type, const QByteArray& data)
+    bool send(const QByteArray& type, const QByteArray& payload)
     {
-        const auto script = "window.__fluentReceive('" + page + "','" + type + "','" + data.toBase64() + "')";
+        const auto script = "window.__fluentReceive('" + page + "','" + type + "','" + payload.toBase64() + "')";
         return WEBVIEW_SUCCEEDED(webview_eval(host->handle(), script.constData()));
     }
 
@@ -455,8 +456,8 @@ bool WebView::postMessage(const QJsonObject& message)
 {
     if (QThread::currentThread() != thread() || d->preview || d->status != Status::Ready || !d->host)
         return false;
-    const auto data = QJsonDocument(message).toJson(QJsonDocument::Compact);
-    return data.size() <= MaximumMessageBytes && d->send("message", data);
+    const auto payload = QJsonDocument(message).toJson(QJsonDocument::Compact);
+    return payload.size() <= MaximumMessageBytes && d->send("message", payload);
 }
 void WebView::fail(const QString& error)
 {
