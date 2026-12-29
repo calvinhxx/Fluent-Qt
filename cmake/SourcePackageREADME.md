@@ -14,7 +14,7 @@ requires a full checkout with the native Gallery catalogs and artwork.
 
 The archive preserves the CMake module tree: `uilib/` owns the Widgets library
 and its minimal example; `plugin/` owns the lifecycle framework and the
-`plugin_extension`, `ChartTools`, `Particles`, `Spatial`, and `QmlBridge` subdirectories. Library
+`plugin_extension`, `ChartTools`, `Particles`, `Spatial`, `QmlBridge`, and `WebBridge` subdirectories. Library
 implementations remain under `src/`, and example sources and standalone
 projects remain under `examples/`. The full checkout also has `app/` for
 Gallery, which is excluded here.
@@ -29,6 +29,7 @@ Requirements:
 - Optional Particles: enable `FLUENT_QT_BUILD_PARTICLES=ON` and link `FluentQt::Particles`; includes Plugins automatically
 - Optional Spatial: enable `FLUENT_QT_BUILD_SPATIAL=ON` and link `FluentQt::Spatial`; includes Plugins automatically; Qt 6 requires OpenGLWidgets, Qt 5 requires QOpenGLWidget support
 - Optional QmlBridge: enable `FLUENT_QT_BUILD_QML_BRIDGE=ON` and link `FluentQt::QmlBridge`; includes Plugins automatically and requires Qt Qml, Quick, and QuickWidgets
+- Set `FLUENT_QT_BUILD_WEB_BRIDGE=ON` and link `FluentQt::WebBridge` to embed local HTML in a desktop C++ application. This also builds Plugins.
 
 The desktop C++ SDK defaults to static libraries. Configure with
 `-DFLUENT_QT_BUILD_SHARED=ON` for shared Widgets and module libraries.
@@ -99,6 +100,26 @@ Request `COMPONENTS QmlBridge` from the installed SDK to discover its Quick
 dependencies. Its public `<FluentQt/QmlBridge.h>` header and the included
 `examples/qml_bridge` project describe in-tree and installed integration.
 With the module and examples enabled, build `fluentqt_qml_bridge`.
+
+For WebBridge, include `<FluentQt/WebBridge.h>`. Installed SDK consumers
+request `find_package(FluentQt CONFIG REQUIRED COMPONENTS WebBridge)`.
+The source package includes the vcpkg manifest, the `ports/fluentqt-webview`
+overlay with platform and symbol isolation patches, and the Noto Sans SC subset used in web
+content. When configuring the archive as a top-level project with the vcpkg
+toolchain, `FLUENT_QT_BUILD_WEB_BRIDGE=ON` selects the `web-bridge` feature.
+For other builds, see `third_party/webview/README.md` for the required patched
+headers. Installed SDK consumers do not need those headers.
+The licenses are in `third_party/webview/LICENSE`
+and `third_party/fonts/noto-sans-sc/LICENSE.txt`. Build requirements depend
+on the desktop platform.
+
+- macOS uses Cocoa and WebKit from the Apple SDK.
+- Windows uses the Microsoft.Web.WebView2 SDK. Set
+  `FLUENT_QT_WEBVIEW2_INCLUDE_DIR` to its `build/native/include` directory.
+  Install the WebView2 Runtime on the target computer.
+- Linux uses Qt's xcb platform and GTK 3 on X11. Install development
+  packages providing `pkg-config`, `webkit2gtk-4.1`, `gtk+-3.0`, and `x11`.
+  Linking an installed static WebBridge SDK also requires these packages.
 
 Before changing a consumer, run the bundled local preflight. It performs no
 network requests and configures its Qt Widgets probe in a temporary directory:

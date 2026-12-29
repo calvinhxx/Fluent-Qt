@@ -36,6 +36,12 @@ Gallery logging uses spdlog and fmt under their MIT licenses. Full terms are in
 licenses/spdlog/LICENSE.txt and licenses/fmt/LICENSE.txt. The reusable FluentQt
 library itself does not depend on either logging library.
 
+WebBridge included in this build: @FLUENT_QT_BUILD_WEB_BRIDGE@.
+When enabled, WebBridge uses webview under the MIT license in
+licenses/webview/LICENSE and the system browser engine. It embeds a
+Noto Sans SC subset under the SIL Open Font License 1.1 in
+licenses/noto-sans-sc/LICENSE.txt.
+
 Additional bundled assets and attribution are documented in
 THIRD_PARTY_NOTICES.md. Trademark and external-design-reference disclaimers are
 in TRADEMARKS.md.

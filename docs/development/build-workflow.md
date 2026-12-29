@@ -223,7 +223,53 @@ plugin
   QmlBridge
     FluentQtQmlBridge
     fluentqt_qml_bridge
+  WebBridge
+    FluentQtWebBridge
 ```
+
+[WebBridge](../architecture/plugins.md#webbridge) defaults to off. Gallery
+keeps the three WebView examples available using Qt rich text in that configuration.
+For native embedding, install the platform dependencies in the plugin guide
+and enable the module in your desktop preset. On macOS, run
+
+```bash
+cmake --preset vcpkg-osx -DFLUENT_QT_BUILD_WEB_BRIDGE=ON
+python3 tools/dev/fluent_qt_build.py --preset vcpkg-osx --target fluent_qt_gallery
+```
+
+CMake appends the optional `web-bridge` feature before vcpkg resolves the
+repository manifest. It preserves the existing Gallery and test features.
+If your build cache disables manifest installation, configure once with
+`-DVCPKG_MANIFEST_INSTALL=ON` or install the selected features into the
+same prefix yourself. For a parent manifest or a build without vcpkg, see
+the [private dependency instructions](../../third_party/webview/README.md).
+
+For Linux x64, use an X11 or XWayland session with GTK 3, WebKitGTK 4.1
+and GLib support in Qt. Leave `QT_NO_GLIB` unset. Run these commands in
+the repository root after setting up the Linux preset.
+
+```bash
+cmake --preset vcpkg-linux -DFLUENT_QT_BUILD_WEB_BRIDGE=ON
+python3 tools/dev/fluent_qt_build.py --preset vcpkg-linux --target fluent_qt_gallery test_web_bridge test_web_bridge_native
+QT_QPA_PLATFORM=offscreen ctest --test-dir build/vcpkg-linux -L '^test_web_bridge(_native)?$' --no-tests=error --output-on-failure
+```
+
+For Windows x64, use the MSVC Qt kit and install the WebView2 Runtime.
+Set `WEBVIEW2_SDK_ROOT` to the unpacked Microsoft.Web.WebView2 SDK, then
+run these commands in PowerShell.
+
+```powershell
+cmake --preset vcpkg-windows -DFLUENT_QT_BUILD_WEB_BRIDGE=ON
+python tools/dev/fluent_qt_build.py --preset vcpkg-windows --target fluent_qt_gallery test_web_bridge test_web_bridge_native
+ctest --test-dir build/vcpkg-windows -C Debug -L '^test_web_bridge(_native)?$' --no-tests=error --output-on-failure
+```
+
+The native tests select the desktop platform explicitly. In **Plugins →
+WebBridge → WebView**, follow the travel journal's chapter links, then
+expand **Source code** and select **HTML** to inspect the page.
+Check the release notes table, switch themes and change the content zoom.
+Increment from each side of the counter, then close and
+reopen the example. The status line should identify the system web engine.
 
 Only enabled targets appear. `FluentQtPlugins` is the lifecycle framework;
 `fluentqt_plugin_extension` is an example of writing a plugin. Spatial and
@@ -244,7 +290,7 @@ and generated files differently, but CMake owns the module hierarchy.
 The official [`fluent-qt` vcpkg port](https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt)
 (available in `microsoft/vcpkg` starting with `1.12.4`) builds the static C++
 Widgets library against vcpkg's Qt 6. Gallery, tests, PySide6 and optional
-FluentQt modules (`Plugins`, `Particles`, `Spatial`, `QmlBridge`) are excluded.
+FluentQt modules (`Plugins`, `ChartTools`, `Particles`, `Spatial`, `QmlBridge`, `WebBridge`) are excluded.
 
 ### Manifest mode (recommended)
 

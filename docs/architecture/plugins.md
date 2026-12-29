@@ -85,7 +85,7 @@ follow the same boundary and select their own dependencies.
 
 ## Enable and consume the module
 
-The standalone build option defaults to off. ChartTools, Particles, Spatial and QmlBridge automatically
+The standalone build option defaults to off. ChartTools, Particles, Spatial, QmlBridge and WebBridge automatically
 build Plugins as their dependency. Enable Plugins by itself when configuring
 the library:
 
@@ -192,6 +192,127 @@ tokens, and Quick dependency boundaries. Gallery showcases this module under
 `QmlTextureLayer` renders the Quick scene to a GPU texture for compositing in
 3D mode, falling back to 2D on unsupported hosts. All Qt Quick dependencies and
 rendering code stay inside `FluentQt::QmlBridge`.
+
+## WebBridge
+
+`FluentQt::WebBridge` is an optional desktop C++ module built on
+[webview/webview 0.12.0](https://github.com/webview/webview/tree/0.12.0).
+Configure with `-DFLUENT_QT_BUILD_WEB_BRIDGE=ON` and link the target. The
+default is off. This module has no PySide6 binding or WebAssembly adapter.
+
+Open **Plugins → WebBridge → WebView** in any Gallery. Start with the
+*Fieldnotes* travel journal and follow the in-page links to the route and
+packing sections. Then try the release notes table and shared counter.
+Expand **Source code** on a card and select **HTML** to inspect or copy
+the markup. **Key usage** and **Full example** show the host code.
+WebAssembly offers both C++ and Python.
+
+Desktop C++ builds with WebBridge use the system web view. The journal
+and counter load trusted content with `setHtml()`. The journal's **HTML**
+tab contains a complete offline page. The host passes only the content
+between `<!-- fluent:begin -->` and `<!-- fluent:end -->` to the view.
+This keeps the standalone document metadata and default font outside the
+host document. The release notes
+demonstrate `setPreviewHtml()`. The default desktop build, Python and
+WebAssembly use `QTextBrowser` with local links. These portable examples
+run no JavaScript and expose no WebBridge API.
+
+The repository's vcpkg builds select the `web-bridge` manifest feature when
+the CMake option is enabled. The [private overlay port](../../ports/fluentqt-webview/portfile.cmake)
+pins the upstream archive and applies the platform patches. It gives the
+private C functions, C++ namespace and Objective-C runtime classes distinct
+names so an application can also link its own copy of webview. The
+implementation header stays private to the plugin. See the
+[integration notes](../../third_party/webview/README.md) for parent manifests,
+offline builds and updating the dependency.
+
+| Desktop host | Requirements |
+|---|---|
+| macOS | Cocoa and the system WKWebView |
+| Windows | MSVC, Windows SDK, Microsoft.Web.WebView2 SDK headers and a WebView2 Runtime. Set `FLUENT_QT_WEBVIEW2_INCLUDE_DIR` to the directory containing `WebView2.h`. |
+| Linux | Qt xcb and GTK 3 on X11 with GLib event dispatch, pkg-config, X11 and WebKitGTK 4.1 development files. Native Wayland embedding is unavailable. An XWayland session can use `QT_QPA_PLATFORM=xcb GDK_BACKEND=x11`. |
+
+For an installed SDK, use `find_package(FluentQt CONFIG REQUIRED COMPONENTS WebBridge)`.
+Create the session, view and their host on the GUI thread. The session borrows
+the host and views. Keep the session alive for as long as the page is needed.
+
+```cpp
+#include <FluentQt/WebBridge.h>
+#include <QVBoxLayout>
+
+void addPreview(QWidget* window, QVBoxLayout* layout)
+{
+    auto* session = new fluent::webbridge::WebSession(window, window);
+    if (!session->activate())
+        return;
+    if (auto* view = session->createView(window)) {
+        layout->addWidget(view);
+        view->setPreviewHtml(QStringLiteral("<h2>Summary</h2><p>Build complete.</p>"));
+    }
+}
+```
+
+Use `setPreviewHtml()` for text and basic markup from outside the app. The
+template reconstructs headings, paragraphs, lists, simple tables, emphasis and code without
+retaining original nodes, attributes, URLs or scripts. It exposes no application
+message channel. This is a limited formatting preview, not a general browser or
+an execution sandbox for untrusted JavaScript.
+
+Only pass application-authored body fragments to `setHtml()`. Inline script
+and CSS run in the system web engine. Keep user data out of the template.
+`window.fluent.postMessage(object)` delivers a JSON object to
+`WebView::messageReceived`. Validate the application-specific message schema.
+After `Status::Ready`, `view->postMessage(object)` sends the object in
+`event.detail` to a `window` listener for `fluentmessage`. There is no native
+file or command interface. The content policy blocks remote assets, frames,
+forms and network requests. Use data URLs for self-contained images.
+The UTF-8 limits are 512 KiB per fragment and 64 KiB per JSON object.
+
+Loading starts when the widget is visible. Hiding a view preserves its current
+document. Replacing the document while hidden releases the old engine and
+queues only the last request. The same replacement rule applies if the
+engine processes window events during startup.
+Watch `statusChanged` or `errorOccurred` and display `lastError()` or a native
+fallback on `Status::Error`. The read-only `backendName` property identifies the
+system adapter. Each document has its own message identity. `unload()` and session deactivation release the native
+engine and discard stale replies. Reactivating a session leaves views empty.
+Submit replacements through the view. The adapters reject unsolicited
+navigation, including reloads, history traversal and jumps to `about:blank`.
+The embedded page suppresses the browser's default context menu.
+On Linux, WebBridge checks for a GLib event dispatcher before initializing
+GTK. A missing dispatcher is reported through `lastError()`.
+On Windows, engine creation and document script registration each have a
+30-second message wait limit. Nested waits share the outer deadline. The
+15-second document readiness timer starts after the host submits the HTML.
+On Windows, WebView2 stores its data under the user's local application data
+directory in `FluentQt/WebBridge/<application path digest>`. Applications with
+the same filename in different directories have separate profiles. Moving an
+executable may leave an unused profile at its previous path's digest. To
+reclaim space, first close the application and its WebView2 processes and
+confirm the profile belongs to the retired path. Removing it also removes
+its saved browser data. WebBridge leaves other profiles untouched.
+
+Native child surfaces require a rectangular area. Avoid transformed parents,
+widget stacking over the page and QWidget-only screenshot capture.
+
+The bundled stylesheet supplies a reset, explicit line metrics, logical spacing,
+corner radius, color tokens such as `--fluent-accent`, and reduced-motion and
+high-contrast rules. Changing the widget's layout direction, explicit font or
+host screen updates the page without reloading. Live engines share lazily
+encoded font data until the last engine unloads. Each engine registers a
+given font source once. Trusted pages can also pick up semibold and
+Simplified Chinese glyphs as content changes. The Noto Sans SC subset is
+private to WebBridge on desktop. The widget library keeps its system fallback.
+A scale of 1 uses one logical CSS pixel per Qt logical pixel. `setZoomFactor()`
+changes the web content scale in the range 0.5–2 without reloading. At 100%
+the page scrolls normally. At other scales the body scrolls inside the scaled
+viewport, keeping fixed controls in place. To scroll programmatically, use
+`document.scrollingElement` at 100% and `document.body` at other scales.
+Fonts outside the
+bundled coverage, scrollbars and antialiasing can still differ across systems.
+Compare the same fixture at 100%, 125%, 150% and 200% with the
+`test_web_bridge_native` label. The target is a maximum two-logical-pixel
+deviation for fixed geometry, with no label clipping or horizontal overflow.
 
 ## Minimal extension example
 

@@ -1,0 +1,81 @@
+/* One logical CSS pixel per Qt logical pixel at 100%. The host handles display DPI. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--fluent-background); }
+html {
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  font-family: var(--fluent-font-family), "FluentQt UI Text", "FluentQt UI Simplified Chinese", system-ui, sans-serif;
+  font-size: var(--fluent-font-size);
+  line-height: var(--fluent-line-height);
+  color: var(--fluent-text-primary);
+}
+body {
+  padding: var(--fluent-spacing);
+  overflow-wrap: anywhere;
+  min-height: 100vh;
+}
+/* Keep a fixed containing block outside the scroller. At 1x the browser
+   owns the viewport, including window.scrollTo and fixed positioning. */
+html[data-scaled] {
+  overflow: hidden;
+  width: calc(100% / var(--fluent-zoom));
+  height: calc(100% / var(--fluent-zoom));
+  transform-origin: top left;
+  transform: scale(var(--fluent-zoom));
+}
+html[data-scaled] body {
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+}
+h1, h2, h3, h4, h5, h6, p, ol, ul, pre, blockquote { margin: 0 0 var(--fluent-spacing); }
+h1, h2, h3, h4, h5, h6, strong, b { font-weight: 600; }
+h1 { font-size: 1.5rem; line-height: 1.35; }
+h2 { font-size: 1.25rem; line-height: 1.4; }
+h3, h4, h5, h6 { font-size: 1rem; }
+ol, ul, blockquote { padding-inline-start: 1.5em; }
+pre { white-space: pre-wrap; }
+code, pre { font-family: ui-monospace, monospace; }
+button, input, textarea, select {
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+button {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 12px;
+  background: var(--fluent-surface);
+  border: 1px solid var(--fluent-border);
+  border-radius: var(--fluent-radius);
+}
+:focus-visible { outline: 2px solid var(--fluent-text-primary); outline-offset: 2px; }
+:root[data-contrast="high"] button { outline: 1px solid currentColor; }
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-block-end: var(--fluent-spacing);
+}
+th, td {
+  border-bottom: 1px solid var(--fluent-border);
+  text-align: start;
+  vertical-align: top;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+th { background: var(--fluent-surface); font-weight: 600; }
+caption { text-align: start; padding-block: 8px; color: var(--fluent-text-secondary); }

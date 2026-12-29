@@ -536,8 +536,12 @@ target_include_directories(_fluentqt PRIVATE
     "${FLUENTQT_PYSIDE6_INCLUDE_DIR}/QtWidgets"
     "${FLUENTQT_SHIBOKEN6_INCLUDE_DIR}"
     ${Python_INCLUDE_DIRS})
+# A desktop C++ Gallery can enable WebBridge alongside a bindings build.
+# The Python module has no web host API and should not link the native engines.
+set(_fluentqt_binding_modules ${FLUENT_QT_PLUGIN_LIBRARIES})
+list(REMOVE_ITEM _fluentqt_binding_modules FluentQtWebBridge)
 target_link_libraries(_fluentqt PRIVATE
-    ${FLUENT_QT_PLUGIN_LIBRARIES}
+    ${_fluentqt_binding_modules}
     FluentQt
     Qt6::Core
     Qt6::Gui

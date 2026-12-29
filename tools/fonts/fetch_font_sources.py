@@ -15,7 +15,7 @@ from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = Path(__file__).with_name("source-assets.json")
-# text/icons feed the desktop resources; web-fallback feeds only the WASM CJK subset.
+# The web-fallback subset is shared by WebAssembly and desktop WebBridge.
 ROLES = {"text", "icons", "web-fallback"}
 
 

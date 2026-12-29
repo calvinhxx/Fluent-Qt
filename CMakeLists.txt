@@ -8,6 +8,16 @@ if(POLICY CMP0091)
 endif()
 set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
 
+# vcpkg resolves features during project(). Keep the automatic choice local
+# to this manifest so a parent project and subsequent OFF builds stay untouched.
+option(FLUENT_QT_BUILD_WEB_BRIDGE "Build the optional native desktop WebBridge plugin" OFF)
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_SOURCE_DIR AND FLUENT_QT_BUILD_WEB_BRIDGE
+   AND NOT FLUENT_QT_WEBVIEW_INCLUDE_DIR
+   AND (NOT VCPKG_MANIFEST_DIR OR VCPKG_MANIFEST_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+   AND NOT "web-bridge" IN_LIST VCPKG_MANIFEST_FEATURES)
+    list(APPEND VCPKG_MANIFEST_FEATURES web-bridge)
+endif()
+
 project(FluentQt VERSION 1.14.2 LANGUAGES CXX C)
 
 include(GNUInstallDirs)
@@ -138,6 +148,9 @@ endif()
 if(FLUENT_QT_BUILD_QML_BRIDGE)
     fluent_qt_find_qml_bridge_dependencies()
 endif()
+if(FLUENT_QT_BUILD_WEB_BRIDGE)
+    fluent_qt_find_web_bridge_dependencies()
+endif()
 
 if(FLUENT_QT_BUILD_WEBASSEMBLY_SUPPORT)
     add_subdirectory(platforms/webassembly)
@@ -237,6 +250,11 @@ if(FLUENT_QT_INSTALL)
     install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/inter/LICENSE.txt"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/FluentQt/third_party/inter"
         COMPONENT Development)
+    if(TARGET FluentQtWebBridge)
+        install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/third_party/webview/LICENSE"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/FluentQt/third_party/webview"
+            COMPONENT Development)
+    endif()
     if(EMSCRIPTEN AND FLUENT_QT_BUILD_WEBASSEMBLY_SUPPORT)
         install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FluentQtWasmAccessibility.cmake"
             DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}" COMPONENT Development)
@@ -246,6 +264,8 @@ if(FLUENT_QT_INSTALL)
             DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}/wasm-accessibility/build-project" COMPONENT Development)
         install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/src/compatibility/private/wasm/qt-6.9.3/"
             DESTINATION "${FLUENT_QT_CMAKE_PACKAGE_DIR}/wasm-accessibility/data" COMPONENT Development)
+    endif()
+    if(TARGET FluentQtWebBridge OR (EMSCRIPTEN AND FLUENT_QT_BUILD_WEBASSEMBLY_SUPPORT))
         install(FILES
             "${CMAKE_CURRENT_SOURCE_DIR}/third_party/fonts/noto-sans-sc/LICENSE.txt"
             DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/FluentQt/third_party/noto-sans-sc"
