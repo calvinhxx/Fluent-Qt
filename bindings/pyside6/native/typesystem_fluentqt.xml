@@ -114,6 +114,7 @@ if (!paletteGuard) {
     </function>
     <function signature="supportsInterfaceZoomForBinding()"/>
     <function signature="applyInterfaceZoomForBinding(qreal)"/>
+    <function signature="queueInterfaceZoomForBinding(QWidget*,int,QObject*)"/>
     <function signature="prepareInterfaceZoomForBinding(qreal)"/>
     <function signature="appliedInterfaceZoomForBinding()"/>
     <function signature="initializeResources()"/>

@@ -36,10 +36,10 @@ add_library(FluentQtGalleryTestPlatform OBJECT
 fluent_qt_configure_cpp_target(FluentQtGalleryTestPlatform)
 fluent_qt_enable_sanitizers(FluentQtGalleryTestPlatform)
 target_include_directories(FluentQtGalleryTestPlatform
-    PRIVATE ${FLUENT_QT_GALLERY_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src)
+    PRIVATE ${FLUENT_QT_GALLERY_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR})
 target_link_libraries(FluentQtGalleryTestPlatform
     PRIVATE Qt${QT_VERSION_MAJOR}::Widgets)
-fluent_qt_add_interface_zoom_support(FluentQtGalleryTestPlatform)
+target_link_libraries(FluentQtGalleryTestPlatform PRIVATE FluentQt::InterfaceZoom)
 
 if(Python3_Interpreter_FOUND)
     add_test(NAME InterfaceZoomConfiguration.Contract
@@ -89,6 +89,7 @@ add_dependencies(test_interface_zoom test_interface_zoom_startup_probe)
 
 # Deliberately compile the restart-only backend independently of the live lane.
 add_library(FluentQtGalleryRestartTestPlatform OBJECT
+    ${PROJECT_SOURCE_DIR}/src/components/windowing/InterfaceZoomTransition.cpp
     ${FLUENT_QT_GALLERY_SOURCE_DIR}/platform/desktop/GalleryPlatform.cpp)
 fluent_qt_configure_cpp_target(FluentQtGalleryRestartTestPlatform)
 fluent_qt_enable_sanitizers(FluentQtGalleryRestartTestPlatform)
@@ -188,6 +189,7 @@ if(APPLE)
         GallerySpatialTest.NativeOpenGLPreviewsSurviveClippingAndExternalUpdates
         GallerySpatialTest.MacStartupPrewarmKeepsNativeWindowSurface
         GallerySpatialTest.MacTrafficLightsRemainCenteredAcrossSpatialNavigation
+        GallerySpatialTest.Contract_LiveZoomKeepsPanelBoundsUntilOneLayout
         GallerySpatialTest.Contract_LiveZoomFooterFocusUsesOnlyFluentChrome
         PROPERTIES
             ENVIRONMENT "SKIP_VISUAL_TEST=1;QT_QPA_PLATFORM=cocoa"

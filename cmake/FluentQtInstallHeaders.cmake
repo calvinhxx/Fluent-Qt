@@ -14,6 +14,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     include/FluentQt/DialogsFlyouts.h
     include/FluentQt/FluentQt.h
     include/FluentQt/Foundation.h
+    include/FluentQt/InterfaceZoom.h
     include/FluentQt/Layout.h
     include/FluentQt/MenusToolbars.h
     include/FluentQt/Navigation.h
@@ -32,6 +33,7 @@ set(FLUENT_QT_INSTALL_HEADERS
     src/compatibility/EventConstructionCompat.h
     src/compatibility/FontCompat.h
     src/compatibility/InputEventCompat.h
+    src/compatibility/InterfaceZoom.h
     src/compatibility/LibraryExport.h
     src/compatibility/MetaPropertyCompat.h
     src/compatibility/ObjectCompat.h
@@ -229,6 +231,9 @@ set(FLUENT_QT_INSTALL_HEADERS
 
 function(fluent_qt_install_headers source_root)
     set(_headers ${FLUENT_QT_INSTALL_HEADERS})
+    if(NOT TARGET FluentQt::InterfaceZoom)
+        list(REMOVE_ITEM _headers "include/FluentQt/InterfaceZoom.h" "src/compatibility/InterfaceZoom.h")
+    endif()
     foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
         if(NOT _module IN_LIST FLUENT_QT_ENABLED_PLUGIN_MODULES)
             list(FILTER _headers EXCLUDE REGEX "^src/components/${FLUENT_QT_${_module}_DIRECTORY}/")

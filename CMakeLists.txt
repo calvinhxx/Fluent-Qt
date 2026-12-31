@@ -94,8 +94,10 @@ file(GLOB_RECURSE SRC CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/*.h
     ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp)
 list(SORT SRC)
-# This adapter belongs to Gallery's optional zoom support, not the Widgets SDK.
-list(FILTER SRC EXCLUDE REGEX "/compatibility/private/InterfaceZoomRepaintCompat\\.cpp$")
+# Keep the optional zoom backend separate from ordinary Widgets consumers.
+# 将可选缩放后端与普通 Widgets 使用方分离。
+list(FILTER SRC EXCLUDE REGEX "/compatibility/(InterfaceZoom|private/InterfaceZoomRepaintCompat)\\.cpp$")
+list(FILTER SRC EXCLUDE REGEX "/components/windowing/InterfaceZoomTransition\\.cpp$")
 include(cmake/FluentQtPluginModules.cmake)
 foreach(_module IN LISTS FLUENT_QT_PLUGIN_MODULES)
     set(_sources FLUENT_QT_${FLUENT_QT_${_module}_KEY}_SOURCES)
@@ -208,6 +210,11 @@ if(FLUENT_QT_INSTALL)
     fluent_qt_install_headers("${CMAKE_CURRENT_SOURCE_DIR}")
 
     set(FLUENT_QT_CMAKE_PACKAGE_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/FluentQt")
+    set(_fluent_sdk_modules ${FLUENT_QT_ENABLED_PLUGIN_MODULES})
+    if(TARGET FluentQt::InterfaceZoom)
+        list(APPEND _fluent_sdk_modules InterfaceZoom)
+        set(FLUENT_QT_ZOOM_QT_VERSION ${Qt${QT_VERSION_MAJOR}_VERSION})
+    endif()
     _fluent_qt_msvc_runtime_for_target(FluentQt FLUENT_QT_SDK_MSVC_RUNTIME_LIBRARY)
     configure_package_config_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/cmake/FluentQtConfig.cmake.in"
@@ -224,7 +231,7 @@ if(FLUENT_QT_INSTALL)
     # Build exactly the libraries installed by the Development component.
     add_custom_target(fluent_qt_development)
     add_dependencies(fluent_qt_development ${_fluent_qt_install_targets})
-    foreach(_module IN LISTS FLUENT_QT_ENABLED_PLUGIN_MODULES)
+    foreach(_module IN LISTS _fluent_sdk_modules)
         set(_target FluentQt${_module})
         add_dependencies(fluent_qt_development ${_target})
         install(TARGETS ${_target} EXPORT ${_target}Targets

@@ -1,4 +1,7 @@
 #include <FluentQt/FluentQt.h>
+#ifdef FLUENT_QT_INTEGRATION_ZOOM
+#include <FluentQt/InterfaceZoom.h>
+#endif
 #include <components/foundation/overlay/OverlayPresentation.h>
 
 #include <QApplication>
@@ -20,7 +23,16 @@ bool verifyParticlesModule();
 int main(int argc, char* argv[])
 {
     fluent::prepareHighDpiApplication();
+#ifdef FLUENT_QT_INTEGRATION_ZOOM
+    namespace zoom = fluent::interfacezoom;
+    if (!zoom::isSupported() || !zoom::prepareStartup(1.0))
+        return 20;
+#endif
     QApplication app(argc, argv);
+#ifdef FLUENT_QT_INTEGRATION_ZOOM
+    if (!zoom::apply(1.25) || zoom::appliedZoom() != 1.25 || !zoom::apply(1.0))
+        return 21;
+#endif
     fluent::initializeResources();
     if (!QFile::exists(QStringLiteral(":/res/icons/FluentQtIcons.ttf")) || Typography::Icons::Home.isEmpty()
         || Typography::Icons::catalog().isEmpty() || Typography::Icons::catalog().front().glyph().isEmpty()

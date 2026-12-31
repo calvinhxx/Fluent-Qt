@@ -5,13 +5,13 @@
 #include <QThread>
 #include <cmath>
 
-#include "src/compatibility/private/InterfaceZoomRepaintCompat_p.h"
+#include "private/InterfaceZoomRepaintCompat_p.h"
 
 #ifdef FLUENT_QT_HAS_INTERFACE_ZOOM
-#include "src/compatibility/private/InterfaceZoomCompat_p.h"
+#include "private/InterfaceZoomCompat_p.h"
 #endif
 
-namespace fluent::support::interfacezoom {
+namespace fluent::interfacezoom {
 namespace {
 qreal currentZoom = 1.0;
 bool applying = false;
@@ -56,7 +56,11 @@ bool prepareStartup(qreal zoom)
     if (QCoreApplication::instance() || !validZoom(zoom))
         return false;
     // Runs from the QCoreApplication constructor. zh_CN: 在 QCoreApplication 构造时运行。
-    qAddPreRoutine(installRepaintGuard);
+    static bool registered = false;
+    if (!registered) {
+        qAddPreRoutine(installRepaintGuard);
+        registered = true;
+    }
     const qreal factor = baseScaleFactor() * zoom;
     if (!qFuzzyCompare(factor, baseScaleFactor()) || !qFuzzyCompare(currentZoom, zoom))
         qputenv("QT_SCALE_FACTOR", QByteArray::number(factor, 'g', 16));
@@ -89,4 +93,4 @@ bool apply(qreal zoom)
     return false;
 #endif
 }
-} // namespace fluent::support::interfacezoom
+} // namespace fluent::interfacezoom

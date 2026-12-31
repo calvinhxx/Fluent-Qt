@@ -24,7 +24,7 @@
   ],
   "summary": {
     "components": 110,
-    "public_headers": 202,
+    "public_headers": 204,
     "categories": 18
   },
   "categories": [
@@ -7095,6 +7095,13 @@
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/include/FluentQt/Foundation.h"
     },
     {
+      "include": "<FluentQt/InterfaceZoom.h>",
+      "source": "include/FluentQt/InterfaceZoom.h",
+      "summary": "Whole-application zoom for Qt Widgets. Link FluentQt::InterfaceZoom once in the application.",
+      "declarations": [],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/include/FluentQt/InterfaceZoom.h"
+    },
+    {
       "include": "<FluentQt/Layout.h>",
       "source": "include/FluentQt/Layout.h",
       "summary": "Public declarations provided by Layout.",
@@ -7222,6 +7229,13 @@
         "FluentWheelInputKind"
       ],
       "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/compatibility/InputEventCompat.h"
+    },
+    {
+      "include": "<FluentQt/compatibility/InterfaceZoom.h>",
+      "source": "src/compatibility/InterfaceZoom.h",
+      "summary": "Reports whether open windows can rescale at runtime.",
+      "declarations": [],
+      "source_url": "https://github.com/calvinhxx/Fluent-Qt/blob/main/src/compatibility/InterfaceZoom.h"
     },
     {
       "include": "<FluentQt/compatibility/LibraryExport.h>",

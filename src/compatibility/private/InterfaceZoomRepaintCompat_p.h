@@ -1,13 +1,19 @@
 #pragma once
 
-// Gallery-only: compensate for Cocoa's integer native-point damage regions.
-// zh_CN: 仅供 Gallery 使用，适配 Cocoa 以整数原生点记录的刷新区域。
+// Compensate for integer native-point damage regions.
+// zh_CN: 适配以整数原生点记录的刷新区域。
 #include <QRect>
 #include <QRegion>
 #include <QVector>
 #include <cmath>
 
+QT_BEGIN_NAMESPACE
+class QWidget;
+QT_END_NAMESPACE
+
 namespace compatibility::detail {
+
+bool canTransitionZoom(QWidget* content);
 
 inline int interfaceZoomDamageGrid(qreal factor)
 {

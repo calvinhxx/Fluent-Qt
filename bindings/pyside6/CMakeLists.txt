@@ -542,20 +542,13 @@ set(_fluentqt_binding_modules ${FLUENT_QT_PLUGIN_LIBRARIES})
 list(REMOVE_ITEM _fluentqt_binding_modules FluentQtWebBridge)
 target_link_libraries(_fluentqt PRIVATE
     ${_fluentqt_binding_modules}
+    FluentQtInterfaceZoom
     FluentQt
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
     "${FLUENTQT_PYSIDE6_LIBRARY}"
     "${FLUENTQT_SHIBOKEN6_LIBRARY}")
-# The Python Gallery reaches the shared interface-zoom support through private
-# binding helpers. Only Gallery packaging requires the full repaint backend;
-# ordinary binding consumers keep the core library's dependency boundary.
-if(FLUENT_QT_BUILD_PYSIDE6_GALLERY)
-    fluent_qt_add_interface_zoom_support(_fluentqt REQUIRED)
-else()
-    fluent_qt_add_interface_zoom_support(_fluentqt)
-endif()
 if(WIN32 AND FLUENT_QT_PYSIDE6_STABLE_ABI)
     # A stable-ABI module must import python3.dll, never python3XY.dll.
     # pyconfig.h also auto-links python3.lib once Py_LIMITED_API is defined.

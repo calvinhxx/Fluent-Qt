@@ -20,6 +20,7 @@
 #include <QLabel>
 #include <QListView>
 #include <QLockFile>
+#include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPainter>
@@ -35,14 +36,17 @@
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSizePolicy>
+#include <QSplitter>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QTest>
+#include <QTimer>
 #include <QUrl>
 #include <QUuid>
 #include <QVector>
 #include <QWindow>
 #include <QtGlobal>
+#include <memory>
 
 #include "VisualGeometryTestUtils.h"
 #include "compatibility/QtCompat.h"
@@ -98,7 +102,7 @@
 #include "view/support/GalleryCloseBehaviorPrompt.h"
 #include "view/widgets/GalleryEntryGrid.h"
 #include "view/widgets/samples/WindowingSamples.h"
-#include "viewmodel/GalleryInterfaceZoom.h"
+#include <FluentQt/InterfaceZoom.h>
 #include "viewmodel/GalleryNavigationViewModel.h"
 #include "viewmodel/GallerySettings.h"
 #include "viewmodel/GalleryUserTheme.h"
@@ -1201,8 +1205,10 @@ TEST_F(GalleryShellFrameworkTest, TitleBarAppIconRefreshesAfterDisplayScaleChang
 
 TEST(GalleryInterfaceZoomLevelsTest, StepsThroughBrowserLevels)
 {
-    namespace zoom = fluent::gallery::interfacezoom;
+    namespace zoom = fluent::interfacezoom;
     EXPECT_EQ(zoom::nearestLevel(zoom::DefaultPercent), 100);
+    EXPECT_EQ(zoom::logicalMinimumSize(QSize(780, 560), 110), QSize(710, 510));
+    EXPECT_EQ(zoom::logicalMinimumSize(QSize(780, 560), 50), QSize(1560, 1120));
     EXPECT_EQ(zoom::nearestLevel(112), 110);
     EXPECT_EQ(zoom::nearestLevel(0), zoom::Levels.front());
     EXPECT_EQ(zoom::nearestLevel(1000), zoom::Levels.back());
@@ -1213,6 +1219,199 @@ TEST(GalleryInterfaceZoomLevelsTest, StepsThroughBrowserLevels)
     EXPECT_EQ(zoom::zoomedOut(zoom::Levels.front()), zoom::Levels.front());
 }
 
+TEST_F(GalleryShellFrameworkTest, InterfaceZoomQueueKeepsOnlyTheLatestLiveRequest)
+{
+    namespace zoom = fluent::interfacezoom;
+    ASSERT_TRUE(zoom::isSupported());
+    QWidget owner;
+    const int initial = zoom::requestedLevel();
+    const int next = initial == 110 ? 125 : 110;
+    int result = 0;
+    {
+        QWidget transient;
+        zoom::queueLevel(&transient, next, [&](int) { result = -1; });
+        EXPECT_EQ(zoom::requestedLevel(), next);
+    }
+    EXPECT_EQ(zoom::requestedLevel(), initial);
+    zoom::queueLevel(&owner, next, [&](int) { result = -2; });
+    zoom::queueLevel(&owner, next, [&](int level) { result = level; });
+    ASSERT_TRUE(QTest::qWaitFor([&] { return result != 0; }));
+    EXPECT_EQ(result, next);
+    EXPECT_EQ(zoom::requestedLevel(), initial);
+}
+
+namespace {
+struct RestoreZoomMotion {
+    fluent::MotionPolicy::Mode mode = fluent::MotionPolicy::instance().mode();
+    qreal factor = fluent::interfacezoom::appliedZoom();
+    ~RestoreZoomMotion()
+    {
+        fluent::MotionPolicy::instance().setMode(mode);
+        fluent::interfacezoom::apply(factor);
+    }
+};
+} // namespace
+
+TEST_F(GalleryShellFrameworkTest, InterfaceZoomFadesOnlyTheContentOfQtWindows)
+{
+    namespace zoom = fluent::interfacezoom;
+    RestoreZoomMotion restore;
+    fluent::MotionPolicy::instance().setMode(fluent::MotionPolicy::Mode::Full);
+    ASSERT_TRUE(zoom::apply(1.0));
+    for (bool main : {false, true}) {
+        SCOPED_TRACE(main);
+        std::unique_ptr<QWidget> host;
+        QWidget* content = nullptr;
+        if (main) {
+            auto* window = new QMainWindow;
+            host.reset(window);
+            window->setMenuWidget(new QLabel(QStringLiteral("Menu")));
+            content = new QWidget;
+            window->setCentralWidget(content);
+        } else {
+            host = std::make_unique<QWidget>();
+            content = host.get();
+        }
+        host->setProperty("fluentThemeOverride", QStringLiteral("Dark"));
+        auto* button = new Button(QStringLiteral("Focus"), content);
+        host->resize(540, 360);
+        host->show();
+        host->activateWindow();
+        ASSERT_TRUE(QTest::qWaitForWindowActive(host.get()));
+        button->setFocus();
+        ASSERT_TRUE(QTest::qWaitFor([&] { return button->hasFocus() && host->windowHandle()->isExposed(); }));
+        ASSERT_TRUE(zoom::applyAnimated(main ? 1.0 : 1.10, host.get()));
+        auto* layer = host->findChild<QWidget*>(QStringLiteral("fluentInterfaceZoomTransition"));
+        ASSERT_NE(layer, nullptr);
+        ASSERT_TRUE(layer->isVisible());
+        EXPECT_FALSE(layer->isWindow());
+        EXPECT_EQ(layer->parentWidget(), host.get());
+        EXPECT_EQ(layer->geometry(), main ? content->geometry() : content->rect());
+        EXPECT_TRUE(layer->testAttribute(Qt::WA_TransparentForMouseEvents));
+        EXPECT_TRUE(button->hasFocus());
+        auto* themed = dynamic_cast<fluent::FluentElement*>(layer);
+        ASSERT_NE(themed, nullptr);
+        EXPECT_EQ(themed->effectiveTheme(), fluent::FluentElement::Dark);
+        host->resize(460, 320);
+        EXPECT_EQ(layer->geometry(), main ? content->geometry() : content->rect());
+        host->hide();
+        EXPECT_TRUE(layer->isHidden());
+    }
+    QSplitter splitter;
+    splitter.addWidget(new QWidget);
+    splitter.resize(400, 250);
+    splitter.show();
+    splitter.activateWindow();
+    ASSERT_TRUE(QTest::qWaitForWindowActive(&splitter));
+    ASSERT_TRUE(zoom::applyAnimated(1.10, &splitter));
+    EXPECT_EQ(splitter.count(), 1);
+}
+
+TEST_F(GalleryShellFrameworkTest, InterfaceZoomMotionRetargetsWithoutTakingFocus)
+{
+    namespace zoom = fluent::interfacezoom;
+    using Policy = fluent::MotionPolicy;
+    RestoreZoomMotion restore;
+
+    auto& policy = Policy::instance();
+    policy.setMode(Policy::Mode::Full);
+    ASSERT_TRUE(zoom::apply(1.0));
+    fluent::windowing::Window window;
+    auto* button = new fluent::basicinput::Button(QStringLiteral("Focus"), &window);
+    window.setContentWidget(button);
+    window.resize(850, 610);
+    window.show();
+    window.activateWindow();
+    ASSERT_TRUE(QTest::qWaitForWindowActive(&window));
+    button->setFocus();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return button->hasFocus() && window.windowHandle()->isExposed(); }));
+    QTest::qWait(30);
+
+    const auto layers = [&] {
+        QList<QWidget*> visible;
+        for (auto* layer : window.findChildren<QWidget*>(QStringLiteral("fluentInterfaceZoomTransition"))) {
+            if (layer->isVisible())
+                visible.append(layer);
+        }
+        return visible;
+    };
+    ASSERT_TRUE(zoom::applyAnimated(1.10, &window));
+    EXPECT_NEAR(zoom::appliedZoom(), 1.10, 0.001);
+    EXPECT_TRUE(button->hasFocus());
+    if (layers().isEmpty() && QGuiApplication::platformName() != QStringLiteral("cocoa"))
+        GTEST_SKIP() << "The window system does not expose a raster frame.";
+    ASSERT_EQ(layers().size(), 1);
+    QPointer<QWidget> first = layers().first();
+    EXPECT_TRUE(first->testAttribute(Qt::WA_TransparentForMouseEvents));
+    EXPECT_EQ(first->focusPolicy(), Qt::NoFocus);
+    QPointer<QVariantAnimation> animation = first->findChild<QVariantAnimation*>();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return animation && animation->state() == QAbstractAnimation::Running; }));
+    animation->pause();
+    const int fullDuration = animation->duration();
+    EXPECT_EQ(fullDuration, 250);
+    animation->setCurrentTime(fullDuration / 2);
+    ASSERT_TRUE(zoom::applyAnimated(1.0));
+    EXPECT_EQ(first.data(), layers().value(0));
+    ASSERT_EQ(layers().size(), 1);
+    EXPECT_EQ(animation->currentTime(), fullDuration / 2);
+    animation->resume();
+    EXPECT_TRUE(button->hasFocus());
+
+    QList<int> committed;
+    const auto commit = [&](int level) {
+        committed.append(level);
+        EXPECT_TRUE(zoom::applyAnimated(level / 100.0, &window));
+    };
+    for (int level : {110, 125, 150, 125, 110}) {
+        zoom::queueLevel(&window, level, commit);
+        EXPECT_EQ(zoom::requestedLevel(), level);
+        EXPECT_DOUBLE_EQ(zoom::appliedZoom(), 1.0);
+        EXPECT_EQ(layers().value(0), first.data());
+    }
+    EXPECT_TRUE(committed.isEmpty());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !committed.isEmpty() && layers().isEmpty(); }));
+    EXPECT_EQ(committed, QList<int>{110});
+    EXPECT_DOUBLE_EQ(zoom::appliedZoom(), 1.10);
+    zoom::queueLevel(&window, 125, commit);
+    zoom::queueLevel(&window, 110, commit);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return layers().isEmpty(); }));
+    EXPECT_EQ(committed, QList<int>{110});
+    EXPECT_TRUE(button->hasFocus());
+
+    // Keep delivering new commands faster than a layout. A trailing debounce
+    // would leave the window at 110% until the input timer stops.
+    // zh_CN: 持续输入快于重排速度的指令，尾部防抖会让窗口一直停在 110%。
+    QTimer repeat;
+    repeat.setInterval(20);
+    int steps = 0;
+    QObject::connect(&repeat, &QTimer::timeout, &window, [&] {
+        const int levels[] = {125, 150, 175, 200};
+        zoom::queueLevel(&window, levels[steps++ % 4], commit);
+    });
+    repeat.start();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return steps >= 6 && committed.size() >= 3; }, 2000));
+    repeat.stop();
+    EXPECT_GT(zoom::appliedZoom(), 1.10);
+    zoom::queueLevel(&window, 100, commit);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return qFuzzyCompare(zoom::appliedZoom(), 1.0); }));
+    EXPECT_EQ(zoom::requestedLevel(), 100);
+    EXPECT_EQ(committed.last(), 100);
+    EXPECT_TRUE(button->hasFocus());
+
+    policy.setMode(Policy::Mode::Reduced);
+    EXPECT_TRUE(layers().isEmpty());
+    ASSERT_TRUE(zoom::applyAnimated(0.90));
+    ASSERT_EQ(layers().size(), 1);
+    auto* reduced = layers().first()->findChild<QVariantAnimation*>();
+    ASSERT_NE(reduced, nullptr);
+    EXPECT_EQ(reduced->duration(), policy.resolvedDuration(fullDuration));
+    EXPECT_TRUE(QTest::qWaitFor([&] { return layers().isEmpty(); }));
+    policy.setMode(Policy::Mode::Disabled);
+    ASSERT_TRUE(zoom::applyAnimated(1.0));
+    EXPECT_TRUE(layers().isEmpty());
+    EXPECT_TRUE(button->hasFocus());
+}
+
 TEST_F(GalleryShellFrameworkTest, InterfaceZoomRescalesContentWithoutResizingNativeWindow)
 {
     ASSERT_TRUE(fluent::gallery::platform::supportsLiveInterfaceZoom())
@@ -1220,7 +1419,7 @@ TEST_F(GalleryShellFrameworkTest, InterfaceZoomRescalesContentWithoutResizingNat
 
     auto& settings = GallerySettings::instance();
     const int savedPercent = settings.interfaceZoomPercent();
-    settings.setInterfaceZoomPercent(fluent::gallery::interfacezoom::DefaultPercent);
+    settings.setInterfaceZoomPercent(fluent::interfacezoom::DefaultPercent);
     struct ZoomRestorer {
         int percent;
         ~ZoomRestorer()

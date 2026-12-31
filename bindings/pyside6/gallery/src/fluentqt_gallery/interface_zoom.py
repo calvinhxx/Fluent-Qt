@@ -1,4 +1,4 @@
-"""Browser-style interface zoom levels matching ``GalleryInterfaceZoom.h``."""
+"""Browser-style interface zoom levels matching ``FluentQt/InterfaceZoom.h``."""
 
 from __future__ import annotations
 
@@ -52,6 +52,11 @@ def prepare_interface_zoom(zoom: float) -> bool:
 def applied_zoom_percent() -> int:
     """Return applied zoom independently of a pending saved choice."""
     return round(float(_native.appliedInterfaceZoomForBinding()) * 100)
+
+
+def queue_interface_zoom(window, percent: int, controller) -> None:
+    """Follow repeated shortcuts using the shared native zoom scheduler."""
+    _native.queueInterfaceZoomForBinding(window, percent, controller)
 
 
 def apply_interface_zoom(zoom: float) -> bool:

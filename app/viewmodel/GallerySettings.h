@@ -8,7 +8,7 @@
 
 #include "components/foundation/MotionPolicy.h"
 #include "components/windowing/WindowBackdrop.h"
-#include "viewmodel/GalleryInterfaceZoom.h"
+#include <FluentQt/InterfaceZoom.h>
 
 class QEvent;
 

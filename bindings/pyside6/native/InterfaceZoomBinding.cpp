@@ -1,6 +1,6 @@
 #include "BindingApi.h"
 
-#include <support/interfacezoom/InterfaceZoom.h>
+#include <FluentQt/InterfaceZoom.h>
 
 // The Python Gallery reaches the shared interface-zoom backend through these
 // private forwarders; the backend owns every Qt private API call.
@@ -8,20 +8,28 @@
 
 bool supportsInterfaceZoomForBinding()
 {
-    return fluent::support::interfacezoom::isSupported();
+    return fluent::interfacezoom::isSupported();
 }
 
 bool applyInterfaceZoomForBinding(qreal zoom)
 {
-    return fluent::support::interfacezoom::apply(zoom);
+    return fluent::interfacezoom::applyAnimated(zoom);
+}
+
+void queueInterfaceZoomForBinding(QWidget* window, int percent, QObject* controller)
+{
+    fluent::interfacezoom::queueLevel(window, percent, [receiver = QPointer<QObject>(controller)](int level) {
+        if (receiver)
+            QMetaObject::invokeMethod(receiver, "_commit_zoom", Qt::DirectConnection, Q_ARG(int, level));
+    });
 }
 
 bool prepareInterfaceZoomForBinding(qreal zoom)
 {
-    return fluent::support::interfacezoom::prepareStartup(zoom);
+    return fluent::interfacezoom::prepareStartup(zoom);
 }
 
 qreal appliedInterfaceZoomForBinding()
 {
-    return fluent::support::interfacezoom::appliedZoom();
+    return fluent::interfacezoom::appliedZoom();
 }

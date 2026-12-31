@@ -72,6 +72,7 @@ implementation part of that common flow.
 | `ObjectCompat.h`, `WidgetCompat.h` | Connections/metatypes, widget signals, layout and item-view signatures |
 | `MetaPropertyCompat.h` | Qualified property type matching and enum values across moc metadata representations |
 | `ApplicationCompat.h`, `QtFeatures.h` | Startup/theme/display changes and lightweight capability declarations |
+| `InterfaceZoom.h/.cpp` | Startup scaling and live Qt scale changes for the optional desktop `FluentQt::InterfaceZoom` target |
 | `AccessibilityCompat.h` | Accessibility event and announcement differences |
 | `FontCompat.h`, `PaintCompat.h`, `TextPaintCompat.h` | Font APIs, DPR-aware pixmaps and text painting |
 | `WindowChromeCompat.h/.cpp`, `WindowBackdropTypes.h/.cpp` | Public window facade and backdrop value types |

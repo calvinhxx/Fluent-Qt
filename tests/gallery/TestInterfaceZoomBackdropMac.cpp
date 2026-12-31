@@ -6,7 +6,7 @@
 #include <objc/runtime.h>
 
 #include "components/windowing/Window.h"
-#include "support/interfacezoom/InterfaceZoom.h"
+#include <FluentQt/InterfaceZoom.h>
 
 namespace {
 id sendObject(id object, const char* selector)
@@ -43,7 +43,7 @@ TEST(InterfaceZoomBackdropTest, NativeHalfDprCommitsOpaqueMaterialRemoval)
 {
     if (QGuiApplication::platformName() != QStringLiteral("cocoa"))
         GTEST_SKIP() << "Requires a native Cocoa material hierarchy";
-    namespace zoom = fluent::support::interfacezoom;
+    namespace zoom = fluent::interfacezoom;
     using namespace fluent::windowing;
     ASSERT_TRUE(zoom::isSupported());
     ASSERT_TRUE(zoom::apply(1.0));

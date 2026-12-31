@@ -1,7 +1,7 @@
 #pragma once
 
-// Application-only adapter; never included by the Widgets core or installed SDK.
-// zh_CN: 仅供应用的适配器，不由 Widgets 核心或安装后的 SDK 引入。
+// Only the compiled InterfaceZoom module and its private tests use these Qt internals.
+// zh_CN: 只有编译后的 InterfaceZoom 模块及其内部测试使用这些 Qt 私有接口。
 #include <QApplication>
 #include <QEvent>
 #include <QPointer>

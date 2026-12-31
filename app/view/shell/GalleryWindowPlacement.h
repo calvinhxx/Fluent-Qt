@@ -5,7 +5,7 @@
 #include <QRect>
 #include <QSize>
 
-#include "viewmodel/GalleryInterfaceZoom.h"
+#include <FluentQt/InterfaceZoom.h>
 
 class QEvent;
 class QScreen;

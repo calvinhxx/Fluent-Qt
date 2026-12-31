@@ -49,7 +49,6 @@ file(COPY "${FLUENT_QT_SOURCE_DIR}/third_party" DESTINATION "${_package_root}"
     PATTERN "FluentSystemIcons-Regular.json" EXCLUDE)
 file(COPY
     "${FLUENT_QT_SOURCE_DIR}/support/spatial"
-    "${FLUENT_QT_SOURCE_DIR}/support/interfacezoom"
     DESTINATION "${_package_root}/support")
 file(COPY
     "${FLUENT_QT_SOURCE_DIR}/.github/scripts/setup-shiboken-clang.py"

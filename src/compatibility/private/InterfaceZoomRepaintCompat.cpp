@@ -271,6 +271,28 @@ private:
 #endif
 } // namespace
 
+bool canTransitionZoom(QWidget* content)
+{
+#ifdef FLUENT_QT_INTERFACE_ZOOM_HAS_REPAINT_QUEUES
+    auto* window = content->window();
+    auto* handle = window->windowHandle();
+    if (!handle || !handle->isExposed() || window->isMinimized() || !content->isVisible() || content->size().isEmpty())
+        return false;
+    // Do not cover separately composited GPU layers with a raster effect.
+    // zh_CN: 不在独立合成的 GPU 图层上覆盖位图动效。
+    if (const auto* top = QWidgetPrivate::get(window)->maybeTopData()) {
+        for (const auto& texture : top->widgetTextures) {
+            if (texture->count())
+                return false;
+        }
+    }
+    return true;
+#else
+    Q_UNUSED(content);
+    return false;
+#endif
+}
+
 void installInterfaceZoomRepaintGuard()
 {
 #ifdef FLUENT_QT_INTERFACE_ZOOM_HAS_REPAINT_QUEUES
