@@ -723,8 +723,8 @@
     "description": "只读语法高亮代码展示组件，支持折叠与一键复制。",
     "capture_size": "1060x1000",
     "example": "阅读和复制代码",
-    "usage": "用 setCode() 传入代码，用 setLanguage() 选择 C++、Python、QML、HTML、CSS 或 JavaScript。HTML 中的样式块和脚本块也会高亮。传入 diff 或 patch 可高亮补丁中的增删行。其他语言和高对比度模式均按纯文本显示。标题栏可复制全部内容或折叠代码。",
-    "usage_en": "Pass code to setCode() and select C++, Python, QML, HTML, CSS or JavaScript with setLanguage(). HTML highlighting includes embedded style and script blocks. Use diff or patch to highlight added and removed lines in an existing patch. Other languages and high contrast mode use plain text. The header lets you copy all or collapse the block."
+    "usage": "用 setCode() 传入代码，用 setLanguage() 选择 C++、Python、QML、HTML、CSS 或 JavaScript。HTML 中的样式块和脚本块也会高亮。传入 diff 或 patch 可高亮补丁中的增删行。其他语言和高对比度模式均按纯文本显示。标题栏可复制全部内容或折叠代码。CodeBlock 和 DiffView 共用全局字体缩放倍率。C++ 可用 ThemeRegistry::setCodeFontFamilyOverride() 指定代码字体。字体名留空可恢复系统等宽字体。",
+    "usage_en": "Pass code to setCode() and select C++, Python, QML, HTML, CSS or JavaScript with setLanguage(). HTML highlighting includes embedded style and script blocks. Use diff or patch to highlight added and removed lines in an existing patch. Other languages and high contrast mode use plain text. The header lets you copy all or collapse the block. CodeBlock and DiffView share the global font scale. In C++, use ThemeRegistry::setCodeFontFamilyOverride() to choose a code font. An empty name restores the system fixed-width font."
   },
   "diff-view": {
     "name": "差异对比视图",
@@ -732,8 +732,8 @@
     "description_en": "Syntax-highlighted Side-by-Side and Unified text diff viewer with inline word diffs, context folding, and hunk navigation.",
     "example": "并排与统一差异视图",
     "example_en": "Side-by-side and unified diff",
-    "usage": "用 setTexts(original, modified) 同时更新两侧文本。有变化时只计算一次差异。只替换一侧时可用 setOriginalText() 或 setModifiedText()。用 copyHunk() 单独复制一处变更，用 setLineAnnotation() 添加行备注。应用确认接受或拒绝后，用 setHunkReviewState() 标记结果。原文保持不变。统一补丁保留文件末尾换行。大段文本超出精确比较预算时，摘要会标注近似结果。",
-    "usage_en": "Use setTexts(original, modified) to update both sides and recompute the diff once if either changed. Use setOriginalText() or setModifiedText() for one side. Copy one change with copyHunk() or add a line note with setLineAnnotation(). After your application confirms a decision, call setHunkReviewState() to display it without editing either text. Copied patches preserve final newlines. The summary marks approximate results when a large region exceeds the exact comparison budget."
+    "usage": "用 setTexts(original, modified) 同时更新两侧文本。有变化时只计算一次差异。只替换一侧时可用 setOriginalText() 或 setModifiedText()。用 copyHunk() 单独复制一处变更，用 setLineAnnotation() 添加行备注。应用确认接受或拒绝后，用 setHunkReviewState() 标记结果。原文保持不变。统一补丁保留文件末尾换行。大段文本超出精确比较预算时，摘要会标注近似结果。CodeBlock 和 DiffView 共用全局字体缩放倍率。C++ 可用 ThemeRegistry::setCodeFontFamilyOverride() 指定代码字体。字体名留空可恢复系统等宽字体。",
+    "usage_en": "Use setTexts(original, modified) to update both sides and recompute the diff once if either changed. Use setOriginalText() or setModifiedText() for one side. Copy one change with copyHunk() or add a line note with setLineAnnotation(). After your application confirms a decision, call setHunkReviewState() to display it without editing either text. Copied patches preserve final newlines. The summary marks approximate results when a large region exceeds the exact comparison budget. CodeBlock and DiffView share the global font scale. In C++, use ThemeRegistry::setCodeFontFamilyOverride() to choose a code font. An empty name restores the system fixed-width font."
   },
   "markdown-view": {
     "capture_size": "1080x800",
@@ -742,8 +742,8 @@
     "description_en": "Native streaming AI Markdown viewer supporting headings, quotes, GFM task checklists, tables, and embedded syntax-highlighted CodeBlocks.",
     "example": "流式 AI Markdown",
     "example_en": "Streaming AI Markdown",
-    "usage": "用 setMarkdown() 传入手写文档，或开启 setStreaming(true) 并持续调用 appendMarkdownChunk() 增量追加内容，完成后调用 finishStreaming()。用 setCitation(\"fan\", \"风扇转速\") 注册来源。激活 [1](cite:fan) 时，citationActivated 返回本地标识，目标数据由应用定位。",
-    "usage_en": "Provide static Markdown via setMarkdown(), or enable setStreaming(true) and call appendMarkdownChunk() incrementally before finishStreaming(). Register a source with setCitation(\"fan\", \"Fan speed\"). Activating [1](cite:fan) emits citationActivated with the local id. The application resolves the destination."
+    "usage": "用 setMarkdown() 传入手写文档，或开启 setStreaming(true) 并持续调用 appendMarkdownChunk() 增量追加内容，完成后调用 finishStreaming()。用 setCitation(\"fan\", \"风扇转速\") 注册来源。激活 [1](cite:fan) 时，citationActivated 返回本地标识，目标数据由应用定位。行内代码和代码块与 CodeBlock、DiffView 共用代码字体。",
+    "usage_en": "Provide static Markdown via setMarkdown(), or enable setStreaming(true) and call appendMarkdownChunk() incrementally before finishStreaming(). Register a source with setCitation(\"fan\", \"Fan speed\"). Activating [1](cite:fan) emits citationActivated with the local id. The application resolves the destination. Inline and fenced code use the same code font as CodeBlock and DiffView."
   },
   "prompt-composer": {
     "name": "提示词输入框",

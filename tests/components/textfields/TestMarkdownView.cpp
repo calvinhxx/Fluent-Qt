@@ -14,6 +14,8 @@
 #include <QVariantAnimation>
 #include <QTest>
 #include <QTextBrowser>
+#include <QTextCursor>
+#include <QTextDocument>
 #include <QVBoxLayout>
 
 #include "QtTestEnvironment.h"
@@ -52,6 +54,57 @@ protected:
 };
 
 } // namespace
+
+TEST_F(MarkdownViewTest, Contract_WrappedProseTracksWidthTextAndFontChanges)
+{
+    MarkdownView view;
+    view.setScrollable(false);
+    view.setFrameVisible(false);
+    const auto line = QStringLiteral("**Review** [docs](https://example.org) and verify the result. ");
+    view.setMarkdown(line.repeated(14));
+    auto* label = view.findChild<Label*>("fluentMarkdownParagraphBlock");
+    ASSERT_NE(label, nullptr);
+    const int narrow = label->heightForWidth(180);
+    EXPECT_LT(label->heightForWidth(490), narrow);
+    EXPECT_EQ(label->heightForWidth(180), narrow);
+    view.setMarkdown(line.repeated(2));
+    ASSERT_EQ(view.findChild<Label*>("fluentMarkdownParagraphBlock"), label);
+    const int shorter = label->heightForWidth(180);
+    EXPECT_LT(shorter, narrow);
+    auto font = label->font();
+    font.setPixelSize(label->fontMetrics().height() * 2);
+    label->setFont(font);
+    EXPECT_GT(label->heightForWidth(180), shorter);
+    EXPECT_EQ(label->heightForWidth(490), label->QLabel::heightForWidth(490));
+}
+
+TEST_F(MarkdownViewTest, Contract_InlineAndFencedCodeShareTheRuntimeCodeFont)
+{
+    MarkdownView view(QStringLiteral("Read `answer` first.\n\n```cpp\nint answer = 42;\n```"));
+    view.show();
+    auto* paragraph = view.findChild<Label*>("fluentMarkdownParagraphBlock");
+    auto* body = view.findChild<Label*>("fluentCodeBlockText");
+    ASSERT_NE(paragraph, nullptr);
+    ASSERT_NE(body, nullptr);
+    const auto source = view.plainText();
+    const auto prose = paragraph->font();
+    const auto original = body->font().family();
+    const auto inlineFamily = [paragraph] {
+        QTextDocument document;
+        document.setHtml(paragraph->text());
+        return document.find(QStringLiteral("answer")).charFormat().font().family();
+    };
+    auto& registry = fluent::ThemeRegistry::instance();
+    const auto custom = QStringLiteral("Example Mono");
+    registry.setCodeFontFamilyOverride(custom);
+    EXPECT_EQ(inlineFamily(), custom);
+    EXPECT_EQ(body->font().family(), custom);
+    EXPECT_EQ(paragraph->font(), prose);
+    EXPECT_EQ(view.plainText(), source);
+    registry.setCodeFontFamilyOverride(QString());
+    EXPECT_EQ(body->font().family(), original);
+    EXPECT_EQ(inlineFamily(), original);
+}
 
 TEST_F(MarkdownViewTest, Contract_DefaultsInheritanceAndNoOpSignals)
 {

@@ -355,12 +355,17 @@ GUIDES = [
     guide('foundation-typography', 'Fonts and text styles', '字体与字号',
         'Apply preset Fluent font sizes and weights to labels and custom widgets.',
         '使用内置的 9 档预设字号和字重，统一界面文字大小。',
-        ['src/design/Typography.h'], [
+        ['src/design/Typography.h', 'src/components/foundation/ThemeRegistry.h'], [
             section('Preset font sizes', '预设字体档位',
                 'Typography provides nine presets from 12 px captions to 68 px display titles: Caption (12px), Body (14px), BodyStrong (14px semibold), BodyLarge (18px), BodyLargeStrong (18px semibold), Subtitle (20px), Title (28px), TitleLarge (40px), and Display (68px). Call setFluentTypography() on Label to apply one.',
                 'Typography 内置了 9 档常用字号：Caption（12px）、Body（14px）、BodyStrong（14px 半粗）、BodyLarge（18px）、BodyLargeStrong（18px 半粗）、Subtitle（20px）、Title（28px）、TitleLarge（40px）和 Display（68px）。在 Label 上调用 setFluentTypography() 即可使用。',
                 '#include <FluentQt/TextFields.h>\n\nauto* title = new fluent::textfields::Label("Account settings", this);\ntitle->setFluentTypography(Typography::FontRole::Subtitle);',
                 'import fluentqt\n\ntitle = fluentqt.Label("Account settings")\ntitle.setFluentTypography(fluentqt.FontRole.Subtitle)'),
+            section('Code fonts', '代码字体',
+                'CodeBlock and DiffView share the global font scale. In C++, use ThemeRegistry::setCodeFontFamilyOverride() to choose a code font. An empty name restores the system fixed-width font. Inline and fenced code use the same code font as CodeBlock and DiffView.',
+                'CodeBlock 和 DiffView 共用全局字体缩放倍率。C++ 可用 ThemeRegistry::setCodeFontFamilyOverride() 指定代码字体。字体名留空可恢复系统等宽字体。行内代码和代码块与 CodeBlock、DiffView 共用代码字体。',
+                '#include <FluentQt/Foundation.h>\n\nfluent::ThemeRegistry::instance().setCodeFontFamilyOverride(QStringLiteral("Example Mono"));',
+                'import fluentqt\n\nfluentqt.apply_theme_overrides({"font": {"scale": 1.1}})'),
             section('Use on plain QWidgets', '给普通 QWidget 设置字体',
                 'For plain Qt widgets, get a matching QFont with Typography::fontStyle(role).toQFont() in C++ or fluentqt.font_for_role(role) in Python. Calling QWidget::setFont directly on a Fluent control may stop it from updating fonts on theme switches.',
                 '普通 Qt 控件可通过 Typography::fontStyle(role).toQFont()（C++）或 fluentqt.font_for_role(role)（Python）拿到对应的 QFont。注意：如果手动对 Fluent 控件调用 QWidget::setFont，后续切换主题时可能不再自动更新字体。',

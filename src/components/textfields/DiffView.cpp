@@ -3,6 +3,7 @@
 #include "compatibility/AccessibilityCompat.h"
 #include "compatibility/private/ClipboardCompat_p.h"
 #include "components/basicinput/Button.h"
+#include "components/foundation/ThemeRegistry.h"
 #include "components/scrolling/ScrollView.h"
 #include "components/textfields/Label.h"
 #include "components/textfields/private/CodeHighlighter_p.h"
@@ -12,7 +13,6 @@
 #include <QColor>
 #include <QEvent>
 #include <QFont>
-#include <QFontDatabase>
 #include <QFontMetrics>
 #include <QHBoxLayout>
 #include <QHash>
@@ -102,15 +102,6 @@ QStringList fileRecords(const QString& text, bool splitBareCR)
     if (start < text.size())
         records.append(text.mid(start));
     return records;
-}
-
-QFont monospaceFont()
-{
-    QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    if (font.family().isEmpty())
-        font.setFamily(QStringLiteral("Consolas"));
-    font.setPixelSize(13);
-    return font;
 }
 
 QVector<QVector<QTextLayout::FormatRange>>
@@ -435,6 +426,7 @@ public:
     QVector<DisplayRow> unifiedRows;
     QVector<QVector<QTextLayout::FormatRange>> origFormats;
     QVector<QVector<QTextLayout::FormatRange>> modFormats;
+    bool darkSyntax = false;
     bool coarse = false;
     bool hasBareCR = false;
     int maxLineNumber = 1;
@@ -469,7 +461,7 @@ public:
 
     int rowHeight() const
     {
-        const QFontMetrics fm(monospaceFont());
+        const QFontMetrics fm{font()};
         return std::max(22, fm.height() + 6);
     }
 
@@ -478,14 +470,14 @@ public:
         if (!showLineNumbers)
             return 22;
         const int digits = std::max(2, static_cast<int>(QString::number(maxLineNumber).size()));
-        const QFontMetrics fm(monospaceFont());
+        const QFontMetrics fm{font()};
         return fm.horizontalAdvance(QString(digits, QLatin1Char('9'))) + 26;
     }
 
     void measureVisibleRows()
     {
         // Both presentations contain the same unfolded text, paired or stacked.
-        const QFontMetrics fm(monospaceFont());
+        const QFontMetrics fm{font()};
         sourceTextWidth = 0;
         for (const auto& row : unifiedRows) {
             if (!row.isFoldMarker)
@@ -500,7 +492,7 @@ public:
         maxTextWidth = sourceTextWidth;
         if (originalNotes.isEmpty() && modifiedNotes.isEmpty())
             return;
-        const QFontMetrics fm(monospaceFont());
+        const QFontMetrics fm{font()};
         for (const auto& row : unifiedRows) {
             if (row.isFoldMarker)
                 continue;
@@ -542,7 +534,7 @@ protected:
         const bool dark = m_owner->effectiveThemeUsesDarkAppearance();
         const auto& colors = m_owner->themeColorsRef();
         painter.fillRect(dirty, colors.bgLayer);
-        const QFont mono = monospaceFont();
+        const QFont mono = font();
         const QFontMetrics fm(mono);
         const int rh = rowHeight();
         const int gw = unified ? (showLineNumbers ? gutterWidth() * 2 - 14 : 26) : gutterWidth();
@@ -1116,6 +1108,7 @@ void DiffView::refreshSyntaxHighlighting()
     if (!m_viewport)
         return;
     const bool dark = effectiveThemeUsesDarkAppearance();
+    m_viewport->darkSyntax = dark;
     m_viewport->origFormats = extractSyntaxFormats(m_originalText, m_language, dark);
     m_viewport->modFormats = extractSyntaxFormats(m_modifiedText, m_language, dark);
     m_viewport->update();
@@ -1123,7 +1116,16 @@ void DiffView::refreshSyntaxHighlighting()
 
 void DiffView::onThemeUpdated()
 {
-    refreshSyntaxHighlighting();
+    const auto codeFont = ThemeRegistry::instance().resolvedCodeFont(13);
+    if (m_viewport && m_viewport->font() != codeFont) {
+        m_viewport->setFont(codeFont);
+        m_viewport->measureVisibleRows();
+        m_viewport->updateCanvasSize(m_scrollView->viewport()->width());
+    }
+    if (m_viewport && m_viewport->darkSyntax != effectiveThemeUsesDarkAppearance())
+        refreshSyntaxHighlighting();
+    else if (m_viewport)
+        m_viewport->update();
     updateHeaderPresentation();
     update();
 }

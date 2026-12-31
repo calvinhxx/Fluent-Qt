@@ -33,6 +33,10 @@ The four code-specific properties are `code`, `language`, `wordWrap` and
 disabled, long lines scroll horizontally. The inherited Expander API controls
 folding; CodeBlock starts expanded.
 
+CodeBlock, DiffView and MarkdownView share the [code font preference](typography-resolution.md#component-font-precedence).
+Changing the family or scale remeasures text without editing the source or
+clearing existing diff review decisions.
+
 CodeBlock, MarkdownView code fences and DiffView share syntax colors for C++,
 Python, QML, HTML (`html` or `htm`), CSS (`css`) and JavaScript (`javascript`
 or `js`). HTML highlighting covers tags, attributes and embedded `<style>`

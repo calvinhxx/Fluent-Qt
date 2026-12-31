@@ -1,7 +1,6 @@
 #include "CodeBlock.h"
 #include <QApplication>
 #include <QContextMenuEvent>
-#include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QHBoxLayout>
 #include <QHash>
@@ -20,6 +19,7 @@
 #include <QVBoxLayout>
 #include <QtMath>
 #include "components/basicinput/Button.h"
+#include "components/foundation/ThemeRegistry.h"
 #include "components/foundation/overlay/OverlayPresentation.h"
 #include "components/menus_toolbars/Menu.h"
 #include "components/scrolling/ScrollView.h"
@@ -79,6 +79,23 @@ class CodeText final : public textfields::Label {
 public:
     CodeText(CodeBlock* block, QWidget* parent) : Label(parent), m_block(block) {}
 
+    // Font metrics belong to the layout. Only the palette affects the highlighted markup.
+    // zh_CN: 字体只影响排版，只有配色会改变高亮标记。
+    bool highlight(bool sourceChanged)
+    {
+        const bool dark = m_block->effectiveThemeUsesDarkAppearance();
+        const auto contrast =
+            m_block->effectiveTheme() == HighContrast ? m_block->themeColorsRef().textPrimary.name() : QString();
+        if (!sourceChanged && m_dark == dark && m_contrastInk == contrast)
+            return false;
+        m_dark = dark;
+        m_contrastInk = contrast;
+        setText(contrast.isEmpty()
+                ? highlightCodeToHtml(m_block->code(), m_block->language(), dark)
+                : highlightPlainToHtml(m_block->code(), contrast));
+        return true;
+    }
+
     QTextDocument& layoutForWidth(int width) const
     {
         refreshDocument();
@@ -115,20 +132,28 @@ public:
 private:
     void refreshDocument() const
     {
-        if (!m_document)
+        const bool initial = !m_document;
+        if (initial) {
             m_document = std::make_unique<QTextDocument>();
-        if (m_html != text() || m_font != font() || m_wrap != wordWrap()) {
-            m_html = text();
+            m_document->setUndoRedoEnabled(false);
+            m_document->setDocumentMargin(0);
+        }
+        if (initial || m_font != font()) {
             m_font = font();
+            m_heights.clear();
+            m_document->setDefaultFont(m_font);
+        }
+        if (initial || m_wrap != wordWrap()) {
             m_wrap = wordWrap();
             m_heights.clear();
-            m_document->setUndoRedoEnabled(false);
-            m_document->setDefaultFont(m_font);
-            m_document->setDocumentMargin(0);
             QTextOption option;
             option.setAlignment(Qt::AlignLeft);
             option.setWrapMode(m_wrap ? QTextOption::WordWrap : QTextOption::ManualWrap);
             m_document->setDefaultTextOption(option);
+        }
+        if (m_html != text()) {
+            m_html = text();
+            m_heights.clear();
             m_document->setHtml(m_html);
         }
     }
@@ -263,13 +288,15 @@ private:
     }
 
     QPointer<CodeBlock> m_block;
+    bool m_dark = false;
+    QString m_contrastInk;
     QString m_source;
     QString m_language;
     CodeSourceMap m_sourceMap;
     mutable std::unique_ptr<QTextDocument> m_document;
     mutable QString m_html;
     mutable QFont m_font;
-    mutable bool m_wrap = true;
+    mutable bool m_wrap = false;
     mutable QHash<int, int> m_heights;
 };
 
@@ -375,9 +402,7 @@ CodeBlock::CodeBlock(const QString& code, QWidget* parent) : Expander(parent), m
     m_text->setWordWrap(true);
     m_text->setMinimumWidth(0);
     m_text->setTextColorRole(Label::TextColorRole::Primary);
-    QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    font.setPixelSize(Typography::FontSize::Body);
-    m_text->setFont(font);
+    m_text->setFont(ThemeRegistry::instance().resolvedCodeFont(Typography::FontSize::Body));
     m_scroll = new detail::CodeScroll(m_text, body);
     bodyLayout->addWidget(m_scroll);
     setContentWidget(body, WidgetOwnership::Owned);
@@ -483,11 +508,8 @@ void CodeBlock::refreshCode()
 }
 void CodeBlock::ensureHighlighted()
 {
-    if (!m_dirty)
+    if (!m_text->highlight(m_dirty))
         return;
-    m_text->setText(effectiveTheme() == HighContrast
-            ? detail::highlightPlainToHtml(m_code, themeColorsRef().textPrimary.name())
-            : detail::highlightCodeToHtml(m_code, m_language, effectiveThemeUsesDarkAppearance()));
     m_dirty = false;
     m_scroll->refresh();
     contentWidget()->updateGeometry();
@@ -496,9 +518,18 @@ void CodeBlock::ensureHighlighted()
 void CodeBlock::onThemeUpdated()
 {
     Expander::onThemeUpdated();
-    if (m_text) {
-        m_text->onThemeUpdated();
-        refreshCode();
+    if (!m_text || !m_scroll)
+        return;
+    const auto codeFont = ThemeRegistry::instance().resolvedCodeFont(Typography::FontSize::Body);
+    const bool fontChanged = m_text->font() != codeFont;
+    if (fontChanged)
+        m_text->setFont(codeFont);
+    m_text->onThemeUpdated();
+    if (isExpanded())
+        ensureHighlighted();
+    if (fontChanged) {
+        m_scroll->refresh();
+        contentWidget()->updateGeometry();
     }
 }
 
