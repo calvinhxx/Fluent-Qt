@@ -31,6 +31,7 @@ from PySide6.QtCore import (
     QRect,
     QRectF,
     QSignalBlocker,
+    QTimer,
     QSize,
     QSizeF,
     Qt,
@@ -955,6 +956,25 @@ def _tint_github_mark(image: QImage, tint: QColor) -> None:
             pixels[row + x] = color
 
 
+@lru_cache(maxsize=8)
+def _hero_link_source(image_name: str, rgba: int) -> QImage:
+    image_path = (
+        asset_path(image_name)
+        if image_name == "app-icon.png"
+        else asset_path("home_header_tiles", image_name)
+    )
+    image = QImage(str(image_path))
+    if image.isNull():
+        return QImage()
+    image = image.convertToFormat(QImage.Format_ARGB32)
+    if image_name == "GitHub-Mark.png":
+        _tint_github_mark(image, QColor.fromRgba(rgba))
+    visible = _image_alpha_bounds(image)
+    if visible.isValid() and visible.size() != image.size():
+        image = image.copy(visible)
+    return image
+
+
 def _hero_link_pixmap(
     image_name: str,
     size: int,
@@ -973,20 +993,9 @@ def _hero_link_pixmap(
     cached = _HERO_LINK_PIXMAP_CACHE.get(key)
     if cached is not None:
         return cached
-    image_path = (
-        asset_path(image_name)
-        if image_name == "app-icon.png"
-        else asset_path("home_header_tiles", image_name)
-    )
-    image = QImage(str(image_path))
+    image = _hero_link_source(image_name, int(tint.rgba()) if image_name == "GitHub-Mark.png" else 0)
     if image.isNull():
         return QPixmap()
-    image = image.convertToFormat(QImage.Format_ARGB32)
-    if image_name == "GitHub-Mark.png":
-        _tint_github_mark(image, tint)
-    visible = _image_alpha_bounds(image)
-    if visible.isValid() and visible.size() != image.size():
-        image = image.copy(visible)
     image = image.scaled(
         physical_size,
         physical_size,
@@ -1250,6 +1259,61 @@ def _draw_elided_wrapped_text(
     painter.restore()
 
 
+@lru_cache(maxsize=8)
+def _hero_surface(rgba: int, dark: bool, active: bool) -> QImage:
+    """Share the card fill and shadow, keeping text and outlines at native density."""
+    image = QImage(428, 364, QImage.Format_ARGB32_Premultiplied)
+    image.setDevicePixelRatio(2.0)
+    image.fill(Qt.transparent)
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.Antialiasing)
+    card = QRectF(8, 6 if active else 8, 198, 150).adjusted(0.5, 0.5, -0.5, -0.5)
+    path = QPainterPath()
+    path.addRoundedRect(card, 8.0, 8.0)
+    painter.save()
+    shadow_clip = QPainterPath()
+    shadow_clip.addRect(QRectF(0, 0, 214, 182))
+    shadow_clip = shadow_clip.subtracted(path)
+    painter.setClipPath(shadow_clip)
+    shadow_layers = 14
+    reach = 13.0 if active else 9.0
+    y_bias = 5.0 if active else 3.0
+    peak_alpha = (13 if active else 9) if dark else (6 if active else 4)
+    for index in range(shadow_layers):
+        fraction = (index + 1.0) / shadow_layers
+        grow = reach * fraction
+        shadow = QColor(
+            0,
+            0,
+            0,
+            round(peak_alpha * (1.0 - fraction)),
+        )
+        shadow_path = QPainterPath()
+        shadow_path.addRoundedRect(
+            card.adjusted(
+                -grow,
+                -grow * 0.5 + y_bias,
+                grow,
+                grow + y_bias,
+            ),
+            8.0 + grow,
+            8.0 + grow,
+        )
+        painter.fillPath(shadow_path, shadow)
+    painter.restore()
+
+    surface = QColor.fromRgba(rgba)
+    surface.setAlpha(112 if dark else 132)
+    painter.fillPath(path, surface)
+    painter.save()
+    painter.setClipPath(path)
+    painter.setOpacity(0.05 if dark else 0.035)
+    painter.fillRect(card, QBrush(_acrylic_noise_tile()))
+    painter.restore()
+    painter.end()
+    return image
+
+
 class GalleryHeroLinkCard(QWidget):
     """One translucent external-link card over the home hero artwork."""
 
@@ -1316,47 +1380,8 @@ class GalleryHeroLinkCard(QWidget):
         path = QPainterPath()
         path.addRoundedRect(card, 8.0, 8.0)
 
-        painter.save()
-        shadow_clip = QPainterPath()
-        shadow_clip.addRect(QRectF(self.rect()).adjusted(-40, -40, 40, 60))
-        shadow_clip = shadow_clip.subtracted(path)
-        painter.setClipPath(shadow_clip)
-        shadow_layers = 14
-        reach = 13.0 if active else 9.0
-        y_bias = 5.0 if active else 3.0
-        peak_alpha = (13 if active else 9) if dark else (6 if active else 4)
-        for index in range(shadow_layers):
-            fraction = (index + 1.0) / shadow_layers
-            grow = reach * fraction
-            shadow = QColor(
-                0,
-                0,
-                0,
-                round(peak_alpha * (1.0 - fraction)),
-            )
-            shadow_path = QPainterPath()
-            shadow_path.addRoundedRect(
-                card.adjusted(
-                    -grow,
-                    -grow * 0.5 + y_bias,
-                    grow,
-                    grow + y_bias,
-                ),
-                8.0 + grow,
-                8.0 + grow,
-            )
-            painter.fillPath(shadow_path, shadow)
-        painter.restore()
-
-        surface = QColor(colors.layer_alt if dark else colors.layer)
-        surface.setAlpha(112 if dark else 132)
-        painter.fillPath(path, surface)
-        painter.save()
-        painter.setClipPath(path)
-        painter.setOpacity(0.05 if dark else 0.035)
-        painter.setBrushOrigin(QPointF(-float(self.x()), 0.0))
-        painter.fillRect(card, QBrush(_acrylic_noise_tile()))
-        painter.restore()
+        fill = colors.layer_alt if dark else colors.layer
+        draw_image_at(painter, QPointF(), _hero_surface(int(fill.rgba()), dark, active))
         border = QColor(colors.accent if active else colors.stroke)
         if active:
             border.setAlpha(150 if dark else 120)
@@ -1516,6 +1541,11 @@ class GalleryHomeHero(QWidget):
         self._set_particles_enabled(settings.home_particles_enabled)
         self._artwork_key = None
         self._artwork = QImage()
+        self._zoom_settled = QTimer(self)
+        self._zoom_settled.setSingleShot(True)
+        self._zoom_settled.setInterval(250)
+        self._zoom_settled.timeout.connect(self.update)
+        settings.interfaceZoomPercentChanged.connect(self._zoom_changed)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 202)
@@ -1613,6 +1643,10 @@ class GalleryHomeHero(QWidget):
         self.refresh_display_scale()
         self.refresh_theme()
 
+    def _zoom_changed(self, percent: int) -> None:
+        if self.isVisible() and not self._artwork.isNull():
+            self._zoom_settled.start()
+
     def _set_particles_enabled(self, enabled: bool) -> None:
         # A disabled launch keeps the previous effect until decoration is enabled.
         if enabled:
@@ -1683,9 +1717,15 @@ class GalleryHomeHero(QWidget):
         backdrop_getter = getattr(self.window(), "backdropEffect", None)
         backdrop = backdrop_getter() if callable(backdrop_getter) else None
         cache_key = (self.width(), self.height(), dpr, fluentqt.theme_revision(), backdrop)
-        if cache_key == self._artwork_key:
+        exact = cache_key == self._artwork_key
+        reuse = (self._zoom_settled.isActive() and self._artwork_key is not None
+                 and self._artwork_key[3:] == cache_key[3:])
+        if exact or reuse:
             target = QPainter(self)
-            draw_image_at(target, QPointF(0, 0), self._artwork)
+            if exact:
+                draw_image_at(target, QPointF(0, 0), self._artwork)
+            else:
+                target.drawImage(QRectF(self.rect()), self._artwork)
             target.end()
             return
         artwork = QImage(

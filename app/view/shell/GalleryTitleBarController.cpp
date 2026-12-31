@@ -386,12 +386,14 @@ bool GalleryTitleBarController::eventFilter(QObject* watched, QEvent* event)
     }
 
     const bool watchesDisplay = watched == m_bar || watched == m_hostWindow;
-    if (watchesDisplay && fluentIsDisplayScaleChangeEvent(event)) {
+    if (watchesDisplay && fluentIsDisplayScaleChangeEvent(event) && !m_scaleRefreshQueued) {
+        m_scaleRefreshQueued = true;
         hideToolTip();
         // Event filters run before the receiver handles the event. Refresh on
         // the next turn so QWidget::devicePixelRatioF() exposes the new screen.
         // zh_CN: 事件过滤器早于接收者处理事件；延后一轮，确保读取到新屏幕的 DPR。
         QTimer::singleShot(0, this, [this]() {
+            m_scaleRefreshQueued = false;
             refreshAppIcon();
             updateLayout();
         });

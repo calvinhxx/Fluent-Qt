@@ -127,6 +127,7 @@ private:
     bool m_chromeVisible = true;
     bool m_menuAvailable = false;
     bool m_appIconRevealed = true;
+    bool m_scaleRefreshQueued = false;
 };
 
 } // namespace fluent::gallery
