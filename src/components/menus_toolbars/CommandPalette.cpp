@@ -13,6 +13,7 @@
 #include <QPainter>
 #include <QPointer>
 #include <QResizeEvent>
+#include <QScrollBar>
 #include <QSignalBlocker>
 #include <QSet>
 #include <QVector>
@@ -273,6 +274,11 @@ public:
         view->setItemDelegate(new PaletteDelegate(view));
         model = new PaletteModel(view);
         view->setModel(model);
+        auto* scroll = view->verticalScrollBar();
+        QObject::connect(scroll, &QScrollBar::valueChanged, q, [this, scroll](int value) {
+            if (q->isOpen() && value > scroll->minimum() && value == scroll->maximum())
+                emit q->resultEndReached();
+        });
         view->setSelectionIndicatorVisible(false);
         searchRow->addWidget(search, 1);
         layout->addLayout(searchRow);

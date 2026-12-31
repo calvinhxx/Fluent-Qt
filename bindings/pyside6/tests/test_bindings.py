@@ -6461,6 +6461,29 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertFalse(palette.isOpen())
         host.close()
 
+    def test_command_palette_result_end_reached_requires_open_scrollable_results(self):
+        host = QWidget()
+        self.addCleanup(host.close)
+        host.resize(800, 600)
+        palette = fluentqt.CommandPalette(host)
+        palette.setAnimationEnabled(False)
+        actions = [QAction(f"Entry {i}", host) for i in range(48)]
+        self.assertEqual(palette.addCommands(actions), len(actions))
+        host.show()
+        palette.open()
+        self.app.processEvents()
+        scroll = palette.findChild(QListView, "FluentCommandPalette.Results").verticalScrollBar()
+        self.assertGreater(scroll.maximum(), 1)
+        reached = QSignalSpy(palette.resultEndReached)
+        scroll.setValue(scroll.maximum() - 1)
+        self.assertEqual(reached.count(), 0)
+        scroll.setValue(scroll.maximum())
+        self.assertEqual(reached.count(), 1)
+        palette.close()
+        scroll.setValue(0)
+        scroll.setValue(scroll.maximum())
+        self.assertEqual(reached.count(), 1)
+
     def test_command_palette_subcommands_restore_query_and_trigger_only_leaves(self):
         host = QWidget()
         self.addCleanup(host.close)
