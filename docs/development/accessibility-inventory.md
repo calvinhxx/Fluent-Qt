@@ -454,12 +454,20 @@ Markdown code blocks use the same motion settings through CodeBlock.
 `PromptComposer` sets an explicit `accessibleName` (`"Prompt composer"`),
 updates `accessibleDescription` (via `fluentNotifyAccessibleDescriptionChanged`)
 to reflect generating, read-only, attachment-count, and character-limit state,
-forwards widget focus to its inner `TextEdit` editor, assigns accessible names
-to its attach button, model selector, and Send/Stop button. Each attachment is a
-named button. Tab reaches it and its separate remove action when available.
+forwards widget focus to the editor named `Prompt`, and assigns accessible names
+to its attach button, built-in model selector, and Send/Stop button. With
+`setModeWidget()`, the application supplies accessible names for its custom
+controls. The composer disables their container during generation and in
+read-only mode, preserving any disabled child states. Moving the control to
+another parent restores the built-in selector when mode options are available.
+Each attachment is a named button. Tab reaches it and its separate 24 × 24
+remove action when available. The action names the attachment it removes.
 Enter or Space opens the attachment. Editor focus strengthens the card border.
 High Contrast uses a two-pixel focus outline. A separate underline indicates
 text over the limit. Confirming an IME candidate leaves the draft in the editor.
+With `setFollowUpEnabled(true)`, the same send shortcut requests a follow-up
+during generation. The host decides when to clear the draft. Shift+Enter
+inserts a line break and IME candidate confirmation still takes precedence.
 Generating and exceeding the UTF-16 limit trigger polite
 announcements. `TestPromptComposer.cpp` covers these keyboard actions,
 submission policies, focus, and attachment metadata.

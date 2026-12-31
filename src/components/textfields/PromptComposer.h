@@ -57,6 +57,11 @@ class FLUENT_QT_EXPORT PromptComposer : public QWidget, public FluentElement, pu
      */
     Q_PROPERTY(bool generating READ isGenerating WRITE setGenerating NOTIFY generatingChanged)
     /**
+     * @brief Enable follow-up requests from the send shortcut during generation. Disabled by default.
+     * zh_CN: 生成中允许使用发送快捷键请求追问，默认关闭。
+     */
+    Q_PROPERTY(bool followUpEnabled READ isFollowUpEnabled WRITE setFollowUpEnabled NOTIFY followUpEnabledChanged)
+    /**
      * @brief Whether editing, attaching files, changing modes, and submitting are disabled.
      * zh_CN: 是否设为只读状态（禁止编辑内容、管理附件与提交）。
      */
@@ -172,6 +177,9 @@ public:
     bool isGenerating() const { return m_generating; }
     void setGenerating(bool generating);
 
+    bool isFollowUpEnabled() const;
+    void setFollowUpEnabled(bool enabled);
+
     bool isReadOnly() const { return m_readOnly; }
     void setReadOnly(bool readOnly);
 
@@ -213,6 +221,15 @@ public:
 
     QStringList modeOptions() const { return m_modeOptions; }
     void setModeOptions(const QStringList& options);
+
+    /** @brief Optional custom control in place of the built-in mode selector.
+     * zh_CN: 用于替换内置模式选择器的可选控件。 */
+    QWidget* modeWidget() const;
+    /** @brief Takes ownership until reparented. Pass nullptr to restore the mode options.
+     * Replaced controls are deleted on the next event loop turn unless moved or reinstalled.
+     * zh_CN: 接管控件直到它被移出。传入空指针恢复内置模式选项。
+     * 被替换的控件会在事件循环中延迟销毁，移出或重新装入的控件除外。 */
+    void setModeWidget(QWidget* widget);
 
     QString currentMode() const { return m_currentMode; }
     void setCurrentMode(const QString& mode);
@@ -298,6 +315,12 @@ signals:
     void textChanged();
     void placeholderTextChanged(const QString& placeholder);
     void generatingChanged(bool generating);
+    void followUpEnabledChanged(bool enabled);
+    /**
+     * @brief Emitted for a valid follow-up draft. The host reads the draft and decides when to clear it.
+     * zh_CN: 追问草稿有效时发出，由宿主读取草稿并决定何时清空。
+     */
+    void followUpRequested();
     void readOnlyChanged(bool readOnly);
     void submitBehaviorChanged(fluent::textfields::PromptComposer::SubmitBehavior behavior);
     void layoutMetricsChanged();

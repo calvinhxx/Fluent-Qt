@@ -166,7 +166,7 @@ public:
         m_removeButton->setFluentSize(basicinput::Button::Small);
         m_removeButton->setFluentLayout(basicinput::Button::IconOnly);
         m_removeButton->setIconGlyph(Typography::Icons::Dismiss, Typography::IconSize::Compact);
-        m_removeButton->setFixedSize(20, 20);
+        m_removeButton->setFixedSize(24, 24);
         m_removeButton->setFocusPolicy(Qt::TabFocus);
         status_info::detail::ToolTipService::setHelp(m_removeButton,
             QCoreApplication::translate("AttachmentChip", "Remove attachment"));
@@ -196,7 +196,8 @@ public:
         m_removeButton->setAccessibleName(
             QCoreApplication::translate("AttachmentChip", "Remove %1").arg(attachment.label));
         auto* row = static_cast<QHBoxLayout*>(layout());
-        row->setContentsMargins(8, 3, attachment.removable ? 4 : 8, 3);
+        const int verticalInset = attachment.removable ? 1 : 3;
+        row->setContentsMargins(8, verticalInset, attachment.removable ? 2 : 8, verticalInset);
         if (!attachment.badgeText.isEmpty() && !m_badge) {
             m_badge = new BadgePill(m_owner, attachment.badgeText, this);
             row->insertWidget(2, m_badge, 0, Qt::AlignVCenter);
@@ -333,6 +334,10 @@ struct PromptComposer::Private {
     QHBoxLayout* toolbarLayout = nullptr;
     basicinput::Button* attachButton = nullptr;
     basicinput::ComboBox* modeCombo = nullptr;
+    bool followUpEnabled = false;
+    QPointer<QWidget> modeWidget;
+    QMetaObject::Connection modeDestroyed;
+    QPointer<QWidget> modeHost;
     Label* hintLabel = nullptr;
     Label* counterLabel = nullptr;
     basicinput::Button* actionButton = nullptr;
@@ -571,7 +576,9 @@ struct PromptComposer::Private {
             usedW += ww;
         };
         addWidth(attachButton, q->m_attachButtonVisible);
-        addWidth(modeCombo, !q->m_modeOptions.isEmpty());
+        addWidth(modeCombo, !modeWidget && !q->m_modeOptions.isEmpty());
+        if (modeWidget)
+            addWidth(modeWidget, true);
         addWidth(counterLabel, q->m_maxLength > 0);
         addWidth(actionButton, true);
 
@@ -657,6 +664,29 @@ struct PromptComposer::Private {
         }
     }
 
+    void releaseModeHost()
+    {
+        QObject::disconnect(modeDestroyed);
+        if (modeWidget)
+            modeWidget->removeEventFilter(q);
+        modeWidget.clear();
+        if (auto* host = modeHost.data()) {
+            modeHost.clear();
+            toolbarLayout->removeWidget(host);
+            // Defer deletion of the host so moving or reinstalling its child keeps the control alive.
+            host->deleteLater();
+            host->hide();
+        }
+    }
+
+    void restoreModeSelector()
+    {
+        releaseModeHost();
+        modeCombo->setVisible(!q->m_modeOptions.isEmpty());
+        refreshHintVisibility();
+        q->updateGeometry();
+    }
+
     bool refreshToolbarAndAccessibility()
     {
         const bool enabled = q->isEnabled();
@@ -668,7 +698,9 @@ struct PromptComposer::Private {
         }
         if (modeCombo) {
             const bool hasModes = !q->m_modeOptions.isEmpty();
-            modeCombo->setVisible(hasModes);
+            modeCombo->setVisible(hasModes && !modeWidget);
+            if (modeHost)
+                modeHost->setEnabled(editable);
             modeCombo->setEnabled(editable);
         }
         if (editor) {
@@ -759,6 +791,7 @@ PromptComposer::PromptComposer(QWidget* parent) : QWidget(parent), d(std::make_u
     d->editor->installEventFilter(this);
     d->innerEditor = qobject_cast<QTextEdit*>(d->editor->focusProxy());
     if (d->innerEditor) {
+        d->innerEditor->setAccessibleName(tr("Prompt"));
         d->innerEditor->installEventFilter(this);
         d->innerViewport = d->innerEditor->viewport();
         if (d->innerViewport)
@@ -856,7 +889,12 @@ PromptComposer::PromptComposer(const QString& placeholder, QWidget* parent) : Pr
     setPlaceholderText(placeholder);
 }
 
-PromptComposer::~PromptComposer() = default;
+PromptComposer::~PromptComposer()
+{
+    QObject::disconnect(d->modeDestroyed);
+    if (d->modeWidget)
+        d->modeWidget->removeEventFilter(this);
+}
 
 QString PromptComposer::text() const
 {
@@ -878,6 +916,19 @@ void PromptComposer::setPlaceholderText(const QString& placeholder)
     if (d->editor)
         d->editor->setPlaceholderText(placeholder);
     emit placeholderTextChanged(m_placeholderText);
+}
+
+bool PromptComposer::isFollowUpEnabled() const
+{
+    return d->followUpEnabled;
+}
+
+void PromptComposer::setFollowUpEnabled(bool enabled)
+{
+    if (enabled == d->followUpEnabled)
+        return;
+    d->followUpEnabled = enabled;
+    emit followUpEnabledChanged(enabled);
 }
 
 void PromptComposer::setGenerating(bool generating)
@@ -1039,6 +1090,50 @@ void PromptComposer::setStopButtonText(const QString& text)
     d->refreshActionButton();
     updateGeometry();
     emit stopButtonTextChanged(m_stopButtonText);
+}
+
+QWidget* PromptComposer::modeWidget() const
+{
+    return d->modeWidget.data();
+}
+
+void PromptComposer::setModeWidget(QWidget* widget)
+{
+    if (widget == d->modeWidget
+        || (widget
+            && (widget == this || widget->isAncestorOf(this) || widget == d->modeHost || widget == d->modeCombo
+                || widget == d->editor || widget == d->actionButton || widget == d->attachButton)))
+        return;
+    const QPointer<PromptComposer> guard(this);
+    const QPointer<QWidget> next(widget);
+    d->releaseModeHost();
+    if (!guard || d->modeHost)
+        return;
+    if (next) {
+        // Disable the host while generating without changing the application's enabled state.
+        // 生成时禁用容器，保留应用设置的控件启用状态。
+        auto* host = new QWidget(this);
+        d->modeHost = host;
+        auto* layout = new QHBoxLayout(host);
+        layout->setContentsMargins(0, 0, 0, 0);
+        d->toolbarLayout->insertWidget(d->toolbarLayout->indexOf(d->modeCombo), host, 0, Qt::AlignVCenter);
+        layout->addWidget(next);
+        if (!guard || d->modeHost != host)
+            return;
+        if (!next || next->parentWidget() != host) {
+            d->restoreModeSelector();
+            return;
+        }
+        d->modeWidget = next;
+        next->installEventFilter(this);
+        d->modeDestroyed = connect(next.data(), &QObject::destroyed, this, [this] { d->restoreModeSelector(); });
+        next->show();
+        if (!guard || d->modeHost != host)
+            return;
+        host->show();
+    }
+    if (guard && d->refreshToolbarAndAccessibility())
+        updateGeometry();
 }
 
 void PromptComposer::setModeOptions(const QStringList& options)
@@ -1444,6 +1539,12 @@ bool PromptComposer::eventFilter(QObject* watched, QEvent* event)
     if (!event)
         return QWidget::eventFilter(watched, event);
 
+    if (watched == d->modeWidget && event->type() == QEvent::ParentChange && watched->parent() != d->modeHost) {
+        const QPointer<QObject> guard(watched);
+        d->restoreModeSelector();
+        return !guard;
+    }
+
     if (watched == d->editor && (event->type() == QEvent::LayoutRequest || event->type() == QEvent::Resize)) {
         updateGeometry();
     }
@@ -1515,7 +1616,14 @@ bool PromptComposer::eventFilter(QObject* watched, QEvent* event)
                         cursor.insertBlock();
                         return true;
                     }
-                    if (command || (plain && !m_generating && m_submitBehavior == SubmitBehavior::EnterSubmits)) {
+                    const bool send = command || (plain && m_submitBehavior == SubmitBehavior::EnterSubmits);
+                    if (send && m_generating && d->followUpEnabled) {
+                        if (!keyEvent->isAutoRepeat() && isEnabled() && !m_readOnly && !d->isOverLimit()
+                            && (d->hasPromptText || !d->attachments.isEmpty()))
+                            emit followUpRequested();
+                        return true;
+                    }
+                    if (command || (send && !m_generating)) {
                         if (!keyEvent->isAutoRepeat())
                             submit();
                         return true;

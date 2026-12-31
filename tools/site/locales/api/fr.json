@@ -1915,5 +1915,9 @@
 "4784ff22":"Renvoie le bouton de la boîte de dialogue associé au rôle indiqué, ou nullptr pour None.",
 "14daf450":"Format du texte des deux libellés. Utilisez Qt::PlainText pour les entrées non fiables.",
 "d11121ad":"Émis lorsque le défilement atteint la fin de la liste de résultats défilante.",
-"20afd2ed":"Remplace les deux textes à la fois et calcule les différences une seule fois si au moins un texte a changé."
+"20afd2ed":"Remplace les deux textes à la fois et calcule les différences une seule fois si au moins un texte a changé.",
+"1dbabd36":"Contrôle personnalisé facultatif qui remplace le sélecteur de mode intégré.",
+"21b94bf1":"Prend en charge le contrôle jusqu’à son changement de parent. Passez nullptr pour rétablir les options de mode. Les contrôles remplacés sont supprimés au prochain tour de la boucle événementielle, sauf en cas de déplacement ou de réinstallation.",
+"b55987d7":"Active les demandes de suivi avec le raccourci d’envoi pendant la génération. Désactivé par défaut.",
+"a8451410":"Émis pour un brouillon de suivi valide. L’application lit le brouillon et décide quand l’effacer."
 }
