@@ -1912,5 +1912,6 @@
 "74e39fe5":"Legt innere Trennlinien zwischen Zeilen und sichtbaren Spalten für Standard- und benutzerdefinierte Delegates fest.",
 "6269140b":"Mindesthöhe der Standardzeilen in logischen Pixeln. Der Standardwert ist 32. Werte unter 24 werden auf 24 angehoben.",
 "21b75fd1":"Legt die Mindesthöhe der Standardzeilen fest. Größere empfohlene Zeilenhöhen bleiben erhalten. Benutzerdefinierte Delegates legen die Größe selbst fest.",
-"4784ff22":"Gibt die zum Dialog gehörende Schaltfläche für die angegebene Rolle zurück. Für None wird nullptr zurückgegeben."
+"4784ff22":"Gibt die zum Dialog gehörende Schaltfläche für die angegebene Rolle zurück. Für None wird nullptr zurückgegeben.",
+"14daf450":"Textformat beider Beschriftungen. Verwenden Sie für nicht vertrauenswürdige Eingaben Qt::PlainText."
 }

@@ -12646,6 +12646,19 @@ class FluentQtBindingTest(unittest.TestCase):
             for host in (first, second, action_host, next_host, external):
                 delete_qobject(host)
 
+    def test_setting_card_text_format_applies_to_both_labels(self):
+        card = fluentqt.SettingCard(fluentqt.Typography.Icons.Settings, "<b>Title</b>", "<i>Detail</i>")
+        self.addCleanup(delete_qobject, card)
+        changed = QSignalSpy(card.textFormatChanged)
+        card.setTextFormat(Qt.TextFormat.PlainText)
+        card.setTextFormat(Qt.TextFormat.PlainText)
+        self.assertEqual(card.textFormat(), Qt.TextFormat.PlainText)
+        self.assertEqual(changed.count(), 1)
+        labels = [w for w in card.findChildren(QLabel) if w.text() in (card.title(), card.description())]
+        self.assertEqual(len(labels), 2)
+        for label in labels:
+            self.assertEqual(label.textFormat(), Qt.TextFormat.PlainText)
+
     def test_setting_card_and_setting_group_contracts_and_lifecycles(self):
         from fluentqt import layout
 
