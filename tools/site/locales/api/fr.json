@@ -1911,5 +1911,6 @@
 "499dadbf":"Indique quelles fines lignes de grille internes TreeView trace entre les lignes et les colonnes.",
 "74e39fe5":"Définit les séparateurs internes entre les lignes et les colonnes visibles pour les délégués par défaut et personnalisés.",
 "6269140b":"Hauteur minimale des lignes du délégué par défaut en pixels logiques. La valeur par défaut est de 32. Toute valeur inférieure à 24 est ramenée à 24.",
-"21b75fd1":"Définit la hauteur minimale des lignes du délégué par défaut. Les hauteurs suggérées supérieures et les dimensions définies par les délégués personnalisés sont conservées."
+"21b75fd1":"Définit la hauteur minimale des lignes du délégué par défaut. Les hauteurs suggérées supérieures et les dimensions définies par les délégués personnalisés sont conservées.",
+"4784ff22":"Renvoie le bouton de la boîte de dialogue associé au rôle indiqué, ou nullptr pour None."
 }
