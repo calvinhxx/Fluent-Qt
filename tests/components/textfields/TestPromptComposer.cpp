@@ -15,6 +15,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QPushButton>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -256,6 +257,44 @@ TEST_F(PromptComposerTest, KeyboardSubmitBehaviorEnterVsCtrlEnterAndShiftNewline
     EXPECT_EQ(composer->text(), QStringLiteral("Draft\n"));
 }
 
+TEST_F(PromptComposerTest, Contract_GeneratingShortcutRequestsFollowUpOnlyWhenEnabled)
+{
+    PromptComposer composer;
+    auto* editor = innerEditorOf(composer);
+    ASSERT_NE(editor, nullptr);
+    QSignalSpy sent(&composer, &PromptComposer::submitted);
+    QSignalSpy changed(&composer, &PromptComposer::followUpEnabledChanged);
+    QSignalSpy follow(&composer, &PromptComposer::followUpRequested);
+    EXPECT_FALSE(composer.isFollowUpEnabled());
+    composer.setGenerating(true);
+    composer.setText(QStringLiteral("draft"));
+    editor->moveCursor(QTextCursor::End);
+    QTest::keyClick(editor, Qt::Key_Return);
+    EXPECT_TRUE(follow.isEmpty());
+    EXPECT_EQ(composer.text(), QStringLiteral("draft\n"));
+    composer.setFollowUpEnabled(true);
+    composer.setFollowUpEnabled(true);
+    EXPECT_EQ(changed.count(), 1);
+    composer.setText(QStringLiteral("draft"));
+    QTest::keyClick(editor, Qt::Key_Return);
+    EXPECT_EQ(follow.count(), 1);
+    EXPECT_EQ(composer.text(), QStringLiteral("draft"));
+    composer.setSubmitBehavior(PromptComposer::SubmitBehavior::CtrlEnterSubmits);
+    QTest::keyClick(editor, Qt::Key_Return);
+    QTest::keyClick(editor, Qt::Key_Return, Qt::ShiftModifier);
+    EXPECT_EQ(follow.count(), 1);
+    QTest::keyClick(editor, Qt::Key_Return, Qt::ControlModifier);
+    EXPECT_EQ(follow.count(), 2);
+    EXPECT_FALSE(composer.canSubmit());
+    composer.setReadOnly(true);
+    QTest::keyClick(editor, Qt::Key_Return, Qt::ControlModifier);
+    composer.setReadOnly(false);
+    composer.clear();
+    QTest::keyClick(editor, Qt::Key_Return, Qt::ControlModifier);
+    EXPECT_EQ(follow.count(), 2);
+    EXPECT_TRUE(sent.isEmpty());
+}
+
 TEST_F(PromptComposerTest, CandidateConfirmationAndGeneratingDraftNeverSubmit)
 {
     for (auto behavior :
@@ -469,6 +508,110 @@ TEST_F(PromptComposerTest, GeneratingStateStopActionAndMaxLengthCounter)
     EXPECT_EQ(stopSpy.count(), 1);
 }
 
+TEST_F(PromptComposerTest, Contract_ModeWidgetOwnsReplacementsAndRestoresTheBuiltInSelection)
+{
+    QWidget host;
+    PromptComposer composer(&host);
+    auto* combo = modeComboOf(composer);
+    ASSERT_NE(combo, nullptr);
+    EXPECT_EQ(composer.modeWidget(), nullptr);
+    composer.setModeWidget(nullptr);
+    composer.setModeOptions({QStringLiteral("Fast"), QStringLiteral("Deep")});
+    composer.setCurrentMode(QStringLiteral("Deep"));
+    QSignalSpy changed(&composer, &PromptComposer::currentModeChanged);
+    QPointer<Button> first = new Button(QStringLiteral("Model"));
+    composer.setModeWidget(first);
+    ASSERT_EQ(composer.modeWidget(), first.data());
+    EXPECT_TRUE(composer.isAncestorOf(first));
+    EXPECT_TRUE(first->isVisibleTo(&composer));
+    EXPECT_TRUE(combo->isHidden());
+    composer.setModeWidget(first);
+    composer.setModeWidget(&composer);
+    composer.setModeWidget(&host);
+    composer.setModeWidget(combo);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    ASSERT_FALSE(first.isNull());
+    ASSERT_EQ(composer.modeWidget(), first.data());
+    composer.setGenerating(true);
+    EXPECT_FALSE(first->isEnabled());
+    composer.setGenerating(false);
+    EXPECT_TRUE(first->isEnabled());
+    first->setEnabled(false);
+    composer.setReadOnly(true);
+    composer.setReadOnly(false);
+    EXPECT_FALSE(first->isEnabled());
+
+    QPointer<Button> second = new Button(QStringLiteral("Effort"));
+    composer.setModeWidget(second);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT_TRUE(first.isNull());
+    ASSERT_EQ(composer.modeWidget(), second.data());
+    composer.setModeWidget(nullptr);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    EXPECT_TRUE(second.isNull());
+    EXPECT_EQ(composer.modeWidget(), nullptr);
+    EXPECT_FALSE(combo->isHidden());
+    EXPECT_EQ(combo->currentIndex(), 1);
+    EXPECT_EQ(changed.count(), 0);
+
+    auto* transient = new QWidget;
+    composer.setModeWidget(transient);
+    delete transient;
+    EXPECT_EQ(composer.modeWidget(), nullptr);
+    EXPECT_FALSE(combo->isHidden());
+}
+
+TEST_F(PromptComposerTest, Contract_ModeWidgetFollowsItsCurrentHostAcrossReplacements)
+{
+    PromptComposer source;
+    PromptComposer destination;
+    source.setModeOptions({QStringLiteral("Fast"), QStringLiteral("Deep")});
+    source.setCurrentMode(QStringLiteral("Deep"));
+    auto* combo = modeComboOf(source);
+    ASSERT_NE(combo, nullptr);
+    QPointer<Button> control = new Button(QStringLiteral("Model"));
+    source.setModeWidget(control);
+    destination.setModeWidget(control);
+    EXPECT_EQ(source.modeWidget(), nullptr);
+    EXPECT_FALSE(combo->isHidden());
+    EXPECT_EQ(combo->currentIndex(), 1);
+    source.setModeWidget(nullptr);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    ASSERT_TRUE(control);
+    EXPECT_EQ(destination.modeWidget(), control.data());
+
+    QWidget other;
+    QVBoxLayout layout(&other);
+    layout.addWidget(control);
+    EXPECT_EQ(destination.modeWidget(), nullptr);
+    destination.setModeWidget(new QWidget);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    ASSERT_TRUE(control);
+    EXPECT_EQ(control->parentWidget(), &other);
+}
+
+TEST_F(PromptComposerTest, Contract_ReinstallingModeWidgetBeforeDeferredDeleteKeepsItAlive)
+{
+    PromptComposer composer;
+    QPointer<QWidget> first = new QWidget;
+    QPointer<QWidget> second = new QWidget;
+    composer.setModeWidget(first);
+    composer.setModeWidget(second);
+    composer.setModeWidget(first);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    ASSERT_TRUE(first);
+    EXPECT_TRUE(second.isNull());
+    EXPECT_EQ(composer.modeWidget(), first.data());
+    EXPECT_TRUE(first->isVisibleTo(&composer));
+
+    composer.setModeWidget(nullptr);
+    QWidget other;
+    first->setParent(&other);
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+    ASSERT_TRUE(first);
+    EXPECT_EQ(first->parentWidget(), &other);
+}
+
 TEST_F(PromptComposerTest, ModeSelectorAndFileDropInterception)
 {
     QWidget host;
@@ -543,6 +686,11 @@ TEST_F(PromptComposerTest, ThemeSwitchFrameAndAccessibilityMetadata)
     QApplication::processEvents();
 
     EXPECT_EQ(composer->accessibleName(), QStringLiteral("Prompt composer"));
+    auto* removeButton = composer->findChild<Button*>(QStringLiteral("PromptComposerChipRemoveButton"));
+    ASSERT_NE(removeButton, nullptr);
+    EXPECT_GE(removeButton->width(), 24);
+    EXPECT_GE(removeButton->height(), 24);
+    EXPECT_TRUE(removeButton->accessibleName().contains(QStringLiteral("design.md")));
     EXPECT_TRUE(composer->accessibleDescription().contains(QStringLiteral("1 attachments")));
     EXPECT_TRUE(composer->accessibleDescription().contains(QStringLiteral("100")));
 
@@ -559,6 +707,7 @@ TEST_F(PromptComposerTest, ThemeSwitchFrameAndAccessibilityMetadata)
     };
     auto* editor = innerEditorOf(*composer);
     ASSERT_NE(editor, nullptr);
+    EXPECT_FALSE(editor->accessibleName().isEmpty());
     QFocusEvent blur(QEvent::FocusOut, Qt::TabFocusReason);
     QFocusEvent focus(QEvent::FocusIn, Qt::TabFocusReason);
     for (auto theme : {FluentElement::Light, FluentElement::Dark, FluentElement::HighContrast}) {

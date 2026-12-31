@@ -751,8 +751,8 @@
     "description_en": "Multimodal AI prompt composer with removable context chips, auto-resizing editor, model selector, character counter, and Send/Stop actions.",
     "example": "多模态提示与流式停止",
     "example_en": "Multimodal composer & Stop state",
-    "usage": "用 setModeOptions() 配置模型选项、setAttachments() 管理上下文标签，连接 submitted() 发送，连接 stopRequested() 停止。输入法确认候选时保留草稿，生成期间也可继续编辑。maxLength 按 UTF-16 码元计数。",
-    "usage_en": "Configure model presets with setModeOptions(), manage context chips via setAttachments(), and connect submitted() and stopRequested(). Confirming an IME candidate keeps the draft, which remains editable during generation. maxLength counts UTF-16 code units."
+    "usage": "用 setModeOptions() 配置内置选择器，或用 setModeWidget() 交给输入框一个自定义控件。输入框接管控件，直到它被移到其他父控件下。替换后会延迟销毁旧控件，期间移出或重新装入的控件会保留。传入 nullptr 可恢复内置选项。用 setAttachments() 管理附件，连接 submitted() 发送，连接 stopRequested() 停止。输入法确认候选时保留草稿，生成期间也可继续编辑。通过 setFollowUpEnabled(true) 让发送快捷键在生成期间发出 followUpRequested()。宿主负责处理追问和清除已接收的草稿。maxLength 按 UTF-16 码元计数。",
+    "usage_en": "Configure the selector with setModeOptions() or supply a custom control with setModeWidget(). The composer owns the control until you move it to another parent. Replacing it schedules deletion unless you move or reinstall it first. Pass nullptr to restore the built-in options. Manage attachments with setAttachments() and connect submitted() and stopRequested(). Confirming an IME candidate keeps the draft, which remains editable during generation. With setFollowUpEnabled(true), the send shortcut emits followUpRequested() while generating. The host handles the follow-up and clears the accepted draft. maxLength counts UTF-16 code units."
   },
   "label": {
     "name": "文本标签",
