@@ -101,6 +101,9 @@ signals:
     void placeholderTextChanged(const QString& text);
     void emptyTextChanged(const QString& text);
     void resultCountChanged(int count);
+    /** @brief Emitted when scrolling reaches the end of a scrollable result list.
+     * zh_CN: 滚动到可滚动结果列表的末尾时发出。 */
+    void resultEndReached();
     void currentActionChanged(QAction* action);
     void currentPathChanged();
 

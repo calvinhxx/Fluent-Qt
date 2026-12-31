@@ -253,6 +253,12 @@ to one level. Removing a parent unregisters its descendants.
 The optional group and keywords belong to the palette's search metadata;
 applications retain command execution and shortcut registration.
 
+For paged results, connect `resultEndReached()` to the application's next-page
+request. The signal fires when the open palette reaches the bottom of a
+scrollable list. It can fire again after scrolling away and back. Check for
+more pages and an outstanding request before fetching. Use `addCommands()`
+to register the returned actions together.
+
 Search matches only the current level. All whitespace-separated query words
 must match the label, group or keywords,
 ignoring case. Hidden actions are omitted, disabled results remain visible and

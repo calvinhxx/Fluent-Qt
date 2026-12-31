@@ -8,6 +8,7 @@
 #include <QKeySequence>
 #include <QMenu>
 #include <QPointer>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QScopeGuard>
 #include <QTest>
@@ -54,6 +55,42 @@ TEST(CommandPaletteTest, BatchSkipsInvalidEntriesAndRefreshesOnceWithoutTakingOw
     EXPECT_EQ(palette.filteredCommands(), palette.commands());
     palette.setQuery("tools");
     EXPECT_EQ(palette.resultCount(), 0);
+}
+
+TEST(CommandPaletteTest, Contract_ResultEndRequiresAnOpenScrollableListAndAChangedPosition)
+{
+    QWidget host;
+    host.resize(800, 600);
+    CommandPalette palette(&host);
+    palette.setAnimationEnabled(false);
+    QList<QAction*> actions;
+    for (int i = 0; i < 48; ++i)
+        actions.append(new QAction(QStringLiteral("Action %1").arg(i), &host));
+    palette.addCommands(actions);
+    auto* view = palette.findChild<ListView*>();
+    ASSERT_NE(view, nullptr);
+    auto* scroll = view->verticalScrollBar();
+    QSignalSpy reached(&palette, &CommandPalette::resultEndReached);
+    host.show();
+    palette.open();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return scroll->maximum() > 1; }));
+    scroll->setValue(scroll->maximum() - 1);
+    EXPECT_EQ(reached.count(), 0);
+    view->scrollToBottom();
+    view->scrollToBottom();
+    EXPECT_EQ(reached.count(), 1);
+    view->scrollToTop();
+    view->scrollToBottom();
+    EXPECT_EQ(reached.count(), 2);
+    palette.setQuery(QStringLiteral("Action 47"));
+    ASSERT_TRUE(QTest::qWaitFor([&] { return scroll->maximum() == 0; }));
+    view->scrollToBottom();
+    EXPECT_EQ(reached.count(), 2);
+    palette.setQuery(QString());
+    ASSERT_TRUE(QTest::qWaitFor([&] { return scroll->maximum() > 1; }));
+    palette.close();
+    view->scrollToBottom();
+    EXPECT_EQ(reached.count(), 2);
 }
 
 TEST(CommandPaletteTest, BatchReentrantClearDoesNotPublishStaleResultCounts)
