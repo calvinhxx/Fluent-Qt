@@ -7,12 +7,14 @@
 #include <QKeyEvent>
 #include <QPalette>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QSignalSpy>
 #include <QTest>
 
 #include "components/basicinput/Button.h"
 #include "components/foundation/FluentElement.h"
+#include "components/foundation/ThemeRegistry.h"
 #include "components/scrolling/ScrollView.h"
 #include "QtTestEnvironment.h"
 
@@ -66,6 +68,35 @@ TEST(DiffViewTest, Contract_ReviewRequestsDoNotApplyEditsAndStateSurvivesLayoutC
     view.setModifiedText("different");
     EXPECT_EQ(view.hunkReviewState(0), State::Unreviewed);
     EXPECT_TRUE(view.lineAnnotation(3, true).isEmpty());
+}
+
+TEST(DiffViewTest, Contract_CodeFontResizesRowsWithoutRecomputingOrLosingReview)
+{
+    auto& registry = fluent::ThemeRegistry::instance();
+    const auto saved = registry.extendedSnapshot();
+    const auto savedCodeFont = registry.codeFontFamilyOverride();
+    const auto restore = qScopeGuard([&] {
+        registry.setCodeFontFamilyOverride(savedCodeFont);
+        registry.applyExtendedSnapshot(saved);
+    });
+    registry.resetToDefaults();
+    DiffView view;
+    view.setTexts("old", "new");
+    view.show();
+    ASSERT_TRUE(view.setHunkReviewState(0, DiffView::ReviewState::Reviewed));
+    auto* canvas = view.findChild<QWidget*>(QStringLiteral("fluentDiffViewViewport"));
+    ASSERT_NE(canvas, nullptr);
+    const int initialHeight = canvas->height();
+    const int initialSize = canvas->font().pixelSize();
+    QSignalSpy computed(&view, &DiffView::diffComputed);
+    registry.setCodeFontFamilyOverride(QStringLiteral("Example Mono"));
+    registry.setFontScale(2.0);
+    QApplication::processEvents();
+    EXPECT_EQ(canvas->font().family(), QStringLiteral("Example Mono"));
+    EXPECT_EQ(canvas->font().pixelSize(), 2 * initialSize);
+    EXPECT_GT(canvas->height(), initialHeight);
+    EXPECT_EQ(view.hunkReviewState(0), DiffView::ReviewState::Reviewed);
+    EXPECT_TRUE(computed.isEmpty());
 }
 
 TEST(DiffViewTest, FileNamesArePlainText)

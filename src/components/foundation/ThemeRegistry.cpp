@@ -1,5 +1,7 @@
 #include "components/foundation/ThemeRegistry.h"
 
+#include <QFontDatabase>
+
 #include "design/CornerRadius.h"
 #include "design/ThemeColors.h"
 
@@ -260,6 +262,35 @@ void ThemeRegistry::setFontFamilyOverride(const QString& family)
     applySnapshot(next);
 }
 
+QString ThemeRegistry::codeFontFamilyOverride() const
+{
+    return m_codeFontFamily;
+}
+
+void ThemeRegistry::setCodeFontFamilyOverride(const QString& family)
+{
+    const auto trimmed = family.trimmed();
+    if (m_codeFontFamily == trimmed)
+        return;
+    m_codeFontFamily = trimmed;
+    ++m_revision;
+    FluentElement::refreshTheme();
+}
+
+QFont ThemeRegistry::resolvedCodeFont(int basePixelSize) const
+{
+    QFont font = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    if (!m_codeFontFamily.isEmpty()) {
+        font.setFamily(m_codeFontFamily);
+        font.setStyleName(QString());
+        font.setStyleHint(QFont::Monospace);
+    } else if (font.family().isEmpty()) {
+        font.setFamily(QStringLiteral("Consolas"));
+    }
+    font.setPixelSize(qMax(1, qRound(basePixelSize * m_fontScale)));
+    return font;
+}
+
 void ThemeRegistry::setFontScale(qreal scale)
 {
     Snapshot next = snapshot();
@@ -269,7 +300,12 @@ void ThemeRegistry::setFontScale(qreal scale)
 
 void ThemeRegistry::resetToDefaults()
 {
-    applyExtendedSnapshot(defaultExtendedSnapshot());
+    const bool codeFontChanged = !m_codeFontFamily.isEmpty();
+    m_codeFontFamily.clear();
+    if (!applyExtendedSnapshot(defaultExtendedSnapshot()) && codeFontChanged) {
+        ++m_revision;
+        FluentElement::refreshTheme();
+    }
 }
 
 } // namespace fluent

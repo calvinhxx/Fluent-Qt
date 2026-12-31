@@ -1919,5 +1919,8 @@
 "1dbabd36":"Optionales benutzerdefiniertes Steuerelement anstelle der integrierten Modusauswahl.",
 "21b94bf1":"Übernimmt das Steuerelement, bis es einem anderen übergeordneten Widget zugeordnet wird. Mit nullptr kehren Sie zur integrierten Auswahl zurück. Ersetzte Steuerelemente werden im nächsten Durchlauf der Ereignisschleife gelöscht, falls sie zuvor nicht verschoben oder erneut eingesetzt wurden.",
 "b55987d7":"Aktiviert Rückfragen über die Senden-Tastenkombination während der Generierung. Standardmäßig deaktiviert.",
-"a8451410":"Wird bei einem gültigen Entwurf für eine Rückfrage ausgelöst. Die Anwendung liest den Entwurf und entscheidet, wann er gelöscht wird."
+"a8451410":"Wird bei einem gültigen Entwurf für eine Rückfrage ausgelöst. Die Anwendung liest den Entwurf und entscheidet, wann er gelöscht wird.",
+"a60f577d":"Gibt die optionale Schriftfamilie für Code und Diffs zurück.",
+"1036960b":"Ermittelt die Codeschrift anhand der Skalierung des Designs. Standardmäßig wird die Systemschrift mit fester Breite verwendet.",
+"6a741984":"Legt die Codeschrift unabhängig von der Schrift der Benutzeroberfläche fest. Ein leerer Name stellt die Systemschrift mit fester Breite wieder her."
 }

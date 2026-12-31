@@ -1919,5 +1919,8 @@
 "1dbabd36":"Control personalizado opcional que sustituye al selector de modo integrado.",
 "21b94bf1":"Se hace cargo del control hasta que cambia de contenedor. Pase nullptr para recuperar las opciones de modo. Los controles sustituidos se eliminan en el siguiente ciclo de eventos, salvo que antes se muevan o se vuelvan a instalar.",
 "b55987d7":"Permite enviar solicitudes de seguimiento con el atajo de envío durante la generación. Desactivado de forma predeterminada.",
-"a8451410":"Se emite si el borrador de seguimiento es válido. La aplicación lee el borrador y decide cuándo borrarlo."
+"a8451410":"Se emite si el borrador de seguimiento es válido. La aplicación lee el borrador y decide cuándo borrarlo.",
+"a60f577d":"Devuelve la familia tipográfica opcional para código y diferencias.",
+"1036960b":"Obtiene la fuente de código con la escala del tema. Por defecto usa la fuente monoespaciada del sistema.",
+"6a741984":"Configura la familia tipográfica del código por separado del texto de la interfaz. Un nombre vacío restaura la fuente monoespaciada del sistema."
 }

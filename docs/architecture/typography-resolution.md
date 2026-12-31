@@ -79,6 +79,17 @@ but no unrelated system symbol font is substituted.
 
 ## Component font precedence
 
+The bodies of `CodeBlock` and `DiffView` and both inline and fenced code
+in `MarkdownView` use the system fixed-width font by default. Inline code
+keeps the size of the surrounding text.
+Set `ThemeRegistry::instance().setCodeFontFamilyOverride(family)`
+to choose an installed monospace family, or pass an empty string to restore
+the default. `setFontFamilyOverride()` controls ordinary UI text independently.
+Both use the global `setFontScale()` multiplier. Python callers can change
+the scale with `fluentqt.apply_theme_overrides({"font": {"scale": 1.1}})`.
+The code font family preference is a separate C++ runtime setting. It survives
+applying a palette snapshot and resets with `ThemeRegistry::resetToDefaults()`.
+
 `Button`, `ToggleSwitch`, and `ComboBox` start in theme-managed mode with `fontRole` set to
 `Body`. In this mode, the resolved font follows `ThemeRegistry`, including
 family overrides and font scaling. `setFontRole(...)` selects another semantic

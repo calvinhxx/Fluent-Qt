@@ -1919,5 +1919,8 @@
 "1dbabd36":"Contrôle personnalisé facultatif qui remplace le sélecteur de mode intégré.",
 "21b94bf1":"Prend en charge le contrôle jusqu’à son changement de parent. Passez nullptr pour rétablir les options de mode. Les contrôles remplacés sont supprimés au prochain tour de la boucle événementielle, sauf en cas de déplacement ou de réinstallation.",
 "b55987d7":"Active les demandes de suivi avec le raccourci d’envoi pendant la génération. Désactivé par défaut.",
-"a8451410":"Émis pour un brouillon de suivi valide. L’application lit le brouillon et décide quand l’effacer."
+"a8451410":"Émis pour un brouillon de suivi valide. L’application lit le brouillon et décide quand l’effacer.",
+"a60f577d":"Renvoie la famille de polices facultative pour le code et les différences.",
+"1036960b":"Détermine la police du code selon l’échelle du thème. La police à chasse fixe du système est utilisée par défaut.",
+"6a741984":"Définit la police du code indépendamment du texte de l’interface. Un nom vide rétablit la police à chasse fixe du système."
 }

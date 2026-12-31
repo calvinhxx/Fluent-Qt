@@ -45,6 +45,73 @@ protected:
 };
 } // namespace
 
+TEST_F(CodeBlockTest, Contract_CodeFamilyAndScaleRefreshExistingBlocks)
+{
+    auto& registry = fluent::ThemeRegistry::instance();
+    const auto saved = registry.extendedSnapshot();
+    const auto savedCodeFont = registry.codeFontFamilyOverride();
+    const auto restore = qScopeGuard([&] {
+        registry.setCodeFontFamilyOverride(savedCodeFont);
+        registry.applyExtendedSnapshot(saved);
+    });
+    registry.resetToDefaults();
+    CodeBlock block(QStringLiteral("const int width = 4;"));
+    block.setLanguage(QStringLiteral("cpp"));
+    block.show();
+    auto* body = block.findChild<Label*>(QStringLiteral("fluentCodeBlockText"));
+    ASSERT_NE(body, nullptr);
+    const auto initial = body->font();
+    const auto initialHeight = body->heightForWidth(500);
+    const auto markup = body->text();
+    body->setSelection(0, 5);
+    ASSERT_TRUE(body->hasSelectedText());
+    const auto selected = body->selectedText();
+    registry.setCodeFontFamilyOverride(QStringLiteral("Example Mono"));
+    const auto revision = registry.revision();
+    registry.setCodeFontFamilyOverride(QStringLiteral("  Example Mono  "));
+    EXPECT_EQ(registry.revision(), revision);
+    registry.setFontScale(1.5);
+    QApplication::processEvents();
+    EXPECT_EQ(body->font().family(), QStringLiteral("Example Mono"));
+    EXPECT_EQ(body->font().pixelSize(), qRound(initial.pixelSize() * 1.5));
+    EXPECT_GT(body->heightForWidth(500), initialHeight);
+    EXPECT_EQ(body->text(), markup);
+    EXPECT_EQ(body->selectedText(), selected);
+    EXPECT_TRUE(registry.fontFamilyOverride().isEmpty());
+    registry.applyExtendedSnapshot(saved);
+    EXPECT_EQ(registry.codeFontFamilyOverride(), QStringLiteral("Example Mono"));
+    registry.resetToDefaults();
+    EXPECT_TRUE(registry.codeFontFamilyOverride().isEmpty());
+    EXPECT_EQ(body->font().family(), initial.family());
+    EXPECT_EQ(body->heightForWidth(500), initialHeight);
+}
+
+TEST_F(CodeBlockTest, Contract_HighlightColorsFollowContrastPaletteAndCollapsedThemeChanges)
+{
+    using fluent::FluentElement;
+    auto& registry = fluent::ThemeRegistry::instance();
+    const auto saved = registry.extendedSnapshot();
+    const auto restore = qScopeGuard([&] { registry.applyExtendedSnapshot(saved); });
+    CodeBlock block(QStringLiteral("int answer = 42;"));
+    block.setLanguage(QStringLiteral("cpp"));
+    block.show();
+    auto* body = block.findChild<Label*>(QStringLiteral("fluentCodeBlockText"));
+    ASSERT_NE(body, nullptr);
+    const auto light = body->text();
+    block.setExpandedAnimated(false, false);
+    FluentElement::setTheme(FluentElement::Dark);
+    block.setExpandedAnimated(true, false);
+    EXPECT_NE(body->text(), light);
+
+    FluentElement::setTheme(FluentElement::HighContrast);
+    auto palette = registry.colors(FluentElement::HighContrast);
+    palette.textPrimary = QColor(QStringLiteral("#abcdef"));
+    registry.setColors(FluentElement::HighContrast, palette);
+    EXPECT_TRUE(body->text().contains(palette.textPrimary.name()));
+    FluentElement::setTheme(FluentElement::Light);
+    EXPECT_EQ(body->text(), light);
+}
+
 TEST_F(CodeBlockTest, SmallPublicContractNormalizesValuesAndDoesNotRepeatSignals)
 {
     CodeBlock block;

@@ -93,6 +93,12 @@ public:
     FluentElement::FontStyle resolvedFontStyle(Typography::FontRole role) const;
 
     QString fontFamilyOverride() const { return m_fontFamily; }
+    /** @brief Returns the optional font family for code and diff content.
+     * zh_CN: 返回代码与差异正文使用的可选字体族。 */
+    QString codeFontFamilyOverride() const;
+    /** @brief Resolves a code font using the theme scale and the system fixed font by default.
+     * zh_CN: 按主题缩放倍率解析代码字体，默认采用系统等宽字体。 */
+    QFont resolvedCodeFont(int basePixelSize) const;
     qreal fontScale() const { return m_fontScale; }
 
     /**
@@ -107,6 +113,9 @@ public:
     void setColors(FluentElement::Theme theme, const FluentElement::Colors& colors);
     void setRadius(int none, int control, int overlay);
     void setFontFamilyOverride(const QString& family);
+    /** @brief Sets the code font family independently of UI text. An empty name restores the system fixed font.
+     * zh_CN: 独立设置代码字体族，传入空名称可恢复系统等宽字体。 */
+    void setCodeFontFamilyOverride(const QString& family);
     void setFontScale(qreal scale);
 
     /** @brief Restores built-in Fluent defaults. zh_CN: 恢复内置 Fluent 默认值。 */
@@ -131,6 +140,9 @@ private:
     QString m_fontFamily;    // empty => keep each tier's default family. zh_CN: 空 => 保留各档位默认字族。
     qreal m_fontScale = 1.0; // multiplies every tier's size and line height. zh_CN: 缩放各档位字号与行高。
     int m_revision = 0;
+    // Application preference independent of palette snapshots.
+    // zh_CN: 应用级代码字体偏好，不参与主题快照的保存和恢复。
+    QString m_codeFontFamily;
 };
 
 } // namespace fluent

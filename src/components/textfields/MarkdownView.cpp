@@ -5,6 +5,7 @@
 #include "private/MarkdownParser_p.h"
 #include "compatibility/private/ClipboardCompat_p.h"
 #include "components/foundation/MotionPolicy.h"
+#include "components/foundation/ThemeRegistry.h"
 #include "components/foundation/private/SurfacePainter_p.h"
 #include "components/layout/Divider.h"
 #include "components/scrolling/ScrollBar.h"
@@ -13,7 +14,6 @@
 #include <QAccessible>
 #include <QCoreApplication>
 #include <QDesktopServices>
-#include <QFontDatabase>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QMetaObject>
@@ -131,6 +131,46 @@ void configureRichLabel(Label* label, std::function<void(const QString&)> onLink
     QObject::connect(label, &QLabel::linkActivated, ownerContext, std::move(onLinkActivated));
 }
 
+// Prose always fills its column. Let the final width drive wrapping instead of probing
+// multiple document widths in QLabel's intrinsic size hints.
+// 正文占满所在列，按最终列宽换行，避免 QLabel 在估算尺寸时反复重排富文本。
+class MarkdownProseLabel : public Label {
+public:
+    using Label::Label;
+
+    QSize minimumSizeHint() const override { return {0, fontMetrics().height()}; }
+    QSize sizeHint() const override { return minimumSizeHint(); }
+
+    int heightForWidth(int width) const override
+    {
+        if (m_measuredText != text()) {
+            m_measuredText = text();
+            m_measurement = m_previous = {};
+        }
+        if (m_measurement.width() != width) {
+            // Qt alternates between the layout's preferred width and the viewport width.
+            // Qt 交替查询布局的首选宽度和视口宽度，保留这两次排版结果。
+            qSwap(m_measurement, m_previous);
+            if (m_measurement.width() != width)
+                m_measurement = QSize(width, Label::heightForWidth(width));
+        }
+        return m_measurement.height();
+    }
+
+protected:
+    void changeEvent(QEvent* event) override
+    {
+        if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange
+            || event->type() == QEvent::ContentsRectChange || event->type() == QEvent::LayoutDirectionChange)
+            m_measurement = m_previous = {};
+        Label::changeEvent(event);
+    }
+
+private:
+    mutable QSize m_measurement, m_previous;
+    mutable QString m_measuredText;
+};
+
 class MarkdownHeadingBlock final : public QWidget, public FluentElement {
 public:
     explicit MarkdownHeadingBlock(std::function<void(const QString&)> onLink, QWidget* parent = nullptr)
@@ -141,7 +181,7 @@ public:
         layout->setContentsMargins(0, 4, 0, 2);
         layout->setSpacing(6);
 
-        m_label = new Label(this);
+        m_label = new MarkdownProseLabel(this);
         configureRichLabel(m_label, std::move(onLink), this);
         m_label->setTextColorRole(Label::TextColorRole::Primary);
         layout->addWidget(m_label);
@@ -177,10 +217,10 @@ private:
     layout::Divider* m_divider = nullptr;
 };
 
-class MarkdownParagraphBlock final : public Label {
+class MarkdownParagraphBlock final : public MarkdownProseLabel {
 public:
     explicit MarkdownParagraphBlock(std::function<void(const QString&)> onLink, QWidget* parent = nullptr)
-        : Label(parent)
+        : MarkdownProseLabel(parent)
     {
         setObjectName(QStringLiteral("fluentMarkdownParagraphBlock"));
         setFluentTypography(Typography::FontRole::Body);
@@ -211,7 +251,7 @@ public:
         layout->setContentsMargins(16, 10, 14, 10);
         layout->setSpacing(0);
 
-        m_label = new Label(this);
+        m_label = new MarkdownProseLabel(this);
         m_label->setFluentTypography(Typography::FontRole::Body);
         m_label->setTextColorRole(Label::TextColorRole::Secondary);
         configureRichLabel(m_label, std::move(onLink), this);
@@ -392,7 +432,7 @@ public:
                 row->addWidget(marker, 0, Qt::AlignTop);
             }
 
-            auto* textLabel = new Label(rowWidget);
+            auto* textLabel = new MarkdownProseLabel(rowWidget);
             textLabel->setFluentTypography(Typography::FontRole::Body);
             textLabel->setTextColorRole(
                 entry.isTask && entry.checked ? Label::TextColorRole::Secondary : Label::TextColorRole::Primary);
@@ -799,7 +839,7 @@ struct MarkdownView::Private {
             highContrast ? colors.bgLayerAlt : blendOpaque(colors.bgLayer, colors.textPrimary, dark ? 0.11 : 0.06);
         style.inlineCodeFg = colors.textPrimary;
         style.mutedColor = colors.textSecondary;
-        style.monoFontFamily = QFontDatabase::systemFont(QFontDatabase::FixedFont).family();
+        style.monoFontFamily = ThemeRegistry::instance().resolvedCodeFont(Typography::FontSize::Body).family();
         return style;
     }
 
