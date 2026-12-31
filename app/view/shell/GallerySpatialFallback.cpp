@@ -21,6 +21,11 @@ bool GallerySpatialController::transitionRunning() const
 {
     return false;
 }
+bool GallerySpatialController::isPresenting() const
+{
+    return false;
+}
+void GallerySpatialController::setZoomCommitActive(bool) {}
 QVariantMap GallerySpatialController::renderingStatistics() const
 {
     return {};
@@ -38,8 +43,7 @@ void GallerySpatialController::disableSpatial(const QString& reason)
 {
     GallerySettings::instance().setSpatialAvailability(false, reason);
 }
-QPoint GallerySpatialController::projectedPosition(const QWidget* widget,
-                                                   const QPoint& position) const
+QPoint GallerySpatialController::projectedPosition(const QWidget* widget, const QPoint& position) const
 {
     return widget->mapTo(qobject_cast<QWidget*>(parent()), position);
 }

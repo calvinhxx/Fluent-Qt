@@ -1636,7 +1636,8 @@ class GallerySpatialTest(unittest.TestCase):
     @unittest.skipUnless(SPATIAL_AVAILABLE, "optional Spatial binding")
     def test_empty_scene_does_not_request_resource_fallback(self):
         from fluentqt_gallery.spatial_controller import _Surface
-        owner = SimpleNamespace(panels=[(QRectF(), QTransform()), (QRectF(), QTransform())])
+        owner = SimpleNamespace(panels=[(QRectF(), QTransform()), (QRectF(), QTransform())],
+                                zoom_commit_active=False)
         surface = Mock(owner=owner)
         surface.property.return_value = True
         _Surface.paintGL(surface)
@@ -1649,6 +1650,7 @@ class GallerySpatialTest(unittest.TestCase):
             with self.subTest(resource_failure=resource_failure):
                 owner = QObject()
                 owner.panels = [(QRectF(0, 0, 10, 10), QTransform())]
+                owner.zoom_commit_active = False
                 owner.navigation = Mock()
                 owner.content_revision = 1
                 owner.cache_failure_timer = QTimer(owner)

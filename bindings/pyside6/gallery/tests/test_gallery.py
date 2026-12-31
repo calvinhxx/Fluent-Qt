@@ -3110,11 +3110,11 @@ with patch.object(settings_module, 'config_file_path', return_value=Path(sys.arg
 
         zoom_in.trigger()
         self.assertEqual(settings.interface_zoom_percent, 110)
-        self.assertAlmostEqual(
-            window.windowHandle().devicePixelRatio(), dpr * 1.1, places=3
-        )
         self.assertTrue(
             _wait_until(lambda: window.width() < logical.width())
+        )
+        self.assertAlmostEqual(
+            window.windowHandle().devicePixelRatio(), dpr * 1.1, places=3
         )
         zoomed_dpr = window.windowHandle().devicePixelRatio()
         self.assertLessEqual(
@@ -3152,10 +3152,10 @@ with patch.object(settings_module, 'config_file_path', return_value=Path(sys.arg
         self.assertEqual(level.text(), "125%")
         reset.click()
         self.assertEqual(settings.interface_zoom_percent, 100)
+        self.assertTrue(_wait_until(lambda: window.size() == logical))
         self.assertAlmostEqual(
             window.windowHandle().devicePixelRatio(), dpr, places=3
         )
-        self.assertTrue(_wait_until(lambda: window.size() == logical))
         self.assertEqual(window.minimumSize(), QSize(460, 500))
         self.assertEqual(level.text(), "100%")
         self.assertFalse(reset.isEnabled())
@@ -3283,6 +3283,67 @@ with patch.object(settings_module, 'config_file_path', return_value=Path(sys.arg
         self.assertFalse(bubble.findChild(QWidget, "galleryZoomOutButton").isEnabled())
         self.assertTrue(bubble.findChild(QWidget, "galleryZoomInButton").isEnabled())
         settings.set_interface_zoom_percent(DEFAULT_PERCENT)
+
+    def test_interface_zoom_coalesces_spatial_commands_without_scaling_panels(self):
+        from fluentqt_gallery import interface_zoom_controller as zoom
+
+        class Projection(QWidget):
+            available = True
+
+            def is_presenting(self):
+                return self.available
+
+            def set_zoom_commit_active(self, active):
+                commits.append(active)
+
+        commits = []
+        window = QWidget()
+        self.addCleanup(delete_qobject, window)
+        window._spatial_controller = spatial = Projection(window)
+        with patch.object(gallery_settings_module, "persistence_available", return_value=False), \
+                patch.object(zoom, "applied_zoom_percent", return_value=100), \
+                patch.object(zoom, "supports_live_interface_zoom", return_value=True), \
+                patch.object(zoom, "queue_interface_zoom") as queue, \
+                patch.object(zoom, "apply_interface_zoom", return_value=True) as apply:
+            settings = gallery_settings_module.GallerySettings()
+            self.addCleanup(delete_qobject, settings)
+            settings.set_interface_zoom_percent(100)
+            controller = zoom.GalleryInterfaceZoomController(window, settings)
+            controller._zoom_command = True
+            timer = controller._spatial_zoom_timer
+            self.assertEqual(timer.timerType(), Qt.PreciseTimer)
+            self.assertTrue(timer.isSingleShot())
+            self.assertEqual(timer.interval(), 110)
+            settings.set_interface_zoom_percent(110)
+            settings.set_interface_zoom_percent(125)
+            self.assertTrue(timer.isActive())
+            controller._commit_zoom(110)
+            controller._commit_zoom(125)
+            settings.set_interface_zoom_percent(100)
+            self.assertFalse(timer.isActive())
+            apply.assert_not_called()
+            self.assertEqual(commits, [])
+
+            settings.set_interface_zoom_percent(90)
+            settings.set_interface_zoom_percent(80)
+            self.assertTrue(timer.isActive())
+            self.assertEqual(commits, [])
+            self.assertTrue(_wait_until(lambda: not timer.isActive()))
+            apply.assert_called_once_with(.8)
+            self.assertEqual(commits, [True, False])
+            queue.assert_not_called()
+
+            settings.set_interface_zoom_percent(110)
+            controller._zoom_command = False
+            apply.return_value = False
+            settings.set_interface_zoom_percent(125)
+            self.assertFalse(timer.isActive())
+            apply.assert_called_with(1.25)
+            self.assertEqual(commits, [True, False, True, False])
+            controller._zoom_command = True
+            spatial.available = False
+            settings.set_interface_zoom_percent(150)
+            queue.assert_called_once_with(window, 150, controller)
 
     def test_interface_zoom_without_private_headers_is_pending_until_restart(self):
         from fluentqt_gallery import interface_zoom_controller as controller_module

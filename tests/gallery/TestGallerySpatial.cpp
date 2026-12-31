@@ -152,6 +152,88 @@ protected:
     }
 };
 
+TEST_F(GallerySpatialTest, Contract_LiveZoomKeepsPanelBoundsUntilOneLayout)
+{
+    if (tests::support::isHeadlessPlatform() || !platform::supportsLiveInterfaceZoom())
+        GTEST_SKIP() << "Requires native Spatial and live zoom";
+    auto& settings = GallerySettings::instance();
+    const int previousZoom = settings.interfaceZoomPercent();
+    const qreal previousScale = platform::appliedInterfaceZoom();
+    const auto restore = qScopeGuard([&] {
+        settings.setInterfaceZoomPercent(previousZoom);
+        platform::applyInterfaceZoom(previousScale);
+    });
+    settings.setInterfaceZoomPercent(100);
+    ASSERT_TRUE(platform::applyInterfaceZoom(1.0));
+    settings.setHomeParticlesEnabled(true);
+    GalleryWindow window;
+    window.resize(1164, 848);
+    window.show();
+    ASSERT_TRUE(QTest::qWaitFor([&] { return !window.findChild<GallerySplashScreen*>(); }, 60000));
+    auto* zoom = window.findChild<GalleryInterfaceZoomController*>();
+    auto* controller = window.findChild<GallerySpatialController*>();
+    ASSERT_NE(zoom, nullptr);
+    ASSERT_NE(controller, nullptr);
+    EXPECT_FALSE(controller->isPresenting());
+    settings.setSpatialModeEnabled(true);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return depth::enabled(&window); }, 5000));
+    controller->cancelTransition();
+    ASSERT_TRUE(controller->isPresenting());
+    auto* surface = window.findChild<QWidget*>("gallerySpatialSurface");
+    auto* navigationView = window.findChild<navigation::NavigationView*>();
+    ASSERT_NE(navigationView, nullptr);
+    ASSERT_NE(surface, nullptr);
+    const auto originalSize = window.size();
+    auto* content = navigationView->contentHost();
+    const auto leadingEdge = [&] { return controller->projectedPosition(content, QPoint()); };
+    const auto originalEdge = leadingEdge();
+    bool mismatchedFrame = false;
+    bool movedBeforeLayout = false;
+    QObject receiver;
+    if (auto* gl = qobject_cast<QOpenGLWidget*>(surface)) {
+        QObject::connect(gl, &QOpenGLWidget::frameSwapped, &receiver, [&, gl] {
+            mismatchedFrame |= gl->size() != navigationView->size();
+            if (platform::appliedInterfaceZoom() == 1.0)
+                movedBeforeLayout |= (leadingEdge() - originalEdge).manhattanLength() > 2;
+        });
+    }
+
+    // A quick reversal must not scale either panel or rebuild its particle layer.
+    // zh_CN: 快速反向输入不应缩放面板或重建粒子层。
+    auto* background = window.findChild<particles::ParticleBackdrop*>("galleryHomeParticles");
+    if (background)
+        background->setPauseWhenInactive(false);
+    const auto before = controller->renderingStatistics();
+    zoom->zoomOut();
+    EXPECT_EQ(settings.interfaceZoomPercent(), 90);
+    EXPECT_EQ(leadingEdge(), originalEdge);
+    zoom->zoomIn();
+    EXPECT_EQ(settings.interfaceZoomPercent(), 100);
+    if (before.value("particleLayers").toInt() > 0) {
+        ASSERT_TRUE(QTest::qWaitFor([&] {
+            return controller->renderingStatistics().value("particleFrames").toLongLong()
+                > before.value("particleFrames").toLongLong();
+        }));
+        EXPECT_EQ(controller->renderingStatistics().value("contentTextureId"), before.value("contentTextureId"));
+    }
+    EXPECT_EQ(window.size(), originalSize);
+    EXPECT_DOUBLE_EQ(platform::appliedInterfaceZoom(), 1.0);
+
+    zoom->zoomOut();
+    zoom->zoomOut();
+    EXPECT_EQ(settings.interfaceZoomPercent(), 80);
+    EXPECT_DOUBLE_EQ(platform::appliedInterfaceZoom(), 1.0);
+    EXPECT_EQ(window.size(), originalSize);
+    EXPECT_EQ(leadingEdge(), originalEdge);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return qFuzzyCompare(platform::appliedInterfaceZoom(), .8); }));
+    EXPECT_GT(window.width(), originalSize.width());
+    EXPECT_EQ(surface->size(), navigationView->size());
+    EXPECT_FALSE(mismatchedFrame);
+    EXPECT_FALSE(movedBeforeLayout);
+    EXPECT_TRUE(controller->isPresenting());
+    EXPECT_TRUE(settings.homeParticlesEnabled());
+}
+
 TEST_F(GallerySpatialTest, Contract_LiveZoomFooterFocusUsesOnlyFluentChrome)
 {
     if (QGuiApplication::platformName() != QLatin1String("cocoa") || !platform::supportsLiveInterfaceZoom())
@@ -193,6 +275,9 @@ TEST_F(GallerySpatialTest, Contract_LiveZoomFooterFocusUsesOnlyFluentChrome)
             ASSERT_TRUE(QTest::qWaitFor([&] { return depth::enabled(&window) == spatial; }, 3000));
             controller->cancelTransition();
             window.activateWindow();
+            // Cocoa can still be restoring focus after leaving full screen in the preceding test.
+            // 前一个测试退出全屏后，Cocoa 可能仍在恢复窗口焦点。
+            ASSERT_TRUE(QTest::qWaitForWindowActive(&window));
             zoom->zoomOut();
             zoom->zoomOut();
             ASSERT_EQ(settings.interfaceZoomPercent(), 80);
@@ -2221,6 +2306,19 @@ TEST_F(GallerySpatialTest, CacheBudgetPreservesDensityAndRespectsGpuLimits)
     EXPECT_EQ(joint.sizes, normal.sizes);
     EXPECT_LT(joint.paintSize.height(), normal.paintSize.height());
     EXPECT_LE(joint.estimatedBytes + particles, kCacheBudgetBytes);
+    EXPECT_TRUE(joint.suitableForComposition(2));
+
+    // At 80% zoom on a Retina screen the particle target leaves only 126 paint rows at 2x.
+    // zh_CN: Retina 屏幕上缩放至 80% 时，2 倍超采样与粒子共用预算后画布仅余 126 行。
+    const std::array<QSizeF, 2> zoomed = {QSizeF(260, 1018), QSizeF(1195, 1018)};
+    const auto thin = planCaches(zoomed, 1.6, 16384, 2, kCacheBudgetBytes, 2, 0, 0, 130964352, 8);
+    ASSERT_TRUE(thin.valid());
+    EXPECT_FALSE(thin.suitableForComposition(1.6));
+    const auto balanced = planCaches(zoomed, 1.6, 16384, 1.75, kCacheBudgetBytes, 2, 0, 0, 114829460, 8);
+    EXPECT_TRUE(balanced.suitableForComposition(1.6));
+    EXPECT_GE(balanced.dpr, 1.6);
+    EXPECT_LE(balanced.estimatedBytes + 114829460, kCacheBudgetBytes);
+    EXPECT_TRUE(thin.suitableForComposition(thin.dpr));
     EXPECT_FALSE(planCaches(panels, 2, 16384, 2, kCacheBudgetBytes, kPaintSamples, 0, 0, kCacheBudgetBytes).valid());
     EXPECT_FALSE(planCaches(panels, 2, 16384, 2, kCacheBudgetBytes, kPaintSamples, 0, 0, -1).valid());
 }

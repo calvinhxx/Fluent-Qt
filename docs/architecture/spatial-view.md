@@ -434,6 +434,14 @@ selection, IME commit, suggestion acceptance and item-editor commit in 3D.
 
 ### Incremental updates
 
+In an active 3D Gallery the zoom indicator follows each command immediately.
+Both projected panels keep their normal bounds and particle frames continue
+to composite. A short burst of commands results in one layout at the final
+scale. Returning to the original level avoids a layout change. The OpenGL
+canvas follows the navigation bounds during the synchronous window resize
+and can present the previous composite until the new layout is ready.
+The 2D Gallery keeps the standard Widgets zoom queue.
+
 Qt reports the changed area to the shell's capture effect as the paint engine's
 system clip, and a private compatibility adapter maps it back to widget
 coordinates. The shell attributes that area to the navigation or content surface
@@ -518,8 +526,11 @@ size, DPR or OpenGL context changes, not on each pointer-motion frame.
 The planner also checks texture, renderbuffer and viewport limits. It selects
 the highest extra-sampling level within the display's sampling policy, in quarter
 steps, that fits the panel textures, paint strip and eligible particle targets
-together. It never renders below the
-window's native pixel density, and the final canvas keeps its native DPR.
+together. When particles or QML share the OpenGL cache, a supersampled
+candidate must leave room to paint at least one eighth of the tallest panel
+per strip before guard rows. This avoids rendering the widget tree dozens
+of times per panel at fractional zoom. The native-density candidate remains
+eligible even with smaller strips. The final canvas keeps its native DPR.
 Allocation failures retry smaller caches. If even native density cannot fit,
 Gallery returns to 2D; the GPU remains available for another attempt after resizing
 or freeing resources. This budget excludes Qt's final window framebuffer and
