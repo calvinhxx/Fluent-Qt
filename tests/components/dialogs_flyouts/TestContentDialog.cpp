@@ -75,6 +75,7 @@ TEST_F(ContentDialogTest, DefaultProperties)
     EXPECT_TRUE(dialog.secondaryButtonText().isEmpty());
     EXPECT_TRUE(dialog.closeButtonText().isEmpty());
     EXPECT_EQ(dialog.defaultButton(), static_cast<int>(ContentDialog::None));
+    EXPECT_EQ(dialog.button(ContentDialog::None), nullptr);
     EXPECT_EQ(dialog.content(), nullptr);
     // ContentDialog 默认启用蒙层、禁用拖拽
     EXPECT_TRUE(dialog.isSmokeEnabled());
@@ -224,32 +225,35 @@ TEST_F(ContentDialogTest, ResultConstants)
 TEST_F(ContentDialogTest, ActionButtonsEmitTheirSignalAndFinishWithTheMatchingResult)
 {
     struct Action {
+        ContentDialog::ContentDialogButton role;
         const char* caption;
         void (ContentDialog::*setText)(const QString&);
         void (ContentDialog::*clicked)();
         int result;
     };
     const Action actions[] = {
-        {"Save", &ContentDialog::setPrimaryButtonText, &ContentDialog::primaryButtonClicked,
+        {ContentDialog::Primary, "Save", &ContentDialog::setPrimaryButtonText, &ContentDialog::primaryButtonClicked,
             ContentDialog::ResultPrimary},
-        {"Discard", &ContentDialog::setSecondaryButtonText, &ContentDialog::secondaryButtonClicked,
-            ContentDialog::ResultSecondary},
-        {"Cancel", &ContentDialog::setCloseButtonText, &ContentDialog::closeButtonClicked, ContentDialog::ResultNone},
+        {ContentDialog::Secondary, "Discard", &ContentDialog::setSecondaryButtonText,
+            &ContentDialog::secondaryButtonClicked, ContentDialog::ResultSecondary},
+        {ContentDialog::Close, "Cancel", &ContentDialog::setCloseButtonText, &ContentDialog::closeButtonClicked,
+            ContentDialog::ResultNone},
     };
     for (const auto& action : actions) {
         SCOPED_TRACE(action.caption);
         ContentDialog dialog(window);
         dialog.setAnimationEnabled(false);
         const auto caption = QString::fromLatin1(action.caption);
+        auto* button = dialog.button(action.role);
+        ASSERT_NE(button, nullptr);
+        EXPECT_TRUE(button->isHidden());
         (dialog.*action.setText)(caption);
+        ASSERT_EQ(dialog.button(action.role), button);
+        EXPECT_EQ(button->text(), caption);
+        EXPECT_FALSE(button->isHidden());
         QSignalSpy clicked(&dialog, action.clicked);
         QSignalSpy finished(&dialog, &QDialog::finished);
-        const auto buttons = dialog.findChildren<Button*>();
-        const auto button = std::find_if(buttons.cbegin(), buttons.cend(), [&](const Button* b) {
-            return b->text() == caption;
-        });
-        ASSERT_NE(button, buttons.cend());
-        (*button)->click();
+        button->click();
         EXPECT_EQ(clicked.count(), 1);
         ASSERT_EQ(finished.count(), 1);
         EXPECT_EQ(finished.first().first().toInt(), action.result);
@@ -265,12 +269,9 @@ TEST_F(ContentDialogTest, PrimarySignalCanSynchronouslyDeleteDialog)
     QPointer<ContentDialog> guard(dialog);
     QObject::connect(dialog, &ContentDialog::primaryButtonClicked, window, [dialog] { delete dialog; });
 
-    const auto buttons = dialog->findChildren<fluent::basicinput::Button*>();
-    const auto primary = std::find_if(buttons.cbegin(), buttons.cend(), [](const auto* button) {
-        return button->text() == QStringLiteral("Delete");
-    });
-    ASSERT_NE(primary, buttons.cend());
-    (*primary)->click();
+    auto* primary = dialog->button(ContentDialog::Primary);
+    ASSERT_NE(primary, nullptr);
+    primary->click();
 
     EXPECT_TRUE(guard.isNull());
 }

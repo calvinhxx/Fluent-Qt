@@ -466,6 +466,11 @@ Closing:
 signals. `TeachingTip::closing(TeachingTip::CloseReason)` remains a
 component-specific signal, with values 0 to 4 aligned with `Popup::CloseReason`.
 
+Use `ContentDialog::button(ContentDialog::Primary)` to enable or disable the
+primary action as form validation changes. The dialog owns its primary,
+secondary and close buttons. A lookup with `ContentDialog::None` returns
+`nullptr`.
+
 `CoachMark` retains its existing `open` property, `isOpen()` / `setOpen()`, and
 `openChanged(bool)`, without adding synonymous public APIs in 1.7.
 `openChanged` fires when the requested logical state changes; `opened` fires

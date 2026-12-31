@@ -148,6 +148,20 @@ void ContentDialog::setCloseButtonText(const QString& text)
     emit closeButtonTextChanged(text);
 }
 
+fluent::basicinput::Button* ContentDialog::button(ContentDialogButton role) const
+{
+    switch (role) {
+    case Primary:
+        return m_primaryBtn;
+    case Secondary:
+        return m_secondaryBtn;
+    case Close:
+        return m_closeBtn;
+    default:
+        return nullptr;
+    }
+}
+
 int ContentDialog::defaultButton() const
 {
     return m_defaultButton;

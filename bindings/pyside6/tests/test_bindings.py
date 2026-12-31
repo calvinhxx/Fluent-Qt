@@ -7318,11 +7318,12 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertGreaterEqual(dialog.show_count, 1)
         self.assertIs(dialog.window(), host)
 
-        primary = next(
-            button
-            for button in dialog.findChildren(fluentqt.Button)
-            if button.text() == "Delete"
-        )
+        role = fluentqt.ContentDialogButton
+        self.assertIsNone(dialog.button(role.None_))
+        self.assertEqual(dialog.button(role.Secondary).text(), "Keep")
+        self.assertEqual(dialog.button(role.Close).text(), "Cancel")
+        primary = dialog.button(role.Primary)
+        self.assertEqual(primary.text(), "Delete")
         primary.click()
         QCoreApplication.processEvents()
         self.assertEqual(primary_clicks, [True])

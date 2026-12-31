@@ -39,7 +39,7 @@ QT = {
     'QScrollArea': (('QAbstractScrollArea',), set()),
     'QStackedWidget': (('QFrame',), set()),
     'QLabel': (('QFrame',), set()),
-    'QDialog': (('QWidget',), set()),
+    'QDialog': (('QWidget',), {'finished'}),
     'QAbstractButton': (('QWidget',), {'setAutoExclusive', 'setText', 'text', 'setShortcut', 'clicked', 'toggled'}),
     'QPushButton': (('QAbstractButton',), set()),
     'QRadioButton': (('QAbstractButton',), set()),

@@ -79,6 +79,10 @@ public:
     QString closeButtonText() const;
     void setCloseButtonText(const QString& text);
 
+    /** @brief Returns the dialog-owned button for a role, or nullptr for None.
+     * zh_CN: 返回对话框管理的指定角色按钮，None 返回空指针。 */
+    fluent::basicinput::Button* button(ContentDialogButton role) const;
+
     int defaultButton() const;
     void setDefaultButton(int btn);
 

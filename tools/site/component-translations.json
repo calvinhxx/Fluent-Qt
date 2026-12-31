@@ -340,7 +340,8 @@
     "description": "带最多三个操作按钮的模态确认框。",
     "height": 560,
     "example": "处理按钮结果",
-    "usage": "设置主操作、次操作和关闭按钮文字，在 finished 信号中判断用户点击了哪个按钮。"
+    "usage": "设置各个操作的按钮文字，用 finished(int) 读取结果。需要在输入有效前禁用主操作时，可通过 button(ContentDialog::Primary) 访问对话框拥有的按钮。传入 ContentDialog::None 返回空指针。",
+    "usage_en": "Set the button labels and read the result from finished(int). To disable the primary action until input is valid, use button(ContentDialog::Primary). The dialog owns the button. ContentDialog::None returns nullptr."
   },
   "dialog": {
     "name": "对话框",
