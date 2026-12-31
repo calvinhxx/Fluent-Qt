@@ -22,6 +22,7 @@ inline QWidget* createTimelineReplay(QWidget* parent)
     columns->setColumnGap(32);
     columns->setRowGap(8);
     auto* timeline = new Timeline(group);
+    timeline->setSelectionMode(collections::SelectionMode::Single);
     timeline->setBackgroundVisible(false);
     timeline->setBorderVisible(false);
     timeline->setProperty("fluentPreserveParentSurface", true);
@@ -64,22 +65,11 @@ inline QWidget* createTimelineReplay(QWidget* parent)
         }
     };
     QObject::connect(timeline, &Timeline::clicked, replay, locate);
-    auto bind = [timeline](const QList<QKeySequence>& keys, auto callback) {
-        auto* action = new QAction(timeline);
-        action->setShortcuts(keys);
-        action->setShortcutContext(Qt::WidgetShortcut);
-        timeline->addAction(action);
-        QObject::connect(action, &QAction::triggered, timeline, callback);
-    };
-    for (int step : {-1, 1}) {
-        bind({QKeySequence(step < 0 ? Qt::Key_Up : Qt::Key_Down)}, [timeline, model, step] {
-            const int row = timeline->currentIndex().row() + step;
-            timeline->setCurrentIndex(model->index(std::clamp(row, 0, model->rowCount() - 1), 0));
-        });
-    }
-    bind({QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter), QKeySequence(Qt::Key_Space)}, [timeline, locate] {
-        locate(timeline->currentIndex());
-    });
+    auto* jump = new QAction(timeline);
+    jump->setShortcuts({QKeySequence(Qt::Key_Return), QKeySequence(Qt::Key_Enter), QKeySequence(Qt::Key_Space)});
+    jump->setShortcutContext(Qt::WidgetShortcut);
+    timeline->addAction(jump);
+    QObject::connect(jump, &QAction::triggered, replay, [timeline, locate] { locate(timeline->currentIndex()); });
     QObject::connect(replay, &collections::TimeScrubber::positionChanged, timeline,
         [timeline, model, times, active = -1](int ms) mutable {
             const int row = int(std::upper_bound(std::cbegin(times), std::cend(times), ms) - std::cbegin(times)) - 1;

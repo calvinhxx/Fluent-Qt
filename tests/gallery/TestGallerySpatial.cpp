@@ -7093,6 +7093,13 @@ TEST_F(GallerySpatialTest, SpatialPatrolSeeksAcrossTimelineChartAndSelectedInter
     QTest::mouseClick(events->viewport(), Qt::LeftButton, Qt::NoModifier, rect.center());
     EXPECT_EQ(replay->selectionEnd(), 30000);
     EXPECT_EQ(replay->position(), 20000);
+    ASSERT_TRUE(tests::support::showAndFocusWidget(events));
+    QTest::keyClick(events, Qt::Key_Up);
+    EXPECT_EQ(events->currentIndex().row(), 1);
+    EXPECT_EQ(replay->position(), 20000);
+    QTest::keyClick(events, Qt::Key_Return);
+    EXPECT_EQ(replay->position(), 10000);
+    EXPECT_EQ(trend->currentRow(), 10);
     view->setSpatialEnabled(true);
     trend->rangeActivated(0, 30, 31);
     EXPECT_EQ(replay->position(), 30000);

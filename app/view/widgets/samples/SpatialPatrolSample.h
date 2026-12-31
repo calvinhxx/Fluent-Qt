@@ -80,6 +80,7 @@ inline void populateSpatialPatrol(QWidget* panel, spatial::SpatialView* view)
     overview->setAlignItems(layout::FlexLayout::AlignItems::Center);
     overview->setColumnGap(12);
     auto* events = new Timeline(panel);
+    events->setSelectionMode(collections::SelectionMode::Single);
     events->setObjectName(QStringLiteral("patrolEvents"));
     events->setAccessibleName(QStringLiteral("Patrol checkpoints"));
     events->setBorderVisible(false);

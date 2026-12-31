@@ -1089,6 +1089,7 @@ _SCRIPTS["spatial-view-patrol"] = _panel(268, camera=1200, attach=False) + _INST
     overview.setAlignItems(fluentqt.FlexLayout.AlignItems.Center)
     overview.setColumnGap(12)
     events = fluentqt.Timeline(panel)
+    events.setSelectionMode(fluentqt.SelectionMode.Single)
     events.setObjectName("patrolEvents")
     events.setAccessibleName("Patrol checkpoints")
     events.setBorderVisible(False)
