@@ -75,6 +75,40 @@ class GallerySpatialBackdropTest(unittest.TestCase):
             delete_qobject(window)
             settings.set_spatial_mode_enabled(previous)
 
+    def test_zoom_commit_keeps_panel_bounds_until_the_new_layout_is_ready(self):
+        import fluentqt
+        from PySide6.QtCore import QRect, QRectF
+        from PySide6.QtGui import QTransform
+        from fluentqt_gallery.spatial_controller import GallerySpatialController
+
+        nav = Mock()
+        nav.effectiveDisplayMode.return_value = fluentqt.NavigationView.DisplayMode.Top
+        nav.contentHost.return_value.geometry.return_value = QRect(0, 70, 960, 680)
+        nav.width.return_value = 960
+        base = QTransform.fromTranslate(12., 7.)
+        scene = SimpleNamespace(navigation=nav, project=lambda *_: base, zoom_commit_active=False)
+        GallerySpatialController.layout(scene)
+        original = list(scene.panels)
+        scene.zoom_commit_active = True
+        nav.width.return_value = 1200
+        nav.contentHost.return_value.geometry.return_value = QRect(0, 70, 1200, 868)
+        GallerySpatialController.layout(scene)
+        self.assertEqual(scene.panels, original)
+        scene.zoom_commit_active = False
+        GallerySpatialController.layout(scene)
+        self.assertEqual(scene.panels, [(QRectF(0, 0, 1200, 70), base), (QRectF(0, 70, 1200, 868), base)])
+
+    def test_zoom_avoids_tiny_shared_paint_strips(self):
+        from fluentqt_gallery.spatial_controller import _cache_plan, _suitable_for_composition
+
+        panels = [QSizeF(260, 1018), QSizeF(1195, 1018)]
+        thin = _cache_plan(panels, 1.6, 16384, 2, reserved_bytes=130964352, paint_sample_bytes=8)
+        balanced = _cache_plan(panels, 1.6, 16384, 1.75, reserved_bytes=114829460, paint_sample_bytes=8)
+        self.assertIsNotNone(thin)
+        self.assertFalse(_suitable_for_composition(thin, 1.6))
+        self.assertTrue(_suitable_for_composition(balanced, 1.6))
+        self.assertTrue(_suitable_for_composition(thin, thin[0]))
+
     def test_reservation_shortens_paint_strip_without_lowering_density(self):
         from fluentqt_gallery.spatial_controller import (
             _cache_plan, _CACHE_BUDGET_BYTES, _PAINT_SAMPLES, _GLYPH_WORKING_SET_BYTES,

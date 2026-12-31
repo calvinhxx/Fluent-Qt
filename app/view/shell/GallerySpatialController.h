@@ -24,6 +24,8 @@ public:
     GallerySpatialController(QWidget* window, fluent::navigation::NavigationView* navigation);
     ~GallerySpatialController() override;
     bool transitionRunning() const;
+    bool isPresenting() const;
+    void setZoomCommitActive(bool active);
     void cancelTransition();
     /** @brief Maps a widget's local coordinates to its projected position in the window.
      * zh_CN: 将控件局部坐标映射到窗口中实际投影显示的位置。 */

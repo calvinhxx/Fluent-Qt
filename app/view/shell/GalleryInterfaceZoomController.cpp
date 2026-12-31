@@ -6,6 +6,7 @@
 #include <QHBoxLayout>
 #include <QKeySequence>
 #include <QScreen>
+#include <QScopedValueRollback>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QWidget>
@@ -16,6 +17,7 @@
 #include "components/foundation/overlay/OverlayGeometry.h"
 #include "components/textfields/Label.h"
 #include "design/Typography.h"
+#include "GallerySpatialController.h"
 #include "platform/GalleryPlatform.h"
 #include "support/logging/Log.h"
 #include "view/shell/GalleryWindowMetrics.h"
@@ -28,6 +30,7 @@ namespace {
 // Long enough to read the level, short enough to stay out of the way.
 // zh_CN: 足够看清档位，又不长时间遮挡内容。
 constexpr int kBubbleIdleCloseMs = 2000;
+constexpr int kSpatialZoomQuietMs = 110;
 constexpr int kBubbleEdgeMargin = 12;
 constexpr int kBubbleTitleBarGap = 4;
 
@@ -76,6 +79,16 @@ GalleryInterfaceZoomController::GalleryInterfaceZoomController(QWidget* window) 
     addCommand(QStringLiteral("galleryActualSizeAction"), QStringLiteral("Actual Size"),
         {QKeySequence(Qt::CTRL | Qt::Key_0)}, &GalleryInterfaceZoomController::resetZoom);
 
+    // The bubble follows every command. Keep the live 3D scene at its real size until the last layout.
+    // zh_CN: 气泡即时显示每档倍率，实时 3D 场景保持原尺寸，连续输入结束后统一重排。
+    m_spatialZoomTimer = new QTimer(this);
+    m_spatialZoomTimer->setSingleShot(true);
+    m_spatialZoomTimer->setTimerType(Qt::PreciseTimer);
+    m_spatialZoomTimer->setInterval(kSpatialZoomQuietMs);
+    connect(m_spatialZoomTimer, &QTimer::timeout, this, [this] {
+        commitZoom(GallerySettings::instance().interfaceZoomPercent());
+    });
+
     m_idleTimer = new QTimer(this);
     m_idleTimer->setSingleShot(true);
     m_idleTimer->setInterval(kBubbleIdleCloseMs);
@@ -116,6 +129,7 @@ bool GalleryInterfaceZoomController::eventFilter(QObject* watched, QEvent* event
 
 void GalleryInterfaceZoomController::changeZoom(int percent)
 {
+    QScopedValueRollback<bool> command(m_zoomCommand, true);
     GallerySettings::instance().setInterfaceZoomPercent(percent);
     showBubble();
     QString announcement = QStringLiteral("Zoom %1").arg(m_levelLabel->text());
@@ -126,29 +140,56 @@ void GalleryInterfaceZoomController::changeZoom(int percent)
 
 void GalleryInterfaceZoomController::applySavedZoom(int percent)
 {
-    if (percent != m_appliedPercent && platform::supportsLiveInterfaceZoom()) {
-        // Relax the logical minimum before rescaling and tighten it afterwards, so
-        // neither scale can enlarge the native window.
-        // zh_CN: 缩放前先放宽逻辑最小尺寸、缩放后再收紧，避免任一倍率撑大原生窗口。
-        const QSize currentMinimum = m_window->minimumSize();
-        m_window->setMinimumSize(currentMinimum.boundedTo(metrics::AppWindow::minimumSize(QSize(), percent)));
-        if (!platform::applyInterfaceZoom(percent / 100.0)) {
-            m_window->setMinimumSize(currentMinimum);
-            LOG_WARN(QStringLiteral("GalleryInterfaceZoom rejected percent=%1").arg(percent));
+    if (platform::supportsLiveInterfaceZoom()) {
+        if (!m_spatial)
+            m_spatial = m_window->findChild<GallerySpatialController*>();
+        m_spatialZoomTimer->stop();
+        if (m_zoomCommand && m_spatial && m_spatial->isPresenting()) {
+            if (!qFuzzyCompare(platform::appliedInterfaceZoom(), percent / 100.0))
+                m_spatialZoomTimer->start();
             return;
         }
-        m_appliedPercent = percent;
-        m_window->setMinimumSize(minimumSizeAt(percent));
-        LOG_INFO(QStringLiteral("GalleryInterfaceZoom applied percent=%1 logicalSize=%2x%3")
-                .arg(percent)
-                .arg(m_window->width())
-                .arg(m_window->height()));
+        if (m_zoomCommand) {
+            platform::queueInterfaceZoom(m_window, percent,
+                [self = QPointer<GalleryInterfaceZoomController>(this)](int level) {
+                    if (self && !self->m_spatialZoomTimer->isActive()
+                        && level == GallerySettings::instance().interfaceZoomPercent())
+                        self->commitZoom(level);
+                });
+        } else {
+            commitZoom(percent);
+        }
     }
-    if (m_bubble) {
+    if (m_bubble && !m_zoomCommand) {
         syncBubble();
         if (m_bubble->isOpen())
             placeBubble();
     }
+}
+
+void GalleryInterfaceZoomController::commitZoom(int percent)
+{
+    // Relax the logical minimum before rescaling and tighten it afterwards, so
+    // neither scale can enlarge the native window.
+    // zh_CN: 缩放前先放宽逻辑最小尺寸、缩放后再收紧，避免任一倍率撑大原生窗口。
+    const QSize currentMinimum = m_window->minimumSize();
+    m_window->setMinimumSize(currentMinimum.boundedTo(metrics::AppWindow::minimumSize(QSize(), percent)));
+    if (m_spatial)
+        m_spatial->setZoomCommitActive(true);
+    const bool applied = platform::applyInterfaceZoom(percent / 100.0);
+    if (m_spatial)
+        m_spatial->setZoomCommitActive(false);
+    if (!applied) {
+        m_window->setMinimumSize(currentMinimum);
+        LOG_WARN(QStringLiteral("GalleryInterfaceZoom rejected percent=%1").arg(percent));
+        return;
+    }
+    m_appliedPercent = percent;
+    m_window->setMinimumSize(minimumSizeAt(percent));
+    LOG_INFO(QStringLiteral("GalleryInterfaceZoom applied percent=%1 logicalSize=%2x%3")
+            .arg(percent)
+            .arg(m_window->width())
+            .arg(m_window->height()));
 }
 
 void GalleryInterfaceZoomController::buildBubble()
@@ -248,7 +289,7 @@ void GalleryInterfaceZoomController::syncBubble()
     m_zoomOutButton->setEnabled(interfacezoom::zoomedOut(percent) != percent);
     m_zoomInButton->setEnabled(interfacezoom::zoomedIn(percent) != percent);
     m_resetButton->setEnabled(percent != interfacezoom::DefaultPercent);
-    m_restartHint->setVisible(percent != m_appliedPercent);
+    m_restartHint->setVisible(!platform::supportsLiveInterfaceZoom() && percent != m_appliedPercent);
 }
 
 void GalleryInterfaceZoomController::closeBubbleWhenIdle()

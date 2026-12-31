@@ -194,6 +194,15 @@ def _cache_plan(panels, native_dpr, max_dimension, max_extra=2., budget=_CACHE_B
     return None
 
 
+def _suitable_for_composition(plan, native_dpr):
+    # Match the C++ shell's minimum useful strip height for shared GPU targets.
+    # zh_CN: 与 C++ 窗口共用相同的 GPU 绘制条带高度策略。
+    if plan is None:
+        return False
+    dpr, sizes, paint = plan
+    return dpr <= native_dpr or 8 * paint.height() >= max(size.height() for size in sizes)
+
+
 class _PanelDamage:
     """Texture damage since ``base``, the revision its consumer last painted.
 
@@ -774,8 +783,7 @@ class _Surface(QOpenGLWidget):
                     paint_samples=self.paint_samples,
                     backdrop_bytes=backdrop_bytes, glyph_scratch_bytes=glyph_scratch,
                     reserved_bytes=reserved_bytes, paint_sample_bytes=self.paint_sample_bytes)
-                # Highest joint level; output/native density never changes.
-                if joint is not None and joint[0] == candidate[0]:
+                if _suitable_for_composition(joint, self.devicePixelRatioF()) and joint[0] == candidate[0]:
                     plan = joint
                     break
             if plan == self.plan:
@@ -1023,7 +1031,8 @@ class _Surface(QOpenGLWidget):
         gl.glEnable(0x0BE2)  # GL_BLEND; premultiplied alpha
         gl.glBlendFunc(1, 0x0303)
         projection = QMatrix4x4()
-        projection.ortho(0., float(self.width()), float(self.height()), 0., -1., 1.)
+        viewport = painter.window() if self.owner.zoom_commit_active else self.rect()
+        projection.ortho(0., float(viewport.width()), float(viewport.height()), 0., -1., 1.)
         quad = QMatrix4x4()
         quad.translate(rect.center().x(), rect.center().y())
         quad.scale(rect.width() / 2, -rect.height() / 2)
@@ -1112,7 +1121,10 @@ class _Surface(QOpenGLWidget):
         self.fallback_timer.stop()
         gl = self.context().functions()
         self.invalidate_backdrop()
-        if self.property("presenting"):
+        # Qt can synchronously repaint before both the new DPR and surface size agree.
+        # zh_CN: Qt 可能在新像素比与画布尺寸对齐之前同步重绘。
+        resizing = self.owner.zoom_commit_active and self.presented_content_texture and self.blitter.isCreated()
+        if self.property("presenting") and not resizing:
             # Layout may still be pending during first exposure or a resize.
             # An empty scene is not an allocation failure or a user 2D choice.
             if all(rect.isEmpty() for rect, _ in self.owner.panels):
@@ -1184,6 +1196,8 @@ class _Surface(QOpenGLWidget):
         gl.glClear(0x4000)  # GL_COLOR_BUFFER_BIT
         painter = QPainter(self)
         self.draw_backdrop(painter)
+        if resizing:
+            painter.setWindow(self.owner.panels[0][0].united(self.owner.panels[1][0]).toAlignedRect())
         if self.property("presenting"):
             self.owner.paint(painter)
         painter.end()
@@ -1218,6 +1232,7 @@ class GallerySpatialController(QObject):
         self.renderer_ready = self.renderer_failed = False
         self.renderer_name = ""
         self.progress = 0.
+        self.zoom_commit_active = False
         self.pointer = QPointF()
         self.target = False
         self.top = False
@@ -1250,6 +1265,9 @@ class GallerySpatialController(QObject):
         self._composition_resume_timer = QTimer(self)
         self._composition_resume_timer.setSingleShot(True)
         self._composition_resume_timer.timeout.connect(self._resume_content_presentation)
+        self.zoom_refresh = QTimer(self)
+        self.zoom_refresh.setSingleShot(True)
+        self.zoom_refresh.timeout.connect(self._refresh_zoom)
         self.sync_timer = QTimer(self)
         self.sync_timer.setSingleShot(True)
         self.sync_timer.timeout.connect(self.sync)
@@ -1874,6 +1892,7 @@ class GallerySpatialController(QObject):
             self.canvas.clear_frame_caches()
             self.set_filtering(False)
             self.canvas.setProperty("galleryDepthProgress", 0.)
+            self.zoom_commit_active = False
             self.reset_revisions()
             self.backdrop = QPixmap()
             self.backdrop_dirty = True
@@ -1926,7 +1945,38 @@ class GallerySpatialController(QObject):
         QTransform.quadToQuad(original, points, transform)
         return transform
 
+    def is_presenting(self):
+        return (self.target and self.renderer_ready and self.motion.state() == QAbstractAnimation.Stopped
+                and _alive(self.window) and _alive(self.navigation)
+                and _alive(self.canvas) and self.canvas.isVisible() and self.canvas.property("presenting")
+                and fluentqt.current_motion_mode() == fluentqt.MotionMode.Full
+                and fluentqt.current_theme() != fluentqt.Theme.HighContrast)
+
+    def set_zoom_commit_active(self, active):
+        if active:
+            self.zoom_refresh.stop()
+            self.zoom_commit_active = isinstance(self.canvas, _Surface) and self.is_presenting()
+        elif self.zoom_commit_active:
+            # Present one frame at the corrected canvas size before rebuilding the textures.
+            # zh_CN: 画布尺寸对齐后先呈现一帧，再重建纹理。
+            screen = self.canvas.screen() if _alive(self.canvas) else None
+            rate = screen.refreshRate() if screen and screen.refreshRate() > 0 else 60
+            self.zoom_refresh.start(round(1000 / rate))
+
+    @Slot()
+    def _refresh_zoom(self):
+        if not self.zoom_commit_active:
+            return
+        self.zoom_commit_active = False
+        if _alive(self.window) and _alive(self.navigation) and _alive(self.canvas):
+            self.sync_timer.stop()
+            self.mark_dirty(True)
+            self.mark_dirty(False)
+            self.sync()
+
     def layout(self):
+        if self.zoom_commit_active:
+            return
         nav = self.navigation
         self.top = nav.effectiveDisplayMode() == fluentqt.NavigationView.DisplayMode.Top
         content = QRectF(nav.contentHost().geometry())
@@ -2200,6 +2250,9 @@ class GallerySpatialController(QObject):
             self.grabbed = None
         if watched in (self.window, nav, nav.contentHost(), nav.mainChromeWidget(), nav.footerChromeWidget(), nav.headerChromeWidget()):
             if kind in (QEvent.Resize, QEvent.Move, QEvent.Show, QEvent.LayoutRequest, QEvent.ActivationChange):
+                if kind == QEvent.Resize and watched == nav and self.zoom_commit_active:
+                    self.backdrop_dirty = True
+                    self.canvas.setGeometry(QRect(nav.mapTo(self.window, QPoint()), nav.size()))
                 if kind == QEvent.Resize and self.motion.state() == QAbstractAnimation.Running:
                     self.settle()
                 if kind in (QEvent.Resize, QEvent.Move):

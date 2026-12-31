@@ -185,6 +185,7 @@ struct ShellScene : FluentElement {
     Panel navigation, content;
     qreal progress = 0;
     QPointF pointerTilt;
+    bool zoomCommitActive = false;
     std::array<QDeadlineTimer, 2> manipulation;
     bool top = false;
     std::function<void()> themeChanged;
@@ -274,6 +275,8 @@ struct ShellScene : FluentElement {
 
     void layout(navigation::NavigationView* view)
     {
+        if (zoomCommitActive)
+            return;
         top = view->effectiveDisplayMode() == navigation::NavigationView::DisplayMode::Top;
         content.source = view->contentHost()->geometry();
         // Compact navigation opens OVER the content. Follow the actual animated chrome,
@@ -730,7 +733,11 @@ protected:
         if (m_backdrop.key != backdrop.cacheKey() || m_backdrop.size != backdrop.size()
             || m_backdrop.dpr != backdrop.devicePixelRatioF() || m_backdrop.context != context())
             m_backdrop = {};
-        if (property("presenting").toBool()) {
+        // Qt can paint synchronously with the new DPR and the old surface geometry. Keep the
+        // composed panels for this resize pass instead of rebuilding particle and widget targets twice.
+        // zh_CN: Qt 可能以新像素比和旧尺寸同步绘制。此时沿用已合成面板，避免重复分配粒子与控件纹理。
+        const bool resizing = m_scene->zoomCommitActive && m_presentedContentTexture && ready();
+        if (property("presenting").toBool() && !resizing) {
             if (!prepareCaches()) {
                 if (!m_cacheFailurePending && cacheUnavailable) {
                     m_cacheFailurePending = true;
@@ -842,27 +849,32 @@ protected:
         if (property("presenting").toBool()) {
             const auto colors = m_scene->themeColors();
             const bool dark = m_scene->effectiveThemeUsesDarkAppearance();
-            m_scene->paint(painter, [this, &colors, dark](QPainter& p, const ShellScene::Panel& panel, bool nav) {
-                auto& cache = nav ? m_navigation : m_content;
-                if (!cache.texture)
-                    return;
-                p.beginNativePainting();
-                auto* gl = context()->functions();
-                gl->glEnable(GL_BLEND);
-                gl->glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-                QMatrix4x4 projection;
-                projection.ortho(0.f, float(width()), float(height()), 0.f, -1.f, 1.f);
-                QMatrix4x4 quad;
-                quad.translate(panel.source.center().x(), panel.source.center().y());
-                quad.scale(panel.source.width() / 2, -panel.source.height() / 2);
-                const PanelSampler::Appearance appearance = {panel.source.size(), m_scene->themeRadius().overlay * 1.5,
-                    m_scene->progress, colors.bgLayerAlt, colors.grey10, nav ? (dark ? .32 : .34) : (dark ? .62 : .56),
-                    dark ? .18 : .72};
-                m_blitter->blit(
-                    !nav && m_presentedContentTexture ? m_presentedContentTexture : cache.texture->texture(),
-                    cache.texture->size(), projection * QMatrix4x4(panel.transform) * quad, &appearance);
-                p.endNativePainting();
-            });
+            const auto viewport =
+                resizing ? m_scene->navigation.source.united(m_scene->content.source).toAlignedRect() : rect();
+            if (resizing)
+                painter.setWindow(viewport);
+            m_scene->paint(painter,
+                [this, &colors, dark, viewport](QPainter& p, const ShellScene::Panel& panel, bool nav) {
+                    auto& cache = nav ? m_navigation : m_content;
+                    if (!cache.texture)
+                        return;
+                    p.beginNativePainting();
+                    auto* gl = context()->functions();
+                    gl->glEnable(GL_BLEND);
+                    gl->glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+                    QMatrix4x4 projection;
+                    projection.ortho(0.f, float(viewport.width()), float(viewport.height()), 0.f, -1.f, 1.f);
+                    QMatrix4x4 quad;
+                    quad.translate(panel.source.center().x(), panel.source.center().y());
+                    quad.scale(panel.source.width() / 2, -panel.source.height() / 2);
+                    const PanelSampler::Appearance appearance = {panel.source.size(),
+                        m_scene->themeRadius().overlay * 1.5, m_scene->progress, colors.bgLayerAlt, colors.grey10,
+                        nav ? (dark ? .32 : .34) : (dark ? .62 : .56), dark ? .18 : .72};
+                    m_blitter->blit(
+                        !nav && m_presentedContentTexture ? m_presentedContentTexture : cache.texture->texture(),
+                        cache.texture->size(), projection * QMatrix4x4(panel.transform) * quad, &appearance);
+                    p.endNativePainting();
+                });
         }
         painter.end();
         m_hasPresentedFrame = property("presenting").toBool();
@@ -980,9 +992,9 @@ private:
                 const auto joint = spatial_render::planCaches(panels, devicePixelRatioF(), m_maxDimension, extra,
                     spatial_render::kCacheBudgetBytes, m_paintSamples, backdrop, glyphScratch, qint64(auxiliaryBytes),
                     m_paintSampleBytes);
-                // Choose the highest joint level, always at least native density.
-                // Re-estimate auxiliary textures at each sampling candidate.
-                if (joint.valid() && joint.dpr == candidate.dpr) {
+                // A tiny shared strip forces every panel and particle foreground through repeated paints.
+                // zh_CN: 共用画布过窄会让面板和粒子前景反复分条绘制。
+                if (joint.dpr == candidate.dpr && joint.suitableForComposition(devicePixelRatioF())) {
                     plan = joint;
                     break;
                 }
@@ -1333,6 +1345,7 @@ struct GallerySpatialController::Private {
     bool rendererReady = false;
     bool rendererFailed = false;
     QTimer* rendererTimeout = nullptr;
+    QTimer zoomRefresh;
     bool nativeNoSystemBackground = false;
     bool filtering = false;
     bool directCompositionRequired = false;
@@ -1607,6 +1620,7 @@ struct GallerySpatialController::Private {
         QEvent compositionChanged(depth::changeEvent());
         QCoreApplication::sendEvent(navigation, &compositionChanged);
         if (!target) {
+            scene.zoomCommitActive = false;
             scene.resetRevisions();
             scene.backdrop = {};
             backdropDirty = true;
@@ -1690,6 +1704,13 @@ GallerySpatialController::GallerySpatialController(QWidget* window, navigation::
 {
     setObjectName(QStringLiteral("gallerySpatialController"));
     d->owner = this;
+    d->zoomRefresh.setSingleShot(true);
+    connect(&d->zoomRefresh, &QTimer::timeout, this, [this] {
+        if (!d->scene.zoomCommitActive)
+            return;
+        d->scene.zoomCommitActive = false;
+        d->sync();
+    });
     d->window = window;
     d->navigation = navigation;
     d->scene.contentRoot = navigation->contentHost();
@@ -2208,6 +2229,27 @@ bool GallerySpatialController::transitionRunning() const
 {
     return d->motion->state() == QAbstractAnimation::Running;
 }
+
+bool GallerySpatialController::isPresenting() const
+{
+    return d->target && d->rendererReady && d->canvas && d->canvas->isVisible()
+        && d->canvas->property("presenting").toBool() && !transitionRunning();
+}
+
+void GallerySpatialController::setZoomCommitActive(bool active)
+{
+    if (active) {
+        d->zoomRefresh.stop();
+        d->scene.zoomCommitActive = isPresenting() && dynamic_cast<GpuSurface*>(d->canvas.data());
+    } else if (d->scene.zoomCommitActive) {
+        // Give the resized canvas one frame before rebuilding both full-resolution textures.
+        // zh_CN: 画布尺寸对齐后先呈现一帧，再按最终分辨率重建两块纹理。
+        auto* screen = d->canvas ? d->canvas->screen() : nullptr;
+        const qreal hz = screen && screen->refreshRate() > 0 ? screen->refreshRate() : 60;
+        d->zoomRefresh.start(qRound(1000 / hz));
+    }
+}
+
 QVariantMap GallerySpatialController::renderingStatistics() const
 {
     QVariantMap result = d->initializationTimings;
@@ -2505,6 +2547,10 @@ bool GallerySpatialController::eventFilter(QObject* watched, QEvent* event)
             d->pointerMotion->stop();
             d->scene.pointerTilt = {};
         }
+        // A synchronous swap can precede the queued layout pass. Match the canvas to the new bounds first.
+        // zh_CN: 同步换帧可能早于排队的布局更新，先让画布匹配新尺寸。
+        if (widget == d->navigation && event->type() == QEvent::Resize && d->scene.zoomCommitActive)
+            d->prepareBackdrop();
         if (!d->syncQueued) {
             d->syncQueued = true;
             QTimer::singleShot(0, this, [this] {

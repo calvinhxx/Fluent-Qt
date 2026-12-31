@@ -24,6 +24,7 @@ class Label;
 }
 
 namespace fluent::gallery {
+class GallerySpatialController;
 
 /**
  * @brief Owns browser-style interface zoom for one top-level window: its commands, saved level,
@@ -56,6 +57,7 @@ protected:
 private:
     void changeZoom(int percent);
     void applySavedZoom(int percent);
+    void commitZoom(int percent);
     void buildBubble();
     void showBubble();
     void placeBubble();
@@ -64,7 +66,10 @@ private:
     QSize minimumSizeAt(int percent) const;
 
     QWidget* m_window = nullptr;
+    QPointer<GallerySpatialController> m_spatial;
+    QTimer* m_spatialZoomTimer = nullptr;
     int m_appliedPercent = 100;
+    bool m_zoomCommand = false;
     QList<QAction*> m_commands;
     QPointer<fluent::dialogs_flyouts::Popup> m_bubble;
     QPointer<fluent::basicinput::Button> m_zoomOutButton;

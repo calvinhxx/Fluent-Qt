@@ -133,6 +133,16 @@ struct CachePlan {
     qint64 glyphScratchBytes = 0;
     qint64 estimatedBytes = 0;
     bool valid() const { return dpr > 0; }
+
+    // Trade one supersampling step for a useful paint strip before sacrificing native density.
+    // zh_CN: 画布高度不足时优先降低超采样档位，始终保留原生密度。
+    bool suitableForComposition(qreal nativeDpr) const
+    {
+        constexpr int minimumRowsDivisor = 8;
+        return valid()
+            && (dpr <= nativeDpr
+                || qint64(paintSize.height()) * minimumRowsDivisor >= qMax(sizes[0].height(), sizes[1].height()));
+    }
 };
 
 // Preserve perspective sampling headroom. Large panels reuse a shorter paint

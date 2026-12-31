@@ -9,11 +9,13 @@ from fluentqt._qt_widgets import send_accessible_announcement
 from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer, Slot
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QVBoxLayout, QWidget
+from shiboken6 import isValid
 
 from .interface_zoom import (
     DEFAULT_PERCENT,
     apply_interface_zoom,
     applied_zoom_percent,
+    queue_interface_zoom,
     supports_live_interface_zoom,
     zoomed_in,
     zoomed_out,
@@ -49,6 +51,12 @@ class GalleryInterfaceZoomController(QObject):
         self._settings = settings
         # The application applies the saved zoom before creating its first window.
         self._applied_percent = applied_zoom_percent()
+        self._zoom_command = False
+        self._spatial_zoom_timer = QTimer(self)
+        self._spatial_zoom_timer.setSingleShot(True)
+        self._spatial_zoom_timer.setTimerType(Qt.PreciseTimer)
+        self._spatial_zoom_timer.setInterval(110)
+        self._spatial_zoom_timer.timeout.connect(self._commit_spatial_zoom)
         window.setMinimumSize(self._minimum_size_at(self._applied_percent))
         self._commands: list[QAction] = []
 
@@ -126,7 +134,11 @@ class GalleryInterfaceZoomController(QObject):
         return super().eventFilter(watched, event)
 
     def _change_zoom(self, percent: int) -> None:
-        self._settings.set_interface_zoom_percent(percent)
+        self._zoom_command = True
+        try:
+            self._settings.set_interface_zoom_percent(percent)
+        finally:
+            self._zoom_command = False
         self._show_bubble()
         announcement = "Zoom " + self._level_label.text()
         if not self._restart_hint.isHidden():
@@ -135,22 +147,61 @@ class GalleryInterfaceZoomController(QObject):
 
     @Slot(int)
     def _apply_saved_zoom(self, percent: int) -> None:
-        if percent != self._applied_percent and supports_live_interface_zoom():
-            # Relax the logical minimum before rescaling and tighten it
-            # afterwards, so neither scale can enlarge the native window.
-            current_minimum = self._window.minimumSize()
-            self._window.setMinimumSize(
-                current_minimum.boundedTo(app_window_minimum_size(QSize(), percent))
-            )
-            if not apply_interface_zoom(percent / 100.0):
-                self._window.setMinimumSize(current_minimum)
+        if supports_live_interface_zoom():
+            self._spatial_zoom_timer.stop()
+            spatial = self._spatial()
+            if self._zoom_command and spatial and spatial.is_presenting():
+                # Keep both live panels in place while the bubble tracks the requested level.
+                # zh_CN: 连按时保持两个实时面板的位置，只让缩放气泡跟随目标倍率。
+                if percent != applied_zoom_percent():
+                    self._spatial_zoom_timer.start()
                 return
-            self._applied_percent = percent
-            self._window.setMinimumSize(self._minimum_size_at(percent))
-        if self._bubble is not None:
+            if self._zoom_command:
+                queue_interface_zoom(self._window, percent, self)
+            else:
+                self._commit_zoom(percent)
+        if self._bubble is not None and not self._zoom_command:
             self._sync_bubble()
             if self._bubble.isOpen():
                 self._place_bubble()
+
+    def _spatial(self):
+        spatial = getattr(self._window, "_spatial_controller", None)
+        return spatial if spatial is not None and isValid(spatial) else None
+
+    @Slot()
+    def _commit_spatial_zoom(self) -> None:
+        percent = self._settings.interface_zoom_percent
+        if percent != applied_zoom_percent():
+            self._commit_zoom(percent)
+
+    @Slot(int)
+    def _commit_zoom(self, percent: int) -> None:
+        # The shared 2D queue may still hold an older command when Spatial takes over.
+        # zh_CN: 切换到 3D 后，共享的 2D 队列仍可能送达旧倍率。
+        if percent != self._settings.interface_zoom_percent or self._spatial_zoom_timer.isActive():
+            return
+        # Relax the logical minimum before rescaling and tighten it
+        # afterwards, so neither scale can enlarge the native window.
+        current_minimum = self._window.minimumSize()
+        self._window.setMinimumSize(
+            current_minimum.boundedTo(app_window_minimum_size(QSize(), percent))
+        )
+        spatial = self._spatial()
+        if spatial:
+            spatial.set_zoom_commit_active(True)
+        try:
+            applied = apply_interface_zoom(percent / 100.0)
+        finally:
+            if spatial is not None and isValid(spatial):
+                spatial.set_zoom_commit_active(False)
+        if not isValid(self._window):
+            return
+        if not applied:
+            self._window.setMinimumSize(current_minimum)
+            return
+        self._applied_percent = percent
+        self._window.setMinimumSize(self._minimum_size_at(percent))
 
     def _build_bubble(self) -> None:
         bubble = fluentqt.Popup(self._window)
@@ -247,7 +298,9 @@ class GalleryInterfaceZoomController(QObject):
         self._zoom_out_button.setEnabled(zoomed_out(percent) != percent)
         self._zoom_in_button.setEnabled(zoomed_in(percent) != percent)
         self._reset_button.setEnabled(percent != DEFAULT_PERCENT)
-        self._restart_hint.setVisible(percent != self._applied_percent)
+        self._restart_hint.setVisible(
+            not supports_live_interface_zoom() and percent != self._applied_percent
+        )
 
     @Slot()
     def _close_bubble_when_idle(self) -> None:

@@ -1449,8 +1449,8 @@ TEST_F(GalleryShellFrameworkTest, InterfaceZoomRescalesContentWithoutResizingNat
 
     zoomIn->trigger();
     EXPECT_EQ(settings.interfaceZoomPercent(), 110);
-    EXPECT_NEAR(window.windowHandle()->devicePixelRatio(), dpr * 1.1, 0.001);
     ASSERT_TRUE(QTest::qWaitFor([&] { return window.width() < logical.width(); }, 2000));
+    EXPECT_NEAR(window.windowHandle()->devicePixelRatio(), dpr * 1.1, 0.001);
     const qreal zoomedDpr = window.windowHandle()->devicePixelRatio();
     EXPECT_NEAR(window.width() * zoomedDpr, device.width(), zoomedDpr);
     EXPECT_NEAR(window.height() * zoomedDpr, device.height(), zoomedDpr);
@@ -1484,8 +1484,8 @@ TEST_F(GalleryShellFrameworkTest, InterfaceZoomRescalesContentWithoutResizingNat
     EXPECT_EQ(level->text(), QStringLiteral("125%"));
     reset->click();
     EXPECT_EQ(settings.interfaceZoomPercent(), 100);
-    EXPECT_NEAR(window.windowHandle()->devicePixelRatio(), dpr, 0.001);
     ASSERT_TRUE(QTest::qWaitFor([&] { return window.size() == logical; }, 2000));
+    EXPECT_NEAR(window.windowHandle()->devicePixelRatio(), dpr, 0.001);
     EXPECT_EQ(window.minimumSize(), QSize(460, 500));
     EXPECT_EQ(level->text(), QStringLiteral("100%"));
     EXPECT_FALSE(reset->isEnabled());
