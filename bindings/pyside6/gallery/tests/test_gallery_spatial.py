@@ -62,6 +62,14 @@ class GallerySpatialTest(unittest.TestCase):
         fluentqt.initialize_resources()
         cls.app.setFont(fluentqt.font_for_role(fluentqt.FontRole.Body))
 
+    def _activate_input_window(self, window):
+        # A visible window can still be inactive when native key and pointer events arrive.
+        self.assertTrue(QTest.qWaitForWindowExposed(window))
+        window.raise_()
+        window.activateWindow()
+        window.windowHandle().requestActivate()
+        self.assertTrue(QTest.qWaitForWindowActive(window))
+
     def setUp(self):
         self.settings = gallery_settings()
         self.settings.set_theme_mode(ThemeMode.Light)
@@ -922,9 +930,7 @@ class GallerySpatialTest(unittest.TestCase):
         window.resize(1200, 900)
         try:
             window.show()
-            self.assertTrue(QTest.qWaitForWindowExposed(window))
-            window.activateWindow()
-            self.assertTrue(QTest.qWaitForWindowActive(window))
+            self._activate_input_window(window)
             window.navigate("auto-suggest-box")
             _qwait(300)
             self.settings.set_spatial_mode_enabled(True)
@@ -1255,8 +1261,7 @@ class GallerySpatialTest(unittest.TestCase):
                 _qwait(50)
             self.assertTrue(controller.canvas.property("presenting"))
             controller.settle()
-            window.raise_()
-            window.activateWindow()
+            self._activate_input_window(window)
             QTest.mouseMove(window.windowHandle(), QPoint(window.width() // 2, 25))
             for theme in (ThemeMode.Light, ThemeMode.Dark):
                 self.settings.set_theme_mode(theme)
@@ -1342,8 +1347,7 @@ class GallerySpatialTest(unittest.TestCase):
         window.resize(1185, 850)
         try:
             window.show()
-            window.activateWindow()
-            self.assertTrue(QTest.qWaitForWindowActive(window))
+            self._activate_input_window(window)
             pane = window.findChild(QWidget, "galleryMainNavigationPane")
             tree = window.findChild(fluentqt.TreeView, "galleryMainNavigationTreeView")
             self.assertIsNotNone(tree)
@@ -1462,8 +1466,7 @@ class GallerySpatialTest(unittest.TestCase):
         window.resize(1185, 850)
         try:
             window.show()
-            window.activateWindow()
-            self.assertTrue(QTest.qWaitForWindowActive(window))
+            self._activate_input_window(window)
             window.navigate("button", animated=False)
             _qwait(500)
             preview = window.findChild(QWidget, "gallerySamplePreviewWidget")
@@ -1872,8 +1875,7 @@ class GallerySpatialTest(unittest.TestCase):
         try:
             window.resize(1240, 850)
             window.show()
-            window.raise_()
-            window.activateWindow()
+            self._activate_input_window(window)
             window.navigate("data-grid", animated=False)
             _qwait(600)
             page = window._pages["data-grid"][1]
@@ -2608,8 +2610,7 @@ print("2D-only Gallery: no OpenGL imports")
             navigation.contentHost().setCurrentIndex(0, 0, False)
             controller = GallerySpatialController(window, navigation)
             window.show()
-            self.assertTrue(QTest.qWaitForWindowExposed(window))
-            window.activateWindow()
+            self._activate_input_window(window)
             self.settings.set_spatial_mode_enabled(True)
             if isinstance(controller.canvas, _RhiSurface):
                 self.skipTest("RHI does not use the OpenGL presentation tracker")
