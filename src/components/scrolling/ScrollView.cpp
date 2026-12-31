@@ -530,6 +530,27 @@ void ScrollView::wheelEvent(QWheelEvent* event)
     // Direct manipulation must win immediately over an in-flight discrete
     // wheel animation.
     stopAnimations();
+    // A disabled or exhausted native scrollbar can accept trackpad events without moving.
+    // zh_CN: 被禁用或到达边界的原生滚动条可能接收触控板事件却不移动。
+    const QPoint delta = event->pixelDelta().isNull() ? event->angleDelta() : event->pixelDelta();
+    // A gesture can begin or end without a delta. Let Qt handle those phase changes.
+    if (!delta.isNull()) {
+        const bool horizontal = qAbs(delta.x()) > qAbs(delta.y());
+        const Axis axis = horizontal ? Axis::Horizontal : Axis::Vertical;
+        const auto* bar = horizontal ? horizontalScrollBar() : verticalScrollBar();
+        if (!isAxisEnabled(axis) || !bar->isEnabled() || bar->maximum() <= bar->minimum()) {
+            event->setAccepted(!m_scrollChainingEnabled && hasScrollableRange());
+            return;
+        }
+        // Qt already accounts for natural scrolling in the event delta.
+        const int distance = horizontal ? delta.x() : delta.y();
+        const bool towardsMinimum = (distance > 0) == bar->invertedControls();
+        if (m_scrollChainingEnabled && bar->value() == (towardsMinimum ? bar->minimum() : bar->maximum())) {
+            event->ignore();
+            return;
+        }
+    }
+
     QScrollArea::wheelEvent(event);
 
     // Consume boundary wheel events when chaining is disabled and a scrollable range exists,

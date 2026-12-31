@@ -538,6 +538,86 @@ TEST_F(ScrollViewTest, ScrollChainingModeControlsBoundaryWheel)
     EXPECT_EQ(view.verticalOffset(), 0);
 }
 
+TEST_F(ScrollViewTest, Contract_TrackpadChainsOnlyWhenTheRequestedAxisCannotScroll)
+{
+    WheelScrollLinesGuard wheelLines(3);
+    ScrollView view;
+    view.resize(180, 140);
+    view.setWidget(createContent(QSize(420, 520)));
+    view.setScrollChainingEnabled(true);
+    showAndProcess(view);
+    auto* bar = view.verticalScrollBar();
+    ASSERT_GT(bar->maximum(), 0);
+
+    const auto wheel = [&view](QPoint pixels, QPoint angle, Qt::ScrollPhase phase) {
+        FLUENT_MAKE_WHEEL_EVENT_WITH_PHASE(event, QPoint(64, 48), QPoint(64, 48), pixels, angle, Qt::NoButton,
+            Qt::NoModifier, phase, false);
+        event.accept();
+        QApplication::sendEvent(view.viewport(), &event);
+        return event.isAccepted();
+    };
+    EXPECT_FALSE(wheel(QPoint(0, 1), {}, Qt::ScrollBegin));
+    EXPECT_FALSE(wheel(QPoint(0, 59), QPoint(0, 120), Qt::ScrollUpdate));
+    EXPECT_TRUE(wheel(QPoint(0, -59), QPoint(0, -120), Qt::ScrollUpdate));
+    EXPECT_GT(bar->value(), 0);
+    bar->setValue(bar->maximum());
+    EXPECT_FALSE(wheel(QPoint(0, -59), {}, Qt::ScrollMomentum));
+    EXPECT_FALSE(wheel(QPoint(0, -96), QPoint(0, -120), Qt::NoScrollPhase));
+    view.setScrollChainingEnabled(false);
+    EXPECT_TRUE(wheel(QPoint(0, -59), QPoint(0, -120), Qt::ScrollUpdate));
+    view.setScrollChainingEnabled(true);
+    view.setVerticalScrollMode(ScrollView::ScrollMode::Disabled);
+    EXPECT_FALSE(wheel(QPoint(0, -59), QPoint(0, -120), Qt::ScrollUpdate));
+    EXPECT_EQ(bar->value(), 0);
+    view.setHorizontalScrollMode(ScrollView::ScrollMode::Disabled);
+    EXPECT_FALSE(wheel(QPoint(-59, 0), QPoint(-120, 0), Qt::ScrollUpdate));
+
+    view.setWidget(createContent(QSize(100, 80)));
+    view.setVerticalScrollMode(ScrollView::ScrollMode::Auto);
+    showAndProcess(view);
+    ASSERT_EQ(bar->maximum(), 0);
+    EXPECT_FALSE(wheel(QPoint(0, 96), {}, Qt::NoScrollPhase));
+    EXPECT_FALSE(wheel(QPoint(0, 96), QPoint(0, 120), Qt::ScrollUpdate));
+}
+
+TEST_F(ScrollViewTest, Contract_TrackpadChainingRespectsNativeInvertedControlsOnBothAxes)
+{
+    WheelScrollLinesGuard wheelLines(3);
+    ScrollView view;
+    view.resize(180, 140);
+    view.setWidget(createContent(QSize(420, 520)));
+    view.setScrollChainingEnabled(true);
+    showAndProcess(view);
+
+    for (auto* bar : {view.verticalScrollBar(), view.horizontalScrollBar()}) {
+        const bool horizontal = bar == view.horizontalScrollBar();
+        SCOPED_TRACE(horizontal);
+        ASSERT_GT(bar->maximum(), bar->minimum());
+        const auto wheel = [&](int direction) {
+            const QPoint axis = horizontal ? QPoint(direction, 0) : QPoint(0, direction);
+            FLUENT_MAKE_WHEEL_EVENT_WITH_PHASE(event, QPoint(64, 48), QPoint(64, 48), axis * 24, axis * 120,
+                Qt::NoButton, Qt::NoModifier, Qt::ScrollUpdate, false);
+            event.accept();
+            QApplication::sendEvent(view.viewport(), &event);
+            return event.isAccepted();
+        };
+        for (bool inverted : {true, false}) {
+            SCOPED_TRACE(inverted);
+            bar->setInvertedControls(inverted);
+            bar->setInvertedAppearance(!horizontal);
+            const int towardsMinimum = inverted ? 1 : -1;
+            bar->setValue(bar->minimum());
+            EXPECT_FALSE(wheel(towardsMinimum));
+            EXPECT_TRUE(wheel(-towardsMinimum));
+            EXPECT_GT(bar->value(), bar->minimum());
+            bar->setValue(bar->maximum());
+            EXPECT_FALSE(wheel(-towardsMinimum));
+            EXPECT_TRUE(wheel(towardsMinimum));
+            EXPECT_LT(bar->value(), bar->maximum());
+        }
+    }
+}
+
 TEST_F(ScrollViewTest, ScrollChainingDisabledKeepsFittedContentTransparent)
 {
     ScrollView view;
