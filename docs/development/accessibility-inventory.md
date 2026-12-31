@@ -822,7 +822,9 @@ commands; opening the bubble preserves the active editor's focus without a
 temporary focus-out or an `editingFinished` notification. C++ and Python share the
 50–200% levels. Desktop Gallery requires the matching Qt development interfaces
 at build time; it does not silently downgrade the zoom controls or repaint path.
-Saved window geometry records the applied level. Focus and limit-state
+Saved window geometry records the applied level. The optional fade on a Fluent
+window, a central widget or a plain top-level widget takes no focus or mouse
+input. It respects reduced and disabled motion. Focus and limit-state
 contracts are covered by the Gallery shell and Python Gallery
 tests; native screen-reader announcements still require human verification.
 

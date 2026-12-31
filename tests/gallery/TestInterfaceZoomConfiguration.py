@@ -53,6 +53,34 @@ class InterfaceZoomConfigurationTest(unittest.TestCase):
         result = self.configure_missing_headers("RESTART_ONLY", require=True)
         self.assertEqual(result.returncode, 0, result.stdout)
 
+    def test_installed_zoom_reports_the_required_and_consumer_qt_versions(self):
+        with TemporaryDirectory(prefix="fluentqt-zoom-package-") as directory:
+            source = Path(directory)
+            # Exercise the installed config without requiring two Qt SDKs.
+            for module in ("FluentQtTargets", "FluentQtRuntime", "FluentQtApplePlatformDependencies"):
+                (source / f"{module}.cmake").touch()
+            (source / "Qt6Config.cmake").write_text("set(Qt6_VERSION 6.9.2)\n")
+            (source / "CMakeLists.txt").write_text(
+                "cmake_minimum_required(VERSION 3.16)\n"
+                "project(ZoomConsumer NONE)\n"
+                "include(CMakePackageConfigHelpers)\n"
+                "set(QT_VERSION_MAJOR 6)\n"
+                "set(FLUENT_QT_ZOOM_QT_VERSION 6.9.3)\n"
+                "set(FLUENT_QT_BUILD_WEBASSEMBLY_SUPPORT OFF)\n"
+                "set(_fluent_sdk_modules InterfaceZoom)\n"
+                f'configure_package_config_file("{ROOT.as_posix()}/cmake/FluentQtConfig.cmake.in"\n'
+                '    "${CMAKE_CURRENT_SOURCE_DIR}/FluentQtConfig.cmake" INSTALL_DESTINATION .)\n'
+                'set(Qt6_DIR "${CMAKE_CURRENT_SOURCE_DIR}")\n'
+                'set(FluentQt_DIR "${CMAKE_CURRENT_SOURCE_DIR}")\n'
+                "find_package(FluentQt CONFIG REQUIRED COMPONENTS InterfaceZoom)\n"
+            )
+            result = subprocess.run(
+                [os.environ.get("CMAKE_COMMAND", "cmake"), "-S", str(source), "-B", str(source / "build")],
+                text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60,
+            )
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("InterfaceZoom requires Qt 6.9.3. Found Qt 6.9.2.", " ".join(result.stdout.split()))
+
 
 if __name__ == "__main__":
     unittest.main()

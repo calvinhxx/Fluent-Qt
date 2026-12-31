@@ -19,7 +19,7 @@
 #include "platform/GalleryPlatform.h"
 #include "support/logging/Log.h"
 #include "view/shell/GalleryWindowMetrics.h"
-#include "viewmodel/GalleryInterfaceZoom.h"
+#include <FluentQt/InterfaceZoom.h>
 #include "viewmodel/GallerySettings.h"
 
 namespace fluent::gallery {

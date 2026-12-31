@@ -200,8 +200,9 @@ for a native ARM64 Linux host or runner.
 The [RPM recipe](../../packaging/rpm/fluent-qt.spec.in) installs the same CMake
 `Development` and `GalleryRuntime` components into `fluent-qt-devel` and
 `fluent-qt-gallery`. The package catalog selects each native image and RPM
-release. Qt private headers are build dependencies of Gallery. The base SDK
-consumer uses public Widgets development files. Both RPMs use system Qt.
+release. Qt private headers are build dependencies of the optional
+`FluentQt::InterfaceZoom` archive used by Gallery. Installed SDK consumers
+use public Widgets development files and the matching Qt runtime. Both RPMs use system Qt.
 The SDK keeps the symbols required for static linking and omits compiler debug
 information from the installed archives.
 

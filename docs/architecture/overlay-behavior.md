@@ -355,7 +355,7 @@ capture includes the nearest source pixel required by Qt and clips that extra
 area away during composition. Explicit widget masks remain in force, and the
 retained blur image stays downsampled.
 
-Gallery's matching-kit zoom adapter captures at unit density when the effective
+The InterfaceZoom adapter captures at unit density when the effective
 DPR is below 1. This avoids the minimum painter DPR in Qt 5.15/6.2 and effect
 filters that assume a density of at least 1. The Widgets library keeps its normal
 capture path without a private-header dependency. Native low-DPR repainting uses
@@ -370,8 +370,11 @@ of sub-unit-DPR caches when Qt's untransformed raster fast path would ignore it.
 These paint helpers have no private Qt or OpenGL dependency; Python Gallery uses
 the equivalent private `_qt_painting` helpers.
 
-Desktop Gallery requires matching Core, Gui and Widgets private headers and
-repaint interfaces at configuration time. It does not fall back to whole-window
+The optional `FluentQt::InterfaceZoom` SDK target supplies this backend to
+desktop Gallery and other Widgets applications. Its public header exposes
+scale factors and zoom levels. Building it requires matching Qt Core, Gui and
+Widgets private headers and repaint interfaces at configuration time.
+Desktop Gallery does not fall back to whole-window
 repainting or unsupported low-DPR drawing when these are missing. Library-only
 and ordinary binding builds retain their independent dependency contract.
 Low-DPR native tiles publish paint completion only after their pixels reach

@@ -37,6 +37,45 @@ selected Qt kit. Library-only Widgets and ordinary Python binding builds do
 not acquire this requirement. Qt 5.15+/6.2+ remain supported; WebAssembly uses
 browser zoom.
 
+A desktop Development package built with these interfaces exports the
+optional static target `FluentQt::InterfaceZoom`, including when Widgets itself
+is shared. Set `FLUENT_QT_REQUIRE_INTERFACE_ZOOM=ON` to reject a kit that
+cannot build this module. With `FLUENT_QT_INTERFACE_ZOOM_LIVE=OFF`, an
+ordinary Widgets SDK omits it. Consumers use matching Qt binaries and public
+development headers. Private headers are needed only when building the adapter.
+
+```cmake
+find_package(FluentQt CONFIG REQUIRED COMPONENTS InterfaceZoom)
+target_link_libraries(my_app PRIVATE FluentQt::InterfaceZoom)
+```
+
+Link the archive once per process, normally in the host executable. Route
+plugin zoom requests through that host. Linking a second copy into a plugin
+can give it a separate pending level and applied factor even though Qt scales
+all windows together.
+
+Include `<FluentQt/InterfaceZoom.h>` and call
+`fluent::interfacezoom::prepareStartup(1.0)` before constructing
+`QApplication`. Pass the saved factor instead of `1.0` to restore zoom.
+On the GUI thread, `fluent::interfacezoom::apply(1.25)` scales all open
+windows to 125% of the initial Qt scale. Use `applyAnimated(1.25)` for an
+immediate resize with a subtle fade over the active window. The fade covers
+the content of a Fluent window, the central widget of a `QMainWindow`, or
+the client area of a plain `QWidget`. It follows the content theme and leaves
+focus with the current control. Zoom still applies when `MotionPolicy`
+disables the effect or the surface cannot host a tint, for example a
+top-level splitter or a separately composited GPU surface.
+
+For shortcuts, calculate the next level from `requestedLevel()` using
+`zoomedIn` or `zoomedOut`. Pass it to `queueLevel(window, percent, commit)`
+and show the selected percentage immediately. The first update runs on the
+next event loop turn. While a key is held, each scheduled update uses the
+latest level without waiting for key release. Returning to the applied
+level or destroying the window cancels the pending step. In the callback,
+adjust the window constraints around
+`applyAnimated(percent / 100.0)` using `logicalMinimumSize`. Continue using
+`appliedZoom()` to save geometry. The application owns its preferences.
+
 Linux builds using an official Qt SDK also need the system development
 dependencies exposed by Qt's private GUI interfaces. On Debian/Ubuntu, install
 `libxkbcommon-dev` and `libvulkan-dev`; runtime-only XKB/Vulkan packages are not

@@ -246,18 +246,22 @@ bool clipboardWriteSucceededForBinding();
 // zh_CN: 借用的源画笔仅在 C++ 内访问，避免旧版 Shiboken 使其包装对象失效。
 void forwardPaintEngineClipForBinding(QPainter& target, const QPaintEngineState& state);
 
-/** @brief Python Gallery entry to support::interfacezoom::isSupported().
- * zh_CN: Python Gallery 调用 support::interfacezoom::isSupported() 的入口。
+/** @brief Python Gallery entry to fluent::interfacezoom::isSupported().
+ * zh_CN: Python Gallery 调用 fluent::interfacezoom::isSupported() 的入口。
  *
  * Application infrastructure, not public API: live zoom needs matching private GUI headers.
  * zh_CN: 属于应用基础设施而非公开 API：实时缩放需要匹配的私有 GUI 头文件。
  */
 bool supportsInterfaceZoomForBinding();
 
-/** @brief Python Gallery entry to support::interfacezoom::apply().
- * zh_CN: Python Gallery 调用 support::interfacezoom::apply() 的入口。
+/** @brief Python Gallery entry to fluent::interfacezoom::applyAnimated().
+ * zh_CN: Python Gallery 调用 fluent::interfacezoom::applyAnimated() 的入口。
  */
 bool applyInterfaceZoomForBinding(qreal zoom);
+/** @brief Queue a Gallery command with the same interaction as the native shell.
+ * zh_CN: 通过和原生窗口相同的交互逻辑合并 Gallery 缩放命令。
+ */
+void queueInterfaceZoomForBinding(QWidget* window, int percent, QObject* controller);
 /** @brief Prepares saved Gallery zoom before QApplication construction.
  * zh_CN: 创建 QApplication 前准备 Gallery 已保存倍率。
  */

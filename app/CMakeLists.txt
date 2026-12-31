@@ -151,6 +151,9 @@ fluent_qt_configure_cpp_target(${FLUENT_QT_GALLERY_EXECUTABLE_NAME})
 fluent_qt_enable_sanitizers(${FLUENT_QT_GALLERY_EXECUTABLE_NAME})
 target_sources(${FLUENT_QT_GALLERY_EXECUTABLE_NAME} PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/platform/GalleryPlatform.h")
+if(NOT EMSCRIPTEN)
+    target_link_libraries(${FLUENT_QT_GALLERY_EXECUTABLE_NAME} PRIVATE FluentQt::InterfaceZoom)
+endif()
 target_link_libraries(${FLUENT_QT_GALLERY_EXECUTABLE_NAME}
     PRIVATE FluentQtGalleryCore ${_fluent_qt_gallery_link_libraries})
 if(TARGET FluentQtQmlBridge)
@@ -169,7 +172,6 @@ else()
     target_sources(${FLUENT_QT_GALLERY_EXECUTABLE_NAME} PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/platform/desktop/GalleryApplication.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/platform/desktop/GalleryPlatform.cpp")
-    fluent_qt_add_interface_zoom_support(${FLUENT_QT_GALLERY_EXECUTABLE_NAME} REQUIRED)
 endif()
 target_include_directories(${FLUENT_QT_GALLERY_EXECUTABLE_NAME}
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})

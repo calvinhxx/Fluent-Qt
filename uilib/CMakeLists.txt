@@ -43,6 +43,30 @@ target_include_directories(FluentQt
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/FluentQt>
 )
 
+# Compile the Qt-private adapter once, linking it only into hosts that use zoom.
+# 私有 Qt 适配器只编译一次，仅在使用缩放的宿主中链接。
+if(NOT EMSCRIPTEN)
+    add_library(FluentQtInterfaceZoom STATIC EXCLUDE_FROM_ALL
+        "${PROJECT_SOURCE_DIR}/src/components/windowing/InterfaceZoomTransition.cpp")
+    fluent_qt_configure_cpp_target(FluentQtInterfaceZoom)
+    fluent_qt_enable_sanitizers(FluentQtInterfaceZoom)
+    set_target_properties(FluentQtInterfaceZoom PROPERTIES
+        EXPORT_NAME InterfaceZoom POSITION_INDEPENDENT_CODE ON)
+    target_link_libraries(FluentQtInterfaceZoom PUBLIC FluentQt)
+    if(FLUENT_QT_BUILD_GALLERY OR (FLUENT_QT_BUILD_PYSIDE6_BINDINGS AND FLUENT_QT_BUILD_PYSIDE6_GALLERY))
+        fluent_qt_add_interface_zoom_support(FluentQtInterfaceZoom REQUIRED)
+    else()
+        fluent_qt_add_interface_zoom_support(FluentQtInterfaceZoom)
+    endif()
+    get_target_property(_live_zoom FluentQtInterfaceZoom FLUENT_QT_LIVE_ZOOM)
+    if(_live_zoom)
+        add_library(FluentQt::InterfaceZoom ALIAS FluentQtInterfaceZoom)
+        if(FLUENT_QT_INSTALL)
+            set_property(TARGET FluentQtInterfaceZoom PROPERTY EXCLUDE_FROM_ALL FALSE)
+        endif()
+    endif()
+endif()
+
 if(FLUENT_QT_BUILD_EXAMPLES)
     include("${PROJECT_SOURCE_DIR}/cmake/FluentQtHelloWorldExamples.cmake")
     fluent_qt_add_hello_world_example(fluentqt_hello_world FluentQt::FluentQt

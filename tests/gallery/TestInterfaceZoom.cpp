@@ -28,7 +28,7 @@
 #include <memory>
 #include <thread>
 
-#include "support/interfacezoom/InterfaceZoom.h"
+#include <FluentQt/InterfaceZoom.h>
 #include "src/compatibility/private/InterfaceZoomRepaintCompat_p.h"
 #include "src/compatibility/private/WidgetSnapshotCompat_p.h"
 #include "compatibility/PaintCompat.h"
@@ -36,7 +36,7 @@
 #include "src/compatibility/private/InterfaceZoomLowDprCompat_p.h"
 #endif
 
-namespace zoom = fluent::support::interfacezoom;
+namespace zoom = fluent::interfacezoom;
 
 TEST(InterfaceZoomRepaintTest, ExplicitPaintDevicesKeepHalfDprGeometry)
 {

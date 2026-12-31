@@ -222,6 +222,12 @@ bool prepareInterfaceZoom(qreal zoom)
     return false;
 }
 
+void queueInterfaceZoom(QWidget* window, int percent, std::function<void(int)> commit)
+{
+    Q_UNUSED(window);
+    commit(percent);
+}
+
 bool applyInterfaceZoom(qreal zoom)
 {
     Q_UNUSED(zoom);

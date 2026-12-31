@@ -2,18 +2,19 @@ include_guard(GLOBAL)
 get_filename_component(_fluent_qt_zoom_root "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 set_property(GLOBAL PROPERTY FLUENT_QT_INTERFACE_ZOOM_ROOT "${_fluent_qt_zoom_root}")
 
-option(FLUENT_QT_INTERFACE_ZOOM_LIVE "Enable live Gallery zoom when Qt private headers are available" ON)
-option(FLUENT_QT_REQUIRE_INTERFACE_ZOOM "Require the live zoom backend in this Gallery/binding build" OFF)
+option(FLUENT_QT_INTERFACE_ZOOM_LIVE "Build live interface zoom when matching Qt private headers are available" ON)
+option(FLUENT_QT_REQUIRE_INTERFACE_ZOOM "Require live zoom in this SDK or application build" OFF)
 
 function(fluent_qt_add_interface_zoom_support target)
     cmake_parse_arguments(zoom "RESTART_ONLY;REQUIRED" "" "" ${ARGN})
     get_property(_zoom_root GLOBAL PROPERTY FLUENT_QT_INTERFACE_ZOOM_ROOT)
     set(_zoom_repaint_support FALSE)
     target_sources(${target} PRIVATE
-        "${_zoom_root}/support/interfacezoom/InterfaceZoom.cpp"
-        "${_zoom_root}/support/interfacezoom/InterfaceZoom.h"
+        "${_zoom_root}/src/compatibility/InterfaceZoom.cpp"
+        "${_zoom_root}/include/FluentQt/InterfaceZoom.h"
+        "${_zoom_root}/src/compatibility/InterfaceZoom.h"
         "${_zoom_root}/src/compatibility/private/InterfaceZoomRepaintCompat.cpp")
-    target_include_directories(${target} PRIVATE "${_zoom_root}")
+    target_include_directories(${target} PRIVATE "${_zoom_root}" "${_zoom_root}/include")
     if(APPLE)
         target_link_libraries(${target} PRIVATE "-lobjc")
     endif()
@@ -67,7 +68,7 @@ function(fluent_qt_add_interface_zoom_support target)
             if(FLUENT_QT_INTERFACE_ZOOM_HAS_REPAINT_QUEUES)
                 set(_zoom_repaint_support TRUE)
                 target_compile_definitions(${target} PRIVATE FLUENT_QT_INTERFACE_ZOOM_HAS_REPAINT_QUEUES=1)
-                target_link_libraries(${target} PRIVATE Qt${QT_VERSION_MAJOR}::WidgetsPrivate)
+                target_link_libraries(${target} PRIVATE "$<BUILD_INTERFACE:Qt${QT_VERSION_MAJOR}::WidgetsPrivate>")
             endif()
         endif()
     endif()
@@ -105,10 +106,11 @@ function(fluent_qt_add_interface_zoom_support target)
         int main() { QWindowSystemInterface::handleWindowDevicePixelRatioChanged<QWindowSystemInterface::SynchronousDelivery>(nullptr); }"
         FLUENT_QT_INTERFACE_ZOOM_HAS_DPR_EVENT)
     cmake_pop_check_state()
-    target_link_libraries(${target} PRIVATE Qt${QT_VERSION_MAJOR}::GuiPrivate)
+    target_link_libraries(${target} PRIVATE "$<BUILD_INTERFACE:Qt${QT_VERSION_MAJOR}::GuiPrivate>")
     target_compile_definitions(${target} PRIVATE FLUENT_QT_HAS_INTERFACE_ZOOM=1)
     if(FLUENT_QT_INTERFACE_ZOOM_HAS_DPR_EVENT)
         target_compile_definitions(${target} PRIVATE FLUENT_QT_INTERFACE_ZOOM_HAS_DPR_EVENT=1)
     endif()
+    set_property(TARGET ${target} PROPERTY FLUENT_QT_LIVE_ZOOM TRUE)
     message(STATUS "${target}: live interface zoom enabled")
 endfunction()

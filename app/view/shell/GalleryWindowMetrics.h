@@ -1,6 +1,7 @@
 #ifndef GALLERYWINDOWMETRICS_H
 #define GALLERYWINDOWMETRICS_H
 
+#include <FluentQt/InterfaceZoom.h>
 #include <QMargins>
 #include <QSize>
 #include <QtGlobal>
@@ -28,8 +29,7 @@ struct AppWindow {
     // zh_CN: 最小尺寸以原生像素固定，界面缩放越大对应的逻辑像素越少，与浏览器窗口一致；不超过屏幕可用区域。
     static QSize minimumSize(const QSize& availableSize, int zoomPercent)
     {
-        const int percent = qMax(1, zoomPercent);
-        const QSize minimum((MinWidth * 100 + percent - 1) / percent, (MinHeight * 100 + percent - 1) / percent);
+        const QSize minimum = interfacezoom::logicalMinimumSize(QSize(MinWidth, MinHeight), zoomPercent);
         if (!availableSize.isValid() || availableSize.isEmpty())
             return minimum;
         return minimum.boundedTo(availableSize);

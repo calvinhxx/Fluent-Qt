@@ -24,7 +24,7 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 
-#include "support/interfacezoom/InterfaceZoom.h"
+#include <FluentQt/InterfaceZoom.h>
 
 #ifndef FLUENT_QT_GALLERY_DISPLAY_NAME
 #define FLUENT_QT_GALLERY_DISPLAY_NAME "Fluent-Qt Gallery"
@@ -277,22 +277,27 @@ bool supportsInterfaceZoom()
 
 bool supportsLiveInterfaceZoom()
 {
-    return support::interfacezoom::isSupported();
+    return interfacezoom::isSupported();
 }
 
 qreal appliedInterfaceZoom()
 {
-    return support::interfacezoom::appliedZoom();
+    return interfacezoom::appliedZoom();
 }
 
 bool prepareInterfaceZoom(qreal zoom)
 {
-    return support::interfacezoom::prepareStartup(zoom);
+    return interfacezoom::prepareStartup(zoom);
+}
+
+void queueInterfaceZoom(QWidget* window, int percent, std::function<void(int)> commit)
+{
+    interfacezoom::queueLevel(window, percent, std::move(commit));
 }
 
 bool applyInterfaceZoom(qreal zoom)
 {
-    return support::interfacezoom::apply(zoom);
+    return interfacezoom::applyAnimated(zoom);
 }
 
 } // namespace fluent::gallery::platform

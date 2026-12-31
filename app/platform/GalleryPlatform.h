@@ -120,6 +120,9 @@ bool prepareInterfaceZoom(qreal zoom);
  * 运行时不支持缩放时返回 false。
  */
 bool applyInterfaceZoom(qreal zoom);
+/** @brief Keep the window zoom responsive while combining overlapping steps.
+ * zh_CN: 连续缩放时合并重叠的档位更新，保持窗口及时响应。 */
+void queueInterfaceZoom(QWidget* window, int percent, std::function<void(int)> commit);
 int runApplication(int argc, char** argv);
 
 } // namespace fluent::gallery::platform
