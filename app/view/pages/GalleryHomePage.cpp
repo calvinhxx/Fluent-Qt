@@ -13,6 +13,7 @@
 #include <QMetaEnum>
 #include <QPainter>
 #include <QPixmap>
+#include <QPixmapCache>
 #include <QRandomGenerator>
 #include <QResizeEvent>
 #include <QScrollBar>
@@ -21,6 +22,7 @@
 #include <QStandardItemModel>
 #include <QStringList>
 #include <QStyledItemDelegate>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QVector>
@@ -35,6 +37,7 @@
 #include "components/scrolling/ScrollBar.h"
 #include "components/status_info/ToolTip.h"
 #include "components/textfields/Label.h"
+#include "design/Animation.h"
 #include "design/CornerRadius.h"
 #include "design/Typography.h"
 #include "model/GalleryComponentCatalog.h"
@@ -104,17 +107,19 @@ fluent::particles::ParticleBackdrop::Effect homeParticleEffect()
 
 QRect visibleAlphaBounds(const QImage& image)
 {
-    QRect bounds;
+    int left = image.width(), top = image.height(), right = -1, bottom = -1;
     for (int y = 0; y < image.height(); ++y) {
         const auto* line = reinterpret_cast<const QRgb*>(image.constScanLine(y));
         for (int x = 0; x < image.width(); ++x) {
             if (qAlpha(line[x]) <= 8)
                 continue;
-            const QRect pixelRect(x, y, 1, 1);
-            bounds = bounds.isNull() ? pixelRect : bounds.united(pixelRect);
+            left = qMin(left, x);
+            top = qMin(top, y);
+            right = qMax(right, x);
+            bottom = y;
         }
     }
-    return bounds;
+    return right < 0 ? QRect() : QRect(QPoint(left, top), QPoint(right, bottom));
 }
 
 // Prescale large source icons once with SmoothTransformation at the target physical size
@@ -125,41 +130,43 @@ QPixmap homeLinkPixmap(const QString& resourcePath, const QSize& targetSize, qre
     const bool isGitHub = resourcePath.endsWith(QStringLiteral("GitHub-Mark.png"));
     const QSize physical = (QSizeF(targetSize) * dpr).toSize();
     const QString key =
-        QStringLiteral("%1@%2x%3#%4")
+        QStringLiteral("gallery.link.%1@%2x%3#%4")
             .arg(resourcePath)
             .arg(physical.width())
             .arg(physical.height())
-            .arg(isGitHub && tint.isValid() ? tint.name() : QString());
-    static QHash<QString, QPixmap> cache;
-    const auto it = cache.constFind(key);
-    if (it != cache.constEnd())
-        return it.value();
+            .arg(isGitHub && tint.isValid() ? tint.rgba() : 0);
+    QPixmap pixmap;
+    if (QPixmapCache::find(key, &pixmap))
+        return pixmap;
 
-    QImage image(resourcePath);
-    if (!image.isNull()) {
-        image = image.convertToFormat(QImage::Format_ARGB32);
-        // GitHub-Mark.png ships as black-on-white; convert luminance to alpha and tint with text color.
-        // zh_CN: GitHub 图标为白底黑图，由亮度生成 alpha 并按主题文字色着色，适配深浅背景。
+    // Decode and trim each of the five assets once, independently of the zoom level.
+    // zh_CN: 五张资源图各自只解码和裁边一次，不随缩放档位重复处理。
+    static QHash<QString, QImage> sources;
+    auto& source = sources[resourcePath];
+    if (source.isNull()) {
+        QImage image = QImage(resourcePath).convertToFormat(QImage::Format_ARGB32);
+        if (image.isNull())
+            return {};
+        // Keep an alpha mask for the monochrome mark so theme colors don't duplicate source images.
+        // zh_CN: 单色图标仅保存透明度蒙版，切换主题色无需另存源图。
         if (isGitHub) {
-            const QColor c = tint.isValid() ? tint : QColor(0, 0, 0);
             for (int y = 0; y < image.height(); ++y) {
                 auto* line = reinterpret_cast<QRgb*>(image.scanLine(y));
-                for (int x = 0; x < image.width(); ++x) {
-                    const QRgb pixel = line[x];
-                    const int coverage = 255 - qGray(pixel); // ink darkness → opacity
-                    line[x] = qRgba(c.red(), c.green(), c.blue(), coverage * qAlpha(pixel) / 255);
-                }
+                for (int x = 0; x < image.width(); ++x)
+                    line[x] = qRgba(0, 0, 0, (255 - qGray(line[x])) * qAlpha(line[x]) / 255);
             }
         }
-        const QRect visible = visibleAlphaBounds(image);
-        if (visible.isValid() && visible.size() != image.size())
-            image = image.copy(visible);
-        image = image.scaled(physical, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        const auto bounds = visibleAlphaBounds(image);
+        source = bounds.isValid() && bounds != image.rect() ? image.copy(bounds) : image;
     }
-
-    QPixmap pixmap = QPixmap::fromImage(image);
+    pixmap = QPixmap::fromImage(source.scaled(physical, Qt::KeepAspectRatio, Qt::SmoothTransformation));
+    if (isGitHub && tint.isValid()) {
+        QPainter painter(&pixmap);
+        painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+        painter.fillRect(pixmap.rect(), tint);
+    }
     pixmap.setDevicePixelRatio(dpr);
-    cache.insert(key, pixmap);
+    QPixmapCache::insert(key, pixmap);
     return pixmap;
 }
 
@@ -247,6 +254,65 @@ void drawElidedWrappedText(QPainter& painter,
     painter.restore();
 }
 
+// Share the translucent fill, grain and soft shadow across cards. Keep the border and text vector-sharp.
+// zh_CN: 卡片共用半透明填充、纹理和软阴影，边框与文字按当前分辨率绘制。
+QPixmap linkSurface(QColor surface, bool dark, bool active)
+{
+    const QString key = QStringLiteral("gallery.home.card.%1.%2.%3").arg(surface.rgba()).arg(active).arg(dark);
+    QPixmap surfacePixmap;
+    if (QPixmapCache::find(key, &surfacePixmap))
+        return surfacePixmap;
+    constexpr int padding = kHeroLinkShadowMargin;
+    const qreal radius = ::CornerRadius::Overlay;
+    const QSize logical(kHeroLinkCardWidth + 2 * padding, kHeroLinkCardHeight + 2 * padding);
+    surfacePixmap = QPixmap(logical * 2);
+    surfacePixmap.setDevicePixelRatio(2.0);
+    surfacePixmap.fill(Qt::transparent);
+    QPainter buffer(&surfacePixmap);
+    buffer.setRenderHint(QPainter::Antialiasing);
+    const QRectF shape =
+        QRectF(QPointF(padding, padding), QSizeF(kHeroLinkCardWidth, kHeroLinkCardHeight)).adjusted(.5, .5, -.5, -.5);
+    QPainterPath cardPath;
+    cardPath.addRoundedRect(shape, radius, radius);
+
+    // Clip shadow outside the card so it never darkens the translucent surface.
+    // zh_CN: 阴影裁剪在卡片外部，避免压暗半透明卡片内部。
+    buffer.save();
+    QPainterPath shadowClip;
+    shadowClip.addRect(QRectF(QPointF(), logical));
+    shadowClip = shadowClip.subtracted(cardPath);
+    buffer.setClipPath(shadowClip);
+    const int shadowLayers = 14;
+    const qreal reach = active ? 13.0 : 9.0;
+    const qreal dyBias = active ? 5.0 : 3.0;
+    const int peakAlpha = dark ? (active ? 13 : 9) : (active ? 6 : 4);
+    for (int i = 0; i < shadowLayers; ++i) {
+        const qreal f = (i + 1.0) / shadowLayers;
+        const qreal grow = reach * f;
+        QColor s(0, 0, 0, qRound(peakAlpha * (1.0 - f)));
+        QPainterPath sp;
+        sp.addRoundedRect(shape.adjusted(-grow, -grow * 0.5 + dyBias, grow, grow + dyBias), radius + grow,
+            radius + grow);
+        buffer.fillPath(sp, s);
+    }
+    buffer.restore();
+
+    // Paint grain only on the translucent surface.
+    // zh_CN: 纹理仅覆盖半透明表面。
+    surface.setAlpha(dark ? 112 : 132);
+    buffer.fillPath(cardPath, surface);
+
+    buffer.save();
+    buffer.setClipPath(cardPath);
+    buffer.setOpacity(dark ? 0.05 : 0.035);
+    buffer.fillRect(shape, QBrush(acrylicNoiseTile()));
+    buffer.restore();
+
+    buffer.end();
+    QPixmapCache::insert(key, surfacePixmap);
+    return surfacePixmap;
+}
+
 } // namespace
 
 class GalleryHomeLinkDelegate : public QStyledItemDelegate, public fluent::FluentElement {
@@ -283,42 +349,11 @@ public:
             QSizeF(kHeroLinkCardWidth, kHeroLinkCardHeight));
         cardRect.adjust(0.5, 0.5, -0.5, -0.5);
         cardRect.translate(0, -lift);
+        const auto surface = linkSurface(dark ? colors.bgLayerAlt : colors.bgLayer, dark, active);
+        const QPointF origin(option.rect.left(), option.rect.top() + kHeroLinkTopPad - lift);
+        fluentDrawPixmapAt(*painter, origin - QPointF(kHeroLinkShadowMargin, kHeroLinkShadowMargin), surface);
         QPainterPath cardPath;
         cardPath.addRoundedRect(cardRect, radius, radius);
-
-        // Clip shadow outside the card so it never darkens the translucent surface.
-        // zh_CN: 阴影裁剪在卡片外部，避免压暗半透明卡片内部。
-        painter->save();
-        QPainterPath shadowClip;
-        shadowClip.addRect(QRectF(option.rect).adjusted(-40, -40, 40, 60));
-        shadowClip = shadowClip.subtracted(cardPath);
-        painter->setClipPath(shadowClip);
-        const int shadowLayers = 14;
-        const qreal reach = active ? 13.0 : 9.0;
-        const qreal dyBias = active ? 5.0 : 3.0;
-        const int peakAlpha = dark ? (active ? 13 : 9) : (active ? 6 : 4);
-        for (int i = 0; i < shadowLayers; ++i) {
-            const qreal f = (i + 1.0) / shadowLayers; // 0 → 1 outward
-            const qreal grow = reach * f;
-            QColor s(0, 0, 0, qRound(peakAlpha * (1.0 - f)));
-            QPainterPath sp;
-            sp.addRoundedRect(cardRect.adjusted(-grow, -grow * 0.5 + dyBias, grow, grow + dyBias), radius + grow,
-                radius + grow);
-            painter->fillPath(sp, s);
-        }
-        painter->restore();
-
-        // Translucent card fill plus low-opacity noise tile; text draws afterwards.
-        QColor surface = dark ? colors.bgLayerAlt : colors.bgLayer;
-        surface.setAlpha(dark ? 112 : 132);
-        painter->fillPath(cardPath, surface);
-
-        painter->save();
-        painter->setClipPath(cardPath);
-        painter->setOpacity(dark ? 0.05 : 0.035);
-        painter->fillRect(cardRect, QBrush(acrylicNoiseTile()));
-        painter->restore();
-
         QColor border = active ? colors.accentDefault : (dark ? QColor(255, 255, 255, 18) : QColor(0, 0, 0, 13));
         if (active)
             border.setAlpha(dark ? 150 : 120);
@@ -585,6 +620,13 @@ public:
         connect(&settings, &GallerySettings::homeParticlesEnabledChanged, this,
             &GalleryHomeHeroBanner::setParticlesEnabled);
         setParticlesEnabled(settings.homeParticlesEnabled());
+        m_zoomSettled.setSingleShot(true);
+        m_zoomSettled.setInterval(::Animation::Duration::Normal);
+        connect(&settings, &GallerySettings::interfaceZoomPercentChanged, this, [this] {
+            if (isVisible() && !m_artwork.isNull())
+                m_zoomSettled.start();
+        });
+        connect(&m_zoomSettled, &QTimer::timeout, this, [this] { update(); });
 
         auto* layout = new QVBoxLayout(this);
         // The floating link ListView occupies the lower half of the hero, so keep the
@@ -673,12 +715,19 @@ protected:
         const QSize pixels(qMax(1, qRound(width() * dpr)), qMax(1, qRound(height() * dpr)));
         const bool material = usesWindowMaterialBackdrop(this);
         const bool composited = usesCompositedWindowBackdrop(this);
-        if (m_artwork.size() == pixels && m_artwork.devicePixelRatio() == dpr && m_cachedMaterial == material
-            && m_cachedComposited == composited) {
+        const bool sameBackdrop = !m_artwork.isNull() && m_cachedMaterial == material
+            && m_cachedComposited == composited;
+        const bool exact = m_artwork.size() == pixels && m_artwork.devicePixelRatio() == dpr;
+        if (sameBackdrop && (exact || m_zoomSettled.isActive())) {
             QPainter target(this);
             target.setCompositionMode(
                 composited ? QPainter::CompositionMode_Source : QPainter::CompositionMode_SourceOver);
-            fluentDrawImageAt(target, QPointF(), m_artwork);
+            // Reuse only the decorative gradient during zoom. Text and controls paint at native density.
+            // zh_CN: 缩放期间只复用装饰渐变，文字和控件始终按原生密度绘制。
+            if (exact)
+                fluentDrawImageAt(target, QPointF(), m_artwork);
+            else
+                target.drawImage(QRectF(rect()), m_artwork);
             return;
         }
         QImage artwork(qMax(1, qRound(width() * dpr)), qMax(1, qRound(height() * dpr)),
@@ -822,6 +871,7 @@ private:
     }
 
     fluent::particles::ParticleBackdrop* m_particles = nullptr;
+    QTimer m_zoomSettled;
     QImage m_artwork;
     bool m_cachedMaterial = false, m_cachedComposited = false;
     QLabel* m_iconLabel = nullptr;
