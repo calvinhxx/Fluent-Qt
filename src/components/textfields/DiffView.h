@@ -127,6 +127,10 @@ public:
     QString modifiedText() const { return m_modifiedText; }
     void setModifiedText(const QString& text);
 
+    /** @brief Replaces both sides together and computes the diff once if either text changed.
+     * zh_CN: 同时替换两侧文本，任一文本变化时只计算一次差异。 */
+    void setTexts(const QString& original, const QString& modified);
+
     QString originalTitle() const { return m_originalTitle; }
     void setOriginalTitle(const QString& title);
 

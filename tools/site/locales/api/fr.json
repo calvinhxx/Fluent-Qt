@@ -1914,5 +1914,6 @@
 "21b75fd1":"Définit la hauteur minimale des lignes du délégué par défaut. Les hauteurs suggérées supérieures et les dimensions définies par les délégués personnalisés sont conservées.",
 "4784ff22":"Renvoie le bouton de la boîte de dialogue associé au rôle indiqué, ou nullptr pour None.",
 "14daf450":"Format du texte des deux libellés. Utilisez Qt::PlainText pour les entrées non fiables.",
-"d11121ad":"Émis lorsque le défilement atteint la fin de la liste de résultats défilante."
+"d11121ad":"Émis lorsque le défilement atteint la fin de la liste de résultats défilante.",
+"20afd2ed":"Remplace les deux textes à la fois et calcule les différences une seule fois si au moins un texte a changé."
 }

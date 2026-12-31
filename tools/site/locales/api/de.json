@@ -1914,5 +1914,6 @@
 "21b75fd1":"Legt die Mindesthöhe der Standardzeilen fest. Größere empfohlene Zeilenhöhen bleiben erhalten. Benutzerdefinierte Delegates legen die Größe selbst fest.",
 "4784ff22":"Gibt die zum Dialog gehörende Schaltfläche für die angegebene Rolle zurück. Für None wird nullptr zurückgegeben.",
 "14daf450":"Textformat beider Beschriftungen. Verwenden Sie für nicht vertrauenswürdige Eingaben Qt::PlainText.",
-"d11121ad":"Wird ausgelöst, wenn beim Scrollen das Ende einer scrollbaren Ergebnisliste erreicht wird."
+"d11121ad":"Wird ausgelöst, wenn beim Scrollen das Ende einer scrollbaren Ergebnisliste erreicht wird.",
+"20afd2ed":"Ersetzt beide Texte gleichzeitig und berechnet die Unterschiede einmal, falls sich mindestens ein Text geändert hat."
 }

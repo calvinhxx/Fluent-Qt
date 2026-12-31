@@ -12551,6 +12551,18 @@ class FluentQtBindingTest(unittest.TestCase):
         delete_qobject(diff)
         delete_qobject(host)
 
+    def test_diff_view_set_texts_publishes_one_coherent_change(self):
+        diff = fluentqt.DiffView()
+        self.addCleanup(delete_qobject, diff)
+        seen = []
+        diff.originalTextChanged.connect(lambda *_: seen.append(diff.modifiedText()))
+        computed = QSignalSpy(diff.diffComputed)
+        diff.setTexts("before", "after")
+        diff.setTexts("before", "after")
+        self.assertEqual(seen, ["after"])
+        self.assertEqual(computed.count(), 1)
+        self.assertEqual(diff.hunkCount(), 1)
+
     def test_diff_view_review_is_scoped_to_each_change(self):
         diff = fluentqt.DiffView()
         state = fluentqt.DiffView.ReviewState
