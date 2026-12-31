@@ -81,7 +81,7 @@
 "image-viewer":{"name":"이미지 뷰어","description":"단일 이미지를 포인터 중심으로 확대/축소하고 이동할 수 있으며, 창 맞춤 보기와 실제 크기 보기를 지원합니다.","example":"이미지 이동 및 확대/축소","usage":"마우스 휠, 핀치 또는 Ctrl/Command + 휠로 포인터 주변을 확대/축소하고, 드래그로 이동하며, 마우스 오버 시 도구 모음이 나타납니다. 갤러리의 비교 예제에서는 두 뷰어의 확대 비율과 중심을 동기화하고 슬라이더로 위쪽 이미지의 표시 영역을 조정합니다."},
 "pips-pager":{"name":"점 페이저","description":"적은 수의 페이지를 이동하기 위한 점 스타일 페이지 매김 컨트롤입니다.","example":"FlipView와 통합된 PipsPager","usage":"setNumberOfPages()로 전체 페이지 수를 설정하고, 현재 페이지 시그널을 연결해 FlipView와 동기화합니다."},
 "scrollbar":{"name":"스크롤바","description":"마우스 오버 시 확장되는 Fluent 스타일 스크롤바입니다.","example":"가로 및 세로 값","usage":"가로와 세로 방향 모두 QScrollBar의 범위, 페이지 단계 및 값 동작을 그대로 유지합니다."},
-"scroll-view":{"name":"스크롤 뷰","description":"Fluent 스크롤바와 선택적 확대/축소 기능을 갖춘 스크롤 가능한 뷰포트입니다.","example":"콘텐츠 스크롤 및 확대/축소","usage":"넓은 콘텐츠 영역을 양방향으로 스크롤하고 설정된 범위 내에서 확대/축소할 수 있습니다."},
+"scroll-view":{"name":"스크롤 뷰","description":"Fluent 스크롤바와 선택적 확대/축소 기능을 갖춘 스크롤 가능한 뷰포트입니다.","example":"콘텐츠 스크롤 및 확대/축소","usage":"넓은 콘텐츠 영역을 양방향으로 스크롤하고 설정된 범위 내에서 확대/축소할 수 있습니다. setScrollChainingEnabled(true)를 설정하면 경계에 도달한 후 상위 컨테이너를 계속 스크롤할 수 있습니다."},
 "avatar":{"name":"아바타","description":"사용자 사진, 생성된 이니셜 및 선택적 현재 상태를 표시합니다.","example":"이니셜 및 크기","usage":"이미지가 설정되지 않으면 이름 이니셜로 대체 표시되며, setAvatarSize()로 네 가지 기본 크기를 제공합니다."},
 "info-badge":{"name":"정보 배지","description":"개수, 아이콘 또는 알림 점을 표시하는 작은 배지입니다.","example":"표시 모드","usage":"Auto는 배지 콘텐츠에 따라 점, 아이콘 또는 값으로 자동 전환되며 setDisplayMode()로 명시적으로 지정할 수도 있습니다."},
 "info-bar":{"name":"정보 표시줄","description":"심각도와 선택적 작업이 포함된 인라인 상태 메시지 바입니다.","example":"심각도","usage":"setSeverity()로 메시지 심각도에 따라 앞쪽 아이콘과 배경 스타일을 전환하고, setTitle()과 setMessage()로 제목과 본문을 설정합니다."},

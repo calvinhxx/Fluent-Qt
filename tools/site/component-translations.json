@@ -627,7 +627,8 @@
     "name": "滚动视图",
     "description": "支持平滑滚动与缩放的内容容器。",
     "example": "滚动与缩放",
-    "usage": "调用 setZoomMode(Enabled) 开启缩放并限定倍率上下限，可用 zoomBy() 和 resetZoom() 调整当前缩放。",
+    "usage": "调用 setZoomMode(Enabled) 开启缩放并限定倍率上下限，可用 zoomBy() 和 resetZoom() 调整当前缩放。开启 setScrollChainingEnabled(true) 后，当前方向滚到边界时可继续滚动外层容器。",
+    "usage_en": "Enable zoom and set its limits. Use zoomBy() and resetZoom() to adjust the scale. Call setScrollChainingEnabled(true) to let a parent scroll when the requested axis reaches its limit.",
     "capture_size": "920x640"
   },
   "avatar": {
