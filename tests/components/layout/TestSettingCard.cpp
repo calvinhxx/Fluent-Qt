@@ -137,6 +137,33 @@ TEST_F(SettingCardTest, Contract_DefaultsAndIdempotentSetters)
     EXPECT_EQ(clickableSpy.count(), 1);
 }
 
+TEST_F(SettingCardTest, Contract_TextFormatAppliesToBothLabelsWithoutChangingTheSource)
+{
+    SettingCard card;
+    auto* title = card.findChild<Label*>(QStringLiteral("fluentSettingCardTitle"));
+    auto* description = card.findChild<Label*>(QStringLiteral("fluentSettingCardDescription"));
+    ASSERT_NE(title, nullptr);
+    ASSERT_NE(description, nullptr);
+    EXPECT_EQ(card.textFormat(), Qt::AutoText);
+    int changes = 0;
+    QObject::connect(&card, &SettingCard::textFormatChanged, &card, [&](Qt::TextFormat format) {
+        ++changes;
+        EXPECT_EQ(title->textFormat(), format);
+        EXPECT_EQ(description->textFormat(), format);
+    });
+    card.setTitle(QStringLiteral("<b>Title</b>"));
+    card.setTextFormat(Qt::PlainText);
+    card.setTextFormat(Qt::PlainText);
+    card.setDescription(QStringLiteral("<i>Literal markup</i>"));
+    EXPECT_EQ(changes, 1);
+    EXPECT_EQ(card.textFormat(), Qt::PlainText);
+    EXPECT_EQ(title->text(), card.title());
+    EXPECT_EQ(description->text(), card.description());
+    EXPECT_EQ(description->textFormat(), Qt::PlainText);
+    card.setTextFormat(Qt::AutoText);
+    EXPECT_EQ(changes, 2);
+}
+
 TEST_F(SettingCardTest, Contract_EmptyIconAndDescriptionAlignFlushLeft)
 {
     SettingCard card(QString(), QStringLiteral("Title only"));

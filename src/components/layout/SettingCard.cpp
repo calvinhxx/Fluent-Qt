@@ -204,6 +204,22 @@ void SettingCard::setIconFontFamily(const QString& family)
     emit iconFontFamilyChanged(m_iconFontFamily);
 }
 
+Qt::TextFormat SettingCard::textFormat() const
+{
+    return m_titleLabel->textFormat();
+}
+
+void SettingCard::setTextFormat(Qt::TextFormat format)
+{
+    if (format == textFormat())
+        return;
+    m_titleLabel->setTextFormat(format);
+    m_descriptionLabel->setTextFormat(format);
+    updateMinimumHeightFloor();
+    updateGeometry();
+    emit textFormatChanged(format);
+}
+
 void SettingCard::setTitle(const QString& title)
 {
     if (m_title == title)

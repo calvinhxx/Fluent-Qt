@@ -45,6 +45,7 @@ class FLUENT_QT_EXPORT SettingCard : public Card {
     Q_PROPERTY(QString iconFontFamily READ iconFontFamily WRITE setIconFontFamily NOTIFY iconFontFamilyChanged)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     Q_PROPERTY(QString description READ description WRITE setDescription NOTIFY descriptionChanged)
+    Q_PROPERTY(Qt::TextFormat textFormat READ textFormat WRITE setTextFormat NOTIFY textFormatChanged)
     Q_PROPERTY(bool clickable READ isClickable WRITE setClickable NOTIFY clickableChanged)
     Q_PROPERTY(QString actionIconGlyph READ actionIconGlyph WRITE setActionIconGlyph NOTIFY actionIconGlyphChanged)
     Q_PROPERTY(LayoutMode layoutMode READ layoutMode WRITE setLayoutMode NOTIFY layoutModeChanged)
@@ -85,6 +86,11 @@ public:
 
     QString title() const { return m_title; }
     void setTitle(const QString& title);
+
+    /** @brief Text format of both labels. Use Qt::PlainText for untrusted input.
+     * zh_CN: 标题和描述共同使用的文本格式。外部输入应使用 Qt::PlainText。 */
+    Qt::TextFormat textFormat() const;
+    void setTextFormat(Qt::TextFormat format);
 
     QString description() const { return m_description; }
     void setDescription(const QString& description);
@@ -163,6 +169,7 @@ signals:
     void iconGlyphChanged(const QString& glyph);
     void iconFontFamilyChanged(const QString& family);
     void titleChanged(const QString& title);
+    void textFormatChanged(Qt::TextFormat format);
     void descriptionChanged(const QString& description);
     void clickableChanged(bool clickable);
     void actionIconGlyphChanged(const QString& glyph);

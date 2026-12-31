@@ -447,8 +447,8 @@
     "description_en": "Windows 11-style single-row settings card with optional leading icon, description, trailing action widget, clickable navigation, and responsive narrow stacking.",
     "example": "操作行与可点击导航",
     "example_en": "Action rows and clickable navigation",
-    "usage": "通过 setActionWidget() 按 WidgetOwnership 挂载尾随控件，或开启 setClickable(true) 获取整卡悬停按压、键盘激活与右侧指示图标。将尾随控件移入其他容器时，原卡片自动释放它。",
-    "usage_en": "Attach a trailing control via setActionWidget() with explicit WidgetOwnership, or enable setClickable(true) for full-card press feedback and trailing navigation chevron. Moving the action widget to another parent releases it from the original card."
+    "usage": "用 setActionWidget() 指定尾部控件和 WidgetOwnership，或用 setClickable(true) 让整张卡片支持点击和键盘激活。控件移入其他容器后，原卡片会释放它。标题和描述默认使用 Qt::AutoText。显示外部输入前调用 setTextFormat(Qt::PlainText)，避免将文本解析为标记。",
+    "usage_en": "Use setActionWidget() with explicit WidgetOwnership for a trailing control, or setClickable(true) for mouse and keyboard navigation. Reparenting the control releases it from the card. Both labels default to Qt::AutoText. Call setTextFormat(Qt::PlainText) before displaying external input so markup appears literally."
   },
   "setting-group": {
     "name": "设置分组",

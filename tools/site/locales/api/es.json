@@ -1912,5 +1912,6 @@
 "74e39fe5":"Establece los divisores internos entre filas y columnas visibles para delegados predeterminados y personalizados.",
 "6269140b":"Altura mínima de las filas del delegado predeterminado en píxeles lógicos. El valor predeterminado es 32. Los valores inferiores a 24 se ajustan a 24.",
 "21b75fd1":"Establece la altura mínima de las filas del delegado predeterminado. Se respetan las alturas sugeridas mayores y los tamaños definidos por los delegados personalizados.",
-"4784ff22":"Devuelve el botón del diálogo para la función indicada. Para None devuelve nullptr."
+"4784ff22":"Devuelve el botón del diálogo para la función indicada. Para None devuelve nullptr.",
+"14daf450":"Formato de texto de ambas etiquetas. Use Qt::PlainText para entradas que no sean de confianza."
 }
