@@ -383,10 +383,15 @@ class GallerySpatialTest(unittest.TestCase):
             replay.setSelection(10000, 18000)
             events.clicked.emit(events.model().index(2, 0))
             self.assertEqual((replay.position(), replay.selectionEnd()), (20000, 30000))
-            panel.activateWindow()
+            if QApplication.platformName() in ("offscreen", "minimal", "vnc"):
+                panel.activateWindow()
+            else:
+                self._activate_input_window(panel)
             events.setFocus()
             QApplication.processEvents()
+            self.assertTrue(events.hasFocus())
             QTest.keyClick(events, Qt.Key_Up)
+            self.assertEqual((events.currentIndex().row(), replay.position()), (1, 20000))
             QTest.keyClick(events, Qt.Key_Return)
             self.assertEqual((replay.position(), chart.currentRow()), (10000, 10))
             view.setSpatialEnabled(True)

@@ -114,6 +114,7 @@ register_source_samples("timeline", ("Timeline", "TimeScrubber", "FlexLayout", "
         layout.setColumnGap(32)
         layout.setRowGap(8)
         timeline, replay = fluentqt.Timeline(root), fluentqt.TimeScrubber(root)
+        timeline.setSelectionMode(fluentqt.SelectionMode.Single)
         timeline.setBackgroundVisible(False)
         timeline.setBorderVisible(False)
         timeline.setProperty("fluentPreserveParentSurface", True)
@@ -163,21 +164,12 @@ register_source_samples("timeline", ("Timeline", "TimeScrubber", "FlexLayout", "
                 timeline.setCurrentIndex(model.index(row, 0))
             return update_event
 
-        def move_focus(step):
-            row = max(0, min(timeline.currentIndex().row() + step, model.rowCount() - 1))
-            timeline.setCurrentIndex(model.index(row, 0))
-
-        def bind(keys, callback):
-            action = QAction(timeline)
-            action.setShortcuts([QKeySequence(key) for key in keys])
-            action.setShortcutContext(Qt.WidgetShortcut)
-            action.triggered.connect(callback)
-            timeline.addAction(action)
         timeline.clicked.connect(locate)
-        bind([Qt.Key_Up], lambda: move_focus(-1))
-        bind([Qt.Key_Down], lambda: move_focus(1))
-        seek_keys = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space]
-        bind(seek_keys, lambda: locate(timeline.currentIndex()))
+        jump = QAction(timeline)
+        jump.setShortcuts([QKeySequence(key) for key in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Space)])
+        jump.setShortcutContext(Qt.WidgetShortcut)
+        timeline.addAction(jump)
+        jump.triggered.connect(lambda: locate(timeline.currentIndex()))
         replay.positionChanged.connect(playback_handler())
         replay.seekToEvent("capture-1/hot")
     """)),
