@@ -699,6 +699,7 @@ DiffView::DiffView(QWidget* parent) : QWidget(parent)
 
     m_titleLabel = new Label(m_headerBar);
     m_titleLabel->setObjectName(QStringLiteral("fluentDiffViewTitleLabel"));
+    m_titleLabel->setTextFormat(Qt::PlainText);
     m_titleLabel->setFluentTypography(Typography::FontRole::BodyStrong);
     m_titleLabel->setTextElideMode(Qt::ElideMiddle);
     m_titleLabel->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -774,24 +775,29 @@ DiffView::~DiffView() = default;
 
 void DiffView::setOriginalText(const QString& text)
 {
-    if (m_originalText == text)
-        return;
-    m_originalText = text;
-    m_viewport->pendingDiff = true;
-    QPointer<DiffView> guard(this);
-    emit originalTextChanged(m_originalText);
-    if (guard && m_viewport->pendingDiff)
-        rebuildDiff();
+    setTexts(text, m_modifiedText);
 }
 
 void DiffView::setModifiedText(const QString& text)
 {
-    if (m_modifiedText == text)
+    setTexts(m_originalText, text);
+}
+
+void DiffView::setTexts(const QString& original, const QString& modified)
+{
+    const bool leftChanged = m_originalText != original;
+    const bool rightChanged = m_modifiedText != modified;
+    if (!leftChanged && !rightChanged)
         return;
-    m_modifiedText = text;
+    const QString nextModified = modified;
+    m_originalText = original;
+    m_modifiedText = nextModified;
     m_viewport->pendingDiff = true;
     QPointer<DiffView> guard(this);
-    emit modifiedTextChanged(m_modifiedText);
+    if (leftChanged)
+        emit originalTextChanged(m_originalText);
+    if (guard && rightChanged && m_modifiedText == nextModified)
+        emit modifiedTextChanged(nextModified);
     if (guard && m_viewport->pendingDiff)
         rebuildDiff();
 }

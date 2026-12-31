@@ -68,6 +68,55 @@ TEST(DiffViewTest, Contract_ReviewRequestsDoNotApplyEditsAndStateSurvivesLayoutC
     EXPECT_TRUE(view.lineAnnotation(3, true).isEmpty());
 }
 
+TEST(DiffViewTest, FileNamesArePlainText)
+{
+    DiffView view;
+    view.setOriginalTitle(QStringLiteral("a/<b>name</b>"));
+    auto* title = view.findChild<fluent::textfields::Label*>(QStringLiteral("fluentDiffViewTitleLabel"));
+    ASSERT_NE(title, nullptr);
+    EXPECT_EQ(title->textFormat(), Qt::PlainText);
+    EXPECT_TRUE(title->text().contains(QStringLiteral("<b>name</b>")));
+}
+
+TEST(DiffViewTest, Contract_SetTextsPublishesBothInputsBeforeComputingOnce)
+{
+    DiffView view;
+    QSignalSpy left(&view, &DiffView::originalTextChanged);
+    QSignalSpy right(&view, &DiffView::modifiedTextChanged);
+    QSignalSpy computed(&view, &DiffView::diffComputed);
+    QObject::connect(&view, &DiffView::originalTextChanged, &view, [&] {
+        EXPECT_EQ(view.modifiedText(), QStringLiteral("new"));
+    });
+    view.setTexts("old", "new");
+    view.setTexts("old", "new");
+    EXPECT_EQ(left.count(), 1);
+    EXPECT_EQ(right.count(), 1);
+    ASSERT_EQ(computed.count(), 1);
+    EXPECT_EQ(view.hunkCount(), 1);
+    view.setTexts("new", "new");
+    EXPECT_EQ(left.count(), 2);
+    EXPECT_EQ(right.count(), 1);
+    EXPECT_EQ(computed.count(), 2);
+    EXPECT_EQ(view.hunkCount(), 0);
+}
+
+TEST(DiffViewTest, SetTextsHandlesReplacementOrDestructionDuringTheFirstNotification)
+{
+    DiffView view;
+    QSignalSpy right(&view, &DiffView::modifiedTextChanged);
+    QSignalSpy computed(&view, &DiffView::diffComputed);
+    QObject::connect(&view, &DiffView::originalTextChanged, &view, [&] { view.setModifiedText("replacement"); });
+    view.setTexts("old", "superseded");
+    ASSERT_EQ(right.count(), 1);
+    EXPECT_EQ(right.first().first().toString(), QStringLiteral("replacement"));
+    EXPECT_EQ(computed.count(), 1);
+
+    QPointer<DiffView> temporary = new DiffView;
+    QObject::connect(temporary.data(), &DiffView::originalTextChanged, &view, [&] { delete temporary.data(); });
+    temporary->setTexts("old", "new");
+    EXPECT_TRUE(temporary.isNull());
+}
+
 TEST(DiffViewTest, Contract_DiffComputedCanNavigateOrDestroyWithoutDuplicateHunkChanges)
 {
     DiffView view;

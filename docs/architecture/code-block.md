@@ -45,7 +45,10 @@ Use `diff` or `patch` to display an existing unified diff. Both show a **Diff**
 heading and highlight file headers, hunk headers and changed lines. Inside a
 hunk, deleting the SQL comment `-- old` produces a red `--- old` line. The
 language property and MarkdownView's `codeCopied` signal retain the chosen
-identifier. To compare two source files, use `DiffView`.
+identifier. To compare two source files, use `DiffView`. When loading both
+texts, call `setTexts(original, modified)` to compute the diff once. Both
+values are available when the change signals fire. Each side emits its
+signal only if that text changed.
 
 In **Gallery → Text fields → DiffView → Review individual changes**, press
 F7 to move to the next change. `hunkPatch(index)` returns a patch for that

@@ -1914,5 +1914,6 @@
 "21b75fd1":"Establece la altura mínima de las filas del delegado predeterminado. Se respetan las alturas sugeridas mayores y los tamaños definidos por los delegados personalizados.",
 "4784ff22":"Devuelve el botón del diálogo para la función indicada. Para None devuelve nullptr.",
 "14daf450":"Formato de texto de ambas etiquetas. Use Qt::PlainText para entradas que no sean de confianza.",
-"d11121ad":"Se emite al llegar al final de una lista de resultados desplazable."
+"d11121ad":"Se emite al llegar al final de una lista de resultados desplazable.",
+"20afd2ed":"Sustituye ambos textos a la vez y calcula las diferencias una sola vez si alguno ha cambiado."
 }
