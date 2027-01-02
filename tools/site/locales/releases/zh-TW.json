@@ -1,4 +1,12 @@
 {
+"b6d4b09e":"桌面 C++ 應用程式可同時縮放所有開啟的視窗。請在主程式中連結一次選用的 `FluentQt::InterfaceZoom` 目標，並使用與 SDK 相同版本的 Qt。",
+"09ddcffc":"在不可編輯的模式下呼叫 `ComboBox::setPopupAlignedToSelection(true)`，空間足夠時，下拉式清單中選取的列就會與輸入欄對齊。此選項預設關閉。",
+"fe183382":"`PromptComposer` 支援自訂模式選擇器。呼叫 `setFollowUpEnabled(true)` 後，產生回覆時也能用傳送快速鍵追問。",
+"a89b40b6":"使用 `DiffView::setTexts()` 同時更新兩側文字，只需計算一次差異。",
+"45e6deae":"C++ 應用程式可透過 `ThemeRegistry::setCodeFontFamilyOverride()`，統一設定 `CodeBlock`、`DiffView` 以及 `MarkdownView` 中行內程式碼和程式碼區塊的字型。",
+"ff5155a4":"啟用捲動傳遞後，巢狀的 `ScrollView` 沿目前方向捲動到邊界時，會將觸控式軌跡板的捲動操作傳給父控制項。",
+"b14a98f4":"在 3D 模式下，每次按下縮放快速鍵，倍率指示器都會立即更新。場景只會依最終倍率重新配置一次。",
+"52022752":"在 `ComboBox` 長清單範例中開啟或關閉「Align selected row」，即可比較兩種彈出位置。",
 "d8284c36":"桌面 C++ 應用程式可選擇啟用 `WebBridge` 外掛，透過系統網頁引擎預覽 HTML，或與信任的網頁交換訊息。",
 "4ceb3ff8":"`CheckBox` 和 `RadioButton` 的整段標籤文字都能點選。點選標籤後方的空白不會改變選取狀態。",
 "6b023122":"在 `DiffView` 中，可單獨複製一個變更區塊、加上備註，或要求接受或拒絕該變更。",

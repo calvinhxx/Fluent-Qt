@@ -1,4 +1,12 @@
 {
+"b6d4b09e":"C++-Desktopanwendungen können alle offenen Fenster gleichzeitig skalieren. Binden Sie das optionale Ziel `FluentQt::InterfaceZoom` einmal in die Hauptanwendung ein und verwenden Sie dieselbe Qt-Version wie das SDK.",
+"09ddcffc":"Mit `ComboBox::setPopupAlignedToSelection(true)` wird die ausgewählte Zeile am nicht editierbaren Feld ausgerichtet, sofern genug Platz ist. Die Option ist standardmäßig deaktiviert.",
+"fe183382":"In `PromptComposer` können Sie eine eigene Modusauswahl einbinden. Mit `setFollowUpEnabled(true)` lässt sich während der Antwortgenerierung per Sendetastenkürzel eine Rückfrage stellen.",
+"a89b40b6":"`DiffView::setTexts()` aktualisiert beide Seiten und berechnet die Unterschiede nur einmal.",
+"45e6deae":"In C++ legt `ThemeRegistry::setCodeFontFamilyOverride()` die Codeschrift für `CodeBlock`, `DiffView` sowie für Inline-Code und Codeblöcke in `MarkdownView` fest.",
+"ff5155a4":"Bei aktivierter Scrollverkettung gibt eine verschachtelte `ScrollView` Touchpad-Eingaben an das übergeordnete Element weiter, sobald der Rand in Scrollrichtung erreicht ist.",
+"b14a98f4":"Im 3D-Modus reagiert die Zoomanzeige sofort auf jedes Tastenkürzel. Die Szene wird nur einmal mit der endgültigen Zoomstufe aktualisiert.",
+"52022752":"Schalten Sie im `ComboBox`-Beispiel mit langer Liste „Align selected row“ ein und aus, um die Positionen der Auswahlliste zu vergleichen.",
 "d8284c36":"Mit dem optionalen Plugin `WebBridge` können C++-Desktopanwendungen über die Web-Engine des Systems HTML anzeigen oder Nachrichten mit einer vertrauenswürdigen Seite austauschen.",
 "4ceb3ff8":"Die gesamte Beschriftung von `CheckBox` und `RadioButton` ist anklickbar. Ein Klick in den freien Bereich dahinter bleibt ohne Wirkung.",
 "6b023122":"In `DiffView` können Sie eine einzelne Änderung kopieren, eine Notiz hinzufügen und die Annahme oder Ablehnung anfordern.",

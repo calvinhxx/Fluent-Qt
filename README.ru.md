@@ -182,7 +182,7 @@ include(FetchContent)
 FetchContent_Declare(
     fluentqt
     GIT_REPOSITORY https://github.com/calvinhxx/Fluent-Qt.git
-    GIT_TAG v1.14.3
+    GIT_TAG v1.14.4
     GIT_SHALLOW TRUE
 )
 FetchContent_MakeAvailable(fluentqt)

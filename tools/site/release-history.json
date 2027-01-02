@@ -2,6 +2,88 @@
   "schema_version": 2,
   "versions": [
     {
+      "version": "1.14.4",
+      "status": "candidate",
+      "published_at": null,
+      "source_sha256": "c086974f2fa6cb3d24daec76549125773d88d705f1508a1b074644749e55eb81",
+      "groups": [
+        {
+          "scope": "uilib",
+          "summary": {
+            "en": "Desktop C++ apps can zoom all open windows at once. Link the optional `FluentQt::InterfaceZoom` target once in the host application and use the same Qt version as the SDK.",
+            "zh": "桌面 C++ 应用现在可以同时缩放所有窗口。在主程序中链接一次可选的 `FluentQt::InterfaceZoom` 目标，并使用与 SDK 相同的 Qt 版本。"
+          },
+          "changes": [
+            {
+              "en": "Use `ComboBox::setPopupAlignedToSelection(true)` to align the selected row with a non-editable field when space permits. This option is off by default.",
+              "zh": "非编辑模式下，调用 `ComboBox::setPopupAlignedToSelection(true)` 后，空间足够时下拉列表的选中行会与输入框对齐。此选项默认关闭。"
+            },
+            {
+              "en": "`PromptComposer` can host a custom mode selector. Enable `setFollowUpEnabled(true)` to let the send shortcut request a follow-up during generation.",
+              "zh": "`PromptComposer` 支持自定义模式选择器。调用 `setFollowUpEnabled(true)` 后，生成过程中也能用发送快捷键追问。"
+            },
+            {
+              "en": "`DiffView::setTexts()` updates both sides and computes the differences once.",
+              "zh": "用 `DiffView::setTexts()` 同时更新两侧文本，只需计算一次差异。"
+            },
+            {
+              "en": "In C++, `ThemeRegistry::setCodeFontFamilyOverride()` sets the code font for `CodeBlock`, `DiffView` and inline and fenced code in `MarkdownView`.",
+              "zh": "C++ 应用可用 `ThemeRegistry::setCodeFontFamilyOverride()` 统一设置 `CodeBlock`、`DiffView` 以及 `MarkdownView` 中行内代码和代码块的字体。"
+            },
+            {
+              "en": "With scroll chaining enabled, a nested `ScrollView` passes trackpad input to its parent at the edge of the requested axis.",
+              "zh": "开启滚动传递后，嵌套的 `ScrollView` 在当前方向滚到边界时，会把触控板滚动交给父控件。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "foundation",
+            "foundation-typography",
+            "combobox",
+            "prompt-composer",
+            "diff-view",
+            "code-block",
+            "markdown-view",
+            "scroll-view",
+            "content-dialog",
+            "setting-card",
+            "command-palette"
+          ],
+          "headers": [
+            "include/FluentQt/InterfaceZoom.h",
+            "src/components/basicinput/ComboBox.h",
+            "src/components/textfields/PromptComposer.h",
+            "src/components/textfields/DiffView.h",
+            "src/components/foundation/ThemeRegistry.h",
+            "src/components/scrolling/ScrollView.h",
+            "src/components/dialogs_flyouts/ContentDialog.h",
+            "src/components/layout/SettingCard.h",
+            "src/components/menus_toolbars/CommandPalette.h"
+          ]
+        },
+        {
+          "scope": "gallery",
+          "summary": {
+            "en": "In 3D mode, the zoom indicator follows each shortcut immediately. The scene updates once at the final scale.",
+            "zh": "在 3D 模式下连续按缩放快捷键，倍率提示会即时更新，场景只按最终倍率重新布局一次。"
+          },
+          "changes": [
+            {
+              "en": "Toggle “Align selected row” in the long-list `ComboBox` example to compare popup positions.",
+              "zh": "在 `ComboBox` 长列表示例中切换“Align selected row”，可直接对比两种弹出位置。"
+            }
+          ],
+          "migrations": [],
+          "related": [
+            "combobox",
+            "timeline",
+            "spatial-view"
+          ],
+          "headers": []
+        }
+      ]
+    },
+    {
       "version": "1.14.3",
       "status": "published",
       "published_at": "2026-12-29T16:54:24Z",
