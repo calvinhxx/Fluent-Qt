@@ -66,6 +66,7 @@
 #include "components/foundation/overlay/OverlayPresentation_p.h"
 #include "view/shell/GallerySplashScreen.h"
 #include "view/shell/GalleryContentPresenter.h"
+#include "view/shell/GalleryNavigationMetrics.h"
 #include "view/shell/GalleryNavigationPane.h"
 #include "components/collections/TreeView.h"
 #include "components/windowing/WindowBackdrop.h"
@@ -6859,8 +6860,10 @@ TEST_F(GallerySpatialTest, NativeNavigationClicksKeepTextSamplingStable)
         const QString frameDirectory = directory.isEmpty() ? QString() : directory + "/" + QString::number(zoom);
         if (!frameDirectory.isEmpty())
             QDir().mkpath(frameDirectory);
-        for (const auto& route : routes) {
+        for (int click = 0; click < routes.size(); ++click) {
+            const auto& route = routes.at(click);
             SCOPED_TRACE(route.toStdString());
+            SCOPED_TRACE(click);
             const auto index = pane->indexForRouteId(route);
             ASSERT_TRUE(index.isValid());
             for (auto parent = index.parent(); parent.isValid(); parent = parent.parent())
@@ -6880,11 +6883,12 @@ TEST_F(GallerySpatialTest, NativeNavigationClicksKeepTextSamplingStable)
                 stats["elapsedMs"] = elapsed.elapsed();
                 stats["frame"] = frame;
                 stats["zoom"] = zoom;
-                frames.append(stats);
                 {
                     const auto image = surface->grabFramebuffer();
-                    // An unchanged navigation label reveals raster changes without comparing different pages.
-                    const QRect row = tree->visualRect(reference).adjusted(36, 2, -24, -2);
+                    // Start halfway across the gap so the moving selection bar cannot count as text ink.
+                    // zh_CN: 从指示条和文字的间距中点开始采样，避免将滑过的选中指示条计入字形像素。
+                    const int textLeft = qRound(kRowLeftInset + kTextStart - kSelectionIndicatorTextGap / 2);
+                    const QRect row = tree->visualRect(reference).adjusted(textLeft, 2, -24, -2);
                     const QPoint topLeft = surface->mapFrom(&window,
                         controller->projectedPosition(tree->viewport(), row.topLeft()));
                     const qreal dpr = qreal(image.width()) / surface->width();
@@ -6895,8 +6899,12 @@ TEST_F(GallerySpatialTest, NativeNavigationClicksKeepTextSamplingStable)
                         for (int x = 0; x < text.width() * 7 / 10; ++x)
                             ink += qGray(text.pixel(x, y)) < 100;
                     inkCounts.push_back(ink);
-                    if (!frameDirectory.isEmpty())
-                        text.save(frameDirectory + QStringLiteral("/%1-%2.png").arg(route).arg(frame));
+                    if (!frameDirectory.isEmpty()) {
+                        stats["ink"] = ink;
+                        stats["click"] = click;
+                        frames.append(stats);
+                        text.save(frameDirectory + QStringLiteral("/%1-%2-%3.png").arg(click).arg(route).arg(frame));
+                    }
                 }
             }
             const auto range = std::minmax_element(inkCounts.begin(), inkCounts.end());
