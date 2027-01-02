@@ -162,8 +162,11 @@ its explicit `popupOffset` override for this default placement.
 With `setPopupAlignedToSelection(true)`, a non-editable ComboBox opens its
 selected row over the field. The list scrolls to keep the row centered on the
 field where possible. Window containment takes priority at the ends of the
-list. Keyboard navigation and scrolling leave the card in place. An editable
-field or one with no selection uses the default placement and gap.
+list. Keyboard navigation and scrolling leave the card in place. Moving the
+field or resizing the window preserves the user's scroll position within the
+available range. Reopening the list aligns it to the selection again. Installing
+an editor immediately restores the default placement and gap, which also
+apply when there is no selection.
 
 ComboBox, MultiSelectComboBox, AutoSuggestBox
 (including TagInput) and TreeSelect reuse these calculations; their content
