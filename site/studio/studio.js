@@ -6,6 +6,7 @@ import { isSafeStudioSvg, isStudioPhotoUrl } from './studio-media.mjs';
 import {
   ANCHOR_CHILD_SCHEMA,
   auditStudioLayout,
+  auditViewportIsSettling,
   accordionSectionTitle,
   ANCHOR_PROP_KEYS,
   MAX_NODES,
@@ -6039,7 +6040,7 @@ async function measureAuditWidth(width, native) {
   }
   els.wasmStage.style.width = width + 'px';
   // The browser and Qt deliver resize events on separate ticks.
-  for (let attempt = 0; attempt < 4; attempt++) {
+  for (let retries = 3; retries >= 0; retries--) {
     await nextAuditFrame();
     await nextAuditFrame();
     if (!auditDialog.open) break;
@@ -6047,10 +6048,12 @@ async function measureAuditWidth(width, native) {
     if (!report) break;
     if (report.canvasWidth !== width) continue;
     const targetH = studioCanvasHeight(report);
-    if (Math.abs(els.wasmStage.clientHeight - targetH) > 6 && attempt < 3) {
+    if (retries > 0 && Math.abs(els.wasmStage.clientHeight - targetH) > 6) {
       els.wasmStage.style.height = targetH + 'px';
       continue;
     }
+    // Keep the last measurement so a persistent overflow is still reported.
+    if (retries > 0 && auditViewportIsSettling(report)) continue;
     return report;
   }
   return null;

@@ -7,6 +7,11 @@ export const STUDIO_SCHEMA_VERSION = 1;
 export const MAX_NODES = 160;
 export const MAX_DEPTH = 12;
 
+// Qt can lay out the content at full width one frame before removing the old scrollbar gutter.
+export function auditViewportIsSettling({canvasWidth, viewportWidth, contentHeight, viewportHeight}) {
+  return viewportWidth < canvasWidth && contentHeight <= viewportHeight;
+}
+
 // Inspect visible siblings in canvas coordinates. The viewport scrolls vertically by design.
 export function auditStudioLayout(root, nodes, width) {
   const issues = [];

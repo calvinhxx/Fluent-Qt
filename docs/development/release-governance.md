@@ -450,6 +450,12 @@ newer stable version while it awaits review. Each release keeps its own
 downloadable overlay. Follow the registry run separately for the PR link.
 Registry availability follows the upstream merge.
 
+For v1.14.4 only, after verifying the original ZIP, both consumers and the
+submitter apply the [same pinned port correction](../../scripts/release/backport_vcpkg_port.py).
+It disables the private Qt live zoom probe in the Widgets port. The release
+ZIP and source checksum remain unchanged. See the
+[overlay installation instructions](build-workflow.md#platform-prerequisites-and-overlay-fallback).
+
 Set the repository Actions secret `VCPKG_PR_TOKEN` once using a contributor
 credential that can push to `calvinhxx/vcpkg` and open or edit its PRs in
 `microsoft/vcpkg` (for a classic GitHub PAT, use the `public_repo` scope).
