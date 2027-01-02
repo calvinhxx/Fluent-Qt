@@ -22,6 +22,7 @@
 #include <QPixmap>
 #include <QPointer>
 #include <QResizeEvent>
+#include <QScrollBar>
 #include <QSignalSpy>
 #include <QStandardItem>
 #include <QStandardItemModel>
@@ -1214,6 +1215,92 @@ TEST_F(ComboBoxTest, Contract_AlignedLongListUsesScrollRangeAtWindowEdgesAndKeep
     EXPECT_EQ(cb.currentIndex(), 14);
     EXPECT_EQ(activated.count(), 1);
     EXPECT_FALSE(popup->isOpen());
+}
+
+TEST_F(ComboBoxTest, Contract_AlignedPopupFitsWholeRowsEvenWithPartiallyVisibleAnchor)
+{
+    ComboBox cb(window);
+    cb.setGeometry(60, 120, 160, 32);
+    for (int i = 0; i < 12; ++i)
+        cb.addItem(QString::number(i));
+    cb.setCurrentIndex(5);
+    cb.setPopupAlignedToSelection(true);
+    auto* popup = openPopupFor(&cb, window);
+    ASSERT_NE(popup, nullptr);
+    auto* list = popup->findChild<QAbstractItemView*>("ComboBoxPopupListView");
+    ASSERT_NE(list, nullptr);
+    const int rowHeight = list->visualRect(list->currentIndex()).height();
+    ASSERT_GT(rowHeight, 0);
+    cb.hidePopup();
+
+    // Leave two pixels less than two rows, the card padding and the outer margins.
+    window->resize(420, 2 * rowHeight + 4 * Spacing::XSmall - 2);
+    for (const int y : {0, -cb.height() / 3, window->height() - cb.height(), window->height() - cb.height() / 2}) {
+        SCOPED_TRACE(y);
+        cb.move(60, y);
+        ASSERT_EQ(openPopupFor(&cb, window), popup);
+        EXPECT_TRUE(window->rect().contains(popupCardRect(popup)));
+        EXPECT_EQ(list->viewport()->height(), rowHeight);
+        EXPECT_EQ(list->visualRect(list->currentIndex()).top(), 0);
+        cb.hidePopup();
+    }
+
+    window->resize(420, 480);
+    for (const int row : {0, cb.count() - 1}) {
+        cb.move(60, row == 0 ? window->height() - cb.height() : 0);
+        cb.setCurrentIndex(row);
+        ASSERT_EQ(openPopupFor(&cb, window), popup);
+        EXPECT_TRUE(window->rect().contains(popupCardRect(popup)));
+        EXPECT_EQ(list->currentIndex().row(), row);
+        EXPECT_TRUE(list->viewport()->rect().contains(list->visualRect(list->currentIndex()).center()));
+        cb.hidePopup();
+    }
+}
+
+TEST_F(ComboBoxTest, Contract_AlignedPopupMovesOffFieldImmediatelyWhenInstallingLineEdit)
+{
+    ComboBox cb(window);
+    cb.setGeometry(80, 160, 200, 32);
+    cb.addItems({"One", "Two", "Three"});
+    cb.setCurrentIndex(1);
+    cb.setPopupAlignedToSelection(true);
+    auto* popup = openPopupFor(&cb, window);
+    ASSERT_NE(popup, nullptr);
+    ASSERT_TRUE(popupCardRect(popup).contains(cb.geometry().center()));
+    cb.setLineEdit(new QLineEdit);
+    ASSERT_TRUE(cb.isEditable());
+    ASSERT_TRUE(popup->isOpen());
+    EXPECT_EQ(popupCardRect(popup).top(), cb.geometry().bottom() + 1 + cb.popupOffset());
+    EXPECT_EQ(cb.currentText(), QStringLiteral("Two"));
+}
+
+TEST_F(ComboBoxTest, Contract_AlignedPopupPreservesWheelScrollAcrossHostLayoutUntilReopened)
+{
+    ComboBox cb(window);
+    cb.setGeometry(80, 160, 200, 32);
+    for (int i = 0; i < 30; ++i)
+        cb.addItem(QString::number(i));
+    cb.setCurrentIndex(15);
+    cb.setPopupAlignedToSelection(true);
+    auto* popup = openPopupFor(&cb, window);
+    ASSERT_NE(popup, nullptr);
+    auto* list = popup->findChild<QAbstractItemView*>("ComboBoxPopupListView");
+    ASSERT_NE(list, nullptr);
+    auto* bar = list->verticalScrollBar();
+    const int initial = bar->value();
+    sendWheel(list->viewport(), -480);
+    ASSERT_TRUE(QTest::qWaitFor([&] { return bar->value() > initial; }));
+    const int scrolled = bar->value();
+    cb.move(105, 160);
+    window->resize(window->width() + 30, window->height());
+    QApplication::processEvents();
+    EXPECT_EQ(popupCardRect(popup).left(), cb.x());
+    EXPECT_EQ(bar->value(), scrolled);
+    EXPECT_EQ(cb.currentIndex(), 15);
+    cb.hidePopup();
+    ASSERT_EQ(openPopupFor(&cb, window), popup);
+    EXPECT_EQ(bar->value(), initial);
+    EXPECT_EQ(currentRowCenterY(list, window), cb.geometry().center().y());
 }
 
 TEST_F(ComboBoxTest, PopupOpensAsFlyoutAndClosesThroughLifecycle)

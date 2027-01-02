@@ -145,13 +145,14 @@ protected:
 private:
     friend class ComboBox;
     void commitIndex(const QModelIndex& index);
-    void updateLayout();
+    void updateLayout(bool opening = false);
     void scrollToAlignedRows();
     ComboBox* m_comboBox;
     fluent::collections::ListView* m_listView;
     ComboBoxItemDelegate* m_delegate;
     bool m_geometryUpdatePending = false;
     ::fluent::overlay::AlignedPopupRows m_alignedRows;
+    int m_alignedScrollValue = 0;
 };
 
 ComboBoxItemDelegate::ComboBoxItemDelegate(FluentElement* themeHost, QAbstractItemView* view, QObject* parent)
@@ -298,7 +299,7 @@ void ComboBox::ComboBoxPopup::showForComboBox()
     m_listView->selectionModel()->setCurrentIndex(current,
         QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
 
-    updateLayout();
+    updateLayout(/*opening=*/true);
     if (isOpen() || isVisible()) {
         show();
         raise();
@@ -364,8 +365,12 @@ void ComboBox::ComboBoxPopup::refreshFont()
     m_listView->viewport()->update();
 }
 
-void ComboBox::ComboBoxPopup::updateLayout()
+void ComboBox::ComboBoxPopup::updateLayout(bool opening)
 {
+    // Only follow a moving anchor while the list is still at its last automatic position.
+    // zh_CN: 仅在列表仍处于上次自动定位的位置时跟随锚点，保留用户主动滚动的浏览位置。
+    const bool followSelection = !m_alignedRows.count
+        || m_listView->verticalScrollBar()->value() == m_alignedScrollValue;
     setLayoutDirection(m_comboBox->layoutDirection());
     const int itemCount = m_comboBox->count();
     const int itemH = popupRowHeight(m_listView->font());
@@ -381,6 +386,7 @@ void ComboBox::ComboBoxPopup::updateLayout()
     const int current = m_comboBox->currentIndex();
     m_alignedRows = {};
     if (m_comboBox->isPopupAlignedToSelection() && !m_comboBox->isEditable() && current >= 0 && current < itemCount
+        && m_listView->model()
         && m_listView->model()->index(current, m_listView->modelColumn(), m_listView->rootIndex()).isValid()) {
         m_alignedRows = space.alignedRows(anchor, itemH, cardInset, itemCount, current, maxVisible);
         rowsH = qMin(m_alignedRows.count * itemH, qMax(1, space.bounds.height() - 2 * cardInset));
@@ -411,7 +417,7 @@ void ComboBox::ComboBoxPopup::updateLayout()
     m_listView->doItemsLayout();
     m_listView->refreshFluentScrollChrome();
     if (isOpen() || isVisible()) {
-        if (m_alignedRows.count)
+        if (!opening && m_alignedRows.count && followSelection)
             scrollToAlignedRows();
         move(computePosition());
     }
@@ -419,9 +425,12 @@ void ComboBox::ComboBoxPopup::updateLayout()
 
 void ComboBox::ComboBoxPopup::scrollToAlignedRows()
 {
+    if (!m_listView->model())
+        return;
     const auto first = m_listView->model()->index(m_alignedRows.first, m_listView->modelColumn(),
         m_listView->rootIndex());
     m_listView->scrollTo(first, QAbstractItemView::PositionAtTop);
+    m_alignedScrollValue = m_listView->verticalScrollBar()->value();
     const auto pending = m_listView->currentIndex();
     if (pending.isValid() && pending.row() != m_comboBox->currentIndex())
         m_listView->scrollTo(pending, QAbstractItemView::EnsureVisible);
@@ -461,10 +470,15 @@ QPoint ComboBox::ComboBoxPopup::computePosition() const
     const QRect anchor = ::fluent::overlay::presentedRectInTopLevel(m_comboBox);
 
     const QRect surface = ::fluent::overlay::overlaySurfaceRect(top);
-    const auto space = ::fluent::overlay::fieldPopupSpace(anchor, surface, anchorOffset(), kPopupWindowMargin);
-    const QPoint cardTopLeft = ::fluent::overlay::fieldPopupCardTopLeft(anchor, cardSize, surface,
-        m_comboBox->layoutDirection(), space.opensAbove(cardH), anchorOffset(), kPopupWindowMargin, clampToWindow(),
-        m_alignedRows.selectedCenter);
+    QPoint cardTopLeft;
+    if (m_alignedRows.count) {
+        cardTopLeft = ::fluent::overlay::alignedFieldPopupCardTopLeft(anchor, cardSize, surface,
+            m_comboBox->layoutDirection(), m_alignedRows.selectedCenter, kPopupWindowMargin, clampToWindow());
+    } else {
+        const auto space = ::fluent::overlay::fieldPopupSpace(anchor, surface, anchorOffset(), kPopupWindowMargin);
+        cardTopLeft = ::fluent::overlay::fieldPopupCardTopLeft(anchor, cardSize, surface, m_comboBox->layoutDirection(),
+            space.opensAbove(cardH), anchorOffset(), kPopupWindowMargin, clampToWindow());
+    }
 
     return ::fluent::overlay::outerTopLeftForVisibleCard(cardTopLeft, shadow);
 }
@@ -839,6 +853,8 @@ void ComboBox::setLineEdit(QLineEdit* edit)
     synchronizeLineEdit();
     applyLineEditStyle();
     layoutLineEdit();
+    if (m_popupAlignedToSelection && m_popup && m_popup->isOpen())
+        m_popup->updateLayout();
     update();
 }
 
