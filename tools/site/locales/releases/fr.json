@@ -1,4 +1,12 @@
 {
+"b6d4b09e":"Les applications de bureau en C++ peuvent ajuster le zoom de toutes les fenêtres ouvertes à la fois. Liez la cible facultative `FluentQt::InterfaceZoom` une seule fois à l’application hôte et utilisez la même version de Qt que le SDK.",
+"09ddcffc":"Avec `ComboBox::setPopupAlignedToSelection(true)`, la ligne sélectionnée s’aligne sur le champ non modifiable si l’espace le permet. Cette option est désactivée par défaut.",
+"fe183382":"`PromptComposer` accepte un sélecteur de mode personnalisé. Activez `setFollowUpEnabled(true)` pour poser une question complémentaire avec le raccourci d’envoi pendant la génération de la réponse.",
+"a89b40b6":"`DiffView::setTexts()` met à jour les deux textes et ne calcule les différences qu’une fois.",
+"45e6deae":"En C++, `ThemeRegistry::setCodeFontFamilyOverride()` définit la police du code dans `CodeBlock` et `DiffView`, ainsi que celle du code en ligne et des blocs de code dans `MarkdownView`.",
+"ff5155a4":"Si le chaînage du défilement est activé, une vue `ScrollView` imbriquée transmet les gestes du pavé tactile à son parent dès qu’elle atteint le bord dans le sens du défilement.",
+"b14a98f4":"En mode 3D, l’indicateur de zoom réagit immédiatement à chaque raccourci. La scène ne se met à jour qu’une fois, au niveau de zoom final.",
+"52022752":"Dans l’exemple de `ComboBox` avec une longue liste, activez puis désactivez « Align selected row » pour comparer les positions de la liste déroulante.",
 "d8284c36":"Le module facultatif `WebBridge` permet aux applications de bureau C++ d’utiliser le moteur web du système pour prévisualiser du HTML ou échanger des messages avec une page de confiance.",
 "4ceb3ff8":"Toute l’étiquette de `CheckBox` ou de `RadioButton` est cliquable. Cliquer dans l’espace vide qui suit reste sans effet.",
 "6b023122":"Dans `DiffView`, vous pouvez copier une modification, ajouter une note et demander son acceptation ou son rejet.",

@@ -1,4 +1,12 @@
 {
+"b6d4b09e":"Las aplicaciones de escritorio en C++ pueden ajustar el zoom de todas las ventanas abiertas a la vez. Enlace el destino opcional `FluentQt::InterfaceZoom` una sola vez en la aplicación principal y use la misma versión de Qt que el SDK.",
+"09ddcffc":"Use `ComboBox::setPopupAlignedToSelection(true)` para alinear la fila seleccionada con el campo no editable si hay espacio. Esta opción está desactivada por defecto.",
+"fe183382":"`PromptComposer` admite un selector de modo personalizado. Active `setFollowUpEnabled(true)` para hacer otra pregunta con el atajo de envío mientras se genera la respuesta.",
+"a89b40b6":"`DiffView::setTexts()` actualiza ambos textos y calcula las diferencias una sola vez.",
+"45e6deae":"En C++, `ThemeRegistry::setCodeFontFamilyOverride()` define la fuente del código en `CodeBlock` y `DiffView`, así como la del código en línea y los bloques de código de `MarkdownView`.",
+"ff5155a4":"Con el desplazamiento encadenado activado, una vista `ScrollView` anidada pasa los gestos del panel táctil al contenedor superior al llegar al límite en la dirección del desplazamiento.",
+"b14a98f4":"En el modo 3D, el indicador de zoom responde al instante a cada atajo de teclado. La escena se actualiza una sola vez con el nivel de zoom final.",
+"52022752":"En el ejemplo de `ComboBox` con una lista larga, active y desactive «Align selected row» para comparar las posiciones de la lista desplegable.",
 "d8284c36":"Con el complemento opcional `WebBridge`, las aplicaciones de escritorio en C++ pueden usar el motor web del sistema para previsualizar HTML o intercambiar mensajes con una página de confianza.",
 "4ceb3ff8":"Puede pulsar en toda la etiqueta de `CheckBox` o `RadioButton`. El espacio en blanco que sigue a la etiqueta no responde a los clics.",
 "6b023122":"En `DiffView` puede copiar un solo cambio, añadir una nota y solicitar que se acepte o se rechace.",
