@@ -3036,8 +3036,9 @@ TEST_F(GallerySpatialTest, NativeDonutSampleReadoutEscapesCardInBothGalleryModes
     navigation->contentHost()->insertPage(0, panel);
     navigation->contentHost()->setCurrentIndex(0, 0, false);
     GallerySpatialController controller(&window, navigation);
-    window.show();
-    ASSERT_TRUE(QTest::qWaitForWindowExposed(&window));
+    // A pending native activation change dismisses chart readouts on window deactivation.
+    // zh_CN: 窗口失活时读数浮层会关闭，先等待原生窗口完成激活再选择数据点。
+    ASSERT_TRUE(tests::support::showAndFocusWidget(&window));
     auto* view = panel->findChild<spatial::SpatialView*>("spatialPreviewView");
     ASSERT_NE(view, nullptr);
     ASSERT_EQ(view->itemCount(), 1);
@@ -3058,6 +3059,10 @@ TEST_F(GallerySpatialTest, NativeDonutSampleReadoutEscapesCardInBothGalleryModes
                 5000));
         }
         controller.cancelTransition();
+        // Switching the rendering surface can enqueue another native activation change.
+        // zh_CN: 切换渲染表面也会触发原生窗口重新激活，等布局稳定后再打开读数浮层。
+        ASSERT_TRUE(tests::support::waitForStableLayouts({card}));
+        ASSERT_TRUE(tests::support::showAndFocusWidget(&window));
         slider->setValue(spatial ? 42 : 65);
         chart->setCurrentPoint(0, 0);
         ASSERT_TRUE(QTest::qWaitFor(
@@ -6172,6 +6177,14 @@ TEST_F(GallerySpatialTest, NativeFlipViewHoverReachesContainerAndNavigationWorks
     auto* controller = window.findChild<GallerySpatialController*>();
     ASSERT_NE(controller, nullptr);
     auto* handle = window.windowHandle();
+    const QPoint originalCursor = QCursor::pos();
+    const auto restoreCursor = qScopeGuard([originalCursor] { QCursor::setPos(originalCursor); });
+    const auto movePointer = [handle](const QPoint& position) {
+        // Keep native hover and the injected move together when handing input back to 2D.
+        // zh_CN: 交还给 2D 输入时，保持原生光标与测试窗口收到的移动事件一致。
+        QCursor::setPos(handle->mapToGlobal(position));
+        QTest::mouseMove(handle, position);
+    };
     const auto point = [&](const QPoint& local) {
         return handle->mapFromGlobal(window.mapToGlobal(controller->projectedPosition(view, local)));
     };
@@ -6186,7 +6199,7 @@ TEST_F(GallerySpatialTest, NativeFlipViewHoverReachesContainerAndNavigationWorks
         painter.end();
         return image;
     };
-    QTest::mouseMove(handle, QPoint(window.width() / 2, 24));
+    movePointer(QPoint(window.width() / 2, 24));
     QTest::qWait(80);
     for (int zoom : {75, 100}) {
         SCOPED_TRACE(zoom);
@@ -6204,10 +6217,10 @@ TEST_F(GallerySpatialTest, NativeFlipViewHoverReachesContainerAndNavigationWorks
             }
             view->setCurrentIndex(1);
             QTest::qWait(250);
-            QTest::mouseMove(handle, QPoint(window.width() / 2, 24));
+            movePointer(QPoint(window.width() / 2, 24));
             QTest::qWait(80);
             const auto idle = captureView();
-            QTest::mouseMove(handle, point(view->rect().center()));
+            movePointer(point(view->rect().center()));
             QTest::qWait(250);
             const auto hover = captureView();
             const qreal dpr = hover.devicePixelRatio();
