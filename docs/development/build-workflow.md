@@ -329,7 +329,7 @@ and generated files differently, but CMake owns the module hierarchy.
 The official [`fluent-qt` vcpkg port](https://github.com/microsoft/vcpkg/tree/master/ports/fluent-qt)
 (available in `microsoft/vcpkg` starting with `1.12.4`) builds the static C++
 Widgets library against vcpkg's Qt 6. Gallery, tests, PySide6 and optional
-FluentQt modules (`Plugins`, `ChartTools`, `Particles`, `Spatial`, `QmlBridge`, `WebBridge`) are excluded.
+FluentQt modules (`InterfaceZoom`, `Plugins`, `ChartTools`, `Particles`, `Spatial`, `QmlBridge`, `WebBridge`) are excluded.
 
 ### Manifest mode (recommended)
 
@@ -395,6 +395,12 @@ release's `fluent-qt-vX.Y.Z-vcpkg.zip` asset (or copy the checked-in
 [`ports/fluent-qt`](../../ports/fluent-qt) recipe) into `vcpkg-ports/` and add
 `{ "overlay-ports": ["./vcpkg-ports"] }` to `vcpkg-configuration.json` (or pass
 `--overlay-ports=./vcpkg-ports`).
+
+For **1.14.4**, use the corrected [Widgets port](../../ports/fluent-qt).
+The original ZIP can fail to configure on Linux with vcpkg's Qt 6.10.2
+because a private Qt probe cannot resolve `PCRE2::16BIT`. If you already
+extracted that ZIP, add `-DFLUENT_QT_INTERFACE_ZOOM_LIVE=OFF` to the
+`vcpkg_cmake_configure` options in `fluent-qt/portfile.cmake`.
 
 ## Build the Widgets library with Conan 2
 

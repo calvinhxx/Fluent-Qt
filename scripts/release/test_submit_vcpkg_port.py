@@ -8,9 +8,23 @@ import unittest
 from unittest.mock import patch
 
 import submit_vcpkg_port as submitter
+from backport_vcpkg_port import backport
 
 
 class VcpkgSubmissionTest(unittest.TestCase):
+    def test_widgets_backport_rejects_an_unrecognized_port_and_leaves_other_tags_alone(self):
+        with tempfile.TemporaryDirectory() as directory:
+            port = Path(directory)
+            recipe = port / "portfile.cmake"
+            original = b"unexpected recipe\n        -DFLUENT_QT_DEBUG_RELEASE_RUNTIME=OFF\n"
+            recipe.write_bytes(original)
+            for tag in ("v1.14.3", "v1.14.5"):
+                backport(tag, port)
+                self.assertEqual(recipe.read_bytes(), original)
+            with self.assertRaisesRegex(ValueError, "Unexpected v1.14.4"):
+                backport("v1.14.4", port)
+            self.assertEqual(recipe.read_bytes(), original)
+
     def prepare(self, *, current, changed="", verified=None, push=True, fail=None, parent=submitter.UPSTREAM):
         upstream = "a" * 40
         calls = []
