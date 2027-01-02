@@ -727,20 +727,35 @@ QVector<GallerySample> comboBoxSamples()
             },
             true),
         makeSample(QStringLiteral("combobox-many-items"), QStringLiteral("Popup with many items"),
-            QStringLiteral("Long option lists use the ComboBox popup ListView and keep the "
-                           "selected item visible."),
             QStringLiteral(
+                "Align the selected row with the field, or clear the checkbox to open the list above or below."),
+            QStringLiteral(
+                "auto* layout = new QHBoxLayout(this);\n"
+                "layout->setSpacing(16);\n"
                 "auto* comboBox = new ComboBox(this);\n"
                 "QStringList items;\n"
                 "for (int i = 1; i <= 20; ++i)\n"
                 "    items << QString(\"Item %1\").arg(i);\n"
                 "comboBox->addItems(items);\n"
-                "comboBox->setCurrentIndex(5);"),
+                "comboBox->setCurrentIndex(5);\n"
+                "comboBox->setFixedWidth(160);\n"
+                "auto* align = new CheckBox(\"Align selected row\", this);\n"
+                "connect(align, &CheckBox::toggled, comboBox, &ComboBox::setPopupAlignedToSelection);\n"
+                "align->setChecked(true);\n"
+                "layout->addWidget(comboBox);\n"
+                "layout->addWidget(align);"),
             [](QWidget* parent) {
+                QWidget* group = horizontalGroup(parent, 16);
                 QStringList items;
                 for (int i = 1; i <= 20; ++i)
                     items << QStringLiteral("Item %1").arg(i);
-                return makeComboBox(parent, items, 5);
+                auto* comboBox = makeComboBox(group, items, 5, 160);
+                auto* align = new CheckBox(QStringLiteral("Align selected row"), group);
+                QObject::connect(align, &CheckBox::toggled, comboBox, &ComboBox::setPopupAlignedToSelection);
+                align->setChecked(true);
+                group->layout()->addWidget(comboBox);
+                group->layout()->addWidget(align);
+                return group;
             }),
         makeSample(QStringLiteral("combobox-appearance"), QStringLiteral("Typography and chevron"),
             QStringLiteral("Font role, padding, chevron glyph, and popup offset are exposed for "

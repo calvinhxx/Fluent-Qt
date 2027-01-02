@@ -773,14 +773,22 @@ register_source_samples(
                 """)),
         ),
         "combobox-many-items": (
-            "combo_box",
+            "root",
             _script(
                 """
-                combo_box = fluentqt.ComboBox(globals().get("gallery_parent"))
+                root = QWidget()
+                layout = QHBoxLayout(root)
+                combo_box = fluentqt.ComboBox(root)
                 combo_box.addItems([f"Item {index}" for index in range(1, 21)])
                 combo_box.setCurrentIndex(5)
-                combo_box.setFixedWidth(200)
-                """
+                combo_box.setFixedWidth(160)
+                align = fluentqt.CheckBox("Align selected row", root)
+                align.toggled.connect(combo_box.setPopupAlignedToSelection)
+                align.setChecked(True)
+                layout.addWidget(combo_box)
+                layout.addWidget(align)
+                """,
+                _WIDGETS,
             ),
         ),
         "combobox-appearance": (

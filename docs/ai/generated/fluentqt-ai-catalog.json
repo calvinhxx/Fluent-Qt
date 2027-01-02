@@ -1947,10 +1947,15 @@
 "choices"
 ],
 "search_terms": [
+"above",
+"align",
 "basic",
+"below.",
+"checkbox",
 "chevron",
 "choices",
 "choose",
+"clear",
 "combobox",
 "combobox-appearance",
 "combobox-editable",
@@ -1967,17 +1972,13 @@
 "input",
 "item",
 "items",
-"keep",
 "layouts.",
 "list",
-"lists",
-"listview",
-"long",
 "losing",
 "many",
 "offset",
 "one",
-"option",
+"open",
 "options.",
 "own",
 "padding",
@@ -1985,6 +1986,7 @@
 "preset",
 "refine",
 "role",
+"row",
 "selected",
 "selecting",
 "selection",
@@ -1997,9 +1999,7 @@
 "typography",
 "unit.",
 "updates",
-"use",
 "value",
-"visible.",
 "without",
 "your"
 ],
@@ -2048,8 +2048,12 @@
 {
 "id": "combobox-many-items",
 "title": "Popup with many items",
-"description": "Long option lists use the ComboBox popup ListView and keep the selected item visible.",
-"cpp_snippet": "auto* comboBox = new ComboBox(this);\nQStringList items;\nfor (int i = 1; i <= 20; ++i)\n    items << QString(\"Item %1\").arg(i);\ncomboBox->addItems(items);\ncomboBox->setCurrentIndex(5);"
+"description": "Align the selected row with the field, or clear the checkbox to open the list above or below.",
+"cpp_snippet": "auto* layout = new QHBoxLayout(this);\nlayout->setSpacing(16);\nauto* comboBox = new ComboBox(this);\nQStringList items;\nfor (int i = 1; i <= 20; ++i)\n    items << QString(\"Item %1\").arg(i);\ncomboBox->addItems(items);\ncomboBox->setCurrentIndex(5);\ncomboBox->setFixedWidth(160);\nauto* align = new CheckBox(\"Align selected row\", this);\nconnect(align, &CheckBox::toggled, comboBox, &ComboBox::setPopupAlignedToSelection);\nalign->setChecked(true);\nlayout->addWidget(comboBox);\nlayout->addWidget(align);",
+"preview_layout": {
+"orientation": "horizontal",
+"spacing": 16
+}
 },
 {
 "id": "combobox-appearance",

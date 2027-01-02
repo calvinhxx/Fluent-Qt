@@ -5264,6 +5264,23 @@ print("fluentqt_gallery._diagnostic_previews" in sys.modules)
             result.widget.deleteLater()
             QApplication.processEvents()
 
+    def test_long_combo_box_sample_compares_popup_placement(self):
+        entry = ENTRY_BY_ROUTE_ID["combobox"]
+        sample = next(item for item in entry.samples if item.id == "combobox-many-items")
+        card, result = _build_sample_card(entry, sample, None)
+        try:
+            box = card.findChild(fluentqt.ComboBox)
+            align = card.findChild(fluentqt.CheckBox)
+            self.assertTrue(align.isChecked())
+            self.assertTrue(box.isPopupAlignedToSelection())
+            align.click()
+            self.assertFalse(box.isPopupAlignedToSelection())
+            self.assertEqual(box.currentIndex(), 5)
+        finally:
+            card.close()
+            card.deleteLater()
+            QApplication.processEvents()
+
     def test_snapshot_network_pending_count_uses_visible_route(self):
         window = GalleryWindow(startup_visuals=False)
         window.navigate("flow-view", animated=False)

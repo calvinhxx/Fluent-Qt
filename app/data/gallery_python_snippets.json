@@ -108,7 +108,7 @@
     {
       "route_id": "combobox",
       "sample_id": "combobox-many-items",
-      "source": "combo_box = fluentqt.ComboBox()\ncombo_box.addItems([f\"Item {index}\" for index in range(1, 21)])\ncombo_box.setCurrentIndex(5)\ncombo_box.setFixedWidth(200)\n"
+      "source": "from PySide6.QtWidgets import QHBoxLayout\n\nlayout = QHBoxLayout(root)\nlayout.setSpacing(16)\ncombo_box = fluentqt.ComboBox()\ncombo_box.addItems([f'Item {index}' for index in range(1, 21)])\ncombo_box.setCurrentIndex(5)\ncombo_box.setFixedWidth(160)\nalign = fluentqt.CheckBox('Align selected row')\nalign.toggled.connect(combo_box.setPopupAlignedToSelection)\nalign.setChecked(True)\nlayout.addWidget(combo_box)\nlayout.addWidget(align)\n"
     },
     {
       "route_id": "combobox",
