@@ -187,9 +187,11 @@ def submit(tag, overlay, dry_run):
         run("git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential",
             "push", fork_url, f"HEAD:{ref}")
     release = f"https://github.com/calvinhxx/Fluent-Qt/releases/tag/{tag}"
+    overlay_link = f"[published overlay]({release.replace('/tag/', '/download/')}/fluent-qt-{tag}-vcpkg.zip)"
+    if tag == "v1.14.4":
+        overlay_link += " with one packaging fix (`FLUENT_QT_INTERFACE_ZOOM_LIVE=OFF` to avoid a private Qt probe)"
     body = (f"Packages the Qt Widgets SDK from [Fluent-Qt {tag}]({release}).\n\n"
-            "Windows and Linux consumers built and ran in Debug and Release using the "
-            f"[published overlay]({release.replace('/tag/', '/download/')}/fluent-qt-{tag}-vcpkg.zip). "
+            f"Windows and Linux consumers built and ran in Debug and Release using the {overlay_link}. "
             "The workflow ran `vcpkg x-add-version fluent-qt` and `vcpkg x-ci-verify-versions`.\n")
     if os.getenv("GITHUB_RUN_ID"):
         body += f"\n[Release checks](https://github.com/calvinhxx/Fluent-Qt/actions/runs/{os.environ['GITHUB_RUN_ID']})\n"

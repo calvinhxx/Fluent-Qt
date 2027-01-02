@@ -89,6 +89,7 @@ jobs:
             --pattern "fluent-qt-$RELEASE_TAG-vcpkg.zip" --output "$RUNNER_TEMP/overlay.zip"
           printf '%s  %s\n' "$OVERLAY_SHA256" "$RUNNER_TEMP/overlay.zip" | sha256sum --check --status
           unzip -q "$RUNNER_TEMP/overlay.zip" -d "$RUNNER_TEMP/release-port"
+          python3 scripts/release/backport_vcpkg_port.py "$RELEASE_TAG" "$RUNNER_TEMP/release-port/fluent-qt"
           cd registry
           ./bootstrap-vcpkg.sh -disableMetrics
 

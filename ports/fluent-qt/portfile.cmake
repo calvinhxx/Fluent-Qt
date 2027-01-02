@@ -21,6 +21,7 @@ vcpkg_cmake_configure(
     OPTIONS
         -DFLUENT_QT_BUILD_EXAMPLES=OFF
         -DFLUENT_QT_DEBUG_RELEASE_RUNTIME=OFF
+        -DFLUENT_QT_INTERFACE_ZOOM_LIVE=OFF
 )
 vcpkg_cmake_install()
 vcpkg_cmake_config_fixup(PACKAGE_NAME FluentQt CONFIG_PATH lib/cmake/FluentQt)

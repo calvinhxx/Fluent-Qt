@@ -82,6 +82,8 @@ jobs:
           }
           Remove-Item ports/fluent-qt -Recurse -Force
           Expand-Archive -Path $zip -DestinationPath ports
+          python scripts/release/backport_vcpkg_port.py $env:RELEASE_TAG ports/fluent-qt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Install Linux build and display dependencies
         if: runner.os == 'Linux'
