@@ -3404,6 +3404,24 @@ TEST_F(GalleryContentPagesTest, NotificationLifecycleSamplesMatchPreviewBehavior
     QCoreApplication::processEvents();
 }
 
+TEST_F(GalleryContentPagesTest, LongComboBoxSampleComparesPopupPlacementWithoutChangingSelection)
+{
+    fluent::gallery::GallerySample sample;
+    ASSERT_TRUE(findSampleById(QStringLiteral("combobox"), QStringLiteral("combobox-many-items"), &sample));
+    EXPECT_TRUE(sample.codeSnippet.contains(QStringLiteral("&ComboBox::setPopupAlignedToSelection")));
+    std::unique_ptr<QWidget> preview(sample.createPreview(nullptr));
+    ASSERT_NE(preview, nullptr);
+    auto* box = preview->findChild<ComboBox*>();
+    auto* align = preview->findChild<fluent::basicinput::CheckBox*>();
+    ASSERT_NE(box, nullptr);
+    ASSERT_NE(align, nullptr);
+    EXPECT_TRUE(align->isChecked());
+    EXPECT_TRUE(box->isPopupAlignedToSelection());
+    align->click();
+    EXPECT_FALSE(box->isPopupAlignedToSelection());
+    EXPECT_EQ(box->currentIndex(), 5);
+}
+
 TEST_F(GalleryContentPagesTest, EditableComboBoxSampleMakesCustomValueContractVisible)
 {
     fluent::gallery::GallerySample sample;
