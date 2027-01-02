@@ -8,6 +8,7 @@ import { parseHeatMapRows } from '../../site/studio/studio-heatmap.mjs';
 import {
   ANCHOR_CHILD_SCHEMA,
   auditStudioLayout,
+  auditViewportIsSettling,
   ANCHOR_PROP_KEYS,
   MAX_DEPTH,
   MAX_NODES,
@@ -1864,6 +1865,17 @@ test('playground sharing only accepts current public properties and excludes pas
   assert.deepEqual(playgroundValues(schema, values, true), {...safe, text: '用户', rows: [[2]]});
   assert.deepEqual(playgroundValues(schema, {width: 999, style: 'Unknown', rows: [[{}]]}, true), {});
   assert.deepEqual(playgroundValues(schema, {password: 'abc', text: 'a'.repeat(11), rows: [[1],[2],[3]]}, true), {});
+});
+
+test('Qt layout audit distinguishes a stale scrollbar gutter from a scrollable artboard', () => {
+  const root = {id: 'root', type: 'VBox'};
+  const nodes = {root: {visible: true, x: 0, y: 0, w: 400, h: 1557}};
+  const report = {canvasWidth: 400, viewportWidth: 393, contentHeight: 1557, viewportHeight: 1577};
+  assert.equal(auditViewportIsSettling(report), true);
+  assert.equal(auditViewportIsSettling({...report, viewportHeight: 560}), false);
+  assert.equal(auditViewportIsSettling({...report, viewportWidth: 400}), false);
+  assert.deepEqual(auditStudioLayout(root, nodes, 400), []);
+  assert.deepEqual(auditStudioLayout(root, nodes, 393), [{kind: 'overflow', id: 'root'}]);
 });
 
 test('Width checks flag actual clipping, overflow and sibling collisions without changing the document', () => {
