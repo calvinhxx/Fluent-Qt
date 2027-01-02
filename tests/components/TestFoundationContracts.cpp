@@ -8,6 +8,7 @@
 #include "components/dialogs_flyouts/ContentDialog.h"
 #include "components/collections/DrawerView.h"
 #include "components/status_info/ToolTip.h"
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QGraphicsProxyWidget>
 #include <QGraphicsScene>
@@ -286,6 +287,15 @@ TEST(FoundationContractsTest, Contract_ProjectedAnchorsChoosePlacementBeforeCont
     ASSERT_NE(comboPopup, nullptr);
     EXPECT_EQ(overlay::visibleCardGeometry(comboPopup->geometry()).bottom(),
         projected.top() - anchor.popupOffset() - 1);
+    anchor.hidePopup();
+
+    anchor.setCurrentIndex(5);
+    anchor.setPopupAlignedToSelection(true);
+    anchor.showPopup();
+    auto* list = comboPopup->findChild<QAbstractItemView*>("ComboBoxPopupListView");
+    ASSERT_NE(list, nullptr);
+    EXPECT_EQ(list->viewport()->mapTo(&window, list->visualRect(list->currentIndex()).center()).y(),
+        projected.center().y());
     anchor.hidePopup();
 
     root.setProperty(overlay::presentationTransformPropertyName(), QVariant());

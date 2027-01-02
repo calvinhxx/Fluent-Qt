@@ -146,10 +146,12 @@ private:
     friend class ComboBox;
     void commitIndex(const QModelIndex& index);
     void updateLayout();
+    void scrollToAlignedRows();
     ComboBox* m_comboBox;
     fluent::collections::ListView* m_listView;
     ComboBoxItemDelegate* m_delegate;
     bool m_geometryUpdatePending = false;
+    ::fluent::overlay::AlignedPopupRows m_alignedRows;
 };
 
 ComboBoxItemDelegate::ComboBoxItemDelegate(FluentElement* themeHost, QAbstractItemView* view, QObject* parent)
@@ -311,7 +313,9 @@ void ComboBox::ComboBoxPopup::showForComboBox()
     if (!guard)
         return;
 
-    if (m_comboBox->currentIndex() >= 0) {
+    if (m_alignedRows.count) {
+        scrollToAlignedRows();
+    } else if (m_comboBox->currentIndex() >= 0) {
         m_listView->scrollTo(
             m_listView->model()->index(m_comboBox->currentIndex(), m_comboBox->modelColumn(),
                 m_comboBox->rootModelIndex()),
@@ -374,7 +378,15 @@ void ComboBox::ComboBoxPopup::updateLayout()
     const QRect anchor = ::fluent::overlay::presentedRectInTopLevel(m_comboBox);
     const auto space = ::fluent::overlay::fieldPopupSpace(anchor, surface, m_comboBox->popupOffset(),
         kPopupWindowMargin);
-    rowsH = qMin(rowsH, qMax(1, space.capacity(rowsH + 2 * cardInset) - 2 * cardInset));
+    const int current = m_comboBox->currentIndex();
+    m_alignedRows = {};
+    if (m_comboBox->isPopupAlignedToSelection() && !m_comboBox->isEditable() && current >= 0 && current < itemCount
+        && m_listView->model()->index(current, m_listView->modelColumn(), m_listView->rootIndex()).isValid()) {
+        m_alignedRows = space.alignedRows(anchor, itemH, cardInset, itemCount, current, maxVisible);
+        rowsH = qMin(m_alignedRows.count * itemH, qMax(1, space.bounds.height() - 2 * cardInset));
+    } else {
+        rowsH = qMin(rowsH, qMax(1, space.capacity(rowsH + 2 * cardInset) - 2 * cardInset));
+    }
     const int widestText = itemCount ? qCeil(m_comboBox->widestItemText(m_listView->font())) + 2 : 0;
 
     int scrollClearance = 0;
@@ -398,8 +410,21 @@ void ComboBox::ComboBoxPopup::updateLayout()
     m_listView->clearMask();
     m_listView->doItemsLayout();
     m_listView->refreshFluentScrollChrome();
-    if (isOpen() || isVisible())
+    if (isOpen() || isVisible()) {
+        if (m_alignedRows.count)
+            scrollToAlignedRows();
         move(computePosition());
+    }
+}
+
+void ComboBox::ComboBoxPopup::scrollToAlignedRows()
+{
+    const auto first = m_listView->model()->index(m_alignedRows.first, m_listView->modelColumn(),
+        m_listView->rootIndex());
+    m_listView->scrollTo(first, QAbstractItemView::PositionAtTop);
+    const auto pending = m_listView->currentIndex();
+    if (pending.isValid() && pending.row() != m_comboBox->currentIndex())
+        m_listView->scrollTo(pending, QAbstractItemView::EnsureVisible);
 }
 
 void ComboBox::ComboBoxPopup::onThemeUpdated()
@@ -438,7 +463,8 @@ QPoint ComboBox::ComboBoxPopup::computePosition() const
     const QRect surface = ::fluent::overlay::overlaySurfaceRect(top);
     const auto space = ::fluent::overlay::fieldPopupSpace(anchor, surface, anchorOffset(), kPopupWindowMargin);
     const QPoint cardTopLeft = ::fluent::overlay::fieldPopupCardTopLeft(anchor, cardSize, surface,
-        m_comboBox->layoutDirection(), space.opensAbove(cardH), anchorOffset(), kPopupWindowMargin, clampToWindow());
+        m_comboBox->layoutDirection(), space.opensAbove(cardH), anchorOffset(), kPopupWindowMargin, clampToWindow(),
+        m_alignedRows.selectedCenter);
 
     return ::fluent::overlay::outerTopLeftForVisibleCard(cardTopLeft, shadow);
 }
@@ -687,6 +713,16 @@ void ComboBox::setPopupOffset(int offset)
     emit layoutChanged();
 }
 
+void ComboBox::setPopupAlignedToSelection(bool aligned)
+{
+    if (m_popupAlignedToSelection == aligned)
+        return;
+    m_popupAlignedToSelection = aligned;
+    if (m_popup && m_popup->isOpen())
+        m_popup->updateLayout();
+    emit popupAlignedToSelectionChanged(aligned);
+}
+
 void ComboBox::setPressProgress(qreal p)
 {
     m_pressProgress = p;
@@ -782,6 +818,8 @@ void ComboBox::setEditable(bool editable)
         setMouseTracking(false);
         m_chevronHovered = false;
     }
+    if (m_popupAlignedToSelection && m_popup && m_popup->isOpen())
+        m_popup->updateLayout();
     update();
 }
 

@@ -157,7 +157,15 @@ to the visible card or panel, excluding shadow margins.
 Input dropdowns use the private `FieldPopupGeometry_p.h` policy: an 8 logical-pixel
 visible gap, logical leading-edge alignment, the roomier side when the preferred
 bottom side cannot fit, and containment in the owning window. ComboBox preserves
-its explicit `popupOffset` override. ComboBox, MultiSelectComboBox, AutoSuggestBox
+its explicit `popupOffset` override for this default placement.
+
+With `setPopupAlignedToSelection(true)`, a non-editable ComboBox opens its
+selected row over the field. The list scrolls to keep the row centered on the
+field where possible. Window containment takes priority at the ends of the
+list. Keyboard navigation and scrolling leave the card in place. An editable
+field or one with no selection uses the default placement and gap.
+
+ComboBox, MultiSelectComboBox, AutoSuggestBox
 (including TagInput) and TreeSelect reuse these calculations; their content
 layouts retain responsibility for fitting rows and status controls. Generic
 Flyout, dialogs and native command menus retain their separate placement roles.

@@ -5866,6 +5866,13 @@ class FluentQtBindingTest(unittest.TestCase):
         self.assertTrue(combo.chevronGlyph())
         self.assertGreater(combo.chevronSize(), 0)
         self.assertGreaterEqual(combo.popupOffset(), 0)
+        self.assertFalse(combo.isPopupAlignedToSelection())
+        alignments = []
+        combo.popupAlignedToSelectionChanged.connect(alignments.append)
+        combo.setPopupAlignedToSelection(True)
+        combo.setPopupAlignedToSelection(True)
+        self.assertTrue(combo.isPopupAlignedToSelection())
+        self.assertEqual(alignments, [True])
         self.assertEqual(combo.pressProgress(), 0.0)
 
         font_changes = []

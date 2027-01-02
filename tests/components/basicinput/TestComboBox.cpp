@@ -432,6 +432,11 @@ QRect popupCardRect(QWidget* popup)
         -::Spacing::Standard);
 }
 
+int currentRowCenterY(QAbstractItemView* list, QWidget* window)
+{
+    return list->viewport()->mapTo(window, list->visualRect(list->currentIndex()).center()).y();
+}
+
 bool isAccentLike(const QColor& pixel, const QColor& accent)
 {
     if (pixel.alpha() < 120)
@@ -1124,6 +1129,92 @@ TEST_F(ComboBoxTest, Contract_EditablePopupCommitsPreserveTextGeometry)
 }
 
 // ─── Flyout 弹层行为测试 ────────────────────────────────────────────────────
+
+TEST_F(ComboBoxTest, Contract_SelectionAlignmentIsOptInAndFallsBackForEditableOrEmptySelection)
+{
+    ComboBox cb(window);
+    cb.setGeometry(80, 160, 200, 32);
+    cb.addItems({"One", "Two", "Three"});
+    cb.setCurrentIndex(1);
+    cb.setPopupOffset(13);
+    EXPECT_FALSE(cb.isPopupAlignedToSelection());
+    QSignalSpy changes(&cb, &ComboBox::popupAlignedToSelectionChanged);
+    auto* popup = openPopupFor(&cb, window);
+    ASSERT_NE(popup, nullptr);
+    auto* list = popup->findChild<QAbstractItemView*>("ComboBoxPopupListView");
+    ASSERT_NE(list, nullptr);
+    const int below = cb.geometry().bottom() + 1 + cb.popupOffset();
+    EXPECT_EQ(popupCardRect(popup).top(), below);
+    ASSERT_TRUE(cb.setProperty("popupAlignedToSelection", true));
+    cb.setPopupAlignedToSelection(true);
+    EXPECT_EQ(changes.count(), 1);
+    EXPECT_EQ(currentRowCenterY(list, window), cb.geometry().center().y());
+    cb.setPopupAlignedToSelection(false);
+    EXPECT_EQ(popupCardRect(popup).top(), below);
+    EXPECT_EQ(changes.count(), 2);
+    cb.hidePopup();
+
+    cb.setPopupAlignedToSelection(true);
+    for (const int row : {0, 1, 2, -1}) {
+        cb.setCurrentIndex(row);
+        ASSERT_EQ(openPopupFor(&cb, window), popup);
+        if (row < 0)
+            EXPECT_EQ(popupCardRect(popup).top(), below);
+        else
+            EXPECT_EQ(currentRowCenterY(list, window), cb.geometry().center().y());
+        cb.hidePopup();
+    }
+    cb.setCurrentIndex(1);
+    cb.setEditable(true);
+    ASSERT_EQ(openPopupFor(&cb, window), popup);
+    EXPECT_TRUE(cb.isPopupAlignedToSelection());
+    EXPECT_EQ(popupCardRect(popup).top(), below);
+}
+
+TEST_F(ComboBoxTest, Contract_AlignedLongListUsesScrollRangeAtWindowEdgesAndKeepsPendingSelection)
+{
+    ComboBox cb(window);
+    cb.setLayoutDirection(Qt::RightToLeft);
+    cb.setGeometry(260, 18, 140, 32);
+    for (int row = 0; row < 30; ++row)
+        cb.addItem(QStringLiteral("A long option with number %1").arg(row));
+    cb.setCurrentIndex(15);
+    cb.setPopupAlignedToSelection(true);
+    QSignalSpy activated(&cb, qOverload<int>(&QComboBox::activated));
+    auto* popup = openPopupFor(&cb, window);
+    ASSERT_NE(popup, nullptr);
+    auto* list = popup->findChild<QAbstractItemView*>("ComboBoxPopupListView");
+    ASSERT_NE(list, nullptr);
+    for (const int top : {18, 200, 445}) {
+        cb.move(cb.x(), top);
+        ASSERT_TRUE(QTest::qWaitFor([&] { return currentRowCenterY(list, window) == cb.geometry().center().y(); }));
+        EXPECT_TRUE(window->rect().contains(popupCardRect(popup)));
+        EXPECT_EQ(popupCardRect(popup).right(), cb.geometry().right());
+        EXPECT_TRUE(list->viewport()->rect().contains(list->visualRect(list->currentIndex()).center()));
+        const auto first = list->indexAt(QPoint(10, 0));
+        const auto last = list->indexAt(QPoint(10, list->viewport()->height() - 1));
+        ASSERT_TRUE(first.isValid());
+        ASSERT_TRUE(last.isValid());
+        EXPECT_EQ(list->visualRect(first).top(), 0);
+        EXPECT_EQ(list->visualRect(last).bottom(), list->viewport()->height() - 1);
+        EXPECT_EQ(last.row() - first.row() + 1, 6);
+    }
+    const QRect card = popupCardRect(popup);
+    QTest::keyClick(list, Qt::Key_Down);
+    EXPECT_EQ(list->currentIndex().row(), 16);
+    EXPECT_EQ(cb.currentIndex(), 15);
+    EXPECT_EQ(popupCardRect(popup), card);
+    QTest::keyClick(list, Qt::Key_Escape);
+    EXPECT_FALSE(popup->isOpen());
+    EXPECT_EQ(activated.count(), 0);
+    ASSERT_EQ(openPopupFor(&cb, window), popup);
+    EXPECT_EQ(currentRowCenterY(list, window), cb.geometry().center().y());
+    QTest::keyClick(list, Qt::Key_Up);
+    QTest::keyClick(list, Qt::Key_Return);
+    EXPECT_EQ(cb.currentIndex(), 14);
+    EXPECT_EQ(activated.count(), 1);
+    EXPECT_FALSE(popup->isOpen());
+}
 
 TEST_F(ComboBoxTest, PopupOpensAsFlyoutAndClosesThroughLifecycle)
 {
