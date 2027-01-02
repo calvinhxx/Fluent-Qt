@@ -16,8 +16,9 @@ using code_tokens::Palette;
 // zh_CN: 保留每个 Unicode 空白字符，避免富文本折叠空白后选区与源码错位。
 const QString kCodeBody = QStringLiteral("<body style=\"color:%1; white-space:pre-wrap;\">");
 const QString kParagraph = QStringLiteral("<p style=\"margin:0;\">");
+const QString kParagraphEnd = QStringLiteral("</p>");
 const QString kEmptyParagraph = QStringLiteral("<p style=\"margin:0; -qt-paragraph-type:empty;\"></p>");
-const QString kLineBreak = QStringLiteral("</p>") + kParagraph;
+const QString kLineBreak = kParagraphEnd + kParagraph;
 
 QString codeDocument(const QString& html, const QString& color)
 {
@@ -25,7 +26,7 @@ QString codeDocument(const QString& html, const QString& color)
     // whole file for each clipped paint. Zero margins retain snippet spacing.
     // zh_CN: 按源码行分段，让 Qt 跳过屏外文本块；零段距保持代码行间距。
     QString document = QStringLiteral("%1%2%3</p></body>").arg(kCodeBody.arg(color), kParagraph, html);
-    document.replace(kParagraph + QStringLiteral("</p>"), kEmptyParagraph);
+    document.replace(kParagraph + kParagraphEnd, kEmptyParagraph);
     return document;
 }
 
@@ -715,7 +716,9 @@ QString highlightDiffToHtml(const QString& code, bool darkTheme, CodeSourceMap* 
     // zh_CN: 文字单独放入 span，避免 Qt 在字形下方重复绘制半透明行底色。
     struct Paragraph {
         QString opening;
-        QString closing = QStringLiteral("</p>");
+        // Keep QStringLiteral out of local class initializers for MSVC 16.7 (#200).
+        // zh_CN: 避免在局部类的成员初始化器中展开 QStringLiteral，兼容 MSVC 16.7。
+        QString closing;
     };
     const auto tinted = [](const code_tokens::DiffLineColors& colors) {
         return Paragraph{
@@ -727,8 +730,8 @@ QString highlightDiffToHtml(const QString& code, bool darkTheme, CodeSourceMap* 
     const Paragraph added = tinted(pal.added);
     const Paragraph removed = tinted(pal.removed);
     const Paragraph header = tinted(pal.hunk);
-    const Paragraph meta{QStringLiteral("<p style=\"margin:0;color:%1;\">").arg(pal.metadata)};
-    const Paragraph context{kParagraph};
+    const Paragraph meta{QStringLiteral("<p style=\"margin:0;color:%1;\">").arg(pal.metadata), kParagraphEnd};
+    const Paragraph context{kParagraph, kParagraphEnd};
     DiffHunk hunk;
     const auto paragraphFor = [&](QStringView line) -> const Paragraph& {
         if (line.startsWith(u"@@")) {
