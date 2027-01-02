@@ -22,8 +22,8 @@
     "description": "从下拉列表中选择一项。",
     "height": 420,
     "example": "读取选中项",
-    "usage": "用 addItems() 添加候选项；选中变化时触发 currentIndexChanged，用 currentText() 读取文本。无选中项且内容为空时显示占位文字（可编辑模式下请设置到 lineEdit()）。",
-    "usage_en": "Add options with addItems(), listen to currentIndexChanged, and read the selected label via currentText(). Placeholder text shows when nothing is selected and input is empty (in editable mode, set it on lineEdit())."
+    "usage": "用 addItems() 添加选项，监听 currentIndexChanged，用 currentText() 读取选中文本。未选中且输入为空时显示占位文字，可编辑模式请在 lineEdit() 上设置。列表默认在输入框下方或上方展开。调用 setPopupAlignedToSelection(true) 后，非编辑模式会在空间允许时将选中行对准输入框。未选中时仍按默认方式展开。",
+    "usage_en": "Add options with addItems(), listen to currentIndexChanged and read the label with currentText(). Placeholder text appears when the selection and input are empty. Set it on lineEdit() in editable mode. The list opens below or above the field by default. Call setPopupAlignedToSelection(true) to align the selected row with the field when space allows. Editable fields and fields without a selection keep the default placement."
   },
   "dropdown-button": {
     "name": "下拉按钮",

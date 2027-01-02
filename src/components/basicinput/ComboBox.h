@@ -87,10 +87,19 @@ class FLUENT_QT_EXPORT ComboBox : public QComboBox, public FluentElement, public
      */
     Q_PROPERTY(QPoint chevronOffset READ chevronOffset WRITE setChevronOffset NOTIFY chevronChanged)
     /**
-     * @brief Popup offset from its anchor in pixels.
-     * zh_CN: 弹层相对锚点的像素偏移。
+     * @brief Gap in pixels when the popup opens above or below the field.
+     * zh_CN: 弹层在输入框上方或下方展开时的像素间距。
      */
     Q_PROPERTY(int popupOffset READ popupOffset WRITE setPopupOffset NOTIFY layoutChanged)
+    /**
+     * @brief Aligns the selected row with the field when space allows. Off by default.
+     * Editable fields and fields without a selection always open above or below.
+     * zh_CN: 空间允许时将选中行与输入框对齐，默认关闭。可编辑或未选中时始终在上方或下方展开。
+     */
+    Q_PROPERTY(bool popupAlignedToSelection
+        READ isPopupAlignedToSelection
+        WRITE setPopupAlignedToSelection
+        NOTIFY popupAlignedToSelectionChanged)
     /**
      * @brief Animated press progress for chevron click feedback.
      * zh_CN: 按压下拉箭头时的动画进度。
@@ -135,6 +144,9 @@ public:
 
     int popupOffset() const { return m_popupOffset; }
     void setPopupOffset(int offset);
+
+    bool isPopupAlignedToSelection() const { return m_popupAlignedToSelection; }
+    void setPopupAlignedToSelection(bool aligned);
 
     qreal pressProgress() const { return m_pressProgress; }
     void setPressProgress(qreal p);
@@ -185,6 +197,7 @@ public:
 signals:
     void fontRoleChanged();
     void layoutChanged();
+    void popupAlignedToSelectionChanged(bool aligned);
     void chevronChanged();
     void trailingTextChanged();
     void trailingWidgetChanged();
@@ -242,6 +255,7 @@ private:
     bool m_chevronHovered = false;
     bool m_popupVisible = false;
     bool m_ignoreNextPopupPress = false;
+    bool m_popupAlignedToSelection = false;
     qreal m_pressProgress = 0.0;
 
     QPropertyAnimation* m_pressAnimation = nullptr;
