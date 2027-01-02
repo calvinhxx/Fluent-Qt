@@ -2462,10 +2462,14 @@ TEST_F(GallerySpatialTest, GpuCacheRepaintsOnlyDamagedRowsOfTheChangedPanel)
     controller.cancelTransition();
 }
 
-TEST_F(GallerySpatialTest, NativeButtonPageHoverKeepsTheAccentInPartialFrames)
+namespace {
+enum class ButtonHoverFrame { SpatialTexture, NativeWindow };
+
+void verifyButtonPageHover(ButtonHoverFrame source)
 {
     if (tests::support::isHeadlessPlatform())
         GTEST_SKIP() << "Requires the native Gallery compositor and projected hover input";
+    const bool native = source == ButtonHoverFrame::NativeWindow;
     auto& settings = GallerySettings::instance();
     settings.setHomeParticlesEnabled(false);
     settings.setSpatialModeEnabled(true);
@@ -2474,8 +2478,15 @@ TEST_F(GallerySpatialTest, NativeButtonPageHoverKeepsTheAccentInPartialFrames)
     window.show();
     ASSERT_TRUE(QTest::qWaitForWindowExposed(&window));
     ASSERT_TRUE(QTest::qWaitFor([&] { return !window.findChild<GallerySplashScreen*>(); }, 15000));
-    window.activateWindow();
-    ASSERT_TRUE(QTest::qWaitForWindowActive(&window));
+    if (QGuiApplication::platformName().startsWith(QLatin1String("wayland"), Qt::CaseInsensitive)) {
+        // Probe before opening the sample. Missing pixels in a supported capture must still fail.
+        // zh_CN: 在进入示例前探测窗口截图能力，支持截图时仍严格检查每一帧的像素。
+        if (native && window.screen()->grabWindow(window.winId()).isNull())
+            GTEST_SKIP() << "This Wayland compositor does not provide QScreen window grabs";
+    } else {
+        window.activateWindow();
+        ASSERT_TRUE(QTest::qWaitForWindowActive(&window));
+    }
     ASSERT_TRUE(window.selectRoute("button"));
     auto* controller = window.findChild<GallerySpatialController*>();
     ASSERT_NE(controller, nullptr);
@@ -2502,7 +2513,7 @@ TEST_F(GallerySpatialTest, NativeButtonPageHoverKeepsTheAccentInPartialFrames)
             return false;
         },
         10000));
-    const auto accentPixels = [&](bool native) {
+    const auto accentPixels = [&] {
         const QImage frame = native ? window.screen()->grabWindow(window.winId()).toImage() : spatialFrame(surface);
         const qreal dpr = native ? frame.devicePixelRatioF() : surface->devicePixelRatioF();
         QPolygon polygon;
@@ -2536,19 +2547,19 @@ TEST_F(GallerySpatialTest, NativeButtonPageHoverKeepsTheAccentInPartialFrames)
             SCOPED_TRACE(theme == GallerySettings::ThemeMode::Light ? "Light" : "Dark");
             settings.setThemeMode(theme);
             QTest::qWait(350);
-            ASSERT_GT(accentPixels(false), 100) << "The button must be cached before the hover update";
-            ASSERT_GT(accentPixels(true), 100) << "The button must be visible before the hover update";
+            ASSERT_GT(accentPixels(), 100) << "The button must be visible before the hover update";
             for (int move = 0; move < 4; ++move) {
                 const QPoint point =
                     move % 2 ? QPoint(400, 115) : controller->projectedPosition(accent, accent->rect().center());
                 QTest::mouseMove(window.windowHandle(), point);
                 for (int frame = 0; frame < 5; ++frame) {
                     QTest::qWait(30);
-                    EXPECT_GT(accentPixels(false), 100) << "Hover must retain the cached button row";
-                    EXPECT_GT(accentPixels(true), 100) << "Native composition must not cover the button row";
+                    EXPECT_GT(accentPixels(), 100) << (native
+                            ? "Native composition must not cover the button row"
+                            : "Hover must retain the cached button row");
                 }
             }
-            if (const auto dir = qEnvironmentVariable("FLUENT_QT_SPATIAL_EVIDENCE"); !dir.isEmpty()) {
+            if (const auto dir = qEnvironmentVariable("FLUENT_QT_SPATIAL_EVIDENCE"); native && !dir.isEmpty()) {
                 QDir().mkpath(dir);
                 const auto name =
                     QStringLiteral("/button-hover-%1-%2.png")
@@ -2558,6 +2569,17 @@ TEST_F(GallerySpatialTest, NativeButtonPageHoverKeepsTheAccentInPartialFrames)
             }
         }
     }
+}
+} // namespace
+
+TEST_F(GallerySpatialTest, ButtonPageHoverKeepsTheAccentInSpatialTextures)
+{
+    verifyButtonPageHover(ButtonHoverFrame::SpatialTexture);
+}
+
+TEST_F(GallerySpatialTest, NativeButtonPageHoverKeepsTheAccentInPartialFrames)
+{
+    verifyButtonPageHover(ButtonHoverFrame::NativeWindow);
 }
 
 TEST_F(GallerySpatialTest, SlowNativeDensityFramesAreJudgedPerFrame)
